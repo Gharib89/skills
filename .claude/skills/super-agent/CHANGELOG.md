@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.53.0 (2026-11-28)
+
+### Features
+
+- **super-agent**: Routing picks by job kind from a routes table and paces quota
+  ([#1438](https://github.com/Gharib89/skills/pull/1438),
+  [`9be6f65`](https://github.com/Gharib89/skills/commit/9be6f65ec984f8b54812d19af0c10244f8bd348a))
+
+
 ## v0.52.0 (2026-11-28)
 
 ### Features
