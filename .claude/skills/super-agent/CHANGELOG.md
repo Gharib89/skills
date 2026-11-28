@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.52.0 (2026-11-28)
+
+### Features
+
+- **super-agent**: An ask-first list, a merge refusal and two launch refusals
+  ([#1437](https://github.com/Gharib89/skills/pull/1437),
+  [`209a14d`](https://github.com/Gharib89/skills/commit/209a14dd7726f5cff425dd3c1fc5e7c706e1bd79))
+
+
 ## v0.51.0 (2026-11-28)
 
 ### Features
