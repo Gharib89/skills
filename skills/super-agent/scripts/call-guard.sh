@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # The call guard: a PreToolUse hook that refuses a send into a thread the super
-# agent has no business in, a merge, and a direct `ssh`, `scp` or `rsync` call. A merge is
-# `mcp__t3-code__pull_request_merge`, or a Bash command running `gh pr merge`, a `gh api`
-# call on `pulls/<n>/merge` or a `merge.sh` (ship's): it is refused with reason `merge` and
-# logged `{at, event: "refused", reason, tool, command}` (`command` cut at 300 characters, none
-# for the T3 tool), since ship's merge gate merges, never the pinned thread. The ssh
-# refusal reads a Bash command for one of the three as a command word (at the start,
-# after `;`, `&`, `|`, `(`, a backtick or a newline, past variable assignments,
+# agent has no business in, a merge, and a direct `ssh`, `scp` or `rsync` call.
+#
+# A merge is `mcp__t3-code__pull_request_merge`, or a Bash command that `is_merge`
+# (lib/changing.sh) reads as one: `gh pr merge`, a `gh api` call on `pulls/<n>/merge`
+# or a `mergePullRequest` mutation, or a run of ship's `merge.sh`, read with quoted
+# text emptied, so a commit message naming one is no merge. It is refused with reason
+# `merge` and logged `{at, event: "refused", reason, tool, command}` (`command` cut at
+# 300 characters, none for the T3 tool): ship's merge gate merges, never the pinned
+# thread.
+#
+# The ssh refusal reads a Bash command for one of the three as a command word (at
+# the start, after `;`, `&`, `|`, `(`, a backtick or a newline, past variable assignments,
 # `env`, `sudo`, `xargs` or `nice` with flags that take no value, `timeout` with
 # its flags and duration, `time [-p]`, `bash -c`, `sh -c`, `zsh -c`, `command`,
 # `exec`, `nohup`, `eval` and the keywords `then`, `do`, `else`, `if`, `while`,
@@ -75,8 +80,8 @@ done
 
 input=$(cat)
 tool=$(jq -er '.tool_name | strings' <<<"$input" 2>/dev/null) || unjudged "the hook input is no tool call"
-# merge_refused <command or empty>: the merge refusal. The pinned thread never merges: ship's
-# merge gate does, in the supervised thread.
+# merge_refused <command or empty>: the merge refusal. The pinned thread never
+# merges: ship's merge gate does, in the supervised thread.
 merge_refused() {
   jq -cn --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg c "${1:0:300}" --arg tool "$tool" \
     '{at: $at, event: "refused", reason: "merge", tool: $tool} + (if $c == "" then {} else {command: $c} end)' >> "$log" 2>/dev/null
@@ -100,9 +105,8 @@ case $tool in
       printf 'Refused (direct-ssh): a direct %s call. Reach a machine only through scripts/machine-check.sh <machine> <check>, its fixed read-only checks; launching, steering and anything that writes go through the machine'"'"'s T3 environment.\n' "$word" >&2
       exit 2
     fi
-    # `gh pr merge`, a `gh api` call on a pull's `/merge`, or a `merge.sh` run (not a read of it)
-    merge_re='\bgh[[:space:]]+pr[[:space:]]+merge\b|\bgh[[:space:]]+api\b[^;&|]*pulls/[0-9]+/merge\b|(^|[;&|(][[:space:]]*|\b(ba)?sh[[:space:]]+)[^[:space:];&|]*merge\.sh([[:space:]]|$)'
-    if grep -Eq -- "$merge_re" <<<"$cmd"; then merge_refused "$cmd"; fi
+    # a merge, as `is_merge` in lib/changing.sh reads one
+    if jq -en --arg c "$cmd" "$sa_jq_changing"'$c | is_merge' >/dev/null 2>&1; then merge_refused "$cmd"; fi
     send_re='(^|[[:space:];&|(`"'"'"'])([^[:space:];&|()`"'"'"']*/)?\\?["'"'"']?t3["'"'"']?[[:space:]]+thread[[:space:]]+send([[:space:]]+|$)'
     set -f # the words below are split, never expanded against the hook's directory
     while [[ $cmd =~ $send_re ]]; do

@@ -31,9 +31,9 @@
 # stdout: {machine, ok, refused, slots: {used, ceiling}, load: {value, limit},
 #         free_gb: {value, floor}, repo: {conflicts, whole}}: `refused` the checks that
 #         failed, each one of slots, load, ram, repo, cap; `repo.conflicts` the keys
-#         of the open tickets in the way, `repo.whole` those of them with no areas; `cap` {open, max} (open 0 with no
-#         --repo). A machine the fleet file lacks is
-#         {error}
+#         of the open tickets in the way, `repo.whole` those of them with no
+#         areas; `cap` {open, max} (open 0 with no --repo). A machine the fleet
+#         file lacks is {error}
 # exit: 0 the machine takes a launch · 1 it does not, or is not in the fleet
 #       file · 2 usage, or a fleet file or ledger that is unreadable
 set -uo pipefail

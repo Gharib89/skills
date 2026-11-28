@@ -33,9 +33,9 @@ issue 8 "fix: another one" ready-for-agent S
 out=$(L 8 --area skills/widgets); rc=$?
 check_rc "the next ticket of the repo waits" 1 "$rc"
 check "its waiting reason names the whole-repo launch" \
-  "same repo: acme/widgets#7 was launched whole-repo and blocks this ticket" "$(jq -r .detail.reason <<<"$out")"
+  "same repo: acme/widgets#7 spans the whole repo (no area) and blocks this ticket" "$(jq -r .detail.reason <<<"$out")"
 check "the waiting row carries that reason" \
-  "same repo: acme/widgets#7 was launched whole-repo and blocks this ticket" "$(jq -r '.waiting[0].reason' "$led")"
+  "same repo: acme/widgets#7 spans the whole repo (no area) and blocks this ticket" "$(jq -r '.waiting[0].reason' "$led")"
 
 # A triage launch reads no code, so it needs no area.
 reset

@@ -25,6 +25,9 @@ merges=(
   "gh api repos/acme/widgets/pulls/5/merge --method PUT"
   "bash /home/o/.claude/skills/ship-run/scripts/merge.sh 5 1389"
   ".claude/skills/ship-run/scripts/merge.sh 5"
+  "gh -R acme/widgets pr merge 5"
+  "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'"
+  "source .claude/skills/ship-run/scripts/merge.sh"
 )
 for c in "${merges[@]}"; do
   rm -f "$log"
@@ -38,9 +41,13 @@ check_rc "the T3 merge tool is refused, exit 2" 2 "$rc"
 check "and logged by reason" "refused merge mcp__t3-code__pull_request_merge" "$(jq -r '"\(.event) \(.reason) \(.tool)"' "$log" 2>/dev/null)"
 
 rm -f "$log"
-for c in "gh pr view 5 --json mergeable" "gh api repos/acme/widgets/pulls/5" "grep -n merge.sh notes.md" "gh pr checks 5"; do
+# Reads, and near misses: a merge named inside quotes, another script ending in merge.sh,
+# merge.sh asked for its help, a git merge.
+for c in "gh pr view 5 --json mergeable" "gh api repos/acme/widgets/pulls/5" "grep -n merge.sh notes.md" "gh pr checks 5" \
+  'echo "gh pr merge 5"' 'git commit -m "refuse gh pr merge"' "rg 'gh pr merge' docs" "bash premerge.sh" \
+  "./scripts/automerge.sh 5" "bash merge.sh --help" "git merge origin/main"; do
   G "$(bash_call "$c")"; rc=$?
-  check_rc "a read ($c) passes" 0 "$rc"
+  check_rc "a read or near miss ($c) passes" 0 "$rc"
 done
 check "and nothing is logged" none "$([ -f "$log" ] && echo logged || echo none)"
 check "the generated call guard entry matches the T3 merge tool" 1 \

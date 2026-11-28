@@ -66,11 +66,12 @@ Needs you.
 - **Ask-first calls**: the day's `ask-first` lines the observe hook writes to
   `question-flag.jsonl`, one per call of the four classes on SKILL.md's
   ask-first list, in any turn (`calls`), and `untold` those with no ruling,
-  cleared need or standing exception before them (`before` null),
-  `untold_calls` listing each. Target 0 untold; baseline 3, the untold ones the
-  18 Nov audit recorded. The review sums the week's `untold` and lists each
-  untold call, since a hook cannot tell a call the owner gave in plain words
-  from one nobody asked for: the owner reads each at the weekly review.
+  cleared need or `standing` (a spec parent in `parents_offered`) before them
+  (`before` null), `untold_calls` listing each. Target 0 untold; baseline 3,
+  the untold calls counted before #1389. The review sums the week's `untold`
+  and lists each untold call, since a hook cannot tell a call the owner gave in
+  plain words from one nobody asked for: the owner reads each at the weekly
+  review.
 
 ## Logs
 

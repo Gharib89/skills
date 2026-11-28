@@ -15,8 +15,7 @@ or for any other job the owner asked for), or one you adopted, in its own
 worktree on the machine **placement** picks for a ticket, or the one the
 thread already runs on. The **ledger** is the file of supervised threads you
 hold (tickets and tasks); the **watcher** is the background script whose exit
-wakes you. You route and verify: the supervised thread
-implements.
+wakes you.
 
 The super agent's machine and its linked machines run Linux.
 
@@ -107,7 +106,8 @@ watch that you did not launch is adopted in place of steps 1 and 2
    <n>`), claims, routes, places, writes the launch message and records the
    entry; `launch.sh --help` lists its answer and reasons. On `launch: false`,
    act on the `reason` as Claims, Routing and Placement say; `no_owner_skill`,
-   `no_instance` and `stale_ship` are holds to escalate (Escalation). On
+   `no_instance` and `stale_ship` are holds to escalate
+   ([wake-actions](reference/wake-actions.md#escalate)). On
    `launch: true`, add each name in `needs` to `args` and call
    `t3_thread_launch` with `args`, never `delegate_task`; the steps, and the
    no-project escalation, are in
@@ -232,11 +232,11 @@ any thread the owner names, by its id.
 
 ## Escalation
 
-Two lists. **Holds a script reports** reach you as `escalate` rows and `launch`
-refusals; how each is held and recorded is in
+**Holds a script reports** (`escalate` rows, `launch` refusals) are the
+owner's; how each is held and recorded is in
 [wake-actions](reference/wake-actions.md#escalate).
 
-**Ask-first actions**, the only list to hold in mind: record a need with your
+**Ask-first actions** are the ones you judge yourself: record a need with your
 recommendation (`--reason ask-first`, an offer) and do nothing until the owner
 replies, unless the owner told you to.
 

@@ -39,8 +39,9 @@ reconcile, since a row whose issue closed stays on it until then.
   and its repo is under its ship cap, `max_ships` in the fleet file (3 when
   unset), counting the repo's open entries and the ready rows ahead of it.
   Launch each through the loop's launch step, which still places it: a row
-  that comes back `waiting` stays on the list. A row placement wrote becomes
-  ready the same way.
+  that comes back `waiting` stays on the list. A ship row passes each of its
+  `areas` as `--area`, or `--whole-repo` when it has none. A row placement
+  wrote becomes ready the same way.
 - A `task:<slug>` row is a one-off task nothing fit: it is ready on every
   wake, and relaunches with `launch.sh task` and the row's `ask`, `repo`,
   `skill` (`--no-skill` for a row with none) and place flags

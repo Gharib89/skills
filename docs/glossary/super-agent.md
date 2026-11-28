@@ -19,7 +19,7 @@ A supervised thread whose newest message from outside it is the owner's, newer t
 _Avoid_: owner-active, hijacked
 
 **Call guard**:
-The PreToolUse hook `call-guard.sh` of the super agent folder's generated settings: it refuses, with exit 2, a send into a thread no open ledger entry holds, or that is owner-run or owner-steered, unless the owner's `tell` lets exactly one send through, and any merge (the pinned thread never merges; ship's merge gate does). Each refusal is a line of `call-guard.jsonl` that the scorecard counts per week. A guard rail on the call's text, not a sandbox.
+The PreToolUse hook `call-guard.sh` of the super agent folder's generated settings: it refuses, with exit 2, any merge (the pinned thread never merges; ship's merge gate does), and a send into a thread no open ledger entry holds, or that is owner-run or owner-steered, unless the owner's `tell` lets exactly one send through. Each refusal is a line of `call-guard.jsonl` that the scorecard counts per week. A guard rail on the call's text, not a sandbox.
 _Avoid_: send filter, send lock
 
 **Ledger**:
@@ -59,7 +59,7 @@ The turn an owner question starts: the reply opens with an answer built from the
 _Avoid_: read-only mode, dry run
 
 **Ask-first action**:
-An action on the super agent's ask-first list (SKILL.md, Escalation): one the owner did not tell it to take, that no script can decide, and that throws away work or does a job belonging to the owner, triage or an owner skill. The super agent records a need with its recommendation (reason word `ask-first`, an offer) and does nothing until the owner replies. The list holds at most six items; an item joins only with a dated incident that passes the three-leg test, and leaves only when a script takes it over. The observe hook logs each one in any turn, with whether a ruling or cleared need came before it.
+An action on the super agent's ask-first list (SKILL.md, Escalation): one the owner did not tell it to take, that no script can decide, and that throws away work or does a job belonging to the owner, triage or an owner skill. The super agent records a need with its recommendation (reason word `ask-first`, an offer) and does nothing until the owner replies. The list holds at most six items; an item joins only with a dated incident that meets all three conditions above, and leaves only when a script takes it over. The observe hook logs each one in any turn, with whether a ruling or cleared need came before it.
 _Avoid_: escalation (a hold a script reports), confirmation, approval
 
 **Question flag**:
@@ -95,7 +95,7 @@ The fleet file's `notify` shell command and delay, which the wake timer runs onc
 _Avoid_: alert, heartbeat, backstop (that is the hourly schedule that wakes the super agent)
 
 **Parents done**:
-Reconcile's `parents_done` list: an open parent issue (a spec) whose sub-issues are all closed, offered to the owner once. The super agent closes the parent only on the owner's word.
+Reconcile's `parents_done` list: an open parent issue (a spec) whose sub-issues are all closed, listed once. The super agent closes the parent itself (owner ruling 2026-11-13) and says so in one chat line: the standing exception to the ask-first list.
 _Avoid_: batch complete, epic done
 
 **Standing waiver**:

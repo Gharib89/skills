@@ -125,8 +125,8 @@ while IFS= read -r m; do
     wait_reason="ship cap: $(jq -r '.cap | "\(.open) of \(.max)"' <<<"$res") open tickets of $repo"; break
   fi
   if jq -e '.refused | index("repo")' >/dev/null <<<"$res"; then
-    # a conflict launched with no area (--whole-repo) is named as such: nothing else explains the wait
-    wait_reason=$(jq -r '.repo | if (.whole // []) != [] then "same repo: \(.whole | join(", ")) was launched whole-repo and blocks this ticket"
+    # a conflict with no area (a --whole-repo ship, a triage, a repo task) spans the repo: say so
+    wait_reason=$(jq -r '.repo | if (.whole // []) != [] then "same repo: \(.whole | join(", ")) spans the whole repo (no area) and blocks this ticket"
       else "same repo: \(.conflicts | join(", ")) is open and blocks or overlaps this ticket" end' <<<"$res"); break
   fi
 done < <(jq -r --arg own "$own" '.machines | keys as $k | ($k | map(select(. != $own))) as $rest | (if $k | index($own) then [$own] else [] end) + $rest | .[]' "$fleet")

@@ -52,8 +52,8 @@ to rest, which settles it; do the check now.
 
 ## escalate
 
-These holds are the owner's to decide, each reported by a script (an
-`escalate` row, or a `launch` refusal):
+These holds are the owner's to decide. Most reach you as an `escalate` row or a
+`launch` refusal; a design or scope fork, as a supervised thread's own stop:
 
 - a permission hold on a supervised thread: you cannot approve one
   (`t3_pending_request` cannot), so its need (`--reason permission-hold`) is
@@ -75,10 +75,6 @@ These holds are the owner's to decide, each reported by a script (an
   the ticket launches after.
 
 Placement `waiting` and a same-repo wait are not escalations.
-
-With `merge_gate_ruler: super-agent` you rule on a merge-gate hold. **A hold on
-a failure the PR did not cause is never waived, whoever rules**
-([merge-gate holds](#merge-gate-holds)).
 
 Only the owner can unblock an `escalate` row. Record one need per row with
 `ledger.sh need` (SKILL.md, Escalation format), adding `--reason <the row's

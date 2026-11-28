@@ -83,6 +83,25 @@ rm -f "$log"
 O "$(bash_call 'gh api -X PATCH repos/acme/widgets/issues/40 -f state=closed -f state_reason=completed' p4)" >/dev/null
 check "closing an offered spec parent is the standing exception" "issue standing" "$(asked)"
 
+# --- near misses: another ticket, another repo, quoted text, a flag before the verb --
+jq '.cleared_needs = [{key: "acme/widgets#90", action: "close acme/widgets#90", reason: "ask-first", cleared: "2026-11-28T00:00:00Z"}]
+  | .parents_offered = ["other/repo#40"] | .rulings = []' "$led" > "$tmp/l" && mv "$tmp/l" "$led"
+rm -f "$log"
+O "$(bash_call 'gh issue close 9 --repo acme/widgets' p6)" >/dev/null
+check "a cleared need on #90 tells nothing about #9" "issue null" "$(asked)"
+rm -f "$log"
+O "$(bash_call 'gh issue close 40 --repo acme/widgets' p6)" >/dev/null
+check "another repo's offered parent #40 is no standing exception" "issue null" "$(asked)"
+rm -f "$log"
+O "$(bash_call 'gh issue close 90' p6)" >/dev/null
+check "a bare #90 matches the cleared need's ticket" "issue cleared-need" "$(asked)"
+rm -f "$log"
+O "$(bash_call 'echo "gh issue close 5"; git log --grep "t3 thread interrupt"' p6)" >/dev/null
+check "a call named inside quotes is no ask-first call" "" "$(asked)"
+rm -f "$log"
+O "$(bash_call 'gh issue -R acme/widgets close 5' p6)" >/dev/null
+check "a flag before the verb still reads the close" "issue null" "$(asked)"
+
 # --- a ledger it cannot read leaves the call untold, never refused ----------------
 echo 'not json' > "$led"
 rm -f "$log"

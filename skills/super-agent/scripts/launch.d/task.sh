@@ -46,7 +46,8 @@ done
 # an area is a path in the task's repo: a scratch task has none
 [ -n "$repo" ] || [ "$areas" = '[]' ] || sa_tooling "$usage"
 [ -z "$skill" ] || [ "$noskill" = false ] || sa_tooling "--skill and --no-skill exclude each other"
-# the launch says whether an owner skill runs the task, so a hand-written ask never stands in for one
+# the launch says whether a skill runs the task, so a hand-written ask never
+# stands in for one
 [ -n "$skill" ] || [ "$noskill" = true ] || answer no_skill_choice '{}'
 [ -z "$skill" ] || case $sa_interactive_skills in *" $skill "*) interactive=true ;; esac
 fleet_ok
