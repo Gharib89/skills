@@ -18,9 +18,9 @@ Climb the **stall ladder**, keyed on the entry's `stalls` after reconcile:
    send only what they show it lacks, never the launch message or a rule again
    ([step-ins](step-ins.md#the-step-ins)).
 3. Start a fresh thread on a raised tier: run the loop's steps 1 and 2 again
-   with the first launch's flags plus `--raise` one more than the distinct
-   `code` rows, in size order, from the size's row up to the row holding the
-   entry's model and effort (0 when none holds them), and `record
+   with the first launch's flags plus `--raise` set to the number of distinct
+   `code` rows above the size's row, up to and including the one holding the
+   entry's model and effort, plus one (1 when none holds them), and `record
    --rethread` to point the entry at the new thread (a task's launch is
    `launch.sh task`, [tasks](tasks.md#how-a-task-ends); a raise moves only a
    `code` launch, and a task of another job kind relaunches on its own route).

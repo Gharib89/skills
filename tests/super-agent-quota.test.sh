@@ -224,5 +224,9 @@ check "a read with no --save appends no history" 2 "$(wc -l < "$tmp/quota.jsonl"
 SQ $((t1 + 15 * 86400 + 300)) wake-3 >/dev/null
 check "a read drops history older than 15 days, more than the weekly review reads" "wake-2 wake-3" \
   "$(jq -r .wake "$tmp/quota.jsonl" | tr '\n' ' ' | sed 's/ $//')"
+printf 'not json\n' >> "$tmp/quota.jsonl"
+out=$(SQ $((t1 + 15 * 86400 + 600)) wake-4 2>/dev/null); rc=$?
+check_rc "a malformed history line is refused" 2 "$rc"
+check "by name, and the history is left as it was" "$tmp/quota.jsonl: not JSON lines 3" "$(jq -r .error <<<"$out") $(wc -l < "$tmp/quota.jsonl" | tr -d ' ')"
 
 finish

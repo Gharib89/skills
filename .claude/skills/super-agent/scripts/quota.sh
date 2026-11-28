@@ -180,7 +180,12 @@ if [ -n "$save" ]; then
   sa_write "$save" "$result"
   # The weekly review reads at most the last full week, so a read drops lines over 15 days old.
   hist=$(dirname "$save")/quota.jsonl
-  { cat "$hist" 2>/dev/null; printf '%s\n' "$result"; } | jq -c --arg c "$(jq -rn --argjson n "$(sa_now_s)" '($n - 15 * 86400) | strftime("%Y-%m-%dT%H:%M:%SZ")')" 'select(.read_at >= $c)' > "$hist.tmp" \
-    && mv "$hist.tmp" "$hist" || sa_tooling "cannot write $hist"
+  # An unreadable or malformed history is refused, never read as empty and replaced.
+  [ ! -e "$hist" ] || [ -r "$hist" ] || sa_tooling "cannot read $hist"
+  htmp=$(mktemp "$hist.XXXXXX") || sa_tooling "cannot write beside $hist"
+  { [ ! -e "$hist" ] || cat "$hist"; printf '%s\n' "$result"; } \
+    | jq -c --argjson n "$(sa_now_s)" 'select((.read_at | fromdate) >= $n - 15 * 86400)' > "$htmp" \
+    || { rm -f "$htmp"; sa_tooling "$hist: not JSON lines"; }
+  mv "$htmp" "$hist" || { rm -f "$htmp"; sa_tooling "cannot write $hist"; }
 fi
 printf '%s\n' "$result"

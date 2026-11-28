@@ -36,7 +36,7 @@ probe_instance() { # <row json>
     pi) cmd=$agy_cmd test=$agy_test cli=agy ;;
   esac
   cmd=$(jq -r --arg d "$cmd" '.quota_command // $d' <<<"$e") authcmd=$(jq -r --arg d "$authcmd" '.auth_command // $d' <<<"$e")
-  env=$(jq -c --argjson r "$row" '.env // (if $r.homePath != null and ($r.driverKind == "claudeAgent") then {CLAUDE_CONFIG_DIR: $r.homePath} else {} end)' <<<"$e")
+  env=$(jq -c --argjson r "$row" --arg d "$drv" '.env // (if $r.homePath != null and $d == "claude" then {CLAUDE_CONFIG_DIR: $r.homePath} else {} end)' <<<"$e")
   if [ -z "$cmd" ] && { [ "$drv" = cursor ] || [ "$drv" = grok ]; }; then
     q_status=unknown q_reason=$(jq -cn --arg d "$drv" '"no non-interactive usage read for driver \($d)"')
   elif [ -z "$cmd" ]; then

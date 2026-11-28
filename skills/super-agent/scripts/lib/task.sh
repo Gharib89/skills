@@ -1,4 +1,5 @@
-# A one-off task's helpers, sourced by _lib.sh. Its contract line is the last line of its
+# A one-off task's helpers, sourced by _lib.sh, and `sa_job_ok`, the job kinds that
+# route, launch and the ledger check. A task's contract line is the last line of its
 # launch message (`launch.d/task.sh`, and a ticket-form `--skill` task's in `launch.sh`),
 # and the adoption step-in `ledger adopt` answers for a task thread that never got it.
 # `reconcile` settles a task on the `Result:` last line and raises `needs-owner` on the

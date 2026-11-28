@@ -170,11 +170,11 @@ existing=$(jq -c --arg o "$last_fix_old" --arg n "$last_fix_new" \
 own=$(jq -r --arg n "$last_fix_new" 'first(.waivers[]? | select(.id == "last-fix-after-cap" and .condition != $n)) | .condition // empty' <<<"$existing")
 [ -z "$own" ] || warn "last-fix-after-cap: the file's condition is not the default, so it was kept; check it does not skip ship's local review: $own"
 
+# a T3 row's driver as the fleet file names it: T3's claudeAgent is the fleet's claude
+driver_jq='def driver: if .driverKind == "claudeAgent" then "claude" else .driverKind end;'
 # One machine's facts and proposal from a probe line: slots the lesser of half
 # its cores and its RAM over the floor, at least 1. A GPU read that failed is
 # left out of the facts, so the file keeps what it holds.
-# a T3 row's driver as the fleet file names it: T3's claudeAgent is the fleet's claude
-driver_jq='def driver: if .driverKind == "claudeAgent" then "claude" else .driverKind end;'
 machine_jq='def machine($p; $gb; $extra):
   ([([($p.cores / 2 | floor), ($p.ram_gb / $gb | floor)] | min), 1] | max) as $slots
   | {facts: ({probed: true, cores: $p.cores, ram_gb: $p.ram_gb, clis: $p.clis, gh_logins: $p.gh_logins, proposed_slots: $slots}

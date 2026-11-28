@@ -218,5 +218,9 @@ reset_codex; sa_provider codex 2 "partial"
 out=$(D --driver codex --repo "$repo" --task t 2>/dev/null); rc=$?
 check_rc "codex: an exit that is not 0 exits 1 even with an answer file" 1 "$rc"
 check "codex: and the answer says so" "codex exited 2" "$(jq -r .error <<<"$out")"
+reset_claude; sa_provider claude 0 '{"type":"result","is_error":false,"result":"x","duration_ms":"soon"}'
+out=$(D --driver claude --repo "$repo" --task t 2>/dev/null); rc=$?
+check_rc "an answer the normaliser cannot read exits 1, inside the contract" 1 "$rc"
+check "and says so by name" 'cannot read the claude answer' "$(jq -r .error <<<"$out" | cut -d: -f1)"
 
 finish
