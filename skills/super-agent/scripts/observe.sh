@@ -32,9 +32,10 @@ command -v jq >/dev/null 2>&1 || unjudged "no jq"
 source "$here/_lib.sh" || unjudged "cannot source _lib.sh"
 usage='usage: observe [--ledger <file>]'
 sa_help "$usage" "$@"
+ledger=${XDG_STATE_HOME:-$HOME/.local/state}/super-agent/ledger.json
 while [ $# -gt 0 ]; do
   case $1 in
-    --ledger) sa_flag_value "$usage" "${2:-}" ;;
+    --ledger) sa_flag_value "$usage" "${2:-}"; ledger=$2 ;;
     *) sa_tooling "$usage" ;;
   esac
   shift 2
@@ -43,19 +44,50 @@ input=$(cat)
 head=$(jq -er 'if type == "object" and (.prompt_id | type) == "string" and (.tool_name | type) == "string" then "\(.prompt_id) \(.tool_name)" else error("no prompt_id and tool_name") end' <<<"$input" 2>/dev/null) \
   || unjudged "the hook input is no tool call with a prompt_id"
 id=${head%% *} tool=${head#* }
-# The turn is flagged only if the prompt hook logged its id; most calls end here.
-[ -f "$log" ] && grep -qF -- "\"event\":\"flag\",\"prompt_id\":\"$id\"" "$log" 2>/dev/null || exit 0
+# The turn is flagged only if the prompt hook logged its id.
+flagged=false
+[ -f "$log" ] && grep -qF -- "\"event\":\"flag\",\"prompt_id\":\"$id\"" "$log" 2>/dev/null && flagged=true
+# Most calls of an unflagged turn end here, before the ledger is read.
+case $tool in
+  Bash) [ "$flagged" = true ] || jq -e '.tool_input.command // "" | test("\\bgh\\s+(issue|api)\\b|\\bt3\\s+thread\\s+interrupt\\b|fleet\\.sh")' <<<"$input" >/dev/null 2>&1 || exit 0 ;;
+  mcp__t3-code__set_issue_state|mcp__t3-code__t3_thread_interrupt) ;;
+  *) [ "$flagged" = true ] || exit 0 ;;
+esac
+doc=$(jq -c 'select(type == "object")' "$ledger" 2>/dev/null) || doc=''
+[ -n "$doc" ] || doc='{}'
 
-line=$(jq -c --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg id "$id" --arg tool "$tool" "$sa_jq_changing"'
+lines=$(jq -c --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg id "$id" --arg tool "$tool" --argjson flagged "$flagged" \
+  --argjson doc "$doc" --arg today "$(date -u +%Y-%m-%d)" "$sa_jq_changing$sa_jq_live"'
   def question_bash: [ledger_write(ledger_verbs - ["need"])] + acting_scripts + host_writes | join("|");
   def question_tools: ["Edit", "Write", "MultiEdit", "NotebookEdit", "mcp__t3-code__t3_thread_launch",
     "mcp__t3-code__create_threads", "mcp__t3-code__delegate_task", "mcp__t3-code__t3_thread_send",
     "mcp__t3-code__t3_thread_send_attachments", "mcp__t3-code__t3_thread_interrupt", "mcp__t3-code__schedule_task",
     "mcp__t3-code__run_scheduled_task_now", "mcp__t3-code__t3_thread_organize", "mcp__t3-code__t3_thread_configure",
     "mcp__t3-code__delete_scheduled_task", "mcp__t3-code__link_pull_request"];
-  (.tool_input // {}) as $in
-  | if ($tool | IN(question_tools[])) or ($tool == "Bash" and (($in.command // "") | test(question_bash)))
-    then {at: $at, event: "changing", prompt_id: $id, tool: $tool, call: (($in.command // $in.file_path // ($in | tojson)) | tostring | .[0:300])}
-    else empty end' <<<"$input" 2>/dev/null) || unjudged "cannot classify the call"
-[ -z "$line" ] || printf '%s\n' "$line" >> "$log" 2>/dev/null || unjudged "cannot write the log"
+  (.tool_input // {}) as $in | ($in.command // "") as $cmd
+  | (($cmd | test("\\bgh\\s+issue\\s+(close|reopen)\\b|\\bgh\\s+issue\\s+edit\\b.*--(add|remove)-label\\b|\\bgh\\s+api\\b[^|;&\\n]*issues/[0-9]+/labels\\b|\\bgh\\s+api\\b[^|;&\\n]*issues/[0-9]+\\b[^|;&\\n]*\\bstate="))
+      or $tool == "mcp__t3-code__set_issue_state") as $issue
+  | ($tool == "mcp__t3-code__t3_thread_interrupt" or ($cmd | test("\\bt3\\s+thread\\s+interrupt\\b"))) as $thread
+  | ($cmd | test("fleet\\.sh\\b[^|;&\\n]*\\s(pin|unpin|slots)\\s")) as $fleet
+  | (($tool | IN(question_tools[])) or ($tool == "Bash" and ($cmd | test(question_bash)))) as $changing
+  | (if $issue then "issue" elif $thread then "thread" elif $fleet then "fleet" elif $flagged and $changing then "fix" else null end) as $class
+  | ($cmd | if . == "" then ($in | tojson) else . end) as $text
+  # What the call is about, as words a need key, an action or a ruling would name: the issue
+  # numbers as `#<n>`, the thread id and its entry key, the fleet verb with its first argument
+  # (`pin acme/widgets`), since a repo name alone also names every need of the repo.
+  | ([$text | scan("(?:issues/|issue\\s+\\w+\\s+|\"number\":)([0-9]+)") | "#" + .[0]]
+     + (if $thread then [($in.threadId // ($cmd | capture("interrupt\\s+(?<t>\\S+)").t)) // empty]
+          | . + [. as $t | ($doc.entries // {})[] | select(.thread == $t[0]) | .key] else [] end)
+     + (if $fleet then [$cmd | capture("\\s(?<v>pin|unpin|slots)\\s+(?<a>\\S+)") | "\(.v) \(.a)"] else [] end)) as $about
+  | def names: . as $s | any($about[]; . as $w | $s | contains($w));
+  (if $class == null then empty
+   elif $class == "issue" and any(($doc.parents_offered // [])[]; . as $p | any($about[]; . as $w | $p | endswith($w))) then "standing"
+   elif ($about | length) > 0 and any(($doc.cleared_needs // [])[]; (.key | names) or (.action // "" | names)) then "cleared-need"
+   elif ($about | length) > 0 and any(($doc.rulings // [])[]; live($today) and (([.text] + (.allow // [])) | join(" ") | names)) then "ruling"
+   else null end) as $before
+  | (if $flagged and $changing then {at: $at, event: "changing", prompt_id: $id, tool: $tool, call: ($text | .[0:300])} else empty end),
+    (if $class == null then empty
+     else {at: $at, event: "ask-first", prompt_id: $id, class: $class, tool: $tool, call: ($text | .[0:300]), before: $before} end)' <<<"$input" 2>/dev/null) \
+  || unjudged "cannot classify the call"
+[ -z "$lines" ] || printf '%s\n' "$lines" >> "$log" 2>/dev/null || unjudged "cannot write the log"
 exit 0
