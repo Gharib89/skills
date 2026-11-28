@@ -60,7 +60,10 @@
 # Every provider also gets `weekly_weight` 1 (how many times larger its weekly
 # quota counts when `route` ranks instances: the owner sets a number) and the file
 # `five_hour_floor` 0.1 and `weekly_reserve` 0.05 (fractions under which `route`
-# skips an instance); a re-run keeps the owner's values, the instances answer
+# skips an instance); a codex instance also its own `five_hour_floor` 0.3 and
+# `weekly_reserve` 0.1, which beat the file's for it (a Codex review request is
+# declined under them, `review-check`); a re-run keeps the owner's values, and a
+# provider floor outside 0 to 1 is refused by name, the instances answer
 # carries each `weekly_weight`.
 # A `pi` instance's quota is agy's. The legacy CLI-named `claude` and `codex`
 # keys give way to instances of their drivers. The `agy` provider is still
@@ -139,7 +142,8 @@ existing='{}'
 if [ -f "$fleet_file" ]; then
   jq -e . "$fleet_file" >/dev/null 2>&1 || sa_tooling "$fleet_file: not JSON"
   # A wrong shape would be dropped silently by the merge below, so it is refused by name.
-  bad=$(jq -r 'if type != "object" then "the file must be an object"
+  bad=$(jq -r 'def badfloor: first((.providers // {}) | to_entries[] | select(.value | objects | [.five_hour_floor, .weekly_reserve | select(. != null) | select(type != "number" or . < 0 or . > 1)] | length > 0) | .key) // null;
+    if type != "object" then "the file must be an object"
     elif ((.machines // {}) | type) != "object" then "machines must be an object"
     elif ((.providers // {}) | type) != "object" then "providers must be an object"
     elif ([(.machines // {})[] | objects | .ssh | select(. != null and type != "string")] | length) > 0 then "every machine ssh must be a string"
@@ -147,6 +151,7 @@ if [ -f "$fleet_file" ]; then
     elif ([(.providers // {})[] | objects | .quota_command | select(. != null and type != "string")] | length) > 0 then "quota_command must be a string"
     elif ([(.providers // {})[] | objects | .weekly_weight // 1 | select(type != "number" or . <= 0)] | length) > 0 then "weekly_weight must be a number above 0"
     elif ([.five_hour_floor, .weekly_reserve | select(. != null) | select(type != "number" or . < 0 or . > 1)] | length) > 0 then "five_hour_floor and weekly_reserve must be fractions 0 to 1"
+    elif badfloor != null then "\(badfloor): five_hour_floor and weekly_reserve must be fractions 0 to 1"
     elif ((.waivers // []) | type) != "array" then "waivers must be an array"
     elif ((.active_repos // []) | type) != "array" then "active_repos must be an array"
     elif ((if .work_week == null then [1] else .work_week end) | type == "array" and length > 0 and length == (unique | length) and all(type == "number" and . >= 0 and . <= 6 and . == floor)) | not then "work_week must be a non-empty list of distinct weekday numbers 0 to 6"

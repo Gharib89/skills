@@ -174,8 +174,9 @@ Each reviewer exits with one of:
 - `not reviewed: <reason>`: no round landed, or one did and its threads could
   not be read (`unreachable`): triage that one off its body and answer it with
   `comment-pr`. The reason is `not_reviewed` off the last poll,
-  `never-queued` off `request-review`'s exit 1, or `inline lane` where that
-  lane requested no round, and never one you infer: a human
+  `never-queued` off `request-review`'s exit 1, `quota` off its exit 3 (the
+  block's `Quota-check:` declined, nothing posted), or `inline lane`
+  where that lane requested no round, and never one you infer: a human
   saying a reviewer "can't review" is a claim to check against the poll. The
   header of `scripts/poll-pr.sh` lists what each cause means. `still-running`
   is a run live at the ceiling: exit with it as read, with no further window,

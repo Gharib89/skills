@@ -47,6 +47,13 @@
 # `unknown`. Those lines never make a block post: the figures move every wake, so
 # only a changed row does.
 #
+# While the codex instance's reviews are limited (`review-check`'s reading of the same
+# quota file), a posted block carries one more line after the Quota lines: `Codex
+# reviews: paused until <reset>, 5 hour floor` or `..., weekly floor` while a bucket is
+# under its floor, `Codex reviews: large diffs only, behind pace` while the weekly bucket
+# is behind pace. It names nothing with several codex instances, since `review-check`
+# cannot choose between them either. It is no row, so it never makes a block post.
+#
 # With --instance <id>, the provider instance the super agent's own thread runs on
 # (`providerInstanceId` of `t3 thread show $T3CODE_THREAD_ID`), a posted block ends with
 # `Super agent on <id>`, after any Quota lines. Like them it never makes a block post.
@@ -134,7 +141,7 @@ changed=$(jq -r --argjson p "$printed" '.rows != $p' <<<"$now")
 # A digest prints every row; a plain run only the rows that differ from the last
 # block, a row that emptied as `<row>: none` (bar Merged and Finished, which empty by
 # being listed). A need to raise prints the needs whatever changed.
-block=$(jq -r --argjson d "$digest" --argjson p "$printed" --argjson q "$qdoc" --arg inst "$instance" '
+block=$(jq -r --argjson d "$digest" --argjson p "$printed" --argjson q "$qdoc" --arg inst "$instance" --argjson nowS "$(sa_now_s)" "$sa_quota_jq"'
   def pct: if . == null then "unknown" else "\((. * 100) | round)%" end;
   def bucket($p; $w): [$p.buckets[]? | select(if $w == "5h" then .window == "5h" else .window == "weekly" and (if $p.driver == "claude" then .id == "week" elif $p.driver == "pi" then ((.group // "") | startswith("Claude")) else true end) end)] | first | .remaining;
   . as $now
@@ -149,8 +156,13 @@ block=$(jq -r --argjson d "$digest" --argjson p "$printed" --argjson q "$qdoc" -
         elif $n == "Merged" or $n == "Finished" then empty
         else "\($n): none" end] as $rows
   | ([($q.providers // {}) | to_entries[] | "Quota \(.key): weekly \(bucket(.value; "weekly") | pct), 5 hour \(bucket(.value; "5h") | pct)"]) as $qlines
+  | ([($q.providers // {}) | to_entries[] | select(.value.driver == "codex" and .value.status == "available")]) as $cx
+  | ([if ($cx | length) != 1 then empty else ($cx[0].value | limit_state(($q.floors // {}); $nowS)) as $s
+      | if $s.hit == "five_hour" then "Codex reviews: paused until \($s.five.resets // "its reset"), 5 hour floor"
+        elif $s.hit == "weekly" then "Codex reviews: paused until \($s.weekly.resets // "its reset"), weekly floor"
+        elif $s.pace.pace == "behind" then "Codex reviews: large diffs only, behind pace" else empty end end]) as $clines
   | if ($needs + $rows | length) > 0 then
-      $needs + ([$rows + $qlines + (if $inst == "" then [] else ["Super agent on \($inst)"] end) | join("\n")] | map(select(. != "")))
+      $needs + ([$rows + $qlines + $clines + (if $inst == "" then [] else ["Super agent on \($inst)"] end) | join("\n")] | map(select(. != "")))
       | join("\n\n")
     else "" end' <<<"$now") \
   || sa_tooling "$quota: not a quota read"

@@ -90,7 +90,7 @@ ship_head_stale() { # <pr-json> [<sha>]
 # ship_reviewers <profile-body>: the `## Reviewers` section as one JSON row per
 # reviewer, in profile order, each
 # {name, login, trigger, request, workflow, cap, resolve, gating, fallback_for,
-# instructions}.
+# instructions, quota_check}.
 # `None.` reads as null, `Cap:` as a number, `Gating:` as a boolean. A `Cap:` that
 # is neither a number nor `None.`, and a `Gating:` that is neither `yes` nor `no`,
 # come back as the raw string, so `ship_reviewer_reasons` can refuse it rather
@@ -100,7 +100,7 @@ ship_head_stale() { # <pr-json> [<sha>]
 # dropped the rest would force whoever needs `Login:` or `Request:` to parse the
 # block a second time, which is the drift this function exists to prevent.
 #
-# Only the nine field names are read, and only anchored at the start of a line
+# Only the ten field names are read, and only anchored at the start of a line
 # inside a `### ` block: the prose paragraph under a block explains the reviewer
 # and quotes its own field names ("what makes the trigger `on-push`"), which a
 # looser match would read as fields. First occurrence wins within a block for the
@@ -121,7 +121,7 @@ ship_reviewers() {
       blk++; print "n\t" name; next
     }
     !blk { next }
-    /^(Login|Trigger|Request|Workflow|Cap|Resolve|Gating|Fallback-for|Instructions): / {
+    /^(Login|Trigger|Request|Workflow|Cap|Resolve|Gating|Fallback-for|Instructions|Quota-check): / {
       k = substr($0, 1, index($0, ":") - 1)
       if (seen[blk "\034" k]++) next
       v = substr($0, index($0, ":") + 2)
@@ -136,7 +136,7 @@ ship_reviewers() {
       if $p[0] == "n"
       then . + [{name: $p[1], login: null, trigger: null, request: null,
                  workflow: null, cap: null, resolve: null, gating: false,
-                 fallback_for: null, instructions: null}]
+                 fallback_for: null, instructions: null, quota_check: null}]
       else (($p[1] | ascii_downcase | sub("-"; "_")) as $k
             | .[length - 1] += {($k): (if $k == "gating"
                                        then ($p[2] | if . == "yes" then true elif . == "no" then false else . end)
@@ -155,6 +155,9 @@ ship_reviewers() {
 # from its first block in profile order. A name more than one block carries is
 # ambiguous as a fallback target, so those blocks are left out of the walk and
 # the rest are still checked.
+#
+# A `Quota-check:` on a block that is not on-request is refused: only a requested
+# round can be withheld, and an on-push or auto-once round is not asked for.
 #
 # A fallback that is not on-request cannot be withheld, and withholding it until
 # its primary degrades is the whole point of a fallback; one naming a reviewer
@@ -225,6 +228,9 @@ ship_reviewer_reasons() {
            else empty end),
           (if $x.fallback_for != null and $x.trigger != "on-request"
            then "profile invalid: \($x.name) is Fallback-for: \($x.fallback_for) but its Trigger is \($x.trigger), not on-request"
+           else empty end),
+          (if $x.quota_check != null and $x.trigger != "on-request"
+           then "profile invalid: \($x.name) has Quota-check: \($x.quota_check) but its Trigger is \($x.trigger), not on-request"
            else empty end),
           (if $x.fallback_for != null and ($names | index($x.fallback_for)) == null
            then "profile invalid: \($x.name) is Fallback-for: \($x.fallback_for), which ## Reviewers does not list"
