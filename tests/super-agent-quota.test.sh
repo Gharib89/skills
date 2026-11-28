@@ -228,5 +228,13 @@ printf 'not json\n' >> "$tmp/quota.jsonl"
 out=$(SQ $((t1 + 15 * 86400 + 600)) wake-4 2>/dev/null); rc=$?
 check_rc "a malformed history line is refused" 2 "$rc"
 check "by name, and the history is left as it was" "$tmp/quota.jsonl: not JSON lines 3" "$(jq -r .error <<<"$out") $(wc -l < "$tmp/quota.jsonl" | tr -d ' ')"
+check "and no temp file is left beside it" 0 "$(find "$tmp" -maxdepth 1 -name 'quota.jsonl.*' | wc -l | tr -d ' ')"
+if [ "$(id -u)" != 0 ]; then # root reads any file, so the case skips there
+  chmod 000 "$tmp/quota.jsonl"
+  out=$(SQ $((t1 + 15 * 86400 + 900)) wake-5 2>/dev/null); rc=$?
+  chmod 644 "$tmp/quota.jsonl"
+  check_rc "an unreadable history is refused" 2 "$rc"
+  check "by name, never read as empty" "cannot read $tmp/quota.jsonl 3" "$(jq -r .error <<<"$out") $(wc -l < "$tmp/quota.jsonl" | tr -d ' ')"
+fi
 
 finish

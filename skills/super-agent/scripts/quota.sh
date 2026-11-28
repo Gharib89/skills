@@ -54,7 +54,8 @@
 #         `session`, `week` (all models) and `week-<model>`; Codex's are `session`
 #         and `week`; agy's are its own bucket ids
 # exit: 0 a read, unknown providers included · 2 usage (--save without --wake
-#       included), a failed save or history append, or a fleet file that is missing, not JSON,
+#       included), a failed save or history append, an unreadable or malformed
+#       quota.jsonl (left as it was), or a fleet file that is missing, not JSON,
 #       has providers that are not an object, a weekly_weight not above 0 or
 #       a floor outside 0 to 1
 set -uo pipefail
@@ -183,9 +184,10 @@ if [ -n "$save" ]; then
   # An unreadable or malformed history is refused, never read as empty and replaced.
   [ ! -e "$hist" ] || [ -r "$hist" ] || sa_tooling "cannot read $hist"
   htmp=$(mktemp "$hist.XXXXXX") || sa_tooling "cannot write beside $hist"
+  trap 'rm -f "$htmp"' EXIT
   { [ ! -e "$hist" ] || cat "$hist"; printf '%s\n' "$result"; } \
     | jq -c --argjson n "$(sa_now_s)" 'select((.read_at | fromdate) >= $n - 15 * 86400)' > "$htmp" \
-    || { rm -f "$htmp"; sa_tooling "$hist: not JSON lines"; }
-  mv "$htmp" "$hist" || { rm -f "$htmp"; sa_tooling "cannot write $hist"; }
+    || sa_tooling "$hist: not JSON lines"
+  mv "$htmp" "$hist" || sa_tooling "cannot write $hist"
 fi
 printf '%s\n' "$result"
