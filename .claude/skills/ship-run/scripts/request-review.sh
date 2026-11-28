@@ -26,7 +26,7 @@
 #
 # A block's optional `Quota-check: <command>` is run once before any post, from
 # the checkout's top, with the PR number as its last argument (stdout's last
-# non-empty line is kept as `check.line`, stderr is dropped, 60 s limit). Its exit decides
+# non-empty line is kept as `check.line`, stderr is dropped). Its exit decides
 # whether the round is asked for: 0 requests as above, 1 declines (nothing is
 # posted and the reviewer is `not reviewed: quota`), and any other exit (127 a
 # command that is not there, 2 a missing reading, 124 the limit) fails open and
@@ -66,7 +66,7 @@ check=null
 cmd=$(jq -r '.quota_check // empty' <<<"$row")
 if [ -n "$cmd" ]; then
   top=$(git rev-parse --show-toplevel) || ship_tooling "Quota-check runs from the checkout's top: not inside a git checkout"
-  line=$(cd "$top" && timeout 60 bash -c "$cmd \"\$1\"" _ "$pr" 2>/dev/null </dev/null); crc=$?
+  line=$(cd "$top" && bash -c "$cmd \"\$1\"" _ "$pr" 2>/dev/null </dev/null); crc=$?
   line=$(printf '%s\n' "$line" | awk 'NF { l = $0 } END { print l }')
   check=$(jq -cn --argjson c "$crc" --arg l "$line" \
     '{exit: $c, line: (if $l == "" then null else $l end)} + (if $c == 0 or $c == 1 then {} else {failed_open: true} end)')
