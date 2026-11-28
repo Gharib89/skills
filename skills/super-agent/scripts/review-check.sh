@@ -33,7 +33,8 @@
 #
 # stdout: one JSON object, {verdict, step, reason, lines, size, instance} for a decision
 #         (`verdict` request or skip) and {verdict: "unchecked", reason} when it cannot
-#         decide; the last line is what `request-review` keeps as the check's `line`
+#         decide ({error} on a usage error); the last line is what `request-review`
+#         keeps as the check's `line`
 # exit: 0 request · 1 skip · 2 cannot decide (no usable quota read, no codex instance
 #       or an ambiguous one, the PR's size unreadable, or a usage error): the caller
 #       requests anyway, since a check that cannot read must not cost a review
