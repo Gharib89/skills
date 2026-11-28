@@ -89,7 +89,7 @@ $sa/zz.md:7: \`quota.sh --save f --wake w\` lacks --fleet from quota's usage lin
 # launch's ticket form has no verb, so it is picked by its first flag, --fleet, which its
 # `task` form also takes: a `launch task` call is held to the task form alone (#1388).
 cat > "$sa/zz.md" <<'EOT'
-`launch.sh task s --ask a --fleet f --ledger l --quota q --machine m` and `launch.sh o/n#1 --fleet f --ledger l --quota q --machine m`.
+`launch.sh task s --ask a --fleet f --ledger l --quota q --machine m --no-skill` and `launch.sh o/n#1 --fleet f --ledger l --quota q --machine m`.
 EOT
 run "$sa/scripts" "$sa"
 check "a verb form's call is not held to the verbless form its flag also selects" "$sa/zz.md:1: \`launch.sh o/n#1 --fleet f --ledger l --quota q --machine m\` lacks --thread from launch's usage line" "$out"
