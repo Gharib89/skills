@@ -27,13 +27,17 @@
 #
 # stdout: `row` {row, file}: the row and the file it went to · `review` {week:
 #         {from, to}, days, call_guard: {refused, merge_refused}, ask_first: {untold},
-#         denied: {calls}, quota: {imbalanced}, needs: [text]}: the rows read, the week's
+#         denied: {calls}, quota: {imbalanced}, codex_reviews: {read_share, weekly_unused,
+#         refused_after_pass}, needs: [text]}: the rows read, the week's
 #         call guard refusals (merges among them), ask-first calls with no ruling or cleared
 #         need before them, calls naming what the context floor cut took out, whether one
 #         instance hit its quota floor while another left a weekly window unspent (1 or 0,
-#         null with no `quota.jsonl`), one line per row to raise
+#         null with no `quota.jsonl`), the Codex review numbers (the share of the week's PRs
+#         requested by size and the codex weekly quota left unused, per window ended, from
+#         the logs beside the ledger; the usage-limit notices that followed a passed
+#         request; each null with no log), one line per row to raise
 # exit: 0 answered · 2 usage, an unreadable ledger, no thread id, no transcript
-#       for it, an unread version, a malformed transcript, log, quota history, targets or
+#       for it, an unread version, a malformed transcript, log, quota or review-check history, targets or
 #       pattern file, a week missing some day's row, or a file that could not
 #       be read or written
 set -uo pipefail

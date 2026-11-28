@@ -145,6 +145,22 @@ printf '{"providers":{"claude":{"driver":"claude","quota_command":"claude -p /us
 S --write --name laptop --instances "$tmp/inst.json" >/dev/null
 check "the legacy claude key is replaced, so route never launches on an instance T3 lacks" 'agy claudeAgent claudeAgent_b codex pi' "$(jq -r '.providers | keys | join(" ")' "$fleet")"
 
+# a codex instance is proposed its own quota floors, a claude one the file's alone (#1392); a re-run keeps the owner's
+inst_reset
+sa_instances "$tmp/inst.json" claudeAgent:claudeAgent codex:codex
+S --write --name laptop --instances "$tmp/inst.json" >/dev/null
+check "a codex instance is proposed a 5 hour floor of 0.3 and a weekly reserve of 0.1" '0.3 0.1' \
+  "$(jq -r '.providers.codex | "\(.five_hour_floor) \(.weekly_reserve)"' "$fleet")"
+check "a claude instance carries none of its own" 'null null' "$(jq -r '.providers.claudeAgent | "\(.five_hour_floor) \(.weekly_reserve)"' "$fleet")"
+check "the file's own floors stay at their defaults" '0.1 0.05' "$(jq -r '"\(.five_hour_floor) \(.weekly_reserve)"' "$fleet")"
+jq '.providers.codex.five_hour_floor = 0.5' "$fleet" > "$tmp/edit.json" && mv "$tmp/edit.json" "$fleet"
+S --write --name laptop --instances "$tmp/inst.json" >/dev/null
+check "a re-run keeps the owner's floor and proposes the rest" '0.5 0.1' "$(jq -r '.providers.codex | "\(.five_hour_floor) \(.weekly_reserve)"' "$fleet")"
+jq '.providers.codex.weekly_reserve = 2' "$fleet" > "$tmp/edit.json" && mv "$tmp/edit.json" "$fleet"
+out=$(S --write --name laptop --instances "$tmp/inst.json" 2>/dev/null); rc=$?
+check_rc "a provider floor outside 0 to 1 in the file is refused" 2 "$rc"
+check "by name" "$fleet: codex: five_hour_floor and weekly_reserve must be fractions 0 to 1" "$(jq -r .error <<<"$out")"
+
 # the instance list is refused by name when it is not one
 inst_reset
 printf 'nope\n' > "$tmp/badinst.json"

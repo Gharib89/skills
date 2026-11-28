@@ -144,4 +144,47 @@ check "a quota.jsonl with a malformed line is refused by name, exit 2" "2 $dir/q
   "$(out=$(QV 2>/dev/null); echo "$? $(jq -r .error <<<"$out")")"
 rm -f "$dir/quota.jsonl"
 
+# --- Codex reviews (#1392): the read share by size, the weekly quota left unused, refusals after a pass ---
+# a codex instance whose weekly window ended in the week with 50% left, the check's log of the week's decisions,
+# and the ledger's open usage-limit rows
+jq -n '{"codex_reviews.weekly_unused": {max: 30}, "codex_reviews.refused_after_pass": {max: 0}}' > "$tmp/cx.json"
+CV() { SA_NOW=$(jq -n '"2026-11-18T08:00:00Z" | fromdateiso8601') bash "$sc" review --ledger "$led" --targets "$tmp/cx.json"; }
+ck() { # <at> <repo> <pr> <size> <verdict>: one line of review-checks.jsonl
+  jq -cn --arg at "$1" --arg r "$2" --argjson pr "$3" --arg sz "$4" --arg v "$5" \
+    '{at: $at, repo: $r, pr: $pr, lines: (if $sz == "large" then 300 else 100 end), size: $sz, instance: "cx", verdict: $v, step: "x", reason: "x"}'
+}
+rm -f "$dir/quota.jsonl" "$dir/review-checks.jsonl"
+check "with no logs the codex numbers are null, never an error, and raise no row" 'null null null []' \
+  "$(out=$(CV); echo "$(jq -c .codex_reviews.read_share <<<"$out") $(jq -c .codex_reviews.weekly_unused <<<"$out") $(jq -c .codex_reviews.refused_after_pass <<<"$out") $(jq -c .needs <<<"$out")")"
+{ ck 2026-11-10T10:00:00Z o/r 1 large request; ck 2026-11-10T11:00:00Z o/r 2 large skip; ck 2026-11-10T11:00:00Z o/r 6 large skip
+  ck 2026-11-10T11:00:00Z o/r 7 large skip
+  ck 2026-11-10T12:00:00Z o/r 3 small request; ck 2026-11-10T12:00:00Z o/r 4 small skip; ck 2026-11-10T13:00:00Z o/r 4 small request
+  ck 2026-11-10T12:00:00Z o/r 5 small request; ck 2026-11-10T12:00:00Z o/r 8 small skip
+  ck 2026-11-10T12:00:00Z o/r 9 small request | jq -c '.verdict = "unchecked" | .size = null | .step = null'
+  ck 2026-11-02T12:00:00Z o/r 10 large skip; } > "$dir/review-checks.jsonl"
+check "the read share is the share of the week's distinct PRs requested, by size, the last decision on a PR counting" '{"large":0.25,"small":0.75}' \
+  "$(CV | jq -c .codex_reviews.read_share)"
+{ rd 2026-11-10T10:00:00Z '{}' "b=$(inst codex 0.5 1 "$rin")"
+  rd 2026-11-12T18:00:00Z '{}' "b=$(inst codex 0.9 1 "$rout")"; } > "$dir/quota.jsonl"
+check "a weekly window of a codex instance that ended in the week is reported as the points left" '[{"instance":"b","unused":50}]' \
+  "$(CV | jq -c .codex_reviews.weekly_unused)"
+check "above 30 raises one row naming the instance and the figure" '["Scorecard: codex_reviews.weekly_unused missed its target of 30: b ended a weekly window with 50% unused; read whether the quota check skipped reviews it should have requested."]' \
+  "$(CV | jq -c .needs)"
+{ rd 2026-11-10T10:00:00Z '{}' "b=$(inst codex 0.2 1 "$rin")"; } > "$dir/quota.jsonl"
+check "a window that ended at or under 30 raises no row" '[{"instance":"b","unused":20}] []' "$(out=$(CV); echo "$(jq -c .codex_reviews.weekly_unused <<<"$out") $(jq -c .needs <<<"$out")")"
+{ rd 2026-11-10T10:00:00Z '{}' "a=$(inst claude 0.5 1 "$rin")"; } > "$dir/quota.jsonl"
+check "a window of another driver is not a codex number" '[]' "$(CV | jq -c .codex_reviews.weekly_unused)"
+rm -f "$dir/quota.jsonl"
+check "no refused notice, no refusal after a pass" 0 "$(CV | jq -c .codex_reviews.refused_after_pass)"
+SA_NOW=$(date -u -d 2026-11-10T14:00:00Z +%s) bash "$s/ledger.sh" --ledger "$led" limit o/r --reviewer codex >/dev/null
+SA_NOW=$(date -u -d 2026-11-10T14:00:00Z +%s) bash "$s/ledger.sh" --ledger "$led" limit o/q --reviewer codex >/dev/null
+SA_NOW=$(date -u -d 2026-11-10T14:00:00Z +%s) bash "$s/ledger.sh" --ledger "$led" limit o/s --reviewer claude >/dev/null
+check "a codex usage-limit notice in a repo with an earlier request is a refusal after a pass; one with none, or a claude one, is not" 1 "$(CV | jq -c .codex_reviews.refused_after_pass)"
+check "and raises one row naming the repo" '["Scorecard: codex_reviews.refused_after_pass missed its target of 0: 1 Codex usage-limit notice followed a request the check passed (o/r); read whether the check'"'"'s floors or its reading are wrong."]' \
+  "$(CV | jq -c .needs)"
+printf '%s\n' '{"at":' > "$dir/review-checks.jsonl"
+check "a review-checks.jsonl with a malformed line is refused by name, exit 2" "2 $dir/review-checks.jsonl: not JSON lines" \
+  "$(out=$(CV 2>/dev/null); echo "$? $(jq -r .error <<<"$out")")"
+rm -f "$dir/review-checks.jsonl"
+
 finish
