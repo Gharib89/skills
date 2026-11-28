@@ -191,7 +191,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/task.sh" || { printf '{"error":"canno
 # is true only with a `rest_at` to time it by.
 # A thread stopped on a usage limit (`limit_reset`, see `sa_observe`) is active until its reset plus the stall window `$w`:
 # T3 resumes it by itself at the reset, so a stall before then would nudge a thread about to resume.
-# shellcheck disable=SC2034  # read by watch.sh, reconcile.sh and reconcile.d/woke.sh
+# shellcheck disable=SC2034  # read by watch.sh, reconcile.sh, reconcile.d/woke.sh and wake-timer.sh
 sa_jq_active='def running: .status == "running" or .status == "waiting";
   def active($w; $ww; $now): running or (.waiting == true and ($now - .rest_at) < $ww)
   or (.limit_reset != null and $now < .limit_reset + $w);'
