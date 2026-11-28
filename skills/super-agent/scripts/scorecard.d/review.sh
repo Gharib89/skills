@@ -22,17 +22,18 @@ jq -c --arg w "$week" --slurpfile t "$targets" --argjson q "$qreads" "$sa_quota_
     else (map(select(.id == "week")) | first) // max_by(.remaining) end;
   def five_hour: [.buckets[] | select(.window == "5h")] | if length == 0 then null else min_by(.remaining) end;
   # The first pair of instances in the week where one hit its quota floor (its weekly
-  # remaining under the reserve, or a Claude 5h bucket under its floor) and another ended a
+  # remaining under the reserve, or its 5h bucket under its floor, on any driver, each as
+  # `inst_floors` reads it for that instance) and another ended a
   # weekly window with over 30% left: a window ends at an instance'"'"'s last read before a read
   # with another weekly reset, or at its last read when that reset falls inside the week.
   def imbalance($reads; $from; $end):
     ($reads | map(select((.read_at | fromdate) as $t | $t >= $from and $t < $end)) | sort_by(.read_at)) as $in
     | [$in[] | .read_at as $at | (.floors // {}) as $f | (.providers // {} | to_entries[])
         | select(.value.status == "available" and (.value.driver | quota_read))
-        | (.value | weekly) as $b | select($b != null)
+        | (.value | weekly) as $b | select($b != null) | (.value | inst_floors($f)) as $fl
         | {id: .key, rem: $b.remaining, rs: $b.resets_at,
-           hit: ($b.remaining < ($f | reserve_floor)
-             or (.value.driver == "claude" and ((.value | five_hour) as $h | $h != null and $h.remaining < ($f | five_hour_floor))))}] as $s
+           hit: ($b.remaining < $fl.weekly_reserve
+             or ((.value | five_hour) as $h | $h != null and $h.remaining < $fl.five_hour))}] as $s
     | ($s | map(select(.hit) | .id) | unique) as $hit
     | [$s | map(select(.rs != null)) | group_by(.id)[] | . as $r | range(0; length) as $i | $r[$i]
         | select(if $i + 1 < ($r | length) then $r[$i + 1].rs != .rs else .rs >= $from and .rs < $end end)
