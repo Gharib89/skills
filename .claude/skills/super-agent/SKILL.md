@@ -16,7 +16,7 @@ worktree on the machine **placement** picks for a ticket, or the one the
 thread already runs on. The **ledger** is the file of supervised threads you
 hold (tickets and tasks); the **watcher** is the background script whose exit
 wakes you. You route and verify: the supervised thread
-implements, and its owner skill merges.
+implements.
 
 The super agent's machine and its linked machines run Linux.
 
