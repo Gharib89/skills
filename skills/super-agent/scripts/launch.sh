@@ -83,7 +83,7 @@
 #         task's also its `repo` and `interactive`, an --owner-go launch's
 #         `owner_go`; every one its `job`, `routed` (`owner` when --instance or
 #         --model named it, else `route`) and, for a fallback pick, `route_reason`,
-#         route's `fallback`). A task launch's {kind: task, args, needs, record}: `args.scratch`
+#         route's `fallback` (`wanted_fallback` on --wanted yes)). A task launch's {kind: task, args, needs, record}: `args.scratch`
 #         true and no workspaceStrategy for a task with no repo, `needs` then [].
 #         `launch` false:
 #         {reason, detail}, `reason` one of `no_owner_skill` (detail the labels),
@@ -236,7 +236,7 @@ branch="$type/$slug-$number"
 # `record` is what the ledger entry carries: the fleet's machine key and the
 # routed tier's model and effort, one spelling each.
 answer_json=$(jq -cn --arg k "$key" --arg kind "$kind" --arg size "$size" --arg ss "$size_source" --arg claim "$claim" \
-  --argjson route "$route" --argjson use "\"$use\"" --arg job "$job" --arg routed "$routed" --argjson placed "$placed" --argjson sel "$selection" --argjson areas "$areas" \
+  --argjson route "$route" --argjson use "\"$use\"" --arg job "$job" --arg routed "$routed" --arg why "$why" --argjson placed "$placed" --argjson sel "$selection" --argjson areas "$areas" \
   --arg base "$base" --arg branch "$branch" --arg slug "$slug" --arg msg "/$skill $number" --arg skill "$skill" --argjson ia "$interactive" \
   --arg note "$note" --arg n "$number" --arg short "${repo#*/}" --arg contract "$([ "$kind" = triage ] && printf %s "$sa_triage_contract")" \
   --arg tcontract "$([ "$kind" = task ] && [ "$interactive" = false ] && printf %s "$sa_task_contract")" '
@@ -249,8 +249,7 @@ answer_json=$(jq -cn --arg k "$key" --arg kind "$kind" --arg size "$size" --arg 
      needs: ["projectId"],
      record: ({key: (if $kind == "task" then "task:\($skill)-\($short)-\($n)" else $k end), kind: $kind, machine: $placed.machine, environment_id: $placed.environment_id, instance_id: $sel.instanceId,
               model: $tier.model, effort: $tier.effort, areas: $areas, branch: $branch, job: $job, routed: $routed}
-              + ((if $use == "wanted" then $route.wanted_fallback else $route.fallback end) as $why
-                 | if $why == null then {} else {route_reason: $why} end)
+              + (if $why == "" then {} else {route_reason: $why} end)
               + (if $kind == "task" then {repo: ($k | sub("#.*$"; "")), interactive: $ia} else {} end)
               + (if $route.owner_go == true then {owner_go: true} else {} end))}') \
   || sa_tooling "cannot build the launch answer"

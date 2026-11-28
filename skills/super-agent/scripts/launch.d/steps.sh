@@ -3,7 +3,7 @@
 # `record`, the fleet and machine checks, the no-launch answer and the route. They read
 # the caller's $here, $usage and flag variables.
 
-# shellcheck disable=SC2154,SC2034  # here, usage and the flag variables come from launch.sh; route, use, selection, routed, host, fields and base are read there
+# shellcheck disable=SC2154,SC2034  # here, usage and the flag variables come from launch.sh; route, use, selection, routed, why, host, fields and base are read there
 
 # sub <script> <args>...: one script's answer in $out and its exit in $rc. Its exit 2
 # is this script's own, carrying its message.
@@ -54,7 +54,8 @@ fleet_ok() {
 }
 # answer <reason> <detail json>: no launch, exit 1
 answer() { jq -cn --arg k "$key" --arg r "$1" --argjson d "$2" '{key: $k, launch: false, reason: $r, detail: $d}'; exit 1; }
-# route_pick: route $job (and $size for code) into $route, $use, $selection and $routed,
+# route_pick: route $job (and $size for code) into $route, $use, $selection, $routed
+# and $why (the launched rung's fallback reason, empty for none),
 # or answer `no_instance` or `ask`. A raise climbs only code's rungs: any other job
 # relaunches on its own route.
 route_pick() {
@@ -68,6 +69,7 @@ route_pick() {
   if [ "$ask" = true ] && [ -z "$wanted" ]; then answer ask "$(jq -c '{wanted, wanted_instance_id, tier, bucket, reason}' <<<"$route")"; fi
   use=tier; if [ "$ask" = true ] && [ "$wanted" = yes ]; then use=wanted; fi
   routed=route; [ -z "$named$model" ] || routed=owner
+  why=$(jq -r --arg u "$use" 'if $u == "wanted" then .wanted_fallback else .fallback end // empty' <<<"$route")
   selection=$(jq -c --arg u "$use" '(if $u == "wanted" then {instanceId: .wanted_instance_id, model: .wanted_model, options: .wanted_options}
     else {instanceId: .instance_id, model, options} end
        | with_entries(select(.value != null)))' <<<"$route")

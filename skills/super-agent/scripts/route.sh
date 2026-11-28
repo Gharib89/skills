@@ -32,8 +32,8 @@
 # --raise climbs the distinct code rows in size order from the size's row. `ask`
 # is true when the raised rung's pick is behind, none of its candidates is
 # ahead and the size's rung can launch; `tier` is then the size's rung, to
-# launch meanwhile. A raised rung with
-# no candidate launches the size's rung, unasked, its `reason` naming the skips.
+# launch meanwhile. When either rung has no candidate the other launches,
+# unasked, its `reason` naming the skips.
 # --instance restricts the candidates to that instance, any driver: its model is
 # --model, else its driver's first entry in the row, else null (its own default).
 # --model alone replaces the model of each entry on a driver serving it: one a
@@ -187,6 +187,7 @@ jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg na
            else [$tc.all[] | "\(.i.id) \(.skip)"] | unique | join(", ") end)
        elif $named != "" then "owner named the instance"
        elif $ask then "the raised rung is behind pace and none of its instances is ahead: the owner decides the raise"
+       elif $w > $d and $dc.pick == null then "the size'"'"'s rung has no instance that can launch (" + ([$dc.all[] | "\(.i.id) \(.skip)"] | unique | join(", ")) + "): the raised rung launches"
        elif $nowant then "the raised rung has no instance that can launch (" + ([$wc.all[] | "\(.i.id) \(.skip)"] | unique | join(", ")) + "): the size'"'"'s rung launches"
        elif $tc.fallback != null then "fallback: \($tc.fallback)"
        else "the row'"'"'s first entry" end)

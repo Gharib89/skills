@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # super-agent's `route` raise, driven through its command line: a code raise climbs
 # the distinct code rows, asks only when its rung is behind pace with none of its
-# instances ahead, names the raised rung's own instance, and launches the size's
-# rung when the raised one has no candidate.
+# instances ahead, names the raised rung's own instance, and launches either
+# rung, unasked, when the other has no candidate.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -44,7 +44,9 @@ res=$(R --job code --size S --raise 1)
 check "a raised rung with no candidate launches the size's rung, unasked" "a claude-sonnet-5-5 ask=false null" "$(jq -r '"\(.instance_id) \(.model) ask=\(.ask) \(.wanted_instance_id)"' <<<"$res")"
 check "its reason names the raise's skips" "the raised rung has no instance that can launch (a weekly under the weekly reserve 0.05): the size's rung launches" "$(jq -r .reason <<<"$res")"
 quotas "$(inst a claude 0.3 ok "$(bk "$(wk week 0.3 0.5)" "$(wk week-sonnet 0 0.5)")")"
+res=$(R --job code --size S --raise 1)
 check "a size rung with no candidate asks nothing: the raised rung launches, behind" "a claude-opus-5-5 ask=false behind" \
-  "$(R --job code --size S --raise 1 | jq -r '"\(.instance_id) \(.model) ask=\(.ask) \(.pace)"')"
+  "$(jq -r '"\(.instance_id) \(.model) ask=\(.ask) \(.pace)"' <<<"$res")"
+check "its reason names the size rung's skips" "the size's rung has no instance that can launch (a weekly at 0): the raised rung launches" "$(jq -r .reason <<<"$res")"
 
 finish

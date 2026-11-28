@@ -18,7 +18,7 @@
 # --no-skill, and answers `no_skill_choice` with neither, and its job kind, --job <kind>,
 # and answers `no_job` with none; both before anything is routed.
 
-# shellcheck disable=SC2154,SC2034  # usage, out, rc, route, use, selection, routed and base come from launch.sh and its steps, which read job, size, raise, wanted, named, model and go
+# shellcheck disable=SC2154,SC2034  # usage, out, rc, route, use, selection, routed, why and base come from launch.sh and its steps, which read job, size, raise, wanted, named, model and go
 
 slug=${1:-}; [ $# -gt 0 ] && shift
 sa_task_slug_ok "$slug" || sa_tooling "$usage"
@@ -79,7 +79,7 @@ contract=''
 [ "$interactive" = true ] || contract=$sa_task_contract
 answer_json=$(jq -cn --arg k "$key" --arg slug "$slug" --arg repo "$repo" --arg base "$base" --arg skill "$skill" --arg ask "$request" \
   --arg contract "$contract" --argjson route "$route" --arg use "$use" --argjson placed "$placed" --argjson sel "$selection" \
-  --argjson areas "$areas" --argjson ia "$interactive" --arg job "$job" --arg routed "$routed" '
+  --argjson areas "$areas" --argjson ia "$interactive" --arg job "$job" --arg routed "$routed" --arg why "$why" '
   ($route[$use]) as $tier
   | {key: $k, launch: true, kind: "task",
      args: ({title: "task \($slug)", modelSelection: $sel,
@@ -91,8 +91,7 @@ answer_json=$(jq -cn --arg k "$key" --arg slug "$slug" --arg repo "$repo" --arg 
      record: ({key: $k, kind: "task", machine: $placed.machine, environment_id: $placed.environment_id, instance_id: $sel.instanceId,
               model: $tier.model, effort: $tier.effort, areas: $areas, repo: (if $repo == "" then null else $repo end), interactive: $ia,
               job: $job, routed: $routed}
-              + ((if $use == "wanted" then $route.wanted_fallback else $route.fallback end) as $why
-                 | if $why == null then {} else {route_reason: $why} end)
+              + (if $why == "" then {} else {route_reason: $why} end)
               + (if $repo == "" then {} else {branch: "task/\($slug)"} end)
               + (if $route.owner_go == true then {owner_go: true} else {} end))}') \
   || sa_tooling "cannot build the launch answer"
