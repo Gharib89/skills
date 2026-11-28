@@ -28,6 +28,7 @@ if [ -f "$dir/question-flag.jsonl" ]; then qlog=$(jq -sc . "$dir/question-flag.j
   bad=$(jq -r 'map(select((type == "object" and (.at | type) == "string" and (.event | type) == "string"
       and (if .event == "flag" then (.prompt_id | type) == "string"
         elif .event == "changing" then (.prompt_id | type) == "string" and (.tool | type) == "string"
+        elif .event == "ask-first" then (.class | type) == "string" and (.call | type) == "string"
         else true end)) | not)) | length' <<<"$qlog")
-  [ "$bad" = 0 ] || sa_tooling "$dir/question-flag.jsonl: $bad record(s) lack a string at and event, or a flag or changing record lacks its prompt_id or tool"
+  [ "$bad" = 0 ] || sa_tooling "$dir/question-flag.jsonl: $bad record(s) lack a string at and event, or a flag, changing or ask-first record lacks its prompt_id, tool, class or call"
 fi

@@ -29,11 +29,11 @@
 # --key names a ledger entry to leave out of the slot count and the repo
 # conflicts: a rethread of a ticket the ledger still holds.
 # stdout: {machine, ok, refused, slots: {used, ceiling}, load: {value, limit},
-#         free_gb: {value, floor}, repo: {conflicts}}: `refused` the checks that
+#         free_gb: {value, floor}, repo: {conflicts, whole}}: `refused` the checks that
 #         failed, each one of slots, load, ram, repo, cap; `repo.conflicts` the keys
-#         of the open tickets in the way; `cap` {open, max} (open 0 with no
-#         --repo). A machine the fleet file lacks is
-#         {error}
+#         of the open tickets in the way, `repo.whole` those of them with no
+#         areas; `cap` {open, max} (open 0 with no --repo). A machine the fleet
+#         file lacks is {error}
 # exit: 0 the machine takes a launch · 1 it does not, or is not in the fleet
 #       file · 2 usage, or a fleet file or ledger that is unreadable
 set -uo pipefail
@@ -96,7 +96,8 @@ out=$(jq -c --slurpfile fleet "$fleet" --arg m "$machine" --arg own "$own" --arg
       (if $repo != "" and $repoopen >= $max then "cap" else empty end)]) as $refused
   | {machine: $m, ok: ($refused | length == 0), refused: $refused,
      slots: {used: $used, ceiling: $ceiling}, load: {value: $load, limit: $limit},
-     free_gb: {value: $free, floor: $floor}, repo: {conflicts: $conflicts},
+     free_gb: {value: $free, floor: $floor},
+     repo: {conflicts: $conflicts, whole: [$open[] | select(.key | IN($conflicts[])) | select((.areas // []) | length == 0) | .key]},
      cap: {open: $repoopen, max: $max}}' <<<"$doc") \
   || sa_tooling "$fleet or $ledger cannot be read"
 printf '%s\n' "$out"

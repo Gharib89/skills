@@ -13,7 +13,8 @@
 # machine and carries no contract line, since it leaves only on the owner's `drop`. With
 # --repo the thread gets a worktree on `task/<slug>` from the repo's default branch; with
 # none it runs in a scratch folder (`args.scratch`) and takes no --area. --raise relaunches
-# an open task one tier up (the stall ladder's rung 3), then `record --rethread`.
+# an open task one tier up (the stall ladder's rung 3), then `record --rethread`. It names
+# its skill, --skill <name> or --no-skill, and answers `no_skill_choice` with neither.
 
 # shellcheck disable=SC2154,SC2034  # usage, out, rc, route, use, selection and base come from launch.sh and its steps, which read size, raise, wanted, named and go
 
@@ -21,11 +22,11 @@ slug=${1:-}; [ $# -gt 0 ] && shift
 sa_task_slug_ok "$slug" || sa_tooling "$usage"
 key="task:$slug"
 request='' fleet='' ledger='' quota='' machine='' repo='' skill='' interactive=false gpu='' account=''
-named='' go='' outf='' raise='' wanted='' areas='[]' pargs=()
+named='' go='' outf='' raise='' wanted='' areas='[]' pargs=() noskill=false
 while [ $# -gt 0 ]; do
   case $1 in
     --gpu) gpu=--gpu; shift; continue ;; --owner-go) go=--owner-go; shift; continue ;;
-    --interactive) interactive=true; shift; continue ;;
+    --interactive) interactive=true; shift; continue ;; --no-skill) noskill=true; shift; continue ;;
   esac
   sa_flag_value "$usage" "${2:-}"
   case $1 in
@@ -44,6 +45,10 @@ done
 [ -n "$request" ] && [ -n "$fleet" ] && [ -n "$ledger" ] && [ -n "$quota" ] && [ -n "$machine" ] || sa_tooling "$usage"
 # an area is a path in the task's repo: a scratch task has none
 [ -n "$repo" ] || [ "$areas" = '[]' ] || sa_tooling "$usage"
+[ -z "$skill" ] || [ "$noskill" = false ] || sa_tooling "--skill and --no-skill exclude each other"
+# the launch says whether a skill runs the task, so a hand-written ask never
+# stands in for one
+[ -n "$skill" ] || [ "$noskill" = true ] || answer no_skill_choice '{}'
 [ -z "$skill" ] || case $sa_interactive_skills in *" $skill "*) interactive=true ;; esac
 fleet_ok
 size=M; route_pick

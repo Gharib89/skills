@@ -80,7 +80,7 @@ for row in "${changing[@]}"; do
   rm -f "$log"; F "$(prompt 'why?' p1)" >/dev/null
   if [ "$t" = Bash ]; then out=$(O "$(bash_call "$cmd" p1)"); else out=$(O "$(tool "$t" p1)"); fi; rc=$?
   check "a $label call in a flagged turn passes, printing nothing" "0 " "$rc $out"
-  check "and is logged against the prompt's id" "flag changing p1 $t" "$(events) $(jq -r 'select(.event == "changing") | "\(.prompt_id) \(.tool)"' "$log")"
+  check "and is logged against the prompt's id, with its ask-first line" "flag changing ask-first p1 $t" "$(events) $(jq -r 'select(.event == "changing") | "\(.prompt_id) \(.tool)"' "$log")"
 done
 rm -f "$log"; F "$(prompt 'why?' p1)" >/dev/null
 for cmd in "bash $s/ledger.sh --ledger l need k --action 'Close 7, or wait for the PR, add a note, set it, drop it?' --reason ask-first" "bash $s/ledger.sh --ledger l need k --action a --reason ask-first" "bash $s/ledger.sh --ledger l list --open" \
@@ -90,10 +90,10 @@ for cmd in "bash $s/ledger.sh --ledger l need k --action 'Close 7, or wait for t
 done
 for t in Read Grep mcp__t3-code__t3_thread_read mcp__t3-code__t3_thread_list; do O "$(tool "$t" p1)" >/dev/null; done
 check "a read, a machine check and recording a need are not logged" flag "$(events)"
-O "$(bash_call 'gh issue close 7' p-next)" >/dev/null
+O "$(bash_call 'git push origin main' p-next)" >/dev/null
 check "a changing call in the next turn (another prompt id) is not logged" flag "$(events)"
 rm -f "$log"
-out=$(O "$(bash_call 'gh issue close 7' p1)"); rc=$?
+out=$(O "$(bash_call 'git push origin main' p1)"); rc=$?
 check "with no flag log at all a changing call passes and writes none" "0  none" "$rc $out $([ -f "$log" ] && echo logged || echo none)"
 rm -f "$log"; F "$(prompt 'why?' p1)" >/dev/null
 O "$(jq -cn '{prompt_id: "p1", tool_name: "Bash", tool_input: {command: ("gh issue close 7 " + ("x" * 400))}}')" >/dev/null

@@ -26,9 +26,10 @@
 # `../scorecard/README.md`.
 #
 # stdout: `row` {row, file}: the row and the file it went to · `review` {week:
-#         {from, to}, days, call_guard: {refused}, denied: {calls}, needs: [text]}: the
-#         rows read, the week's call guard refusals and calls naming what the context
-#         floor cut took out, one line per row to raise
+#         {from, to}, days, call_guard: {refused, merge_refused}, ask_first: {untold},
+#         denied: {calls}, needs: [text]}: the rows read, the week's call guard refusals
+#         (merges among them), ask-first calls with no ruling or cleared need before them,
+#         calls naming what the context floor cut took out, one line per row to raise
 # exit: 0 answered · 2 usage, an unreadable ledger, no thread id, no transcript
 #       for it, an unread version, a malformed transcript, log, targets or
 #       pattern file, a week missing some day's row, or a file that could not
@@ -65,43 +66,7 @@ dir=$(dirname "$ledger") card="$(dirname "$ledger")/scorecard.jsonl"
 now=$(sa_now_s)
 
 if [ "$cmd" = review ]; then
-  [ -f "$targets" ] && jq -e 'type == "object" and all(.[]; type == "object" and (.max | type) == "number")' "$targets" >/dev/null 2>&1 \
-    || sa_tooling "$targets: not a targets file, {<path>: {max: <number>}}"
-  # The Monday of the week `$now` falls in, less 7 days: the last full week.
-  [ -n "$week" ] || week=$(jq -rn --argjson n "$now" '($n - ($n | strftime("%u") | tonumber) * 86400 - 6 * 86400) | strftime("%Y-%m-%d")')
-  rows='[]'
-  [ -f "$card" ] && { rows=$(jq -sc . "$card" 2>/dev/null) || sa_tooling "$card: not JSON lines"; }
-  jq -c --arg w "$week" --slurpfile t "$targets" '
-    def day($d): $d | strptime("%Y-%m-%d") | mktime;
-    def at($p): getpath($p | split("."));
-    . as $rows | (day($w)) as $from | ($from + 6 * 86400 | strftime("%Y-%m-%d")) as $to
-    | ($from - 21 * 86400 | strftime("%Y-%m-%d")) as $four
-    | (map(select(.day >= $w and .day <= $to)) | unique_by(.day)) as $days
-    | ([range(7) | $from + . * 86400 | strftime("%Y-%m-%d")] - [$days[].day]) as $missing
-    # A week with no row at all predates the scorecard: nothing to review.
-    | if $missing != [] and $days != [] then error("week \($w): no row for \($missing | join(", ")); count it with row --day") else . end
-    | {week: {from: $w, to: $to}, days: ($days | length),
-       call_guard: {refused: ([$days[] | .call_guard.refused? // 0] | add // 0)},
-       denied: {calls: ([$days[] | .denied.calls? // 0] | add // 0)}, needs: (
-        [[$days[] | .denied.calls? // 0] | add // 0 | select(. > 0)
-          | "Context floor cut: \(.) calls named a denied tool, server or skill this week: fix the miss in a script or the fleet file."]
-        + [$t[0] | to_entries[] | select(.value.slice == null) | .key as $k | .value.max as $max
-          | [$days[] | at($k) | select(type == "number" and . > $max)] as $over
-          | select($over | length > 0)
-          | "Scorecard: \($k) missed its target of \($max) on \($over | length) of \($days | length) days (worst \($over | max))."]
-        + [[$rows[] | .guards // {} | keys[]] | unique[] as $g
-          | [$rows[] | select(.guards[$g] != null)] as $seen
-          | [$seen[] | select(.day >= $four and .day <= $to)] as $in
-          # Logged in each of the four weeks, and no block in them.
-          | select(($seen | map(.day) | min) <= $four and all(range(4) as $k | ($from - (21 - 7 * $k) * 86400 | strftime("%Y-%m-%d")) as $a
-                  | ($from - (15 - 7 * $k) * 86400 | strftime("%Y-%m-%d")) as $b
-                  | any($in[]; .day >= $a and .day <= $b); .)
-              and ([$in[] | .guards[$g].blocks] | add // 0) == 0)
-          | "Scorecard: the \($g) guard blocked nothing for four weeks; delete it?"]
-        + [$days[] | .questions.turns[]? | "Scorecard: the owner question at \(.at) (prompt \(.prompt_id)) held a changing call: \(.calls | map(.tool) | unique | join(", ")); read the turn and take its sender from t3_thread_read."])}' <<<"$rows" 2>"$dir/.scorecard-review.err" \
-    || { e=$(sed -n 's/^jq: error ([^)]*): //p' "$dir/.scorecard-review.err" | head -n 1); rm -f "$dir/.scorecard-review.err"; sa_tooling "review failed: ${e:-jq error}"; }
-  rm -f "$dir/.scorecard-review.err"
-  exit 0
+  source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/review.sh" || sa_tooling "cannot source scorecard.d/review.sh"
 fi
 
 # --- row ---------------------------------------------------------------------
@@ -242,7 +207,8 @@ row=$(jq -c --arg day "$day" --argjson v "$(printf '%s\n' "${versions[@]}" | jq 
    guards: (if $logs == {} then null else $logs | map_values(guard) end),
    call_guard: (if $cglog == null then null
      else {refused: ([$cglog[] | select(.event == "refused" and (.at // "" | startswith($day)))] | length),
-       told: ([$cglog[] | select(.event == "told" and (.at // "" | startswith($day)))] | length)} end),
+       told: ([$cglog[] | select(.event == "told" and (.at // "" | startswith($day)))] | length),
+       merge_refused: ([$cglog[] | select(.event == "refused" and .reason == "merge" and (.at // "" | startswith($day)))] | length)} end),
    timer: (if $timer == null then null
      else [$timer[] | select(.event == "closed" and (.at // "" | startswith($day))) | .minutes] as $m
        | {outages: ($m | length), median_minutes: ($m | median), worst_minutes: ($m | max)} end),
@@ -257,6 +223,10 @@ row=$(jq -c --arg day "$day" --argjson v "$(printf '%s\n' "${versions[@]}" | jq 
        | ($fl | map(. as $f | {prompt_id, at, calls: [$ch[] | select(.prompt_id == $f.prompt_id) | {tool, call}]})
            | map(select(.calls | length > 0))) as $turns
        | {asked: ($fl | length), with_write: ($turns | length), turns: $turns} end),
+   ask_first: (if $qlog == null then null
+     else [$qlog[] | select(.event == "ask-first" and (.at // "" | startswith($day)))] as $af
+       | {calls: ($af | length), untold: ([$af[] | select(.before == null)] | length),
+          untold_calls: [$af[] | select(.before == null) | {at, class, call}]} end),
    wakes: {count: ($wakes | length), per_open: ($wakes | length | per($open)),
      by_cause: ($wakes | group_by(.cause) | map({key: .[0].cause, value: length}) | from_entries),
      changed_nothing: ($wakes | map(select(.changed | not)) | length)},

@@ -15,8 +15,7 @@ or for any other job the owner asked for), or one you adopted, in its own
 worktree on the machine **placement** picks for a ticket, or the one the
 thread already runs on. The **ledger** is the file of supervised threads you
 hold (tickets and tasks); the **watcher** is the background script whose exit
-wakes you. You route and verify: the supervised thread
-implements, and its owner skill merges.
+wakes you.
 
 The super agent's machine and its linked machines run Linux.
 
@@ -65,9 +64,10 @@ picks, which `launch.sh` runs for you:
 Every launch runs where `place.sh` puts it, which `launch.sh` runs with the
 flags you pass it: `--gpu` for GPU work, `--account <login>` for the gh login
 the repo needs, one `--area <path>` per path the ticket touches (judged from
-the issue), one `--blocked-by <n>` per open blocker on GitHub, and
-`--exclude <machine>`. Act on launch's answer, and pin a repo or set a
-machine's slots, as [reference/placement.md](reference/placement.md) says.
+the issue) or, for a ship ticket that spans the repo, `--whole-repo` (with
+neither it answers `no_area`), one `--blocked-by <n>` per open blocker on
+GitHub, and `--exclude <machine>`. Act on launch's answer, and pin a repo or
+set a machine's slots, as [reference/placement.md](reference/placement.md) says.
 Write to a machine only through its linked T3 environment; read it by
 [machine check](reference/remote.md#machine-checks).
 
@@ -106,7 +106,8 @@ watch that you did not launch is adopted in place of steps 1 and 2
    <n>`), claims, routes, places, writes the launch message and records the
    entry; `launch.sh --help` lists its answer and reasons. On `launch: false`,
    act on the `reason` as Claims, Routing and Placement say; `no_owner_skill`,
-   `no_instance` and `stale_ship` are escalations (Escalation). On
+   `no_instance` and `stale_ship` are holds to escalate
+   ([wake-actions](reference/wake-actions.md#escalate)). On
    `launch: true`, add each name in `needs` to `args` and call
    `t3_thread_launch` with `args`, never `delegate_task`; the steps, and the
    no-project escalation, are in
@@ -231,32 +232,23 @@ any thread the owner names, by its id.
 
 ## Escalation
 
-The owner decides these, and you decide everything else:
+**Holds a script reports** (`escalate` rows, `launch` refusals) are the
+owner's; how each is held and recorded is in
+[wake-actions](reference/wake-actions.md#escalate).
 
-- a permission hold on a supervised thread: you cannot approve one
-  (`t3_pending_request` cannot), so its need (`--reason permission-hold`) is
-  answered in its thread, your recommendation its why;
-- a merge-gate hold no standing waiver or ruling matches, when
-  the fleet file's `merge_gate_ruler` is `owner` (its default);
-- a design or scope fork the supervised thread cannot settle;
-- a disagreement between the ledger and T3 or GitHub that reconcile does not
-  resolve, a `thread-mismatch` included;
-- a launch whose route answers `ask: true`, a raise from rung 3 or a hard
-  finding included;
-- a supervised thread at rung 3 of the stall ladder whose ticket's premise or
-  scope is the problem;
-- a ticket whose labels name no owner skill, or whose repo has no T3 project
-  on any machine that fits;
-- a ship launch answering `stale_ship`: the repo's installed ship
-  (`detail.installed`) is below `detail.minimum`, so its threads would wait
-  without the waiting line; the owner refreshes the repo's skills first, and
-  the ticket launches after.
+**Ask-first actions** are the ones you judge yourself: record a need with your
+recommendation (`--reason ask-first`, an offer) and do nothing until the owner
+replies, unless the owner told you to.
 
-Placement `waiting` and a same-repo wait are not escalations.
+1. The fix to something the owner asked about.
+2. Closing an issue or changing its labels; a spec parent whose sub-issues are
+   all closed stays yours (`parents_done`).
+3. Stopping a thread that is not stalled (interrupt or relaunch, for any
+   reason); the stall ladder's own rethread stays yours.
+4. Changing a fleet setting (pin, unpin, slots).
 
-With `merge_gate_ruler: super-agent` you rule on a merge-gate hold. **A hold on
-a failure the PR did not cause is never waived, whoever rules**
-([wake-actions](reference/wake-actions.md#merge-gate-holds)).
+You decide everything else. The call guard refuses a merge outright: asked for
+one, tell the thread that holds the PR, or launch a ship run.
 
 ### Escalation format
 
@@ -328,8 +320,7 @@ the successor (your first message carries a `Handover:` line).
 - Touch only threads the ledger holds, your scratch threads, the helper
   threads the first rule settles, and this thread itself at the daily
   handover.
-- Route and verify; the supervised thread implements, and its owner skill
-  merges.
+- Route and verify; the supervised thread implements.
 - Settle a finished thread; never archive one. Remove a worktree only through
   `worktree.sh`, which takes only a settled or closed entry's clean one.
 - Launch only on a claim of your own and the owner's go, the daily

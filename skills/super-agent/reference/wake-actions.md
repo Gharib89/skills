@@ -52,9 +52,34 @@ to rest, which settles it; do the check now.
 
 ## escalate
 
-Only the owner can unblock it. Record one need per row with `ledger.sh need`
-(SKILL.md, Escalation format), adding `--reason <the row's reason>`: it silences
-that row only, so a later cause on the entry still prints. By `reason`:
+These holds are the owner's to decide. Most reach you as an `escalate` row or a
+`launch` refusal; a design or scope fork, as a supervised thread's own stop:
+
+- a permission hold on a supervised thread: you cannot approve one
+  (`t3_pending_request` cannot), so its need (`--reason permission-hold`) is
+  answered in its thread, your recommendation its why;
+- a merge-gate hold no standing waiver or ruling matches, when
+  the fleet file's `merge_gate_ruler` is `owner` (its default);
+- a design or scope fork the supervised thread cannot settle;
+- a disagreement between the ledger and T3 or GitHub that reconcile does not
+  resolve, a `thread-mismatch` included;
+- a launch whose route answers `ask: true`, a raise from rung 3 or a hard
+  finding included;
+- a supervised thread at rung 3 of the stall ladder whose ticket's premise or
+  scope is the problem;
+- a ticket whose labels name no owner skill, or whose repo has no T3 project
+  on any machine that fits;
+- a ship launch answering `stale_ship`: the repo's installed ship
+  (`detail.installed`) is below `detail.minimum`, so its threads would wait
+  without the waiting line; the owner refreshes the repo's skills first, and
+  the ticket launches after.
+
+Placement `waiting` and a same-repo wait are not escalations.
+
+Only the owner can unblock an `escalate` row. Record one need per row with
+`ledger.sh need` (SKILL.md, Escalation format), adding `--reason <the row's
+reason>`: it silences that row only, so a later cause on the entry still prints.
+By `reason`:
 
 - `permission-hold` (`detail` the held requests): `--answer-in` the thread's
   link, the held call in the action, your recommendation in `--why`; a held

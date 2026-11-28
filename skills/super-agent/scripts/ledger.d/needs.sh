@@ -72,7 +72,12 @@ ledger_needs() {
     [ $# -eq 1 ] || sa_tooling "$usage"
     sa_lock "$ledger"; sa_read "$ledger"
     had=$(jq -r --arg k "$1" "$sa_jq_norm"'[(.needs // [])[] | select((.key | norm_repo) == ($k | norm_repo))] | length > 0' <<<"$doc")
-    [ "$had" != true ] || sa_update "$ledger" "$sa_jq_norm"'.needs = ((.needs // []) | map(select((.key | norm_repo) != ($k | norm_repo))))' --arg k "$1"
+    # A cleared need is kept (the last 100) with its time: the observe hook reads it as the
+    # owner's word before an ask-first call on that key.
+    [ "$had" != true ] || sa_update "$ledger" "$sa_jq_norm"'
+      [(.needs // [])[] | select((.key | norm_repo) == ($k | norm_repo)) | {key, action, reason, cleared: $now}] as $gone
+      | .needs = ((.needs // []) | map(select((.key | norm_repo) != ($k | norm_repo))))
+      | .cleared_needs = ((.cleared_needs // []) + $gone | .[-100:])' --arg k "$1" --arg now "$(jq -rn --argjson s "$(sa_now_s)" '$s | todate')"
     jq -cn --arg k "$1" --argjson r "$had" '{key: $k, removed: $r}' ;;
   ack)
     [ $# -eq 3 ] && [ "$2" = --reason ] || sa_tooling "$usage"

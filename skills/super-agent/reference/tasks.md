@@ -22,19 +22,22 @@ Only an asked machine check runs inline.
 
 The owner asks in plain words. "Run", "research", "test" or "deploy X" is a
 one-off task; "grill me on X" is an interactive one. Echo what you understood
-in one line ("Task deploy-dashboard: deploy the dashboard to the dev host"),
-then launch it.
+in one line, naming the skill that runs it or that none does ("Task
+deploy-dashboard, no skill: deploy the dashboard to the dev host"), then launch
+it.
 
 ## Launching a task
 
 `scripts/launch.sh task <slug> --ask '<the ask>' --fleet <fleet> --ledger
-<ledger> --quota <file> --machine <this machine's fleet key> --out <launch
-file>`, `<slug>` a short name in letters, digits, `.`, `_` and `-`. Add `--repo
-<owner/name>` when the work belongs to a repo, `--skill <name>` when a skill
-runs it (`scripts/skills.sh` lists them), `--interactive` for a grill
-(`--skill` naming a grill skill sets it), and the placement flags a ticket
-takes (`--gpu`, `--account`, `--area` with a repo, `--exclude`). It claims
-nothing and reads no issue, routes the task as an M and records it at
+<ledger> --quota <file> --machine <this machine's fleet key> --skill <name>
+--out <launch file>`, `<slug>` a short name in letters, digits, `.`, `_` and
+`-`, `--skill` naming the skill that runs it (`scripts/skills.sh` lists them),
+or `--no-skill` in its place when none does: with neither it answers
+`no_skill_choice`, since a hand-written ask never stands in for an owner skill.
+Add `--repo <owner/name>` when the work belongs to a repo, `--interactive` for
+a grill (`--skill` naming a grill skill sets it), and the placement flags a
+ticket takes (`--gpu`, `--account`, `--area` with a repo, `--exclude`). It
+claims nothing and reads no issue, routes the task as an M and records it at
 `launching`. Act on its answer as on a ticket's (step 1 of the loop): `ask`
 and `no_instance` the same way; `launch: true` goes to
 `t3_thread_launch` and `launch.sh record --launch <launch file> --thread <id>
