@@ -23,9 +23,10 @@
 # again `--recheck` seconds later (default 90) and reported only if the thread
 # is still at rest, since a run that waits on its own background subagent starts
 # again within about a minute (measured 2026-11-06). `stall-window` is an entry
-# at rest with no change for `--stall-window` seconds (default 900) since
+# at rest with no change for `--stall-window` seconds (default 900), or
+# `--wait-window` seconds for a rest on the waiting line, since
 # `reconcile` stamped its `rest_since` (the later of that and `rest_at`, for a
-# thread waiting on the waiting line, or `limit_reset`, the reset a usage-limit stop names, for
+# thread at rest on the waiting line, or `limit_reset`, the reset a usage-limit stop names, for
 # a thread stopped on one: T3 resumes it then, so it raises no `run-finished` either); an entry already at 3 stalls is
 # escalated, so its window stays quiet, and so does an owner-run or interactive entry's.
 # An owner-run entry (`ledger take`) is read from GitHub alone and wakes only on its PR

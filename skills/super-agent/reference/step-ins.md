@@ -22,7 +22,8 @@ repo's ship profile or the global rules it loads, so nothing rides on the
 launch message: no waiver, ruling or merge allowance. The one exception is a
 `/triage` message, which carries a contract line after the invocation (and
 before the note): a turn that only waits on its own background work ends on the
-waiting line, and the final message is the triage outcome. The triage skill is
+waiting line, under T3 Code after calling `t3_background_wait` on each task, and
+the final message is the triage outcome. The triage skill is
 upstream, so no `SKILL.md` this repo owns can say it; ship's does. A one-off
 task's message (`launch.sh task`) is its ask, then the task contract line as
 its last line ([tasks](tasks.md#how-a-task-ends)).

@@ -200,7 +200,7 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 | The host's blocker or sub-issue query exists and failed | `blockers-unavailable` | no claim |
 | Merge gate reached | none: the run's success | holds until merge |
 
-Hand-back is `manage-issue <issue> handback "<reason>"`, per
+Hand-back is `manage-issue <issue> handback "<reason>"`; rules:
 [phase-steps.md](reference/phase-steps.md#hand-back).
 
 ## The run contract

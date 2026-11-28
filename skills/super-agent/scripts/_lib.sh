@@ -110,8 +110,8 @@ sa_wait_window=7200
 # shellcheck disable=SC2034  # read by the scripts that source this file
 sa_default_fleet=${XDG_CONFIG_HOME:-$HOME/.config}/super-agent/fleet.json
 
-# sa_window_flag <usage> <value>: --stall-window or --wait-window, seconds a thread
-# may rest with no new run before the rest is a stall; a positive integer.
+# sa_window_flag <usage> <value>: --stall-window or --wait-window, seconds before a
+# rest (on the waiting line, for --wait-window) is a stall; a positive integer.
 sa_window_flag() { case $2 in ''|0|*[!0-9]*) sa_tooling "$1" ;; esac; }
 
 # The filter every script shares for an entry still being followed.
@@ -187,7 +187,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/task.sh" || { printf '{"error":"canno
 # T3 resumes it when the task ends, so it is never at rest).
 # `active($w; $ww; $now)`: the thread is `running`, or at rest on the waiting line
 # for less than the wait window `$ww` (`rest_at`, the thread's last update, is when
-# its run ended). `waiting` is true only with a `rest_at` to time it by.
+# its run ended). `.waiting` (at rest on the waiting line, not T3's `waiting` status)
+# is true only with a `rest_at` to time it by.
 # A thread stopped on a usage limit (`limit_reset`, see `sa_observe`) is active until its reset plus the stall window `$w`:
 # T3 resumes it by itself at the reset, so a stall before then would nudge a thread about to resume.
 # shellcheck disable=SC2034  # read by watch.sh, reconcile.sh and reconcile.d/woke.sh
