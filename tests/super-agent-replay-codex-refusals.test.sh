@@ -16,7 +16,7 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/state" "$work/repo/docs/agents"
 n=1800000000
 export SA_NOW=$n PATH="$work/bin:$PATH"
-printf '#!/usr/bin/env bash\ncase "$1 $2" in "repo view") echo owner/repo ;; "pr view") echo 300 ;; *) exit 2 ;; esac\n' > "$work/bin/gh"
+printf '#!/usr/bin/env bash\ncase "$1 $2" in "repo view") echo owner/repo ;; "pr view") echo "$(git rev-parse -q --verify HEAD || echo none) 300" ;; *) exit 2 ;; esac\n' > "$work/bin/gh"
 chmod +x "$work/bin/gh"
 
 jq -cn --argjson n "$n" '{read_at: (($n - 120) | todate), wake: null, floors: {}, providers: {codex: {driver: "codex", status: "available",

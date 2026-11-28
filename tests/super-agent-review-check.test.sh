@@ -19,7 +19,7 @@ cat > "$tmp/bin/gh" <<'EOF'
 #!/usr/bin/env bash
 case "$1 $2" in
   "repo view") echo owner/repo ;;
-  "pr view") [ -f "$GH_LINES" ] && cat "$GH_LINES" || exit 1 ;;
+  "pr view") [ -f "$GH_LINES" ] && echo "${GH_HEAD:-$(git rev-parse HEAD)} $(cat "$GH_LINES")" || exit 1 ;;
   *) exit 2 ;;
 esac
 EOF
@@ -166,5 +166,11 @@ check_rc "a PR that is no number is usage" 2 "$(bash "$s/review-check.sh" --quot
 lines 300; rd 0.5 0.8 null
 check_rc "a log folder that is absent changes nothing" 0 "$(RC --log "$tmp/nowhere/log.jsonl" 7 >/dev/null; echo $?)"
 check "and is not created" absent "$([ -e "$tmp/nowhere" ] && echo present || echo absent)"
+
+# The host answering for the previous head just after a push: no reading, so ship requests.
+reset; lines 100; rd 0.5 0.8 null
+out=$(GH_HEAD=0000000000000000000000000000000000000000 RC 7); rc=$?
+check_rc "a PR head other than the checkout's cannot decide" 2 "$rc"
+check "and says the host may not have the push yet" true "$(jq -r '.reason | test("not the checkout")' <<<"$out")"
 
 finish

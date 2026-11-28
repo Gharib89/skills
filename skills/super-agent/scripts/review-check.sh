@@ -13,8 +13,8 @@
 # defaults to the fleet file under `$XDG_CONFIG_HOME`. The instance is the read's
 # codex one whose status is `available` (`codex_available`, as `status` picks it):
 # --instance names it, and several with none named exits 2 naming them.
-# The PR's changed lines are `gh pr view <pr> --json additions,deletions`, run in the
-# caller's checkout. The four steps, in order, on that instance:
+# The PR's changed lines are `gh pr view <pr> --json headRefOid,additions,deletions`, run
+# in the caller's checkout, whose HEAD the PR's head must match. The four steps, in order, on that instance:
 #   1 floor    its 5 hour bucket under its 5 hour floor, or its weekly bucket under
 #              its weekly reserve (0 inside the hour before the weekly reset): skip,
 #              the reason naming the floor and, for the 5 hour one, when it resets
@@ -95,8 +95,13 @@ case $sel in
   *' '*) unchecked "several available codex instances in the quota read (${sel// /, }): name one with --instance" ;;
 esac
 
-stat=$(gh pr view "$pr" --json additions,deletions -q '.additions + .deletions' 2>/dev/null) \
-  && [ "$stat" -ge 0 ] 2>/dev/null || unchecked "cannot read PR $pr's changed lines with gh"
+read -r head stat < <(gh pr view "$pr" --json headRefOid,additions,deletions -q '"\(.headRefOid) \(.additions + .deletions)"' 2>/dev/null)
+[ "${stat:-x}" -ge 0 ] 2>/dev/null || unchecked "cannot read PR $pr's changed lines with gh"
+# The host can still answer for the previous head just after a push, and sizing that
+# stale diff could skip a review the current one earns, so a head other than the
+# checkout's is no reading.
+local_head=$(git rev-parse -q --verify HEAD) || local_head=""
+[ -z "$local_head" ] || [ "$head" = "$local_head" ] || unchecked "PR $pr's head ${head:0:8} is not the checkout's ${local_head:0:8}: the host may not have the push yet"
 
 # One decision, the four steps over limit_state (lib/limit.sh).
 decision=$(jq -c --arg i "$sel" --argjson lines "$stat" --argjson now "$now" "$sa_quota_jq"'

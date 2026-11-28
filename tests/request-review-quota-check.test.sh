@@ -2,7 +2,7 @@
 # A reviewer block's `Quota-check:` (#1392): request-review runs the command
 # once before any post, with the PR number as its last argument. Exit 0 requests
 # as before, exit 1 posts nothing and reports `not_reviewed: "quota"` (exit 3),
-# any other exit (a missing command 127, a missing reading 2, a timeout 124)
+# any other exit (a missing command 127, a missing reading 2)
 # fails open and requests anyway, with the failure on the printed `check`. A
 # block with no check prints today's JSON, with no `check` key.
 #
