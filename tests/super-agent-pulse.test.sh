@@ -47,6 +47,7 @@ check "a malformed call answers its usage line" "$(sed -n 1p <<<"$(bash "$s/puls
 check_rc "a malformed call exits 2" 2 "$rc"
 check_rc "no ledger exits 2" 2 "$(bash "$s/pulse.sh" >/dev/null 2>&1; echo $?)"
 check_rc "a --stall-window of 0 exits 2" 2 "$(P --stall-window 0 >/dev/null 2>&1; echo $?)"
+check_rc "a --wait-window of 0 exits 2" 2 "$(P --wait-window 0 >/dev/null 2>&1; echo $?)"
 
 # --- a quiet wake with a live watcher ends the turn ----------------------------
 fixture

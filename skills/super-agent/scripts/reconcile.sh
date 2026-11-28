@@ -2,7 +2,7 @@
 # On a wake, compare the ledger with T3 and GitHub and report what changed, so
 # the super agent judges from one JSON answer and not from child transcripts.
 #
-#   reconcile --ledger <file> [--stall-window <s>] [--reads <dir>] [--fleet <file>]
+#   reconcile --ledger <file> [--stall-window <s>] [--wait-window <s>] [--reads <dir>] [--fleet <file>]
 #             [--quota <file>] [--instance <id>]
 #
 # Looks at every open entry's thread and PR (the same look `watch` takes),
@@ -45,9 +45,10 @@
 # entry holds `judged_run`, the last run counted, and `rest_since`, when its
 # rest began or its last stall was counted, which `watch` reads for its
 # `stall-window` event. A thread holding a permission request is neither. A thread
-# at rest whose last message ends on the waiting line (`sa_waiting_line`) inside the
-# stall window counts as running: no stall, and its stage as a running thread's;
-# past the window it is an ordinary rest. So is a thread at rest on a usage-limit line
+# T3 reports `waiting` (its turn ended on a background task it awaits) counts as
+# running. So does a thread at rest whose last message ends on the waiting line
+# (`sa_waiting_line`) inside `--wait-window`, default 7200: no stall, and its stage
+# as a running thread's; past that window it is an ordinary rest. So is a thread at rest on a usage-limit line
 # (`... limit · resets 6:10pm (Africa/Cairo)`), until its reset plus the window: T3 resumes it
 # at the reset by itself. An entry whose thread, PR or issue cannot be read is reported in
 # `errors`, its `error` set to the kind (cleared by the next good read), and
@@ -135,10 +136,10 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: reconcile --ledger <file> [--stall-window <s>] [--reads <dir>] [--fleet <file>] [--quota <file>] [--instance <id>]'
+usage='usage: reconcile --ledger <file> [--stall-window <s>] [--wait-window <s>] [--reads <dir>] [--fleet <file>] [--quota <file>] [--instance <id>]'
 sa_help "$usage" "$@"
 # shellcheck disable=SC2034  # reads is read by reconcile.d/verdict.sh
-ledger='' window=$sa_stall_window fleet='' quota='' reads='' status_flags=()
+ledger='' window=$sa_stall_window wait_window=$sa_wait_window fleet='' quota='' reads='' status_flags=()
 while [ $# -gt 0 ]; do
   case $1 in
     --fleet) sa_flag_value "$usage" "${2:-}"; fleet=$2; status_flags+=("$1" "$2"); shift 2 ;;
@@ -146,15 +147,13 @@ while [ $# -gt 0 ]; do
     --ledger) sa_flag_value "$usage" "${2:-}"; ledger=$2; shift 2 ;;
     --quota|--instance) sa_flag_value "$usage" "${2:-}"; status_flags+=("$1" "$2"); [ "$1" = --instance ] || quota=$2; shift 2 ;;
     --stall-window) sa_flag_value "$usage" "${2:-}"; sa_window_flag "$usage" "$2"; window=$2; shift 2 ;;
+    --wait-window) sa_flag_value "$usage" "${2:-}"; sa_window_flag "$usage" "$2"; wait_window=$2; shift 2 ;;
     *) sa_tooling "$usage" ;;
   esac
 done
 [ -n "$ledger" ] || sa_tooling "$usage"
-[ -z "$fleet" ] || jq -e '((.active_repos // []) | type == "array" and all(type == "string"))' "$fleet" >/dev/null 2>&1 \
-  || sa_tooling "$fleet: not JSON, or active_repos is not an array of strings"
-
-[ -z "$fleet" ] || jq -e '[(.repos // {})[]? | .max_ships // 1 | type == "number" and . >= 1 and . == floor] | all' "$fleet" >/dev/null 2>&1 \
-  || sa_tooling "$fleet: every repos.<owner/name>.max_ships must be a whole number of 1 or more"
+source "$(dirname "${BASH_SOURCE[0]}")/reconcile.d/fleet.sh" || sa_tooling "cannot source reconcile.d/fleet.sh"
+[ -z "$fleet" ] || reconcile_fleet_check "$fleet"
 
 # A --quota file status cannot read is refused before any write, not after.
 [ -z "$quota" ] || sa_quota_file "$quota"
@@ -192,8 +191,8 @@ while IFS= read -r entry; do
     obs=$(jq -c --argjson pr "$pr_obs" '(.observed // {}) + {pr: $pr}' <<<"$entry")
   elif ! sa_observe "$entry"; then fail "$obs_kind" "$obs_detail"; continue
   else
-    # running, or at rest on the waiting line inside the window: still working
-    active=$(jq -r --argjson w "$window" --argjson now "$now_s" "$sa_jq_active"'active($w; $now)' <<<"$obs")
+    # running or waiting, or at rest on the waiting line inside the wait window: still working
+    active=$(jq -r --argjson w "$window" --argjson ww "$wait_window" --argjson now "$now_s" "$sa_jq_active"'active($w; $ww; $now)' <<<"$obs")
   fi
   if [ "$(jq -r '.kind // "ship"' <<<"$entry")" = task ]; then
     # a task has no ticket: its thread's last line says it is done (`Result:`) or waits on

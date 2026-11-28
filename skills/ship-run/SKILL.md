@@ -200,8 +200,7 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 | The host's blocker or sub-issue query exists and failed | `blockers-unavailable` | no claim |
 | Merge gate reached | none: the run's success | holds until merge |
 
-Hand-back is `manage-issue <issue> handback "<reason>"`; the rules, attended
-and unattended, are in
+Hand-back is `manage-issue <issue> handback "<reason>"`, per
 [phase-steps.md](reference/phase-steps.md#hand-back).
 
 ## The run contract
@@ -210,7 +209,8 @@ Whoever launched the run:
 
 - A turn that ends only to wait on the run's own background work (a check, CI, a
   subagent) ends with this line, word for word, as its last line,
-  without the backticks: `Waiting on my own background work.`
+  without the backticks: `Waiting on my own background work.` Under T3 Code
+  it first calls `t3_background_wait` on each task it waits on.
 - A run that starts in a worktree on a branch ending `-<issue>` works there, on
   that branch, and makes no other: the PR is found by that branch.
 - The last message ends on the PR URL and the gate state, or on the stop reason

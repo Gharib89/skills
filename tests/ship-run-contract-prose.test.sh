@@ -28,4 +28,8 @@ for r in "${rules[@]}"; do
   check "$name" yes "$(has "$skill" "$clause")"
   check "$name: the changed clause is refused" no "$(has "$changed" "$clause")"
 done
+# Under T3 a waiting status needs the task awaited: both contracts name the call (#1439).
+check "ship's run contract asks for t3_background_wait under T3" yes "$(has "$skill" "Under T3 Code it first calls \`t3_background_wait\` on each task it waits on.")"
+contract=$(bash -c 'source skills/super-agent/scripts/_lib.sh && printf %s "$sa_triage_contract"')
+check "the triage contract line asks for t3_background_wait under T3" yes "$(has "$contract" "Under T3 Code it first calls \`t3_background_wait\` on each task it waits on.")"
 finish
