@@ -99,8 +99,16 @@ rm -f "$log"
 O "$(bash_call 'echo "gh issue close 5"; git log --grep "t3 thread interrupt"' p6)" >/dev/null
 check "a call named inside quotes is no ask-first call" "" "$(asked)"
 rm -f "$log"
-O "$(bash_call 'gh issue -R acme/widgets close 5' p6)" >/dev/null
-check "a flag before the verb still reads the close" "issue null" "$(asked)"
+O "$(bash_call 'gh issue -R acme/widgets close 90' p6)" >/dev/null
+check "a flag before the verb still reads the close and its ticket" "issue cleared-need" "$(asked)"
+rm -f "$log"
+O "$(bash_call 'bash -c "gh issue close 7"; sh -c '"'t3 thread interrupt th-x'"'' p6)" >/dev/null
+check "a call wrapped in bash -c or sh -c is read" "issue null" "$(asked)"
+jq '.cleared_needs = []' "$led" > "$tmp/l" && mv "$tmp/l" "$led"
+Lg ruling "owner: close widgets#90 now" >/dev/null
+rm -f "$log"
+O "$(bash_call 'gh issue close 90 --repo acme/widgets' p6)" >/dev/null
+check "a ruling naming widgets#90 tells the close of acme/widgets#90" "issue ruling" "$(asked)"
 
 # --- a ledger it cannot read leaves the call untold, never refused ----------------
 echo 'not json' > "$led"

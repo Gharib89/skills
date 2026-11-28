@@ -91,15 +91,17 @@ lines=$(jq -c --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg id "$id" --arg too
   # or the `repos/<owner>/<name>/` path) or a bare `#n`, and an interrupted thread entry key.
   # Words: the thread id and the fleet verb with its first argument (`pin acme/widgets`).
   | ($text | (capture("(?:--repo|-R)[ =](?<r>[^\\s/]+/[^\\s/#]+)") // capture("repos/(?<r>[^/\\s]+/[^/\\s]+)/issues/")).r // "") as $repo
-  | ([$text | scan("(?:issues/|issue\\s+\\w+\\s+|\"number\":)([0-9]+)") | (if $repo == "" then "" else $repo end) + "#" + .[0]]
-     + (if $thread then [($in.threadId // ($cmd | capture("interrupt\\s+(?<t>\\S+)").t)) // empty] as $t
-          | [($doc.entries // {})[] | select(.thread == $t[0]) | .key] else [] end)) as $keys
-  | ((if $thread then [($in.threadId // ($cmd | capture("interrupt\\s+(?<t>\\S+)").t)) // empty] else [] end)
-     + (if $fleet then [$cmd | capture("\\s(?<v>pin|unpin|slots)\\s+(?<a>\\S+)") | "\(.v) \(.a)"] else [] end)) as $words
-  # A key names a subject when it is the same ticket: the same normalised key, or the same
-  # number where the call named no repo. A word is matched as text.
-  | def is_subject: . as $k | any($keys[]; . as $s
-      | if $s | startswith("#") then $k | endswith($s) else ($k | norm_repo) == ($s | norm_repo) end);
+  | (if $thread then [($in.threadId // ($cmd | capture("interrupt\\s+(?<t>\\S+)").t)) // empty] else [] end) as $tid
+  | ([$text | scan("(?:issues/|" + gh("issue") + "\\w+(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+|\"number\":)([0-9]+)") | $repo + "#" + .[0]]
+     + [($doc.entries // {})[] | select(.thread | IN($tid[])) | .key]) as $keys
+  | ($tid + (if $fleet then [$cmd | capture("\\s(?<v>pin|unpin|slots)\\s+(?<a>\\S+)") | "\(.v) \(.a)"] else [] end)) as $words
+  # A key names a subject when it is the same ticket: the same normalised key, or, where
+  # one side leaves out the owner or the whole repo (`widgets#5`, `#5`), the same number
+  # and what repo it does name. A word is matched as text.
+  | def same($a; $b): ($a | norm_repo) as $x | ($b | norm_repo) as $y
+      | $x == $y or ($x | startswith("#")) and ($y | endswith($x)) or ($y | startswith("#")) and ($x | endswith($y))
+        or ($x | contains("/") | not) and ($y | endswith("/" + $x)) or ($y | contains("/") | not) and ($x | endswith("/" + $y));
+    def is_subject: . as $k | any($keys[]; same($k; .));
     def names: . as $s | (any($s | tickets[]; is_subject)) or any($words[]; . as $w | $s | contains($w));
   (if $class == null then empty
    elif $class == "issue" and any(($doc.parents_offered // [])[]; is_subject) then "standing"
