@@ -262,6 +262,9 @@ check "and it counts as checked on the next reconcile" 1 "$(R | jq .checked)"
 sa_thread t-9 idle 3 0 /wt/9 triage/x-9
 out=$(R)
 check "the resumed run ending with the issue clear settles it again" settled "$(stage 9)"
+sa_thread t-9 waiting 3 0 /wt/9 triage/x-9
+out=$(R)
+check "a settled triage thread T3 reports waiting is woken" "$repo#9 running" "$(jq -r '.woke[] | .key' <<<"$out") $(stage 9)"
 
 # a triage entry settled by hand has no baseline: nothing to compare, nothing woke
 rm -f "$led"
