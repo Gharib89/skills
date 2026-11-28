@@ -15,8 +15,8 @@
 # (`floors.weekly_reserve`, default 0.05; 0 when that bucket resets within 3600 s),
 # or its 5 hour bucket (the one with the least left, as `review-check` reads it), on
 # any driver that reads one, is under `floors.five_hour` (default 0.1). The floors
-# are per instance: a provider entry's own `floors` beat the quota file's top-level ones (`inst_floors` in lib/limit.sh, which `review-check`
-# reads too). --owner-go lets the floor and reserve skips through only when no candidate
+# are per instance: a provider entry's own `floors` beat the quota file's top-level
+# ones (`inst_floors` in lib/limit.sh, which `review-check` reads too). --owner-go lets the floor and reserve skips through only when no candidate
 # passes them (`owner_go` true when the pick needed it).
 # The bucket a model draws from: on claude the weekly `week-<family>` (the model
 # id's second dash word) else `week`; on codex `week`; on agy and pi the weekly
