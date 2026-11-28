@@ -51,8 +51,10 @@
 # quota file), a posted block carries one more line after the Quota lines: `Codex
 # reviews: paused until <reset>, 5 hour floor` or `..., weekly floor` while a bucket is
 # under its floor, `Codex reviews: large diffs only, behind pace` while the weekly bucket
-# is behind pace. It names nothing with several codex instances, since `review-check`
-# cannot choose between them either. It is no row, so it never makes a block post.
+# is behind pace. The instance is the one codex instance whose status is `available`
+# (`codex_available`, as `review-check` picks it): with more than one it prints no such
+# line, since `review-check` cannot choose between them either. It is no row, so it
+# never makes a block post.
 #
 # With --instance <id>, the provider instance the super agent's own thread runs on
 # (`providerInstanceId` of `t3 thread show $T3CODE_THREAD_ID`), a posted block ends with
@@ -143,7 +145,8 @@ changed=$(jq -r --argjson p "$printed" '.rows != $p' <<<"$now")
 # being listed). A need to raise prints the needs whatever changed.
 block=$(jq -r --argjson d "$digest" --argjson p "$printed" --argjson q "$qdoc" --arg inst "$instance" --argjson nowS "$(sa_now_s)" "$sa_quota_jq"'
   def pct: if . == null then "unknown" else "\((. * 100) | round)%" end;
-  def bucket($p; $w): [$p.buckets[]? | select(if $w == "5h" then .window == "5h" else .window == "weekly" and (if $p.driver == "claude" then .id == "week" elif $p.driver == "pi" then ((.group // "") | startswith("Claude")) else true end) end)] | first | .remaining;
+  def bucket($p; $w): (if $w == "5h" then $p | five_bucket
+    else [$p.buckets[]? | select(.window == "weekly" and (if $p.driver == "claude" then .id == "week" elif $p.driver == "pi" then ((.group // "") | startswith("Claude")) else true end))] | first end) | .remaining;
   . as $now
   | $now.rows["Needs you"] as $nt
   | [if $d or ($now.raised | length) > 0 then $nt // empty
@@ -156,7 +159,7 @@ block=$(jq -r --argjson d "$digest" --argjson p "$printed" --argjson q "$qdoc" -
         elif $n == "Merged" or $n == "Finished" then empty
         else "\($n): none" end] as $rows
   | ([($q.providers // {}) | to_entries[] | "Quota \(.key): weekly \(bucket(.value; "weekly") | pct), 5 hour \(bucket(.value; "5h") | pct)"]) as $qlines
-  | ([($q.providers // {}) | to_entries[] | select(.value.driver == "codex" and .value.status == "available")]) as $cx
+  | (($q.providers // {}) | codex_available) as $cx
   | ([if ($cx | length) != 1 then empty else ($cx[0].value | limit_state(($q.floors // {}); $nowS)) as $s
       | if $s.hit == "five_hour" then "Codex reviews: paused until \($s.five.resets // "its reset"), 5 hour floor"
         elif $s.hit == "weekly" then "Codex reviews: paused until \($s.weekly.resets // "its reset"), weekly floor"

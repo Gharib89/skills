@@ -48,6 +48,11 @@ check "a codex instance under its own 0.3 floor skips a routing launch, the same
 quotas "$(inst cx codex 0.9 ok "$(both "$(b5 0.35 0.9)" "$(fl '{"five_hour":0.3,"weekly_reserve":0.1}')")")" "$(inst cl claude 0.9 ok "$(b5 0.9 0.9)")"
 check "and above that floor it routes to codex" cx "$(R --job review --quota "$tmp/q.json" | jq -r .instance_id)"
 
+# Two 5 hour buckets on one instance: the one with the least left decides, as review-check reads it.
+two5() { jq -cn '{buckets: [{id: "session", window: "5h", remaining: 0.9, resets: "x"}, {id: "session-2", window: "5h", remaining: 0.05, resets: "x"}, {id: "week", window: "weekly", remaining: 0.9, resets: "x"}]}'; }
+quotas "$(inst a claude 0.9 ok "$(two5)")"
+check "the 5 hour bucket with the least left is the one judged, not the first" "null no instance can launch: a 5 hour bucket under the 5 hour floor 0.1" "$(R --job code --size S --quota "$tmp/q.json" | w)"
+
 quotas "$(inst a claude 0.9 ok "$(both "$(b5 0.9 0.9)" "$(fl '{"five_hour":2}')")")"
 check_rc "an instance's floor above 1 is refused" 2 "$(R --job code --size S --quota "$tmp/q.json" >/dev/null 2>&1; echo $?)"
 

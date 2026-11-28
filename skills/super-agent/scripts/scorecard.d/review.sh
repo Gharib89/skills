@@ -4,7 +4,7 @@
 # (scorecard/README.md defines them). It reads the caller's
 # $targets, $week, $now, $card, $dir and $doc, and exits.
 
-# shellcheck disable=SC2154  # targets, week, now, card and dir come from scorecard.sh
+# shellcheck disable=SC2154  # targets, week, now, card, dir and doc come from scorecard.sh
 [ -f "$targets" ] && jq -e 'type == "object" and all(.[]; type == "object" and (.max | type) == "number")' "$targets" >/dev/null 2>&1 \
   || sa_tooling "$targets: not a targets file, {<path>: {max: <number>}}"
 # The Monday of the week `$now` falls in, less 7 days: the last full week.
@@ -17,26 +17,18 @@ qreads=null
 # review-checks.jsonl, one `review-check` decision per line, read the same way.
 creads=null
 [ ! -f "$dir/review-checks.jsonl" ] || creads=$(jq -sc . "$dir/review-checks.jsonl" 2>/dev/null) || sa_tooling "$dir/review-checks.jsonl: not JSON lines"
-jq -c --arg w "$week" --slurpfile t "$targets" --argjson q "$qreads" --argjson c "$creads" --argjson lim "$(jq -c '.review_limits // []' <<<"$doc")" "$sa_quota_jq"'
+jq -c --arg w "$week" --slurpfile t "$targets" --argjson q "$qreads" --argjson c "$creads" --argjson lim "$(jq -c '.review_limits // []' <<<"$doc")" "$sa_jq_norm$sa_quota_jq"'
   def day($d): $d | strptime("%Y-%m-%d") | mktime;
   def at($p): getpath($p | split("."));
-  # The instance'"'"'s weekly bucket: `week` (a Claude or Codex account'"'"'s all-models cap), else the
-  # weekly bucket with the most left, since any bucket with room can still take a job.
-  def weekly: [.buckets[] | select(.window == "weekly")] | if length == 0 then null
-    else (map(select(.id == "week")) | first) // max_by(.remaining) end;
-  def five_hour: [.buckets[] | select(.window == "5h")] | if length == 0 then null else min_by(.remaining) end;
   # What each instance read in the week: {id, driver, rem, rs, hit} per available instance of a driver
-  # `quota` reads that has a weekly bucket; `hit` is that instance under a quota floor in that read
-  # (its weekly remaining under the reserve, or its 5h bucket under its floor, on any driver, each as
-  # `inst_floors` reads it for that instance).
+  # `quota` reads that has a weekly bucket; `hit` is that instance under a quota floor in that read,
+  # as `limit_state` judges it (the read'"'"'s own time is the clock for the last-hour reserve).
   def samples($reads; $from; $end):
     ($reads | map(select((.read_at | fromdate) as $t | $t >= $from and $t < $end)) | sort_by(.read_at))[]
-    | (.floors // {}) as $f | (.providers // {} | to_entries[])
+    | (.read_at | fromdate) as $at | (.floors // {}) as $f | (.providers // {} | to_entries[])
     | select(.value.status == "available" and (.value.driver | quota_read))
-    | (.value | weekly) as $b | select($b != null) | (.value | inst_floors($f)) as $fl
-    | {id: .key, driver: .value.driver, rem: $b.remaining, rs: $b.resets_at,
-       hit: ($b.remaining < $fl.weekly_reserve
-         or ((.value | five_hour) as $h | $h != null and $h.remaining < $fl.five_hour))};
+    | (.value | limit_state($f; $at)) as $s | select($s.weekly != null)
+    | {id: .key, driver: .value.driver, rem: $s.weekly.remaining, rs: $s.weekly.resets_at, hit: ($s.hit != null)};
   # The weekly windows that ended in the week, {id, driver, rem}: a window ends at an instance'"'"'s last
   # read before a read with another weekly reset, or at its last read when that reset falls inside the week.
   def ended($s; $from; $end):
@@ -57,15 +49,17 @@ jq -c --arg w "$week" --slurpfile t "$targets" --argjson q "$qreads" --argjson c
   # through to a request, by size; null for a size with no PR.
   def read_share($c; $from; $end):
     ([$c[] | select(.size != null and .verdict != "unchecked" and ((.at | fromdate) as $t | $t >= $from and $t < $end))]
-      | sort_by(.at) | group_by("\(.repo)#\(.pr)") | map(last)) as $d
+      | sort_by(.at) | group_by("\(.repo // "" | norm_repo)#\(.pr)") | map(last)) as $d
     | def share($z): [$d[] | select(.size == $z)] as $x
         | if ($x | length) == 0 then null else (([$x[] | select(.verdict == "request")] | length) / ($x | length) * 1000 | round) / 1000 end;
       {large: share("large"), small: share("small")};
   # The week'"'"'s codex usage-limit notices (the ledger'"'"'s open `review_limits` rows, so a notice already
-  # cleared is not seen) that came after a request the check let through in that repo.
+  # cleared is not seen) that came after a request the check let through in that repo in the same
+  # week: an older week'"'"'s request says nothing about this notice.
   def refused_after_pass($c; $lim; $from; $end):
     [$lim[] | select(.reviewer == "codex" and ((.since | fromdate) as $t | $t >= $from and $t < $end))
-      | . as $l | select(any($c[]; (.repo // "" | ascii_downcase) == ($l.repo | ascii_downcase) and .verdict == "request" and (.at | fromdate) <= ($l.since | fromdate)))
+      | . as $l | select(any($c[]; (.repo // "" | norm_repo) == ($l.repo | norm_repo) and .verdict == "request"
+          and (.at | fromdate) >= $from and (.at | fromdate) <= ($l.since | fromdate)))
       | .repo];
   . as $rows | (day($w)) as $from | ($from + 6 * 86400 | strftime("%Y-%m-%d")) as $to
   | (if $q == null then null else imbalance($q; $from; $from + 7 * 86400) end) as $pair

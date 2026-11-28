@@ -11,7 +11,8 @@
 # `$XDG_STATE_HOME`); a read older than 30 minutes by its `read_at` (`SA_NOW` pins
 # the clock) is replaced by a fresh `quota --fleet <fleet>` read, not saved. --fleet
 # defaults to the fleet file under `$XDG_CONFIG_HOME`. The instance is the read's
-# codex one: --instance names it, and several with none named is refused by name.
+# codex one whose status is `available` (`codex_available`, as `status` picks it):
+# --instance names it, and several with none named exits 2 naming them.
 # The PR's changed lines are `gh pr view <pr> --json additions,deletions`, run in the
 # caller's checkout. The four steps, in order, on that instance:
 #   1 floor    its 5 hour bucket under its 5 hour floor, or its weekly bucket under
@@ -30,12 +31,14 @@
 # file (--log), {at, repo, pr, lines, size, instance, verdict, step, reason}, which
 # the scorecard's weekly review reads; a check that cannot decide logs `unchecked`.
 #
-# stdout: one line, the reason
+# stdout: one JSON object, {verdict, step, reason, lines, size, instance} for a decision
+#         (`verdict` request or skip) and {verdict: "unchecked", reason} when it cannot
+#         decide; the last line is what `request-review` keeps as the check's `line`
 # exit: 0 request · 1 skip · 2 cannot decide (no usable quota read, no codex instance
 #       or an ambiguous one, the PR's size unreadable, or a usage error): the caller
 #       requests anyway, since a check that cannot read must not cost a review
 set -uo pipefail
-source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf 'cannot source _lib.sh\n'; exit 2; }
+source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"verdict":"unchecked","reason":"cannot source _lib.sh"}\n'; exit 2; }
 
 usage='usage: review-check [--quota <file>] [--fleet <file>] [--instance <id>] [--log <file>] <pr>'
 sa_help "$usage" "$@"
@@ -56,20 +59,21 @@ case $pr in ''|*[!0-9]*) sa_tooling "$usage" ;; esac
 now=$(sa_now_s)
 
 # record <verdict> <step> <reason> [lines] [size] [instance]: the decision as a log line when the
-# log's folder exists, then the reason on stdout. The log is a record, so a failed append
-# is said on stderr and never changes the answer.
+# log's folder exists, then its answer on stdout (the log line without the time and repo; an
+# unchecked one only its verdict and reason). The log is a record, so a failed append is said
+# on stderr and never changes the answer.
 record() {
-  local repo
+  local repo entry
   repo=$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null) || repo=''
+  entry=$(jq -cn --argjson now "$now" --arg repo "$repo" --argjson pr "$pr" --arg v "$1" --arg st "$2" --arg r "$3" \
+    --argjson lines "${4:-null}" --arg size "${5:-}" --arg inst "${6:-}" \
+    '{at: ($now | todate), repo: (if $repo == "" then null else $repo end), pr: $pr, lines: $lines,
+      size: (if $size == "" then null else $size end), instance: (if $inst == "" then null else $inst end),
+      verdict: $v, step: (if $st == "" then null else $st end), reason: $r}')
   if [ -d "$(dirname "$log")" ]; then
-    jq -cn --argjson now "$now" --arg repo "$repo" --argjson pr "$pr" --arg v "$1" --arg st "$2" --arg r "$3" \
-      --argjson lines "${4:-null}" --arg size "${5:-}" --arg inst "${6:-}" \
-      '{at: ($now | todate), repo: (if $repo == "" then null else $repo end), pr: $pr, lines: $lines,
-        size: (if $size == "" then null else $size end), instance: (if $inst == "" then null else $inst end),
-        verdict: $v, step: (if $st == "" then null else $st end), reason: $r}' >>"$log" \
-      || printf 'review-check: cannot append to %s\n' "$log" >&2
+    printf '%s\n' "$entry" >>"$log" || printf 'review-check: cannot append to %s\n' "$log" >&2
   fi
-  printf '%s\n' "$3"
+  jq -c 'if .verdict == "unchecked" then {verdict, reason} else {verdict, step, reason, lines, size, instance} end' <<<"$entry"
 }
 # unchecked <reason>: the check cannot decide, so the caller requests (exit 2).
 unchecked() { record unchecked '' "$1"; exit 2; }
@@ -82,13 +86,13 @@ if [ -z "$read_doc" ]; then
     || unchecked "the fresh quota read from $fleet failed"
 fi
 
-sel=$(jq -r --arg n "$named" '[.providers | to_entries[] | select(.value.driver == "codex" and ($n == "" or .key == $n)) | .key] | join(" ")' <<<"$read_doc")
+sel=$(jq -r --arg n "$named" "$sa_quota_jq"'[.providers | codex_available[] | select($n == "" or .key == $n) | .key] | join(" ")' <<<"$read_doc")
 case $sel in
-  '') unchecked "no codex instance${named:+ named $named} in the quota read" ;;
-  *' '*) unchecked "several codex instances in the quota read (${sel// /, }): name one with --instance" ;;
+  '') unchecked "$(jq -r --arg n "$named" '[.providers | to_entries[] | select((.value.driver // .key) == "codex" and ($n == "" or .key == $n))
+        | "\(.key) quota unread: \(.value.reason // .value.status)"]
+      | if length == 0 then "no codex instance\(if $n == "" then "" else " named \($n)" end) in the quota read" else join("; ") end' <<<"$read_doc")" ;;
+  *' '*) unchecked "several available codex instances in the quota read (${sel// /, }): name one with --instance" ;;
 esac
-status=$(jq -r --arg i "$sel" '.providers[$i] | if .status == "available" then "" else "\($i) quota unread: \(.reason // .status)" end' <<<"$read_doc")
-[ -z "$status" ] || unchecked "$status"
 
 stat=$(gh pr view "$pr" --json additions,deletions -q '.additions + .deletions' 2>/dev/null) \
   && [ "$stat" -ge 0 ] 2>/dev/null || unchecked "cannot read PR $pr's changed lines with gh"

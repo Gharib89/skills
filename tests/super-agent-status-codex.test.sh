@@ -41,6 +41,10 @@ jq '.providers.cx2 = .providers.cx' "$tmp/q.json" > "$tmp/q2.json" && mv "$tmp/q
 check "two codex instances name no line, as review-check cannot choose between them" 0 "$(codex)"
 
 q 0.05 0.8 null
+jq '.providers.cx2 = (.providers.cx | .status = "unknown")' "$tmp/q.json" > "$tmp/q2.json" && mv "$tmp/q2.json" "$tmp/q.json"
+check "a second codex instance that is unavailable leaves the available one, as review-check picks it" "Codex reviews: paused until 9pm, 5 hour floor" "$(line)"
+
+q 0.05 0.8 null
 check "the line follows the Quota lines and comes before Super agent on" "Quota cx: weekly 80%, 5 hour 5%|Codex reviews: paused until 9pm, 5 hour floor|Super agent on cx" \
   "$(S --quota "$tmp/q.json" --instance cx --digest | jq -r .block | grep -E '^(Quota|Codex reviews|Super agent)' | paste -sd'|')"
 check "a plain run with the ledger's rows unchanged posts nothing for it" 'false ' "$(S --quota "$tmp/q.json" >/dev/null; S --quota "$tmp/q.json" | jq -r '"\(.changed) \(.block)"')"

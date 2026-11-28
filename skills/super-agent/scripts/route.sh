@@ -13,8 +13,8 @@
 # other, such as cursor, grok or antigravity, launches only when named with --instance. A candidate is skipped when its auth failed, the
 # weekly bucket its model draws from is at 0 or under the weekly reserve
 # (`floors.weekly_reserve`, default 0.05; 0 when that bucket resets within 3600 s),
-# or its 5 hour bucket, on any driver that reads one, is under `floors.five_hour`
-# (default 0.1). The floors are per instance: a provider entry's own `floors` beat
+# or its 5 hour bucket (the one with the least left, as `review-check` reads it), on
+# any driver that reads one, is under `floors.five_hour` (default 0.1). The floors are per instance: a provider entry's own `floors` beat
 # the quota file's top-level ones (`inst_floors` in lib/limit.sh, which `review-check`
 # reads too). --owner-go lets the floor and reserve skips through only when no candidate
 # passes them (`owner_go` true when the pick needed it).
@@ -96,7 +96,7 @@ jq -e '[.providers[]? | .buckets[]? | .remaining | type] | all(. == "number")' "
   || sa_tooling "$quota: every bucket's remaining must be a number"
 jq -e '[.providers[]? | .weekly_weight // 1 | type == "number" and . > 0] | all' "$quota" >/dev/null \
   || sa_tooling "$quota: every weekly_weight must be a number above 0"
-jq -e '[.floors[]?, (.providers[]? | .floors[]?)] | all(type == "number" and . >= 0 and . <= 1)' "$quota" >/dev/null \
+jq -e "$sa_quota_jq"'[.floors[]?, (.providers[]? | .floors[]?)] | all(is_fraction)' "$quota" >/dev/null \
   || sa_tooling "$quota: every floor must be a fraction 0 to 1"
 [ -f "$fleet" ] || sa_tooling "$fleet: no such file, run setup"
 jq -e . "$fleet" >/dev/null 2>&1 || sa_tooling "$fleet: not JSON"
@@ -127,7 +127,7 @@ jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg na
       ($c.i.q | inst_floors($fl)) as $f
       | ([$c.bucket] + (if $c.i.driver == "claude" then [first($c.i.q.buckets[]? | select(.window == "weekly" and .id == "week"))] else [] end)
         | map(select(. != null) | . + {r: week_reserve(.; $f; $now)})) as $bs
-      | ([$c.i.q.buckets[]? | select(.window == "5h")] | first) as $s
+      | ($c.i.q | five_bucket) as $s
       | if $c.i.q.auth == "failed" then "auth failed"
         elif any($bs[]; .remaining == 0) then "weekly at 0"
         elif any($bs[]; .remaining < .r) then "weekly under the weekly reserve \(first($bs[] | select(.remaining < .r)) | .r)"

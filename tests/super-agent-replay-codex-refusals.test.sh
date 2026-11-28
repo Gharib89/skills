@@ -28,7 +28,7 @@ log=$work/state/review-checks.jsonl
 out=$(bash "$check_sh" --quota "$work/state/quota.json" --fleet "$work/none.json" 7); rc=$?
 check_rc "review-check skips a request the 5 hour window at 100% used would refuse" 1 "$rc"
 check "the reason names the 5 hour floor and its reset" \
-  "5 hour bucket at 0% is under its 5 hour floor 10%, resets 2026-11-23T21:00:00Z" "$out"
+  "5 hour bucket at 0% is under its 5 hour floor 10%, resets 2026-11-23T21:00:00Z" "$(jq -r .reason <<<"$out")"
 check "the skip is logged" 'skip floor large 300' "$(jq -r '"\(.verdict) \(.step) \(.size) \(.lines)"' "$log")"
 
 # The same read, through the profile that names the check: request-review posts nothing.
@@ -56,6 +56,6 @@ out=$(cd "$work/repo" && bash "$mech" 7 --reviewer codex); rc=$?
 check_rc "request-review exits 3 on the declined round" 3 "$rc"
 check "not reviewed: quota, nothing requested" 'false quota' "$(jq -r '"\(.requested) \(.not_reviewed)"' <<<"$out")"
 check "no call reached the host" '' "$(cat "$SHIP_FAKE/calls" 2>/dev/null)"
-check "the check's own reason rides the answer" "$(jq -r '.reason' "$log" | tail -n 1)" "$(jq -r .check.line <<<"$out")"
+check "the check's own answer, its JSON line, rides the answer as the line" "$(jq -r '.reason' "$log" | tail -n 1)" "$(jq -r '.check.line | fromjson | .reason' <<<"$out")"
 
 finish
