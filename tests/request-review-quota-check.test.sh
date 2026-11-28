@@ -116,4 +116,12 @@ out=$(run 7 --reviewer codex); rc=$?
 check_rc "Quota-check: None. requests" 0 "$rc"
 check "and adds no check key" 'null' "$(jq -c '.check' <<<"$out")"
 
+reset; comment_answer
+printf '#!/usr/bin/env bash\nsleep 30\n' > "$work/slow.sh"; chmod +x "$work/slow.sh"
+profile "$work/slow.sh"
+out=$(SHIP_QUOTA_CHECK_SECONDS=1 run 7 --reviewer codex); rc=$?
+check_rc "a check that hangs past its limit fails open: exit 0" 0 "$rc"
+check "killed: exit 143, failed open" '143 true' "$(jq -r '"\(.check.exit) \(.check.failed_open)"' <<<"$out")"
+check "and the comment posted" 'host_pr_comment' "$(cut -f1 "$SHIP_FAKE/calls" | tr '\n' ' ' | sed 's/ $//')"
+
 finish

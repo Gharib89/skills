@@ -121,7 +121,8 @@ yet each number is `null`; a line that is not JSON exits 2 naming the file.
 - **`read_share`**: `{large, small}`, the share (0 to 1) of the week's distinct
   `repo#pr` decisions whose verdict was `request`, by size, the last decision on
   a PR counting and `unchecked` ones left out; `null` for a size with no PR.
-  Baseline 0.15 (all PRs).
+  It counts requests per checked PR, not rounds Codex landed on merged PRs, so
+  it is not the 0.15 baseline's measure (Codex read 13 of 89 merged PRs).
 - **`weekly_unused`**: for each weekly window of a codex instance that ended in
   the week (the window rule of Quota balance above), `{instance, unused}`, the
   points of its weekly quota left, `remaining` times 100. Target 30 at most: one

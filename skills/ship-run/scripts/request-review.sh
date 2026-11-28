@@ -29,8 +29,9 @@
 # non-empty line is kept as `check.line`, stderr is dropped). Its exit decides
 # whether the round is asked for: 0 requests as above, 1 declines (nothing is
 # posted and the reviewer is `not reviewed: quota`), and any other exit (127 a
-# command that is not there, 2 a missing reading, 124 the limit) fails open and
-# requests anyway, because a check that cannot read must not cost a review.
+# command that is not there, 2 a missing reading, 143 killed past its limit of
+# SHIP_QUOTA_CHECK_SECONDS, 180 by default) fails open and requests anyway,
+# because a check that cannot read must not cost a review.
 # This script knows no reviewer's quota: the command is the profile's own.
 #
 # stdout: {pr, name, login, requested, readback[], requested_at}, plus `check`
@@ -66,8 +67,16 @@ check=null
 cmd=$(jq -r '.quota_check // empty' <<<"$row")
 if [ -n "$cmd" ]; then
   top=$(git rev-parse --show-toplevel) || ship_tooling "Quota-check runs from the checkout's top: not inside a git checkout"
-  line=$(cd "$top" && bash -c "$cmd \"\$1\"" _ "$pr" 2>/dev/null </dev/null); crc=$?
-  line=$(printf '%s\n' "$line" | awk 'NF { l = $0 } END { print l }')
+  # A hung check must not hang phase 7, and GNU `timeout` is not on every host
+  # (Bash 3.2 targets), so a background sleeper kills it past the limit: exit 143.
+  out=$(mktemp) || ship_tooling "cannot write the check's output"
+  (cd "$top" && exec bash -c "$cmd \"\$1\"" _ "$pr") >"$out" 2>/dev/null </dev/null &
+  cpid=$!
+  (sleep "${SHIP_QUOTA_CHECK_SECONDS:-180}"; kill "$cpid" 2>/dev/null) >/dev/null 2>&1 &
+  wpid=$!
+  wait "$cpid"; crc=$?
+  kill "$wpid" 2>/dev/null
+  line=$(awk 'NF { l = $0 } END { print l }' "$out"); rm -f "$out"
   check=$(jq -cn --argjson c "$crc" --arg l "$line" \
     '{exit: $c, line: (if $l == "" then null else $l end)} + (if $c == 0 or $c == 1 then {} else {failed_open: true} end)')
   if [ "$crc" -eq 1 ]; then
