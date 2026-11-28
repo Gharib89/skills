@@ -68,10 +68,11 @@ Needs you.
   ask-first list, in any turn (`calls`), and `untold` those with no ruling,
   cleared need or `standing` (a spec parent in `parents_offered`) before them
   (`before` null), `untold_calls` listing each. Target 0 untold; baseline 3,
-  the untold calls counted before #1389. The review sums the week's `untold`
-  and lists each untold call, since a hook cannot tell a call the owner gave in
-  plain words from one nobody asked for: the owner reads each at the weekly
-  review.
+  the untold calls counted in the week before the ask-first log existed. The
+  review sums the week's `untold` and lists each untold call, since a hook
+  cannot tell a call the owner gave in plain words from one nobody asked for:
+  the owner reads each at the weekly review. A relaunch of a thread is not
+  counted: the hook cannot tell it from the stall ladder's own rethread.
 
 ## Logs
 

@@ -58,8 +58,8 @@
 #
 # contract: bare-run
 # stdout: nothing
-# exit: 0 allowed (told and unjudged included) · 2 a send refused (the message on
-#       stderr), or a usage error: the generated entry does not swallow it, since a
+# exit: 0 allowed (told and unjudged included) · 2 a send, a merge or a direct
+#       ssh, scp or rsync call refused (the message on stderr), or a usage error: the generated entry does not swallow it, since a
 #       PreToolUse hook's exit 2 is what refuses the call
 set -uo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

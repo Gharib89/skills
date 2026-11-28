@@ -16,8 +16,8 @@
 # `{at, event: "ask-first", prompt_id, class, tool, call, before}`. The classes, read
 # by `lib/changing.sh` with quoted text emptied: `issue` (`gh issue close` or `reopen`,
 # `gh issue edit` with a label flag, a `gh api` call setting an issue's `state` or
-# labels, `set_issue_state`), `thread` (an interrupt; the stall ladder's rethread is
-# no call of this list), `fleet` (`fleet.sh pin`, `unpin` or `slots`), and `fix`, any
+# labels, `set_issue_state`), `thread` (an interrupt; a relaunch is not logged, since
+# the hook cannot tell it from the stall ladder's own rethread, which is exempt), `fleet` (`fleet.sh pin`, `unpin` or `slots`), and `fix`, any
 # other changing call of a flagged turn. `before` says what the ledger (--ledger) held
 # for the call's subject before it: `standing` (closing a spec parent in
 # `parents_offered`), `cleared-need` (an `ask-first` need `unneed` cleared), `ruling` (a live
