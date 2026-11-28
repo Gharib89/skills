@@ -4,7 +4,7 @@
 # exit is what wakes the super agent.
 #
 #   watch --ledger <file> [--owed] [--interval <s>] [--timeout <s>] [--recheck <s>]
-#         [--stall-window <s>] [--fleet <file>]
+#         [--stall-window <s>] [--wait-window <s>] [--fleet <file>]
 #
 # Polls every open ledger entry, in ledger order, each `--interval` seconds
 # (default 30). A change is a difference from the entry's `observed` baseline,
@@ -12,18 +12,21 @@
 # permission hold, which wakes nothing by itself), `run-finished`, and
 # `stall-window`, and for a remote entry whose machine cannot be read (below)
 # `pr-opened` and `checks-finished`. A run
-# starting is no event. A thread at rest whose last message ends on the waiting
-# line (`sa_waiting_line`, `_lib.sh`) is still working: no `run-finished`, and its
-# `stall-window` runs from when it rested (`rest_at`) while it waits. A PR that
+# starting is no event. A thread T3 reports `waiting` (its turn ended on a background
+# task it awaits) is running: no `run-finished` and no `stall-window`. A thread at
+# rest whose last message ends on the waiting line (`sa_waiting_line`, `_lib.sh`) is
+# still working: no `run-finished`, and its `stall-window` is `--wait-window` seconds
+# (default 7200) from when it rested (`rest_at`). A PR that
 # merged while its thread still runs raises `pr-merged` once, when the thread
 # rests or `--stall-window` seconds after the merge, whichever comes first (not
 # held for a remote entry whose machine this poll could not read). A run that finished is looked at
 # again `--recheck` seconds later (default 90) and reported only if the thread
 # is still at rest, since a run that waits on its own background subagent starts
 # again within about a minute (measured 2026-11-06). `stall-window` is an entry
-# at rest with no change for `--stall-window` seconds (default 900) since
+# at rest with no change for `--stall-window` seconds (default 900), or
+# `--wait-window` seconds for a rest on the waiting line, since
 # `reconcile` stamped its `rest_since` (the later of that and `rest_at`, for a
-# thread waiting on the waiting line, or `limit_reset`, the reset a usage-limit stop names, for
+# thread at rest on the waiting line, or `limit_reset`, the reset a usage-limit stop names, for
 # a thread stopped on one: T3 resumes it then, so it raises no `run-finished` either); an entry already at 3 stalls is
 # escalated, so its window stays quiet, and so does an owner-run or interactive entry's.
 # An owner-run entry (`ledger take`) is read from GitHub alone and wakes only on its PR
@@ -89,9 +92,9 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: watch --ledger <file> [--owed] [--interval <s>] [--timeout <s>] [--recheck <s>] [--stall-window <s>] [--fleet <file>]'
+usage='usage: watch --ledger <file> [--owed] [--interval <s>] [--timeout <s>] [--recheck <s>] [--stall-window <s>] [--wait-window <s>] [--fleet <file>]'
 sa_help "$usage" "$@"
-ledger='' interval=30 timeout='' recheck=90 window=$sa_stall_window owed=false
+ledger='' interval=30 timeout='' recheck=90 window=$sa_stall_window wait_window=$sa_wait_window owed=false
 fleet=$sa_default_fleet
 while [ $# -gt 0 ]; do
   case $1 in
@@ -102,6 +105,7 @@ while [ $# -gt 0 ]; do
     --timeout) sa_flag_value "$usage" "${2:-}"; timeout=$2; shift 2 ;;
     --recheck) sa_flag_value "$usage" "${2:-}"; recheck=$2; shift 2 ;;
     --stall-window) sa_flag_value "$usage" "${2:-}"; sa_window_flag "$usage" "$2"; window=$2; shift 2 ;;
+    --wait-window) sa_flag_value "$usage" "${2:-}"; sa_window_flag "$usage" "$2"; wait_window=$2; shift 2 ;;
     *) sa_tooling "$usage" ;;
   esac
 done
@@ -174,33 +178,33 @@ load
 # change_of <observed> <snapshot>: the change from the baseline to the snapshot,
 # the PR's end first since it outranks a run that finished with it.
 change_of() {
-  jq -rn --argjson o "$1" --argjson n "$2" --argjson w "$window" --argjson now "$(sa_now_s)" "$sa_jq_active"'
+  jq -rn --argjson o "$1" --argjson n "$2" --argjson w "$window" --argjson ww "$wait_window" --argjson now "$(sa_now_s)" "$sa_jq_active"'
     (($n.pr.merged_at // null) | if . == null then 0 else (try fromdateiso8601 catch 0) end) as $merged
     # a merge with its thread still working is no wake yet: the thread resting
     # or the bound passing is the one event (a thread on a machine this poll could not read is `stale`, so not held)
     | if $n.pr.state == "merged" and $o.pr.state != "merged" then
-        (if ($n.stale != true) and ($n | active($w; $now)) and $now - $merged < $w then empty else "pr-merged" end)
+        (if ($n.stale != true) and ($n | active($w; $ww; $now)) and $now - $merged < $w then empty else "pr-merged" end)
     elif $n.pr.state == "closed" and $o.pr.state != "closed" then "pr-closed"
     # a readable thread reports its own PR and checks; only a stale one is woken by them
     elif $n.stale == true and ($n.pr | has("checks")) and $n.pr.state == "open" and $o.pr.state == "none" then "pr-opened"
     elif $n.stale == true and ($n.pr | has("checks")) and $n.pr.state == "open" and $o.pr.state == "open" and $n.pr.checks == "done" and ($o.pr.checks != "done" or $o.pr.head != $n.pr.head) then "checks-finished"
     elif $n.pending > $o.pending then "pending-approval"
-    elif ($n.waiting | not) and ($n.limit_reset == null) and $n.status != "running" and ($o.status == "running" or $n.run_count > $o.run_count) then "run-finished"
+    elif ($n.waiting | not) and ($n.limit_reset == null) and ($n | running | not) and (($o | running) or $n.run_count > $o.run_count) then "run-finished"
     else empty end'
 }
 
 # stall_window_of <entry> <snapshot>: `stall-window` for an entry that has rested
 # past the window with nothing else to report. A rest on the waiting line is timed
 # from the thread's own last update, since no `run-finished` woke a reconcile to
-# stamp `rest_since`; a merged entry rests into `run-finished`, bar that one.
+# stamp `rest_since`, and by the wait window; a merged entry rests into `run-finished`, bar that one.
 stall_window_of() {
-  jq -rn --argjson e "$1" --argjson n "$2" --argjson w "$window" --argjson now "$(sa_now_s)" '
+  jq -rn --argjson e "$1" --argjson n "$2" --argjson w "$window" --argjson ww "$wait_window" --argjson now "$(sa_now_s)" "$sa_jq_active"'
     # the window of a steered entry runs from the later of its rest and the wake that last asked
     ([$e.rest_since, (if $e.steered == true and $e.rest_since != null then $e.steered_asked_at else null end)] | map(select(. != null) | fromdateiso8601) | max) as $rs
     | (if $n.waiting then ([$rs, $n.rest_at] | map(select(. != null)) | max)
        elif $n.limit_reset != null then ([$rs, $n.limit_reset] | map(select(. != null)) | max) else $rs end) as $since
-    | if $since != null and ($e.owner_run != true) and ($e.interactive != true) and ($e.asked != true) and ($n.pr.state != "merged" or $n.waiting) and ($e.stalls // 0) < 3 and $n.status != "running" and $n.pending == 0
-       and $now - $since >= $w then "stall-window" else empty end'
+    | if $since != null and ($e.owner_run != true) and ($e.interactive != true) and ($e.asked != true) and ($n.pr.state != "merged" or $n.waiting) and ($e.stalls // 0) < 3 and ($n | running | not) and $n.pending == 0
+       and $now - $since >= (if $n.waiting then $ww else $w end) then "stall-window" else empty end'
 }
 
 # A linked machine that cannot be read: the 300 s offer's state and the scorecard's log.
@@ -279,7 +283,7 @@ while :; do
       # a linked-machine rest, logged once per rest this watcher sees, and the wake that reports it
       at_rest=''
       if [ -n "$env" ] && [ "$owner_run" != true ]; then
-        at_rest=$(jq -r 'select(.stale != true and .status != "running" and .rest_at != null) | .rest_at' <<<"$obs")
+        at_rest=$(jq -r "$sa_jq_active"'select(.stale != true and (running | not) and .rest_at != null) | .rest_at' <<<"$obs")
         if [ -n "$at_rest" ] && [ "$(jq -r --arg k "$key" '.[$k] // empty' <<<"$rest_logged")" != "$at_rest" ]; then
           rest_logged=$(jq -c --arg k "$key" --arg r "$at_rest" '.[$k] = $r' <<<"$rest_logged")
           rlog_line '{event: "rest", key: $k, machine: $m, rest_at: ($r | tonumber | todate)}' --arg k "$key" --arg m "$(jq -r '.machine // .environment_id' <<<"$entry")" --arg r "$at_rest"

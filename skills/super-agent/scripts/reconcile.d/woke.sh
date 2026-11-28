@@ -8,7 +8,7 @@
 # picked before reconcile's one SSH read (lib/remote.sh), which covers their linked
 # machines too. It moves $doc and appends to $woke.
 
-# shellcheck disable=SC2154  # doc, now_s, now, woke, woke_cands and sa_jq_settled_before come from reconcile.sh and _lib.sh
+# shellcheck disable=SC2154  # doc, now_s, now, woke, woke_cands, sa_jq_active and sa_jq_settled_before come from reconcile.sh and _lib.sh
 
 # reconcile_woke_cands: the settled triage entries to read again, a JSON array.
 reconcile_woke_cands() {
@@ -21,7 +21,7 @@ reconcile_woke() {
   while IFS= read -r entry; do
     key=$(jq -r .key <<<"$entry")
     sa_thread_only=1 sa_observe "$entry" || continue
-    stage=$(jq -r 'if $e.observed.run_count == null then "" elif .status == "running" then "running" elif .run_count > $e.observed.run_count then "at-rest" else "" end' --argjson e "$entry" <<<"$obs")
+    stage=$(jq -r "$sa_jq_active"'if $e.observed.run_count == null then "" elif running then "running" elif .run_count > $e.observed.run_count then "at-rest" else "" end' --argjson e "$entry" <<<"$obs")
     [ -n "$stage" ] || continue
     doc=$(jq -c --arg k "$key" --arg s "$stage" --argjson o "$obs" --arg now "$now" \
       '.entries[$k] |= (.stage = $s | .observed += $o | .rest_since = null | .updated_at = $now)' <<<"$doc")

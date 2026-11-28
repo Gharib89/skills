@@ -101,13 +101,17 @@ sa_uri() { jq -rn --arg s "$1" '$s | @uri'; }
 # Seconds a thread may rest with no new run before the rest is a stall.
 # shellcheck disable=SC2034  # read by watch.sh and reconcile.sh
 sa_stall_window=900
+# Seconds a thread may rest on the waiting line (`sa_waiting_line`) before the rest is
+# a stall: a run's own background work (a CI wait, a timing run) often outlasts 900 s.
+# shellcheck disable=SC2034  # read by watch.sh and reconcile.sh
+sa_wait_window=7200
 
 # The fleet file a script reads when it is given no --fleet.
 # shellcheck disable=SC2034  # read by the scripts that source this file
 sa_default_fleet=${XDG_CONFIG_HOME:-$HOME/.config}/super-agent/fleet.json
 
-# sa_window_flag <usage> <value>: --stall-window, seconds a thread may rest with
-# no new run before the rest is a stall; a positive integer.
+# sa_window_flag <usage> <value>: --stall-window or --wait-window, seconds before a
+# rest (on the waiting line, for --wait-window) is a stall; a positive integer.
 sa_window_flag() { case $2 in ''|0|*[!0-9]*) sa_tooling "$1" ;; esac; }
 
 # The filter every script shares for an entry still being followed.
@@ -149,7 +153,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/remote.sh" || { printf '{"error":"can
 # The last line a supervised run writes when it ends a turn only to wait on its own
 # background work (a check, a CI wait, a subagent): ship's run contract (and, for a
 # triage launch, `sa_triage_contract`) asks for it word for word, and `sa_observe` reads it as `waiting`. A rest that ends on it is
-# running until the stall window passes, so it raises no `run-finished` and adds no
+# running until the wait window (`sa_wait_window`) passes, so it raises no `run-finished` and adds no
 # stall. Defined once here, where the observation matches it.
 sa_waiting_line='Waiting on my own background work.'
 
@@ -173,18 +177,23 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/home.sh" || { printf '{"error":"canno
 # so no SKILL.md this repo owns can ask a triage run for the waiting line the way ship's
 # does (ADR 0020). Built from `sa_waiting_line`, never a second copy of its text.
 # shellcheck disable=SC2034  # read by launch.sh
-sa_triage_contract="A turn that ends only to wait on your own background work (a check, a subagent) ends with this line, word for word, as its last line: \`$sa_waiting_line\` Your final message is the triage outcome, never that line."
+sa_triage_contract="A turn that ends only to wait on your own background work (a check, a subagent) ends with this line, word for word, as its last line: \`$sa_waiting_line\` Under T3 Code it first calls \`t3_background_wait\` on each task it waits on. Your final message is the triage outcome, never that line."
 
 # The contract line of a one-off task.
 source "$(dirname "${BASH_SOURCE[0]}")/lib/task.sh" || { printf '{"error":"cannot source lib/task.sh"}\n'; exit 2; }
 
-# `active($w; $now)` for a snapshot (`$obs`): the thread is running, or at rest on
-# the waiting line for less than `$w` seconds (`rest_at`, the thread's last update,
-# is when its run ended). `waiting` is true only with a `rest_at` to time it by.
-# A thread stopped on a usage limit (`limit_reset`, see `sa_observe`) is active until its reset plus `$w`:
+# `running` for a snapshot: T3 reports the thread `running`, or `waiting` (its turn
+# ended while a background task it awaits through `t3_background_wait` is pending;
+# T3 resumes it when the task ends, so it is never at rest).
+# `active($w; $ww; $now)`: the thread is `running`, or at rest on the waiting line
+# for less than the wait window `$ww` (`rest_at`, the thread's last update, is when
+# its run ended). `.waiting` (at rest on the waiting line, not T3's `waiting` status)
+# is true only with a `rest_at` to time it by.
+# A thread stopped on a usage limit (`limit_reset`, see `sa_observe`) is active until its reset plus the stall window `$w`:
 # T3 resumes it by itself at the reset, so a stall before then would nudge a thread about to resume.
-# shellcheck disable=SC2034  # read by watch.sh and reconcile.sh
-sa_jq_active='def active($w; $now): .status == "running" or (.waiting == true and ($now - .rest_at) < $w)
+# shellcheck disable=SC2034  # read by watch.sh, reconcile.sh, reconcile.d/woke.sh and wake-timer.sh
+sa_jq_active='def running: .status == "running" or .status == "waiting";
+  def active($w; $ww; $now): running or (.waiting == true and ($now - .rest_at) < $ww)
   or (.limit_reset != null and $now < .limit_reset + $w);'
 
 # `thread_shape` for a `t3 thread show --json` answer: the thread fields `sa_observe`
@@ -268,43 +277,5 @@ sa_observe() {
   sa_limit_reset
 }
 
-# sa_pr_of <entry>: the entry's PR, found by its branch through `gh` REST, as
-# {number, state} in $pr_obs, `state` one of none, open, merged, closed. An entry
-# with no repo or no branch (a `task` entry) has no PR: state none. A remote entry
-# (an `environment_id`) also carries `checks` for its head commit, `none` (no check
-# run yet), `pending` or `done`, since `watch` wakes a remote entry whose machine it cannot read on GitHub alone.
-# On failure it returns 1 with $obs_kind `pr-unreadable` and $obs_detail.
-# shellcheck disable=SC2034  # pr_obs, obs_kind and obs_detail are read by the callers
-sa_pr_of() {
-  local repo branch list pr sha runs checks
-  repo=$(jq -r '.repo // ""' <<<"$1") branch=$(jq -r '.branch // ""' <<<"$1")
-  if [ -z "$repo" ] || [ -z "$branch" ]; then pr_obs='{"number":null,"state":"none"}'; return 0; fi
-  # A one-off failed read, with the next one fine, was measured on 2026-11-06,
-  # so the read is tried twice before the PR is called unreadable.
-  for _ in 1 2; do
-    # paged: per_page=1 sorted newest first: only the branch's latest PR is wanted
-    list=$(gh api "repos/$repo/pulls?head=${repo%%/*}:$(sa_uri "$branch")&state=all&sort=created&direction=desc&per_page=1" 2>/dev/null </dev/null) \
-      || list=''
-    jq -e 'type == "array"' <<<"$list" >/dev/null 2>&1 && break
-    sleep 1
-  done
-  if ! jq -e 'type == "array"' <<<"$list" >/dev/null 2>&1; then
-    obs_kind='pr-unreadable' obs_detail=$(jq -cn --arg r "$repo" --arg b "$branch" '{repo: $r, branch: $b}'); return 1
-  fi
-  pr=$(jq -c '.[0] // null' <<<"$list")
-  pr_obs=$(jq -cn --argjson pr "$pr" 'if $pr == null then {number: null, state: "none"}
-    else {number: $pr.number, state: (if $pr.merged_at != null then "merged"
-      elif $pr.state == "closed" then "closed" else "open" end)}
-      + (if $pr.merged_at != null then {merged_at: $pr.merged_at} else {} end) end')
-  [ -n "$(jq -r '.environment_id // empty' <<<"$1")" ] || return 0
-  checks=none
-  sha=$(jq -r '.head.sha // empty' <<<"$pr")
-  if [ "$(jq -r .state <<<"$pr_obs")" = open ] && [ -n "$sha" ]; then
-    runs=$(gh api "repos/$repo/commits/$sha/check-runs?per_page=100" 2>/dev/null </dev/null) || runs=''
-    if ! jq -e '(.check_runs | type) == "array" and (.check_runs | length) < 100' <<<"$runs" >/dev/null 2>&1; then
-      obs_kind='pr-unreadable' obs_detail=$(jq -cn --arg r "$repo" --arg s "$sha" '{repo: $r, checks_of: $s}'); return 1
-    fi
-    checks=$(jq -r 'if (.check_runs | length) == 0 then "none" elif any(.check_runs[]; .status != "completed") then "pending" else "done" end' <<<"$runs")
-  fi
-  pr_obs=$(jq -c --arg c "$checks" --arg h "$sha" '. + {checks: $c, head: $h}' <<<"$pr_obs")
-}
+# An entry's PR, read for `sa_observe` and `watch`.
+source "$(dirname "${BASH_SOURCE[0]}")/lib/pr.sh" || { printf '{"error":"cannot source lib/pr.sh"}\n'; exit 2; }

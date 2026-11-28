@@ -13,7 +13,7 @@
 # restart the watcher.` When the send fails, or no reconcile stamp
 # (`<ledger>.reconciled`) follows the wake within the fleet file's notify delay
 # (600 s when unset), it runs the fleet file's notify command with
-# `SA_NOTIFY_MESSAGE` set. A running thread is left to the watch guard. A
+# `SA_NOTIFY_MESSAGE` set. A running (or T3 `waiting`) thread is left to the watch guard. A
 # permission request pending on the thread for 600 s or more is notified, with
 # no wake. A limit stop is held until its reset plus 600 s, closing an outage
 # open when the hold starts, so a hold is never counted; a reset it cannot
@@ -141,7 +141,8 @@ if [ "$(jq -r .pending <<<"$obs")" -gt 0 ]; then
   alarm command "a permission request has waited $(((now - since) / 60)) minutes on thread $own"; answer "$owed" notify
 fi
 put 'del(.pending_since)'
-if [ "$(jq -r .status <<<"$obs")" = running ]; then
+# `waiting` (a turn ended on a task it awaits) is running too: T3 resumes it (sa_jq_active)
+if [ "$(jq -r "$sa_jq_active"'running' <<<"$obs")" = true ]; then
   ! overdue || { alarm command "$late"; answer "$owed" notify; }
   answer "$owed" running
 fi

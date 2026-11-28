@@ -56,9 +56,9 @@ check "and the run that completed is a stall at once" "$repo#5 1 run-completed" 
 # the window's edge, with the clock taken from the test
 edge=$(date -u -d "$inside" +%s) # a fixed stamp converted, no clock read
 sa_thread t-5 idle 1 0 /wt/5 feat/x-5 "$wl" $inside
-check "one second inside the window it is still running" running "$(SA_NOW=$((edge + 59)) R --stall-window 60 >/dev/null; stage 5)"
-SA_NOW=$((edge + 60)) R --stall-window 60 >/dev/null
-check "at the window it is at-rest" at-rest "$(stage 5)"
+check "one second inside the wait window it is still running" running "$(SA_NOW=$((edge + 59)) R --wait-window 60 >/dev/null; stage 5)"
+SA_NOW=$((edge + 60)) R --wait-window 60 >/dev/null
+check "at the wait window it is at-rest" at-rest "$(stage 5)"
 sa_thread t-5 idle 2 0 /wt/5 feat/x-5 "$wl is not my last line.
 Stopped." $inside
 check "a message that does not end on the waiting line is a rest" at-rest "$(R >/dev/null; stage 5)"
@@ -70,6 +70,33 @@ check "a merged PR whose thread waits inside the window stays merged" merged "$(
 sa_thread t-5 idle 2 0 /wt/5 feat/x-5 "$wl" $past
 R >/dev/null
 check "and settles once the window has passed" settled "$(stage 5)"
+
+# --- a waiting-line rest is timed by --wait-window, not --stall-window -----------
+fixture
+R >/dev/null
+sa_thread t-5 completed 1 0 /wt/5 feat/x-5 "$wl" $inside
+out=$(SA_NOW=$((edge + 61)) R --stall-window 60 --wait-window 120)
+check "a completed rest on the waiting line past the stall window, inside the wait window, is running" running "$(stage 5)"
+check "and counts no stall" "" "$(stalled "$out")"
+out=$(SA_NOW=$((edge + 120)) R --stall-window 60 --wait-window 120)
+check "at the wait window it is at-rest" at-rest "$(stage 5)"
+check "and counts one stall" "$repo#5 1 run-completed" "$(stalled "$out")"
+fixture
+R >/dev/null
+sa_thread t-5 completed 2 0 /wt/5 feat/x-5 "That poll and CI are running in the background." $past
+out=$(R --stall-window 60 --wait-window 60)
+check "a completed rest off the waiting line still counts a stall" "$repo#5 1 run-completed" "$(stalled "$out")"
+
+# --- T3's `waiting` status: a turn ended on a task it awaits is running ---------
+fixture
+R >/dev/null
+sa_thread t-5 waiting 1 0 /wt/5 feat/x-5 "That poll and CI are running in the background." $past
+out=$(R --stall-window 60 --wait-window 60)
+check "a waiting thread off the waiting line, past both windows, is running" running "$(stage 5)"
+check "and counts no stall" "" "$(stalled "$out")"
+check "its count stays 0" 0 "$(stalls 5)"
+out=$(R --stall-window 60 --wait-window 60)
+check "a second look past both windows still counts none" "" "$(stalled "$out")"
 
 # --- a usage limit stop: running until its reset plus the window ----------------
 # Rest at 2020-01-01T00:00:00Z is 02:00 in Cairo (UTC+2), so "resets 6:10pm" is 16:10Z that day.

@@ -140,7 +140,7 @@
     "ship-run": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "f9b68e67f20318795ec02ce1a8cd4d38975a873229ffa8bd15164bbc107a55d7"
+      "computedHash": "ce0e962b34b9d3fe93c17fdca6a2c605bc493e1994e73419d5a52c8e3df9269a"
     },
     "show-me": {
       "source": "humanlayer/skills",
@@ -152,7 +152,7 @@
     "super-agent": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "44a525a81b0343cbdca0345fe16eda9f1c7908ea2711e0e91dc14293145b82bc"
+      "computedHash": "1933413ca51dc84b4c68c1e528af1981ce66fb6090e3ab03042bfa31c8b33084"
     },
     "tdd": {
       "source": "mattpocock/skills",

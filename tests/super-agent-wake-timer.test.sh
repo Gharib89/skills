@@ -48,6 +48,10 @@ sa_thread sa-1 running 4 0 '' ''
 out=$(tick 0; tick 900)
 check "a running thread: no wake, no notify; the outage opens when owed is first seen" "0 0 opened" "$(sends) $(notified) $(events)"
 check "and the answer says why" running "$(tail -1 <<<"$out" | jq -r .action)"
+fresh running
+sa_thread sa-1 waiting 4 0 '' ''
+out=$(tick 0; tick 900)
+check "a thread T3 reports waiting is running too: no wake, no notify" "0 0 running" "$(sends) $(notified) $(tail -1 <<<"$out" | jq -r .action)"
 
 # --- nothing owed ---------------------------------------------------------------
 fresh none
