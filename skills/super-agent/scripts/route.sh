@@ -131,11 +131,12 @@ jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg na
     def cands($row):
       (if $named != "" then
          [$insts[] | select(.id == $named) | . as $i
-           | {i: $i, ei: 0, e: ((first($row[] | select(.driver == $i.driver)) // {driver: $i.driver, model: null, effort: null})
-               | if $model != "" then .model = $model else . end)}]
+           | {i: $i, ei: 0, e: (first($row[] | select(.driver == $i.driver)) // {driver: $i.driver, model: null, effort: null})}]
        else [$row | to_entries[] | .key as $k | .value as $e
                | $insts[] | select(.driver == $e.driver and (.driver | quota_read)) | {i: ., ei: $k, e: $e}] end)
-      | map(. + {bucket: bucket(.i; .e.model)} | . + pace(.bucket) | . + {skip: skip(.)});
+      # --model applies before the bucket, so its own quota floors and pace judge it
+      | map((if $model != "" then .e.model = $model else . end)
+            | . + {bucket: bucket(.i; .e.model)} | . + pace(.bucket) | . + {skip: skip(.)});
     def choose($row):
       cands($row) as $all
       | ($go and ([$all[] | select(.skip == null)] | length) == 0) as $past

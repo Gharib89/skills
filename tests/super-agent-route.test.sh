@@ -129,6 +129,8 @@ res=$(R --job code --size S)
 check "a Sonnet pick is paced on Claude's Sonnet bucket: behind, so Codex ahead takes it" 'codex claudeAgent behind pace: codex ahead' "$(jq -r '"\(.instance_id) \(.fallback)"' <<<"$res")"
 res=$(R --job code --size M)
 check "an Opus pick on the all-models week, ahead: Claude keeps it" 'claudeAgent week ahead' "$(jq -r '"\(.instance_id) \(.bucket.id) \(.pace)"' <<<"$res")"
+check "--model is paced on its own bucket: Sonnet on the Opus row is behind, so Codex ahead takes it" 'codex claudeAgent behind pace: codex ahead' \
+  "$(R --job code --size M --model claude-sonnet-5-5 | jq -r '"\(.instance_id) \(.fallback)"')"
 quotas "$(inst claudeAgent claude 0 ok "$(bk "$(wk week 0 0.5)" "$(wk week-sonnet 0.9 0.5)")")" "$(inst codex codex 0.9 ok "$(bk "$(wk week 0.9 0.5)")")"
 check "a Sonnet pick is skipped when the all-models week is at 0, which bounds every model" 'codex claude: claudeAgent weekly at 0' "$(R --job code --size S | jq -r '"\(.instance_id) \(.fallback)"')"
 routes_fleet

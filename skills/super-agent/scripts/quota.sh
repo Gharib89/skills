@@ -178,7 +178,6 @@ result=$(jq -cn --argjson p "$out" --argjson now "$(sa_epoch)" --arg w "$wake" \
     floors: ({five_hour: $f[0].five_hour_floor, weekly_reserve: $f[0].weekly_reserve} | with_entries(select(.value != null))),
     providers: $p}')
 if [ -n "$save" ]; then
-  sa_write "$save" "$result"
   # The weekly review reads at most the last full week, so a read drops lines over 15 days old.
   hist=$(dirname "$save")/quota.jsonl
   # An unreadable or malformed history is refused, never read as empty and replaced.
@@ -189,5 +188,7 @@ if [ -n "$save" ]; then
     | jq -c --argjson n "$(sa_now_s)" 'select((.read_at | fromdate) >= $n - 15 * 86400)' > "$htmp" \
     || sa_tooling "$hist: not JSON lines"
   mv "$htmp" "$hist" || sa_tooling "cannot write $hist"
+  # Saved last: a saved wake is reprinted with no history append, so it is saved only once appended.
+  sa_write "$save" "$result"
 fi
 printf '%s\n' "$result"
