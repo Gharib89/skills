@@ -22,16 +22,14 @@ edit the table, never the script, after a model release.
 
 ## When the owner is asked
 
-Only in three cases, each a need with your recommendation first:
+Only in two cases, each a need with your recommendation first:
 
-1. `no_instance`: no candidate can launch. Reason `no-instance`, its why
-   route's `reason`.
+1. `no_instance`: no candidate can launch, an instance the owner named
+   included. Reason `no-instance`, its why route's `reason`.
 2. `ask`: a raise (code only) would land on a behind-pace instance and no
    ahead-of-pace one offers that rung. Reason `route-ask`, its options
    `wanted` and `tier`, its why naming `bucket` and `reason`; then rerun the
    launch with `--wanted yes` or `--wanted no`.
-3. An instance the owner named is disqualified: `no_instance`, its reason
-   naming the instance.
 
 A missing routes table, or one whose schema route does not read, exits 2 by
 name: run setup, which writes the defaults.

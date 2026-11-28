@@ -173,6 +173,8 @@ own=$(jq -r --arg n "$last_fix_new" 'first(.waivers[]? | select(.id == "last-fix
 # One machine's facts and proposal from a probe line: slots the lesser of half
 # its cores and its RAM over the floor, at least 1. A GPU read that failed is
 # left out of the facts, so the file keeps what it holds.
+# a T3 row's driver as the fleet file names it: T3's claudeAgent is the fleet's claude
+driver_jq='def driver: if .driverKind == "claudeAgent" then "claude" else .driverKind end;'
 machine_jq='def machine($p; $gb; $extra):
   ([([($p.cores / 2 | floor), ($p.ram_gb / $gb | floor)] | min), 1] | max) as $slots
   | {facts: ({probed: true, cores: $p.cores, ram_gb: $p.ram_gb, clis: $p.clis, gh_logins: $p.gh_logins, proposed_slots: $slots}
@@ -227,7 +229,7 @@ codex_test='.id == 2 and (.result.rateLimits | type) == "object"' agy_cmd='agy -
 
 while IFS= read -r row; do [ -z "$row" ] || probe_instance "$row"; done < <(jq -c '.[]' <<<"$rows")
 # the CLI-named providers, for each driver no instance covers
-covered() { jq -e --arg d "$1" 'any(.[]; (if .driverKind == "claudeAgent" then "claude" else .driverKind end) == $d)' <<<"$rows" >/dev/null; }
+covered() { jq -e --arg d "$1" "$driver_jq"' any(.[]; driver == $d)' <<<"$rows" >/dev/null; }
 covered claude || probe_provider claude "$claude_cmd" "$claude_test"
 covered codex || probe_provider codex "$codex_cmd" "$codex_test"
 probe_provider agy "$agy_cmd" "$agy_test"

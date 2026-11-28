@@ -37,7 +37,7 @@ while [ $# -gt 0 ]; do
     --skill) case $2 in .*|*[!A-Za-z0-9._-]*) sa_tooling "$usage" ;; esac; skill=$2 ;;
     --wanted) case $2 in yes|no) wanted=$2 ;; *) sa_tooling "$usage" ;; esac ;;
     --raise) case $2 in *[!0-9]*) sa_tooling "$usage" ;; esac; raise=$2 ;;
-    --instance) named=$2 ;; --model) model=$2 ;; --job) job_ok "$2"; job=$2 ;; --account) account=$2 ;; --out) outf=$2 ;;
+    --instance) named=$2 ;; --model) model=$2 ;; --job) sa_job_ok "$2" || sa_tooling "$usage"; job=$2 ;; --account) account=$2 ;; --out) outf=$2 ;;
     --area) areas=$(jq -c --arg a "$2" '. + [$a]' <<<"$areas"); pargs+=(--area "$2") ;;
     --exclude) pargs+=(--exclude "$2") ;;
     *) sa_tooling "$usage" ;;

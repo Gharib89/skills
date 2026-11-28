@@ -188,7 +188,7 @@ check "a wanted rung ahead of pace raises unasked" "claude-opus-5-5 medium ask=f
 quotas "$(inst claudeAgent claude 0.3 ok "$(bk "$(wk week 0.3 null)")")"
 check "a wanted rung on pace (no reset) raises unasked" "claude-opus-5-5 medium ask=false" "$(R --job code --size S --raise 1 | tier)"
 quotas "$(inst a claude 0.45 ok "$(bk "$(wk week 0.45 0.9)")")" "$(inst b claude 0.4 ok "$(bk "$(wk week 0.4 0.2)")")"
-check "another candidate of the rung ahead of pace: no ask" "a ask=false" "$(R --job code --size S --raise 1 | jq -r '"\(.instance_id) ask=\(.ask)"')"
+check "an ahead candidate of the rung is picked, no ask" "b ask=false" "$(R --job code --size S --raise 1 | jq -r '"\(.instance_id) ask=\(.ask)"')"
 
 # --- the owner naming a model, options per driver ---------------------------------------------------------
 quotas "$(inst claudeAgent claude 0.9 ok)"

@@ -52,8 +52,6 @@ fleet_ok() {
   # An answer that does not launch leaves no file, so a stale one is never recorded.
   [ -z "$outf" ] || rm -f "$outf"
 }
-# job_ok <kind>: --job names one of route's job kinds, or the call is a usage error.
-job_ok() { case $1 in code|triage|research|review|text|design) ;; *) sa_tooling "$usage" ;; esac; }
 # answer <reason> <detail json>: no launch, exit 1
 answer() { jq -cn --arg k "$key" --arg r "$1" --argjson d "$2" '{key: $k, launch: false, reason: $r, detail: $d}'; exit 1; }
 # route_pick: route $job (and $size for code) into $route, $use, $selection and $routed,

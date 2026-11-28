@@ -31,11 +31,11 @@ merge_routes() {
   [ -z "$stale" ] || warn "routes: the table's schema is $stale, not 1, so it was replaced by the defaults"
   merged=$(jq -c --argjson d "$routes_default" 'if (.routes | type) == "object" and .routes.schema == 1 then . else .routes = $d end' <<<"$merged")
   # a table model no instance of its driver lists, one warning per driver and model
-  while IFS= read -r w; do [ -z "$w" ] || warn "$w"; done < <(jq -r --argjson rows "$rows" '
+  while IFS= read -r w; do [ -z "$w" ] || warn "$w"; done < <(jq -r --argjson rows "$rows" "$driver_jq"'
     [.routes | to_entries[] | select(.key != "schema") | .key as $k
       | (if $k == "code" then (.value | to_entries[] | {kind: "code \(.key)", row: .value}) else {kind: $k, row: .value} end)
       | .kind as $kind | .row[]? | {kind: $kind, driver, model}] | group_by([.driver, .model])[]
-    | .[0] as $e | [$rows[] | select((if .driverKind == "claudeAgent" then "claude" else .driverKind end) == $e.driver)] as $own
+    | .[0] as $e | [$rows[] | select(driver == $e.driver)] as $own
     | select($e.model != null and ($own | length) > 0 and (any($own[].models[]?.id; . == $e.model) | not))
     | "routes: \($e.model) (\(map(.kind) | join(", "))): no \($e.driver) instance lists it"' <<<"$merged")
 }

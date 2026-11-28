@@ -28,6 +28,8 @@ it.
 
 ## Launching a task
 
+A `text` job skips this section: run it headless ([text jobs](text-jobs.md)).
+
 `scripts/launch.sh task <slug> --ask '<the ask>' --fleet <fleet> --ledger
 <ledger> --quota <file> --machine <this machine's fleet key> --job <kind>
 --skill <name> --out <launch file>`, `<slug>` a short name in letters,
@@ -40,18 +42,18 @@ and the placement flags a ticket takes (`--gpu`, `--account`, `--area` with a
 repo, `--exclude`). It claims nothing and reads no issue, routes the task by its
 `--job` (the job kind you judge from the ask: `code`, `triage`, `research`,
 `review`, `text` or `design`; a `code` task routes as an M, and with no `--job`
-it answers `no_job`) and records it at `launching`. A bounded `text` job needs
-no thread: run it headless ([text jobs](text-jobs.md)). Act on its answer as on
+it answers `no_job`) and records it at `launching`. Act on its answer as on
 a ticket's (step 1 of the loop): `ask` and `no_instance` the same way; `launch:
 true` goes to `t3_thread_launch` and `launch.sh record --launch <launch file>
 --thread <id> --ledger <ledger>`.
 
 - A one-off task is placed as a ticket is: it takes a slot and honours pins.
   When nothing fits it answers `waiting`, and the ledger holds a `task:<slug>`
-  waiting row carrying its ask, repo, skill and placement flags (`gpu`,
-  `account`, `areas`, `exclude`). Reconcile lists that row in `ready` on
-  every wake: relaunch it with `launch.sh task` and the row's values, each
-  placement field as its flag; an answer of `waiting` again leaves it waiting.
+  waiting row carrying its ask, repo, skill, job kind and placement flags
+  (`gpu`, `account`, `areas`, `exclude`). Reconcile lists that row in `ready`
+  on every wake: relaunch it with `launch.sh task` and the row's values, each
+  placement field as its flag, and `--job` judged from the ask on a row written
+  before rows carried `job`; an answer of `waiting` again leaves it waiting.
 - An interactive task takes no slot and runs on this machine.
 - With `--repo` the thread works in a worktree on `task/<slug>`; with none it
   runs in a scratch folder (`args.scratch`), and `needs` is empty.

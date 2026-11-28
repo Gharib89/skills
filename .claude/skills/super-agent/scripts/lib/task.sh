@@ -10,6 +10,9 @@ sa_task_contract='Your final message ends with one last line: `Result: <one line
 # `.`, `_` and `-`, not empty, not starting with `.`).
 sa_task_slug_ok() { case $1 in ''|.*|*[!A-Za-z0-9._-]*) return 1 ;; esac; }
 
+# sa_job_ok <kind>: true when <kind> is one of route's job kinds, the one list of them.
+sa_job_ok() { case $1 in code|triage|research|review|text|design) ;; *) return 1 ;; esac; }
+
 # sa_task_end <last line>: the line a model wrote with its markup taken off (a trailing CR,
 # a leading `- ` or `* ` list marker, wrapping backticks or `**`, and backticks, `**` or `*`
 # around the label), so `- **Result:** x` and `**Result: x**` read `Result: x`. The label

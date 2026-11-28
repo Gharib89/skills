@@ -50,7 +50,9 @@ skill's base directory.
    wrote: each job kind's ordered driver, exact model id and effort
    ([routing](routing.md)). A `warnings` line names an entry whose model no
    instance of its driver lists; ask the owner for the current id. A re-run
-   keeps the owner's table, so after a model release edit `routes`.
+   keeps the owner's table, so after a model release edit `routes`. A
+   provider's old `models` and `route` keys stay, and route reads neither: move
+   their model ids into `routes`; Cursor and Grok launch only when named.
    Show each machine's `ssh` string and each `ssh_refused` row. A linked
    machine's string is proposed from its own T3 host name and recorded only
    after a key-only test passes; a new machine whose test fails is not added.

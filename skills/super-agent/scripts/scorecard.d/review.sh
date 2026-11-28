@@ -13,7 +13,7 @@ rows='[]'
 # quota.jsonl, one read per line: absent is null (no history yet), malformed is refused by name.
 qreads=null
 [ ! -f "$dir/quota.jsonl" ] || qreads=$(jq -sc . "$dir/quota.jsonl" 2>/dev/null) || sa_tooling "$dir/quota.jsonl: not JSON lines"
-jq -c --arg w "$week" --slurpfile t "$targets" --argjson q "$qreads" '
+jq -c --arg w "$week" --slurpfile t "$targets" --argjson q "$qreads" "$sa_quota_jq"'
   def day($d): $d | strptime("%Y-%m-%d") | mktime;
   def at($p): getpath($p | split("."));
   # The instance'"'"'s weekly bucket: `week` (a Claude or Codex account'"'"'s all-models cap), else the
@@ -28,11 +28,11 @@ jq -c --arg w "$week" --slurpfile t "$targets" --argjson q "$qreads" '
   def imbalance($reads; $from; $end):
     ($reads | map(select((.read_at | fromdate) as $t | $t >= $from and $t < $end)) | sort_by(.read_at)) as $in
     | [$in[] | .read_at as $at | (.floors // {}) as $f | (.providers // {} | to_entries[])
-        | select(.value.status == "available" and (.value.driver | IN("claude", "codex", "agy", "pi")))
+        | select(.value.status == "available" and (.value.driver | quota_read))
         | (.value | weekly) as $b | select($b != null)
         | {id: .key, rem: $b.remaining, rs: $b.resets_at,
-           hit: ($b.remaining < ($f.weekly_reserve // 0.05)
-             or (.value.driver == "claude" and ((.value | five_hour) as $h | $h != null and $h.remaining < ($f.five_hour // 0.1))))}] as $s
+           hit: ($b.remaining < ($f | reserve_floor)
+             or (.value.driver == "claude" and ((.value | five_hour) as $h | $h != null and $h.remaining < ($f | five_hour_floor))))}] as $s
     | ($s | map(select(.hit) | .id) | unique) as $hit
     | [$s | map(select(.rs != null)) | group_by(.id)[] | . as $r | range(0; length) as $i | $r[$i]
         | select(if $i + 1 < ($r | length) then $r[$i + 1].rs != .rs else .rs >= $from and .rs < $end end)

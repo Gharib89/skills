@@ -20,7 +20,7 @@ ledger_waiting() {
         --ask) sa_flag_value "$usage" "${2:-}"; ask=$2 ;;
         --repo) sa_flag_value "$usage" "${2:-}"; trepo=$2 ;;
         --skill) sa_flag_value "$usage" "${2:-}"; skill=$2 ;;
-        --job) sa_flag_value "$usage" "${2:-}"; job=$2 ;;
+        --job) sa_flag_value "$usage" "${2:-}"; sa_job_ok "$2" || sa_tooling "$usage"; job=$2 ;;
         --order) sa_flag_value "$usage" "${2:-}"; case $2 in ''|*[!0-9]*|??????????*) sa_tooling "$usage" ;; esac; order=$2 ;;
         --after) sa_flag_value "$usage" "${2:-}"; after=$2 ;;
         *) sa_tooling "$usage" ;;

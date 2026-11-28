@@ -23,6 +23,12 @@ quotas "$(inst big claude 0.4 ok '{"weekly_weight":1}')" "$(inst small claude 0.
 check "equal weights rank by the fraction, as before" small "$(R --job code --size S --quota "$tmp/q.json" | jq -r .instance_id)"
 quotas "$(inst big claude 0.4 ok)" "$(inst small claude 0.6 ok)"
 check "no weight at all is weight 1" small "$(R --job code --size S --quota "$tmp/q.json" | jq -r .instance_id)"
+# Headroom ranks within pace: an ahead instance of the first entry keeps the job
+# before a behind one with more headroom, and before a later entry (#1391 review).
+n=1800000000; b() { jq -cn --argjson r "$1" --argjson n "$n" '{weekly_weight: ($ARGS.positional[0] | tonumber), buckets: [{id: "week", window: "weekly", remaining: $r, resets: "x", resets_at: ($n + 302400)}]}' --args "$2"; }
+quotas "$(inst a claude 0.3 ok "$(b 0.3 4)")" "$(inst b claude 0.9 ok "$(b 0.9 1)")" "$(inst codex codex 0.9 ok "$(b 0.9 1)")"
+check "an ahead instance of the first entry outranks a behind one with more headroom" 'b null' \
+  "$(SA_NOW=$n R --job research --quota "$tmp/q.json" | jq -r '"\(.instance_id) \(.fallback)"')"
 quotas "$(inst big claude 0.4 ok '{"weekly_weight":0}')"
 res=$(R --job code --size S --quota "$tmp/q.json" 2>/dev/null); rc=$?
 check_rc "a weight of 0 is refused" 2 "$rc"

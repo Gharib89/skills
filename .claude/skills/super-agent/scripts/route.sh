@@ -9,8 +9,8 @@
 # A job kind's row (`routes.<kind>`, `routes.code.<size>` for code, which alone
 # takes --size and --raise) is an ordered list of {driver, model, effort}. An
 # entry's candidates are the quota read's instances of its driver (`.driver //
-# key`), except cursor, grok and antigravity, which have no quota read and launch
-# only when named with --instance. A candidate is skipped when its auth failed, the
+# key`) whose driver `quota` reads (claude, codex, agy, pi: `sa_quota_jq`); any
+# other, such as cursor, grok or antigravity, launches only when named with --instance. A candidate is skipped when its auth failed, the
 # weekly bucket its model draws from is at 0 or under the weekly reserve
 # (`floors.weekly_reserve`, default 0.05; 0 when that bucket resets within 3600 s),
 # or, on a claude instance, its 5 hour bucket is under `floors.five_hour` (default
@@ -72,7 +72,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$quota" ] && [ -n "$fleet" ] || sa_tooling "$usage"
-case $job in code|triage|research|review|text|design) ;; *) sa_tooling "$usage" ;; esac
+sa_job_ok "$job" || sa_tooling "$usage"
 if [ "$job" = code ]; then
   case $size in XS|S|M|L|XL) ;; *) sa_tooling "$usage" ;; esac
 else
@@ -102,9 +102,9 @@ err=$(jq -r --arg j "$job" '
 [ -z "$err" ] || sa_tooling "$fleet: $err"
 
 jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg named "$named" --arg model "$model" \
-  --argjson go "$go" --argjson now "$(sa_now_s)" --argjson routes "$(jq -c .routes "$fleet")" '
-  (.floors.five_hour // 0.1) as $f5
-  | (.floors.weekly_reserve // 0.05) as $res
+  --argjson go "$go" --argjson now "$(sa_now_s)" --argjson routes "$(jq -c .routes "$fleet")" "$sa_quota_jq"'
+  (.floors // {} | five_hour_floor) as $f5
+  | (.floors // {} | reserve_floor) as $res
   | [.providers | to_entries[] | {id: .key, driver: (.value.driver // .key), q: .value}] as $insts
   | def family($d; $m): ($m // "" | sub("^.*/"; "") | split("-")) as $t | if $d == "claude" then $t[1] else $t[0] end;
     def bucket($i; $m):
@@ -134,14 +134,15 @@ jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg na
            | {i: $i, ei: 0, e: ((first($row[] | select(.driver == $i.driver)) // {driver: $i.driver, model: null, effort: null})
                | if $model != "" then .model = $model else . end)}]
        else [$row | to_entries[] | .key as $k | .value as $e
-               | $insts[] | select(.driver == $e.driver and (.driver | IN("cursor", "grok", "antigravity") | not)) | {i: ., ei: $k, e: $e}] end)
+               | $insts[] | select(.driver == $e.driver and (.driver | quota_read)) | {i: ., ei: $k, e: $e}] end)
       | map(. + {bucket: bucket(.i; .e.model)} | . + pace(.bucket) | . + {skip: skip(.)});
     def choose($row):
       cands($row) as $all
       | ($go and ([$all[] | select(.skip == null)] | length) == 0) as $past
       | [$all[] | if $past and (.skip // "" | test("floor|reserve")) then .skip = null | .went = true else . end] as $c
       | ([$c[] | select(.skip == null)]
-         | sort_by([.ei, (if .bucket == null then 1 else 0 end), -((.bucket.remaining // 0) * (.i.q.weekly_weight // 1)), .i.id])) as $ok
+         # within an entry, pace first: headroom only breaks a tie between instances on the same side of it
+         | sort_by([.ei, (if .pace == "behind" then 1 else 0 end), (if .bucket == null then 1 else 0 end), -((.bucket.remaining // 0) * (.i.q.weekly_weight // 1)), .i.id])) as $ok
       | (if $job == "text" then ($ok | to_entries | sort_by([-.value.margin, .key]) | .[0].value)
          else $ok[0] as $f
            | if $f.pace == "behind" then first($ok[] | select(.ei > $f.ei and .pace == "ahead")) // $f else $f end end) as $p

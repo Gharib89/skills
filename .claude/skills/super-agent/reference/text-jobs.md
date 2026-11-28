@@ -8,8 +8,9 @@
 
 ## Steps
 
-A `text` job (a bounded draft, a summary, a second-opinion review, triage
-reading) runs headless: a CLI run with no thread and no ledger entry.
+A `text` job (a bounded draft or summary whose answer comes back to you) runs
+headless: a CLI run with no thread and no ledger entry. Work that posts to a PR
+or an issue is `review` or `triage`, which go to a thread.
 
 1. Run `scripts/route.sh --job text --fleet <fleet> --quota <file>` on this
    wake's quota read. Text is the one spend-anywhere kind: the candidate

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run one bounded text job (a draft, a summary, a second-opinion review, triage
-# reading) through one of three headless drivers, on that driver's own quota.
+# Run one bounded text job (a draft or a summary whose answer comes back to the
+# caller) through one of three headless drivers, on that driver's own quota.
 # Every driver runs from the same disposable scratch worktree of --repo's HEAD,
 # with no thread and no ledger entry, and confined by what its CLI offers:
 #   agy     a session-only allow list. agy's `--mode auto` is closed for this
@@ -134,6 +134,7 @@ jq -c --arg d "$driver" --arg wt "$wt" --argjson a "$allow_json" --argjson rc "$
   | {driver: \$d, status, response, allow: \$a, denied, duration_seconds, worktree: \$wt}
     + (if (.error // null) != null then {error} else {} end)
   | . as \$o
-  | if \$rc != 0 then \$o + {error: \"\(\$d) exited \(\$rc)\"} else \$o end" <<<"$line" > "$scratch/answer"
+  | if \$rc != 0 then \$o + {error: \"\(\$d) exited \(\$rc)\"} else \$o end" <<<"$line" > "$scratch/answer" \
+  || sa_fail "cannot read the $driver answer: $(head -c 200 <<<"$line")"
 cat "$scratch/answer"
 jq -e '.status == "SUCCESS" and (.denied | length) == 0 and (.error // null) == null' "$scratch/answer" >/dev/null

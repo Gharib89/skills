@@ -22,7 +22,7 @@ run_quota() {
 probe_instance() { # <row json>
   local row=$1 key drv cmd test cli authcmd env e t3auth='' reason=null auth=unknown auth_source=null auth_checked=null n
   key=$(jq -r .providerInstanceId <<<"$row")
-  drv=$(jq -r 'if .driverKind == "claudeAgent" then "claude" else .driverKind end' <<<"$row")
+  drv=$(jq -r "$driver_jq"' driver' <<<"$row")
   e=$(jq -c --arg k "$key" '.providers[$k] // {}' <<<"$existing")
   cmd='' test='' cli='' authcmd=''
   case $drv in
@@ -60,7 +60,7 @@ probe_instance() { # <row json>
   proposed=$(jq -c --arg k "$key" --arg d "$drv" --arg c "$cmd" --arg a "$authcmd" --argjson env "$env" \
     '.providers[$k] = ({driver: $d, quota_command: (if $c == "" then null else $c end)}
       + (if $a == "" then {} else {auth_command: $a} end) + (if $env == {} then {} else {env: $env} end) + {weekly_weight: 1})' <<<"$proposed")
-  n=$(jq -r --arg d "$drv" '[.[] | select((if .driverKind == "claudeAgent" then "claude" else .driverKind end) == $d)] | length' <<<"$rows")
+  n=$(jq -r --arg d "$drv" "$driver_jq"' [.[] | select(driver == $d)] | length' <<<"$rows")
   if [ "$drv" = claude ] && [ "$n" -gt 1 ] && [ "$env" = '{}' ]; then
     warn "$key: no env set, so its quota and auth read the default account: set env.CLAUDE_CONFIG_DIR in the fleet file if it has its own"
   fi

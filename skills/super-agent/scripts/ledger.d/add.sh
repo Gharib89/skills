@@ -96,7 +96,7 @@ ledger_add() {
       --task) sa_flag_value "$usage" "${2:-}"; sa_task_slug_ok "$2" || sa_tooling "$usage"; task=$2 ;;
       --model) sa_flag_value "$usage" "${2:-}"; model=$2 ;;
       --effort) sa_flag_value "$usage" "${2:-}"; effort=$2 ;;
-      --job) sa_flag_value "$usage" "${2:-}"; case $2 in code|triage|research|review|text|design) job=$2 ;; *) sa_tooling "$usage" ;; esac ;;
+      --job) sa_flag_value "$usage" "${2:-}"; sa_job_ok "$2" || sa_tooling "$usage"; job=$2 ;;
       --routed) sa_flag_value "$usage" "${2:-}"; case $2 in owner|route) routed=$2 ;; *) sa_tooling "$usage" ;; esac ;;
       --route-reason) sa_flag_value "$usage" "${2:-}"; route_reason=$2 ;;
       *) sa_tooling "$usage" ;;

@@ -17,8 +17,8 @@
 # `CLAUDE_CONFIG_DIR` reads the default account. A `pi` instance's buckets are
 # agy's, read through the agy parser. A
 # read that fails, prints nothing readable or has no command is `unknown` with a
-# reason, never an error: the router falls back to the default tier without
-# asking. Auth is probed apart from quota: the entry's `auth_command`, run under
+# reason, never an error: route reads that instance as on pace, never an
+# ask. Auth is probed apart from quota: the entry's `auth_command`, run under
 # the same `env`, exits 0 for a signed-in instance. A failure setup recorded
 # (`auth: "failed"`) overrides a passing command only when its `auth_source` is
 # `t3` (T3's own verdict, which a command that cannot tell the account apart
@@ -33,7 +33,8 @@
 # with --save is also appended as one line to `quota.jsonl` beside the --save
 # file, the history the scorecard's weekly review reads to judge whether the
 # fleet's quota was spent evenly; a saved read reprinted for the same wake
-# appends nothing, so each wake is one line.
+# appends nothing, so each wake is one line. Lines over 15 days old are dropped:
+# the review reads at most the last full week.
 # The fleet file's `weekly_weight` (a number above 0) on a provider entry is
 # carried to that provider's answer, and its top-level `five_hour_floor` and
 # `weekly_reserve` (fractions 0 to 1) to `floors`, for `route` to rank and skip by.
@@ -47,7 +48,7 @@
 #         epoch second (`route` reads the weekly one), null when `date` cannot
 #         read it, it is a time with no day, or its zone names no zoneinfo
 #         file; a provider also
-#         holds `weekly_weight`, `models` and `route` where the fleet entry sets them; `floors` is
+#         holds `weekly_weight` where the fleet entry sets it; `floors` is
 #         {five_hour, weekly_reserve}, a key only where the file sets it;
 #         `read_at` the UTC time of the read, `wake` the --wake id or null. Claude's ids are
 #         `session`, `week` (all models) and `week-<model>`; Codex's are `session`
@@ -177,6 +178,9 @@ result=$(jq -cn --argjson p "$out" --argjson now "$(sa_epoch)" --arg w "$wake" \
     providers: $p}')
 if [ -n "$save" ]; then
   sa_write "$save" "$result"
-  printf '%s\n' "$result" >> "$(dirname "$save")/quota.jsonl" || sa_tooling "cannot append to $(dirname "$save")/quota.jsonl"
+  # The weekly review reads at most the last full week, so a read drops lines over 15 days old.
+  hist=$(dirname "$save")/quota.jsonl
+  { cat "$hist" 2>/dev/null; printf '%s\n' "$result"; } | jq -c --arg c "$(jq -rn --argjson n "$(sa_now_s)" '($n - 15 * 86400) | strftime("%Y-%m-%dT%H:%M:%SZ")')" 'select(.read_at >= $c)' > "$hist.tmp" \
+    && mv "$hist.tmp" "$hist" || sa_tooling "cannot write $hist"
 fi
 printf '%s\n' "$result"

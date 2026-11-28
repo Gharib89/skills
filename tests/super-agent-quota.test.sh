@@ -221,5 +221,8 @@ check "each fresh read is one line of quota.jsonl beside the save file, the repr
 check "a history line is the read as printed" "$out3" "$(tail -1 "$tmp/quota.jsonl")"
 Q >/dev/null
 check "a read with no --save appends no history" 2 "$(wc -l < "$tmp/quota.jsonl" | tr -d ' ')"
+SQ $((t1 + 15 * 86400 + 300)) wake-3 >/dev/null
+check "a read drops history older than 15 days, more than the weekly review reads" "wake-2 wake-3" \
+  "$(jq -r .wake "$tmp/quota.jsonl" | tr '\n' ' ' | sed 's/ $//')"
 
 finish
