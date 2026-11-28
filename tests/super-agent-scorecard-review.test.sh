@@ -66,9 +66,15 @@ check "--week reviews the week given" '{"from":"2026-11-02","to":"2026-11-08"} 7
 
 # the review sums a week's refusals and raises no row for them
 week 0 | jq -c 'if .day == "2026-11-10" then .call_guard = {refused: 2, told: 0} elif .day == "2026-11-13" then .call_guard = {refused: 3, told: 1} else .call_guard = {refused: 0, told: 0} end' > "$card"
-check "the review counts the week's call guard refusals" '{"refused":5}' "$(V | jq -c .call_guard)"
+check "the review counts the week's call guard refusals" '{"refused":5,"merge_refused":0}' "$(V | jq -c .call_guard)"
 check "and raises no row for them" '[]' "$(V | jq -c .needs)"
 week 0 | jq -c 'del(.call_guard)' > "$card"
-check "a week of rows with no call_guard counts 0" '{"refused":0}' "$(V | jq -c .call_guard)"
+check "a week of rows with no call_guard counts 0" '{"refused":0,"merge_refused":0}' "$(V | jq -c .call_guard)"
+
+# merges refused and untold ask-first calls: summed, and each untold call read at the review
+week 0 | jq -c 'if .day == "2026-11-11" then .call_guard = {refused: 2, told: 0, merge_refused: 2}
+  | .ask_first = {calls: 2, untold: 1, untold_calls: [{at: "2026-11-11T10:00:00Z", class: "issue", call: "gh issue close 9"}]} else . end' > "$card"
+check "the review sums merges refused and untold ask-first calls" '{"merge_refused":2,"untold":1}' "$(V | jq -c '{merge_refused: .call_guard.merge_refused, untold: .ask_first.untold}')"
+check "and lists the untold call for the owner to read" 1 "$(V | jq '[.needs[] | select(startswith("Scorecard: an ask-first issue call at 2026-11-11T10:00:00Z"))] | length')"
 
 finish

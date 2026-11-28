@@ -132,9 +132,10 @@ done
 printf '%s\n' "{\"at\":\"${day}T09:00:00Z\",\"event\":\"refused\",\"reason\":\"owner-run\",\"thread\":\"t1\",\"tool\":\"Bash\"}" \
   "{\"at\":\"${day}T09:30:00Z\",\"event\":\"refused\",\"reason\":\"not-held\",\"thread\":\"t2\",\"tool\":\"Bash\"}" \
   "{\"at\":\"${day}T10:00:00Z\",\"event\":\"told\",\"thread\":\"t1\",\"tell_at\":\"${day}T09:45:00Z\"}" \
-  '{"at":"2026-11-18T09:00:00Z","event":"refused","reason":"owner-run","thread":"t1","tool":"Bash"}' > "$dir/call-guard.jsonl"
+  "{\"at\":\"${day}T11:00:00Z\",\"event\":\"refused\",\"reason\":\"merge\",\"tool\":\"Bash\",\"command\":\"gh pr merge 5\"}" \
+  '{"at":"2026-11-18T09:00:00Z","event":"refused","reason":"merge","tool":"Bash","command":"gh pr merge 4"}' > "$dir/call-guard.jsonl"
 out=$(R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9); rc=$?
-check "call_guard: the day's refusals and told sends, from call-guard.jsonl" "0 {\"refused\":2,\"told\":1}" "$rc $(jq -c .row.call_guard <<<"$out")"
+check "call_guard: the day's refusals, told sends and merges refused, from call-guard.jsonl" "0 {\"refused\":3,\"told\":1,\"merge_refused\":1}" "$rc $(jq -c .row.call_guard <<<"$out")"
 check "and the log is not read as a guard's blocks and passes" null "$(jq -c .row.guards <<<"$out")"
 rm -f "$dir/call-guard.jsonl"
 check "no call-guard log: call_guard is absent in the row" null "$(R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9 | jq -c .row.call_guard)"
@@ -167,8 +168,17 @@ JSONL
 check "questions: the day's flagged turns, and those holding a changing call, each listed" \
   '{"asked":2,"with_write":1,"turns":[{"prompt_id":"p1","at":"2026-11-19T10:00:00Z","calls":[{"tool":"Bash","call":"gh issue close 7"},{"tool":"Edit","call":"/a"}]}]}' \
   "$(R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9 | jq -c .row.questions)"
+# ask-first calls in any turn: the untold ones (no ruling or cleared need before them) listed
+cat >> "$dir/question-flag.jsonl" <<JSONL
+{"at":"${day}T12:00:00Z","event":"ask-first","prompt_id":"p3","class":"issue","tool":"Bash","call":"gh issue close 9","before":null}
+{"at":"${day}T12:05:00Z","event":"ask-first","prompt_id":"p3","class":"thread","tool":"mcp__t3-code__t3_thread_interrupt","call":"{}","before":"ruling"}
+{"at":"2026-11-18T09:00:00Z","event":"ask-first","prompt_id":"p0","class":"fleet","tool":"Bash","call":"fleet.sh slots box 3","before":null}
+JSONL
+check "ask_first: the day's calls, and the untold ones each listed" \
+  '{"calls":2,"untold":1,"untold_calls":[{"at":"2026-11-19T12:00:00Z","class":"issue","call":"gh issue close 9"}]}' \
+  "$(R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9 | jq -c .row.ask_first)"
 cp "$dir/question-flag.jsonl" "$tmp/q.good"
-for bad in '{"at":"2026-11-19T10:00:00Z","event":"flag"}' '{"at":"2026-11-19T10:00:00Z","event":"changing","prompt_id":"p1"}' '{"event":"flag","prompt_id":"p1"}' '[1]'; do
+for bad in '{"at":"2026-11-19T10:00:00Z","event":"flag"}' '{"at":"2026-11-19T10:00:00Z","event":"changing","prompt_id":"p1"}' '{"event":"flag","prompt_id":"p1"}' '{"at":"2026-11-19T10:00:00Z","event":"ask-first","prompt_id":"p1","call":"x"}' '[1]'; do
   printf '%s\n' "$bad" >> "$dir/question-flag.jsonl"
   out=$(R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9 2>&1 >/dev/null); rc=$?
   check_rc "questions: a malformed record ($bad) refuses with exit 2" 2 "$rc"

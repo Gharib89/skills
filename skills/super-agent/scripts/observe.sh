@@ -11,7 +11,19 @@
 # other than `need`; the `gh` and `git` verbs that write (the patterns
 # `lib/changing.sh` shares with the scorecard); Edit, Write, MultiEdit and
 # NotebookEdit. A machine check is none. Each one appends `{at, event:
-# "changing", prompt_id, tool, call}` to the log, `call` cut at 300 characters. A
+# "changing", prompt_id, tool, call}` to the log, `call` cut at 300 characters.
+# It also logs each call of the ask-first list (SKILL.md), in any turn: `issue`
+# (`gh issue close` or `reopen`, `gh issue edit` with a label flag, a `gh api` call
+# setting an issue's `state` or labels, `set_issue_state`), `thread` (an interrupt; the
+# stall ladder's rethread is no call of this list), `fleet` (`fleet.sh pin`, `unpin` or
+# `slots`), and `fix`, any other changing call of a flagged turn, as `{at, event:
+# "ask-first", prompt_id, class, tool, call, before}`. `before` says what the ledger
+# (--ledger) held for the call's subject (its `#<n>`, its thread and that thread's entry
+# key, or the fleet verb with its first argument) before it: `standing` (closing a spec
+# parent in `parents_offered`), `cleared-need` (a need `unneed` cleared whose key or
+# action names it), `ruling` (a live ruling whose text or allow list names it) or null.
+# A hook cannot tell a call the owner gave in plain words from one nobody asked for,
+# so nothing is refused; an unreadable ledger leaves `before` null. A
 # hook that cannot judge (no `jq`, input that is no tool call, a call it cannot
 # classify) allows the call and logs `unjudged`. Written by `setup.sh --write` and every
 # handover into the super agent folder's generated settings.
