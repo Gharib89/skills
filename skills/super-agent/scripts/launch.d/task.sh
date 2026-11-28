@@ -91,7 +91,8 @@ answer_json=$(jq -cn --arg k "$key" --arg slug "$slug" --arg repo "$repo" --arg 
      record: ({key: $k, kind: "task", machine: $placed.machine, environment_id: $placed.environment_id, instance_id: $sel.instanceId,
               model: $tier.model, effort: $tier.effort, areas: $areas, repo: (if $repo == "" then null else $repo end), interactive: $ia,
               job: $job, routed: $routed}
-              + (if $route.fallback == null then {} else {route_reason: $route.fallback} end)
+              + ((if $use == "wanted" then $route.wanted_fallback else $route.fallback end) as $why
+                 | if $why == null then {} else {route_reason: $why} end)
               + (if $repo == "" then {} else {branch: "task/\($slug)"} end)
               + (if $route.owner_go == true then {owner_go: true} else {} end))}') \
   || sa_tooling "cannot build the launch answer"

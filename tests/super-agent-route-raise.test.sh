@@ -43,5 +43,8 @@ quotas "$(inst a claude 0.9 ok "$(bk "$(wk week 0.9 0.5)" "$(wk week-opus 0.01 0
 res=$(R --job code --size S --raise 1)
 check "a raised rung with no candidate launches the size's rung, unasked" "a claude-sonnet-5-5 ask=false null" "$(jq -r '"\(.instance_id) \(.model) ask=\(.ask) \(.wanted_instance_id)"' <<<"$res")"
 check "its reason names the raise's skips" "the raised rung has no instance that can launch (a weekly under the weekly reserve 0.05): the size's rung launches" "$(jq -r .reason <<<"$res")"
+quotas "$(inst a claude 0.3 ok "$(bk "$(wk week 0.3 0.5)" "$(wk week-sonnet 0 0.5)")")"
+check "a size rung with no candidate asks nothing: the raised rung launches, behind" "a claude-opus-5-5 ask=false behind" \
+  "$(R --job code --size S --raise 1 | jq -r '"\(.instance_id) \(.model) ask=\(.ask) \(.pace)"')"
 
 finish

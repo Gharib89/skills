@@ -3,7 +3,7 @@
 # over the fake `t3` and `gh` (tests/super-agent-fake.sh): the launch call prints the
 # whole `t3_thread_launch` argument object built from the claim, the saved quota
 # read, the route, the placement and the launch message, or names why it did not launch
-# (each reason, no argument object); `record` writes the ledger entry with the
+# (each reason, no argument object; a raise's ask is super-agent-launch-raise's); `record` writes the ledger entry with the
 # fleet's machine key and the routed tier's model and effort, then reconciles. The
 # end of the file runs launch, record, reconcile and status in a row.
 set -uo pipefail
@@ -123,25 +123,6 @@ check "and no argument object is printed" false "$(jq 'has("args")' <<<"$out")"
 sa_route "repos/$repo/issues/9/comments" "$(jq -cn '[{id: 5, created_at: "2026-10-01T11:00:00Z", user: {login: "octo"}, body: "<!-- super-agent-claim machine=other thread=th-o -->\nClaimed."}]')"
 check "a claim past the stale window is stale" stale "$(L 9 | jq -r .reason)"
 
-issue 12 "Owner decides" ready-for-agent S
-# a week half gone with 30% left: behind pace, so the raise is the owner's
-export SA_NOW=1800000000
-quota_with 0.3 ok $((SA_NOW + 302400))
-out=$(L 12 --raise 1)
-check "a raise the quota cannot afford asks, with the wanted tier and no argument object" '{"launch":false,"reason":"ask","wanted":"claude-opus-5-5","tier":"claude-sonnet-5-5","args":false}' \
-  "$(jq -c '{launch, reason, wanted: .detail.wanted.model, tier: .detail.tier.model, args: has("args")}' <<<"$out")"
-check "--wanted yes launches the wanted tier" '{"model":"claude-opus-5-5","effort":"medium"}' "$(L 12 --raise 1 --wanted yes | jq -c '{model: .args.modelSelection.model, effort: .args.modelSelection.options[0].value}')"
-check "--wanted no launches the default tier" '{"model":"claude-sonnet-5-5","effort":"medium"}' "$(L 12 --raise 1 --wanted no | jq -c '{model: .args.modelSelection.model, effort: .args.modelSelection.options[0].value}')"
-check "the ledger entry for it carries the tier launched" '{"model":"claude-opus-5-5","effort":"medium"}' "$(L 12 --raise 1 --wanted yes | jq -c '.record | {model, effort}')"
-# the size's rung on claudeAgent, the raised Opus rung only on claudeB (behind): a yes launches on claudeB
-jq -cn --argjson r $((SA_NOW + 302400)) '{providers: {
-  claudeAgent: {driver: "claude", status: "available", auth: "ok", buckets: [{id: "week", window: "weekly", remaining: 0.9, resets_at: $r},
-    {id: "week-opus", window: "weekly", remaining: 0, resets_at: $r}]},
-  claudeB: {driver: "claude", status: "available", auth: "ok", buckets: [{id: "week", window: "weekly", remaining: 0.3, resets_at: $r}]}}}' > "$quota"
-check "--wanted yes launches on the raised rung's own instance, and records it" 'claudeB claudeB claude-opus-5-5' \
-  "$(L 12 --raise 1 --wanted yes | jq -r '"\(.args.modelSelection.instanceId) \(.record.instance_id) \(.args.modelSelection.model)"')"
-
-unset SA_NOW
 quota_with 0.8 failed
 check "no instance able to launch is no_instance, with route's reason" no_instance "$(L 7 | jq -r .reason)"
 echo stale > "$out_f"; L 7 --out "$out_f" >/dev/null

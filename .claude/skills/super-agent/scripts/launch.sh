@@ -249,7 +249,8 @@ answer_json=$(jq -cn --arg k "$key" --arg kind "$kind" --arg size "$size" --arg 
      needs: ["projectId"],
      record: ({key: (if $kind == "task" then "task:\($skill)-\($short)-\($n)" else $k end), kind: $kind, machine: $placed.machine, environment_id: $placed.environment_id, instance_id: $sel.instanceId,
               model: $tier.model, effort: $tier.effort, areas: $areas, branch: $branch, job: $job, routed: $routed}
-              + (if $route.fallback == null then {} else {route_reason: $route.fallback} end)
+              + ((if $use == "wanted" then $route.wanted_fallback else $route.fallback end) as $why
+                 | if $why == null then {} else {route_reason: $why} end)
               + (if $kind == "task" then {repo: ($k | sub("#.*$"; "")), interactive: $ia} else {} end)
               + (if $route.owner_go == true then {owner_go: true} else {} end))}') \
   || sa_tooling "cannot build the launch answer"

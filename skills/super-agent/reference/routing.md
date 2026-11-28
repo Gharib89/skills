@@ -29,8 +29,8 @@ Only in two cases, each a need with your recommendation first:
 2. `ask`: a raise (code only) would land on a behind-pace instance and no
    ahead-of-pace one offers that rung. Reason `route-ask`, its options
    `wanted` (on `wanted_instance_id`) and `tier`, its why naming `bucket` and
-   `reason`; then rerun the launch with `--wanted yes` or `--wanted no`. A
-   raised rung with no candidate at all asks nothing: the size's rung launches.
+   `reason`; then rerun the launch with `--wanted yes` or `--wanted no`. When
+   either rung has no candidate at all, nothing is asked: the other launches.
 
 A missing routes table, or one whose schema route does not read, exits 2 by
 name: run setup, which writes the defaults.
