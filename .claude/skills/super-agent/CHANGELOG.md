@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.54.0 (2026-11-28)
+
+### Features
+
+- **super-agent**: A thread waiting on its own background work counts as running, timed by
+  --wait-window ([#1440](https://github.com/Gharib89/skills/pull/1440),
+  [`9cfa336`](https://github.com/Gharib89/skills/commit/9cfa336826be2224c377b5bf50bfdff325da467f))
+
+
 ## v0.53.0 (2026-11-28)
 
 ### Features
