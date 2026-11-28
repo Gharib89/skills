@@ -125,8 +125,8 @@ yet each number is `null`; a line that is not JSON exits 2 naming the file.
   it is not the 0.15 baseline's measure (Codex read 13 of 89 merged PRs).
 - **`weekly_unused`**: for each weekly window of a codex instance that ended in
   the week (the window rule of Quota balance above), `{instance, unused}`, the
-  points of its weekly quota left, `remaining` times 100. Target 30 at most: one
-  row names the window with the most left.
+  points of its weekly quota left, `remaining` times 100, rounded. Target
+  under 30 (`max` 29): one row names the window with the most left.
 - **`refused_after_pass`**: how many of the ledger's open `review_limits` rows
   for reviewer `codex`, whose `since` is in the week, follow a `request`
   decision in that repo in `review-checks.jsonl` made earlier that same week. A

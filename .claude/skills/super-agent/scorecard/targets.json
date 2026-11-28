@@ -4,7 +4,7 @@
   "ask_first.untold": {"max": 0},
   "routing.unrouted": {"max": 0},
   "quota.imbalanced": {"max": 0},
-  "codex_reviews.weekly_unused": {"max": 30},
+  "codex_reviews.weekly_unused": {"max": 29},
   "codex_reviews.refused_after_pass": {"max": 0},
   "guards.watch.passes": {"max": 0},
   "timer.worst_minutes": {"max": 15},
