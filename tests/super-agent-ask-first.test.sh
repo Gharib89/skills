@@ -119,6 +119,9 @@ jq '.rulings = [] | .cleared_needs = [{key: "acme/widgets#9", action: "approve a
 rm -f "$log"
 O "$(bash_call 'gh issue close 9 --repo acme/widgets' p6)" >/dev/null
 check "a cleared need of another reason tells no ask-first call" "issue null" "$(asked)"
+rm -f "$log"
+O "$(bash_call 'gh --repo acme/widgets issue close 9' p-unflagged)" >/dev/null
+check "a gh flag before issue in an unflagged turn is still logged" "issue null" "$(asked)"
 
 # --- a ledger it cannot read leaves the call untold, never refused ----------------
 echo 'not json' > "$led"

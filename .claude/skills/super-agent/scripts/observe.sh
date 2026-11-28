@@ -63,7 +63,8 @@ flagged=false
 [ -f "$log" ] && grep -qF -- "\"event\":\"flag\",\"prompt_id\":\"$id\"" "$log" 2>/dev/null && flagged=true
 # Most calls of an unflagged turn end here, before the ledger is read.
 case $tool in
-  Bash) [ "$flagged" = true ] || jq -e '.tool_input.command // "" | test("\\bgh\\s+(issue|api)\\b|\\bt3\\s+thread\\s+interrupt\\b|fleet\\.sh")' <<<"$input" >/dev/null 2>&1 || exit 0 ;;
+  Bash) [ "$flagged" = true ] || jq -e "$sa_jq_changing"'.tool_input.command // "" | ask_first_issue or ask_first_thread or ask_first_fleet' \
+    <<<"$input" >/dev/null 2>&1 || exit 0 ;;
   mcp__t3-code__set_issue_state|mcp__t3-code__t3_thread_interrupt) ;;
   *) [ "$flagged" = true ] || exit 0 ;;
 esac
