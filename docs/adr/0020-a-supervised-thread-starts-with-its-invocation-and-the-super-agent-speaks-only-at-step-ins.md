@@ -18,3 +18,7 @@ A supervised thread's launch message is its owner-skill invocation (`/ship <n>`,
 - `brief.sh` is deleted, and `ledger ruling --brief` with the fleet's `repos.<r>.brief` and `machines.<m>.brief` lines follows it (#1268), so nothing can ride the launch message again by accident. A ruling's `--repo` scope stays, so the gate-hold step-in can find the ruling for its repo.
 - A `/triage` launch message carries one contract line after the invocation (and before any `Note:`), asking the run to end a turn that only waits on its own background work on the waiting line and to keep its final message the triage outcome. The triage skill is upstream (`mattpocock/skills`), so no `SKILL.md` this repo owns can carry the contract, and the watcher would otherwise read a resting triage run as a stall. A `/ship` message stays the invocation alone. The line is built from `sa_waiting_line` (#1270).
 - Ship's slice lands before the super agent's, so no run stops hearing the waiting line before ship tells it.
+
+## Amended by #1439
+
+Under T3 Code, ship's run contract and the `/triage` contract line also ask a run to call `t3_background_wait` on each background task before it ends a turn on the waiting line, since T3 reports a thread `waiting` only for a task it awaits. The watcher and reconcile read a `waiting` thread as running, and time a rest on the waiting line by `--wait-window` (default 7200 s) rather than the 900 s stall window, so a long wait the run started itself is no stall.

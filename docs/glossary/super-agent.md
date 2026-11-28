@@ -71,7 +71,7 @@ The systemd user timer that runs `scripts/wake-timer.sh` every 5 minutes, with n
 _Avoid_: heartbeat, cron job, backstop (that is the hourly schedule)
 
 **Waiting line**:
-The fixed last line, `Waiting on my own background work.`, that ship's run contract, or a `/triage` launch message's contract line, tells a run to end a turn on when the turn ends only to wait on its own background work (a check, a CI wait, a subagent). The watcher and reconcile read a thread at rest on it as still working until the stall window passes: no `run-finished` event, no stall. A run's final message is its outcome (the PR URL and the gate state for ship, the triage outcome for triage), never this line.
+The fixed last line, `Waiting on my own background work.`, that ship's run contract, or a `/triage` launch message's contract line, tells a run to end a turn on when the turn ends only to wait on its own background work (a check, a CI wait, a subagent). Under T3 the same contracts ask the run to call `t3_background_wait` on each task first, so T3 reports the thread `waiting`, which the watcher and reconcile read as running however long it lasts. A thread at rest on the line they read as still working until the wait window (`--wait-window`, default 7200 s) passes: no `run-finished` event, no stall. A run's final message is its outcome (the PR URL and the gate state for ship, the triage outcome for triage), never this line.
 _Avoid_: heartbeat, keepalive, status ping
 
 **Limit stop**:
@@ -83,7 +83,7 @@ A row in one of the three lists reconcile prints for what the super agent owes a
 _Avoid_: todo, task (that is a ledger kind), notification
 
 **Stall**:
-A supervised thread at rest with its ticket not done: its run completed with no merged PR and no merge-gate summary, or no new run for the stall window. A run stopped on a usage limit is not stalled before its reset, since T3 resumes it then. Each stall raises the ticket's stall count and each real step lowers it; the count decides whether the super agent nudges, sends the missing fact, or starts a fresh thread or escalates.
+A supervised thread at rest with its ticket not done: its run completed with no merged PR and no merge-gate summary, or no new run for the stall window. A thread T3 reports `waiting` is never at rest. A run stopped on a usage limit is not stalled before its reset, since T3 resumes it then. Each stall raises the ticket's stall count and each real step lowers it; the count decides whether the super agent nudges, sends the missing fact, or starts a fresh thread or escalates.
 _Avoid_: hang, idle (idle is a thread state, not a judgement), crash
 
 **Merge-gate ruler**:

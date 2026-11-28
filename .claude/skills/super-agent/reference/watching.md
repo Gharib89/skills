@@ -18,7 +18,12 @@ lists the fields; this file holds the rules behind them.
 - A finished run is reported only if it is still at rest `--recheck` seconds
   later (default 90): a run awaiting its own subagent restarts.
 - `stall-window` is an entry at rest with no new run for `--stall-window`
-  seconds (default 900).
+  seconds (default 900), or `--wait-window` seconds (default 7200) for a rest
+  on the waiting line.
+- A thread T3 reports `waiting` (its turn ended on a background task it awaits
+  through `t3_background_wait`) is running: no `run-finished`, no
+  `stall-window`, no stall, however long it waits. Reconcile reads it the same
+  way.
 - It re-reads the ledger each poll, and skips an entry `reconcile` has not
   observed yet (`unobserved`).
 - A remote entry (an `environment_id`) is read on its machine over SSH, one
@@ -31,7 +36,7 @@ lists the fields; this file holds the rules behind them.
 - A thread at rest whose last message ends on the waiting line
   (`Waiting on my own background work.`, set by ship's run contract, or for a
   triage thread by the contract line its launch message carries) is still
-  working: it raises no `run-finished` event and gains no stall until the stall
+  working: it raises no `run-finished` event and gains no stall until the wait
   window has passed since the thread rested (its `updatedAt`), then the rest
   counts like any other. Reconcile reads it the same way, as `running`.
 - A thread at rest on a usage-limit line (`... limit · resets 6:10pm
