@@ -64,9 +64,10 @@ Cap: 1
 Resolve: resolve-thread
 Gating: no
 Fallback-for: None.
+Quota-check: .claude/skills/super-agent/scripts/review-check.sh
 Instructions: AGENTS.md
 
-Native Codex code review through the ChatGPT Codex Connector GitHub app, on the maintainer's ChatGPT subscription: no API key, no Actions workflow. This repo's primary reviewer, requested first on every run that takes a review and capped at one round; `claude` above is its fallback. It is primary because the weekly Codex quota goes partly unused ([#1323](https://github.com/Gharib89/skills/issues/1323), a trial with terms there). The review rules Codex reads are the `## Code Review Rules` section of the root `AGENTS.md`. How a round answers, setup, disabling it and probe evidence: [ship-reviewers.md](ship-reviewers.md#codex).
+Native Codex code review through the ChatGPT Codex Connector GitHub app, on the maintainer's ChatGPT subscription: no API key, no workflow. This repo's primary reviewer, requested first on every reviewed run and capped at one round; `claude` above is its fallback. It is primary because the weekly Codex quota goes partly unused ([#1323](https://github.com/Gharib89/skills/issues/1323), a trial with terms there). Codex reads the `## Code Review Rules` section of the root `AGENTS.md`. Round answers, setup, disabling and probe evidence: [ship-reviewers.md](ship-reviewers.md#codex).
 
 ## Coding standards
 

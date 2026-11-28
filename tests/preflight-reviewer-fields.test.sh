@@ -3,7 +3,8 @@
 # that name each other in a cycle (no block is the primary), a `Cap:` that is
 # negative or not a whole number, and a `Gating:` other than yes or no (a typo
 # would read as "not gating" and let a declined finding through the merge gate).
-# A valid profile is admitted as before (#1346).
+# A valid profile is admitted as before (#1346). A `Quota-check:` is refused on a block
+# that is not on-request, since only a requested round can be withheld (#1392).
 #
 # Driven end to end over the Host fake inside a throwaway GitHub-origin checkout;
 # the profile carries the Reviewers section alone, so preflight's other reasons
@@ -33,7 +34,7 @@ run() { # <block>...: runs preflight over those blocks, leaves its stdout in $ou
   { printf '## Reviewers\n\n'; printf '%s\n\n' "$@"; printf '## Coding standards\n'; } > "$repo/docs/agents/ship.md"
   out=$( cd "$repo" && bash "$scripts/preflight.sh" none 2>/dev/null )
 }
-reasons() { jq -r '[.reasons[] | select(test("cycle|Cap:|Gating:"))] | join("; ")' <<<"$out"; }
+reasons() { jq -r '[.reasons[] | select(test("cycle|Cap:|Gating:|Quota-check:"))] | join("; ")' <<<"$out"; }
 
 run "$(block first 2 no second)" "$(block second 1 no first)"
 check "two fallbacks naming each other are refused once" \
@@ -71,5 +72,17 @@ check "a Gating: other than yes or no is refused" \
 
 run "$(block gate 2 yes None.)" "$(block calm 2 no None.)"
 check "Gating: yes and no are admitted" '' "$(reasons)"
+
+# qblock <name> <trigger>: an on-<trigger> block carrying a Quota-check
+qblock() {
+  printf '### %s\n\nLogin: %s[bot]\nTrigger: %s\nRequest: None.\nWorkflow: None.\nCap: 2\nResolve: resolve-thread\nGating: no\nFallback-for: None.\nQuota-check: ./check.sh\n\n' \
+    "$1" "$1" "$2"
+}
+run "$(qblock pushy on-push)"
+check "a Quota-check: on an on-push block is refused by name" \
+  'profile invalid: pushy has Quota-check: ./check.sh but its Trigger is on-push, not on-request' "$(reasons)"
+
+run "$(qblock asked on-request)"
+check "a Quota-check: on an on-request block is admitted" '' "$(reasons)"
 
 finish
