@@ -55,8 +55,7 @@ dispatch.
 
 ## Model tiers
 
-Use the cheapest model that fits; reserve the strong tier for judgment. The
-table is the default, and a case it does not fit takes the tier it needs.
+Use the cheapest model that fits; reserve the strong tier for judgment.
 
 | Work | Model |
 |---|---|
