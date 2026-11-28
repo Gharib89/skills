@@ -68,22 +68,24 @@ ones:
    (`gh issue edit <n> --repo <owner/name> --add-assignee <login>`), because
    `--rework` admits only an issue its own identity holds, then launch
    `/ship-run
-   <n> --rework "<feedback>"` with `t3_thread_launch` on the instance and tier
-   `route.sh` picks ([Routing](routing.md)), never `launch.sh` (it would build a
-   `/triage` message for this issue). Place it where the triage entry ran: the
-   entry's `machine` and `environment` (`ledger.sh --ledger <ledger> get
-   <key>`) as `environmentId` where they name another machine, and the repo's
-   `projectId` resolved as in [Sending the launch](#sending-the-launch). Its
-   feedback text, such as "take this PR through review and the merge gate", is
-   what stops `no feedback`; a plain `/ship-run <n>` stops `existing PR`. Point
-   the ticket's
-   entry at the new thread with `ledger.sh --ledger <ledger> rethread <key>
-   --thread <id> --worktree <the launched thread's path> --branch <the PR's
-   `*-<n>` head branch> --kind ship`, plus the `--instance`, `--model` and
-   `--effort` route picked, so the merge is verified like any ship PR. The
-   run's gate, review round and `merge.sh` merge the PR. A `not reworkable`
-   stop, such as `branch mismatch` when the PR does not head on the one
-   `*-<n>` branch, is a need for the owner.
+   <n> --rework "<feedback>"` with `t3_thread_launch` on the instance, model
+   and effort `route.sh --job code --size <the issue's Size, M with none>
+   --fleet <fleet> --quota <file>` picks ([Routing](routing.md)), never
+   `launch.sh` (it would build a `/triage` message for this issue). Place it
+   where the triage entry ran: the entry's `machine` and `environment`
+   (`ledger.sh --ledger <ledger> get <key>`) as `environmentId` where they name
+   another machine, and the repo's `projectId` resolved as in [Sending the
+   launch](#sending-the-launch). Its feedback text, such as "take this PR
+   through review and the merge gate", is what stops `no feedback`; a plain
+   `/ship-run <n>` stops `existing PR`. Point the ticket's entry at the new
+   thread with `ledger.sh --ledger <ledger> rethread <key> --thread <id>
+   --worktree <the launched thread's path> --branch <the PR's `*-<n>` head
+   branch> --kind ship`, plus the `--instance`, `--model` and `--effort` route
+   picked, `--job code --routed route`, and `--route-reason <route's fallback>`
+   when that is not null, so the merge is verified like any ship PR. The run's
+   gate, review round and `merge.sh` merge the PR. A `not reworkable` stop, such
+   as `branch mismatch` when the PR does not head on the one `*-<n>` branch, is
+   a need for the owner.
 4. **The owner's answer to a need the thread raised**: the answer, as the owner
    gave it, into the thread whose need it settles.
 5. **A hard finding from verification**: the verified acceptance-criterion gap

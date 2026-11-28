@@ -16,6 +16,12 @@ Needs you.
 - **Workload**: `open` is every entry (ledger and archive) launched before the
   day ended and not settled before it began; `settled` the entries settled that
   day. The per-open numbers divide by `open`.
+- **Routing**: `routing.launches` counts the entries (ledger and archive) the
+  super agent launched that UTC day, by `launched_at`, leaving out an adopted
+  entry (`adopted: true`), a thread the owner started. `unrouted` counts those
+  whose `routed` field is neither `route` nor `owner`: `launch` records
+  `routed` on every launch, so a launch that skipped `route`, or an entry
+  from before the field existed, reads as unrouted. Target 0 unrouted.
 - **Message**: one non-empty text block of an assistant entry, timestamped that
   day. `over_1500` counts those longer than 1,500 characters; `median_chars` is
   their median length, the two middle lengths averaged when the count is even.
@@ -74,6 +80,33 @@ Needs you.
   the owner reads each at the weekly review. A relaunch of a thread is not
   counted: the hook cannot tell it from the stall ladder's own rethread.
 
+## Quota balance
+
+The weekly review also reads `quota.jsonl`, beside the ledger: `quota` writes
+one line to it for each fresh read taken with `--save` (a saved read reprinted
+for the same wake adds none), the read as printed. `quota.imbalanced` is 1 when,
+within the week (Monday to Sunday, UTC, by each read's `read_at`), one
+instance hit its quota floor while another ended a weekly window with over 30%
+left, else 0. It is `null` with no `quota.jsonl`, and a line that is not JSON
+is refused by name. Only an instance with `status` `available`, a driver `quota`
+reads (`claude`, `codex`, `agy`, `pi`) and a weekly bucket counts, on either
+side. Its weekly bucket is `week` when it has one, else the weekly bucket with
+the most left.
+
+- **Hit its floor**: in one read, the weekly bucket's `remaining` is under that
+  read's `floors.weekly_reserve` (0.05 when unset), or a `claude` instance's 5h
+  bucket is under `floors.five_hour` (0.1 when unset).
+- **A window ended**: a window is the run of an instance's reads that share one
+  weekly `resets_at`. It ends at the instance's last read before a read with
+  another `resets_at`, or at its last read in the week when its `resets_at`
+  falls inside the week. A read with no `resets_at` is no window. The window's
+  `remaining` is that last read's.
+
+Target 0, checked by the review itself, not from a row: when the week is
+imbalanced the review raises one row naming the instance at its floor and the
+one with the unspent window, since the owner reads whether routing should have
+spent the second first.
+
 ## Logs
 
 The question flag and the observe hook write `question-flag.jsonl`, one line per
@@ -120,7 +153,8 @@ count with `row --day`; a week with no row at all predates the scorecard and
 raises nothing. Otherwise it raises one row per live target a day of the
 week went over, and one per guard logged in each of the four weeks ending with
 that week and blocking nothing in them. A number with no target raises none,
-except `denied.calls`.
+except `denied.calls`. `quota.imbalanced` is no row path: the review counts it
+itself (Quota balance, above).
 
 One number is read at the weekly review rather than counted: **non-ticket asks
 done inline or mishandled**, baseline 7 (the week before tasks shipped),

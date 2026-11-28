@@ -192,8 +192,8 @@ jq -n '{five_hour_floor: 0.2, weekly_reserve: 0.1, providers: {
 out=$(bash "$s/quota.sh" --fleet "$tmp/w.json")
 check "a provider's weekly_weight is carried to its answer, none where the entry sets none" '3 null' \
   "$(jq -r '.providers | "\(.big.weekly_weight) \(.small.weekly_weight)"' <<<"$out")"
-check "a provider's models map and route allowance are carried for route to read, none where the entry sets none" '{"sonnet":"claude-sonnet-5-5"} true null null' \
-  "$(jq -r '.providers | "\(.big.models | tojson) \(.big.route) \(.small.models) \(.small.route)"' <<<"$out")"
+check "a provider's models map and route allowance are no longer carried: route reads the routes table" 'false false' \
+  "$(jq -r '.providers.big | "\(has("models")) \(has("route"))"' <<<"$out")"
 check "the fleet file's floors are carried as floors" '{"five_hour":0.2,"weekly_reserve":0.1}' "$(jq -c .floors <<<"$out")"
 check "a fleet file with neither carries empty floors" '{}' "$(Q | jq -c .floors)"
 jq -n '{providers: {big: {driver: "claude", weekly_weight: 0, quota_command: "x"}}}' > "$tmp/bw.json"
@@ -216,5 +216,26 @@ out3=$(SQ $t2 wake-2)
 check "the next wake reads again" "0.1 $(date -u -d "@$t2" +%Y-%m-%dT%H:%M:%SZ) wake-2" \
   "$(jq -r '"\(.providers.claude.buckets[] | select(.id == "week") | .remaining) \(.read_at) \(.wake)"' <<<"$out3")"
 check "and replaces the saved file" wake-2 "$(jq -r .wake "$tmp/sv.json")"
+check "each fresh read is one line of quota.jsonl beside the save file, the reprinted one adding none" "wake-1 wake-2" \
+  "$(jq -r .wake "$tmp/quota.jsonl" | tr '\n' ' ' | sed 's/ $//')"
+check "a history line is the read as printed" "$out3" "$(tail -1 "$tmp/quota.jsonl")"
+Q >/dev/null
+check "a read with no --save appends no history" 2 "$(wc -l < "$tmp/quota.jsonl" | tr -d ' ')"
+SQ $((t1 + 15 * 86400 + 300)) wake-3 >/dev/null
+check "a read drops history older than 15 days, more than the weekly review reads" "wake-2 wake-3" \
+  "$(jq -r .wake "$tmp/quota.jsonl" | tr '\n' ' ' | sed 's/ $//')"
+printf 'not json\n' >> "$tmp/quota.jsonl"
+out=$(SQ $((t1 + 15 * 86400 + 600)) wake-4 2>/dev/null); rc=$?
+check_rc "a malformed history line is refused" 2 "$rc"
+check "by name, and the history is left as it was" "$tmp/quota.jsonl: not JSON lines 3" "$(jq -r .error <<<"$out") $(wc -l < "$tmp/quota.jsonl" | tr -d ' ')"
+check "and the wake is not saved, so a retry reads and appends again" wake-3 "$(jq -r .wake "$tmp/sv.json")"
+check "and no temp file is left beside it" 0 "$(find "$tmp" -maxdepth 1 -name 'quota.jsonl.*' | wc -l | tr -d ' ')"
+if [ "$(id -u)" != 0 ]; then # root reads any file, so the case skips there
+  chmod 000 "$tmp/quota.jsonl"
+  out=$(SQ $((t1 + 15 * 86400 + 900)) wake-5 2>/dev/null); rc=$?
+  chmod 644 "$tmp/quota.jsonl"
+  check_rc "an unreadable history is refused" 2 "$rc"
+  check "by name, never read as empty" "cannot read $tmp/quota.jsonl 3" "$(jq -r .error <<<"$out") $(wc -l < "$tmp/quota.jsonl" | tr -d ' ')"
+fi
 
 finish

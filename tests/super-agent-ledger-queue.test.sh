@@ -16,6 +16,11 @@ L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
 L wait Gharib89/skills#41 --reason queued --order 2 >/dev/null
 L wait Gharib89/skills#42 --reason queued --order 1 >/dev/null
 L wait Gharib89/skills#43 --reason queued >/dev/null
+L2() { bash "$s/ledger.sh" --ledger "$tmp/l2.json" "$@"; }
+L2 wait task:probe --reason queued --ask hi --job bogus >/dev/null 2>&1
+check_rc "a waiting task row refuses a job kind route does not know" 2 "$?"
+L2 wait task:probe --reason queued --ask hi --job code >/dev/null 2>&1
+check_rc "and takes one it knows" 0 "$?"
 out=$(L wait Gharib89/skills#44 --reason "after 42" --after Gharib89/skills#42)
 check "a row holds its order and its blocker" '{"key":"Gharib89/skills#44","order":null,"after":"Gharib89/skills#42"}' \
   "$(jq -c '.waiting | {key, order, after}' <<<"$out")"

@@ -5,6 +5,7 @@
 # sa_* helpers it calls.
 # shellcheck disable=SC2034 # the variables set here are read by the sourcing test
 source tests/super-agent-on-machine-lib.sh
+source tests/super-agent-route-lib.sh
 s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
@@ -24,9 +25,10 @@ cat > "$fleet" <<'JSON'
  "repos": {"acme/widgets": {"max_ships": 2}},
  "waivers": [{"id": "w", "condition": "Codex answers with a usage-limit notice: record it as not landed."}]}
 JSON
-quota_with() { # <weekly remaining> [<auth>]
-  jq -cn --argjson w "$1" --arg a "${2:-ok}" '{providers: {claudeAgent: {driver: "claude", status: "available", auth: $a,
-    buckets: [{id: "week", window: "weekly", remaining: $w}, {id: "five", window: "5h", remaining: 0.9}]}}}' > "$quota"
+jq --argjson r "$sa_routes_default" '.routes = $r' "$fleet" > "$tmp/fleet.tmp" && mv "$tmp/fleet.tmp" "$fleet"
+quota_with() { # <weekly remaining> [<auth>] [<weekly resets_at>]
+  jq -cn --argjson w "$1" --arg a "${2:-ok}" --argjson r "${3:-null}" '{providers: {claudeAgent: {driver: "claude", status: "available", auth: $a,
+    buckets: [{id: "week", window: "weekly", remaining: $w, resets_at: $r}, {id: "five", window: "5h", remaining: 0.9}]}}}' > "$quota"
 }
 issue() { # <number> <title> <label>...
   local n=$1 t=$2; shift 2

@@ -17,8 +17,8 @@
 # `CLAUDE_CONFIG_DIR` reads the default account. A `pi` instance's buckets are
 # agy's, read through the agy parser. A
 # read that fails, prints nothing readable or has no command is `unknown` with a
-# reason, never an error: the router falls back to the default tier without
-# asking. Auth is probed apart from quota: the entry's `auth_command`, run under
+# reason, never an error: route reads that instance as on pace, never an
+# ask. Auth is probed apart from quota: the entry's `auth_command`, run under
 # the same `env`, exits 0 for a signed-in instance. A failure setup recorded
 # (`auth: "failed"`) overrides a passing command only when its `auth_source` is
 # `t3` (T3's own verdict, which a command that cannot tell the account apart
@@ -29,9 +29,14 @@
 # Quota is read once per wake: with --save <file> and --wake <id> a read whose
 # saved file holds that wake id is printed as saved, with no command run, and a
 # new wake id reads again and replaces the file. The caller makes one id per
-# wake, so every launch of that wake routes on the same read.
-# The fleet file's `weekly_weight` (a number above 0), `models` and `route` on a
-# provider entry are carried to that provider's answer, and its top-level `five_hour_floor` and
+# wake, so every launch of that wake routes on the same read. A fresh read taken
+# with --save is also appended as one line to `quota.jsonl` beside the --save
+# file, the history the scorecard's weekly review reads to judge whether the
+# fleet's quota was spent evenly; a saved read reprinted for the same wake
+# appends nothing, so each wake is one line. Lines over 15 days old are dropped:
+# the review reads at most the last full week.
+# The fleet file's `weekly_weight` (a number above 0) on a provider entry is
+# carried to that provider's answer, and its top-level `five_hour_floor` and
 # `weekly_reserve` (fractions 0 to 1) to `floors`, for `route` to rank and skip by.
 #
 # stdout: {read_at, wake, floors, providers: {<instance id>: {driver, status, reason, auth, auth_reason,
@@ -43,13 +48,14 @@
 #         epoch second (`route` reads the weekly one), null when `date` cannot
 #         read it, it is a time with no day, or its zone names no zoneinfo
 #         file; a provider also
-#         holds `weekly_weight`, `models` and `route` where the fleet entry sets them; `floors` is
+#         holds `weekly_weight` where the fleet entry sets it; `floors` is
 #         {five_hour, weekly_reserve}, a key only where the file sets it;
 #         `read_at` the UTC time of the read, `wake` the --wake id or null. Claude's ids are
 #         `session`, `week` (all models) and `week-<model>`; Codex's are `session`
 #         and `week`; agy's are its own bucket ids
 # exit: 0 a read, unknown providers included · 2 usage (--save without --wake
-#       included), a failed save, or a fleet file that is missing, not JSON,
+#       included), a failed save or history append, an unreadable or malformed
+#       quota.jsonl (left as it was), or a fleet file that is missing, not JSON,
 #       has providers that are not an object, a weekly_weight not above 0 or
 #       a floor outside 0 to 1
 set -uo pipefail
@@ -165,11 +171,24 @@ for name in ${names[@]+"${names[@]}"}; do
   out=$(jq -c --arg n "$name" --arg d "$driver" --arg s "$status" --arg r "$reason" --arg a "$auth" --arg ar "$auth_reason" --argjson b "$buckets" --argjson c "$cfg" \
     '.[$n] = {driver: $d, status: $s, reason: (if $r == "" then null else $r end),
       auth: $a, auth_reason: (if $ar == "" then null else $ar end), buckets: $b}
-      + ($c | {weekly_weight, models, route} | with_entries(select(.value != null)))' <<<"$out")
+      + ($c | {weekly_weight} | with_entries(select(.value != null)))' <<<"$out")
 done
 result=$(jq -cn --argjson p "$out" --argjson now "$(sa_epoch)" --arg w "$wake" \
   --slurpfile f "$fleet_file" '{read_at: (($now // now) | strftime("%Y-%m-%dT%H:%M:%SZ")), wake: (if $w == "" then null else $w end),
     floors: ({five_hour: $f[0].five_hour_floor, weekly_reserve: $f[0].weekly_reserve} | with_entries(select(.value != null))),
     providers: $p}')
-[ -z "$save" ] || sa_write "$save" "$result"
+if [ -n "$save" ]; then
+  # The weekly review reads at most the last full week, so a read drops lines over 15 days old.
+  hist=$(dirname "$save")/quota.jsonl
+  # An unreadable or malformed history is refused, never read as empty and replaced.
+  [ ! -e "$hist" ] || [ -r "$hist" ] || sa_tooling "cannot read $hist"
+  htmp=$(mktemp "$hist.XXXXXX") || sa_tooling "cannot write beside $hist"
+  trap 'rm -f "$htmp"' EXIT
+  { [ ! -e "$hist" ] || cat "$hist"; printf '%s\n' "$result"; } \
+    | jq -c --argjson n "$(sa_now_s)" 'select((.read_at | fromdate) >= $n - 15 * 86400)' > "$htmp" \
+    || sa_tooling "$hist: not JSON lines"
+  mv "$htmp" "$hist" || sa_tooling "cannot write $hist"
+  # Saved last: a saved wake is reprinted with no history append, so it is saved only once appended.
+  sa_write "$save" "$result"
+fi
 printf '%s\n' "$result"

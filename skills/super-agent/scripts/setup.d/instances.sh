@@ -20,25 +20,23 @@ run_quota() {
 }
 # One enabled T3 instance as a provider keyed by its instance id (see the header).
 probe_instance() { # <row json>
-  local row=$1 key drv cmd test cli authcmd env e t3auth='' reason=null auth=unknown auth_source=null auth_checked=null extra='{}' n
+  local row=$1 key drv cmd test cli authcmd env e t3auth='' reason=null auth=unknown auth_source=null auth_checked=null n
   key=$(jq -r .providerInstanceId <<<"$row")
-  drv=$(jq -r 'if .driverKind == "claudeAgent" then "claude" else .driverKind end' <<<"$row")
+  drv=$(jq -r "$driver_jq"' driver' <<<"$row")
   e=$(jq -c --arg k "$key" '.providers[$k] // {}' <<<"$existing")
   cmd='' test='' cli='' authcmd=''
   case $drv in
-    claude) cmd=$claude_cmd test=$claude_test cli=claude authcmd='claude auth status'
-      extra=$(jq -cn --argjson r "$row" '{models: ({sonnet: ([$r.models[]?.id | select(test("^claude-sonnet"))] | first), opus: ([$r.models[]?.id | select(test("^claude-opus"))] | first)} | with_entries(select(.value != null)))} | select(.models != {}) // {}') ;;
+    claude) cmd=$claude_cmd test=$claude_test cli=claude authcmd='claude auth status' ;;
     codex) cmd=$codex_cmd test=$codex_test cli=codex ;;
     # no plan-usage read exists for these (`grok usage` exits 1: run /usage inside grok); grok prints a
     # signed-in or signed-out line and exits 0 either way, so auth greps it. Cursor gets no CLI check: `agent`
     # on PATH is the Grok binary where Grok is installed, so its auth is T3's row alone (below)
     cursor) ;;
     grok) authcmd="grok models 2>&1 | grep -q '^You are logged in'" ;;
-    pi) cmd=$agy_cmd test=$agy_test cli=agy
-      extra=$(jq -cn --argjson r "$row" '{route: false, models: ({sonnet: ([$r.models[]?.id | select(test("claude-sonnet"))] | first), opus: ([$r.models[]?.id | select(test("claude-opus"))] | first)} | with_entries(select(.value != null)))}') ;;
+    pi) cmd=$agy_cmd test=$agy_test cli=agy ;;
   esac
   cmd=$(jq -r --arg d "$cmd" '.quota_command // $d' <<<"$e") authcmd=$(jq -r --arg d "$authcmd" '.auth_command // $d' <<<"$e")
-  env=$(jq -c --argjson r "$row" '.env // (if $r.homePath != null and ($r.driverKind == "claudeAgent") then {CLAUDE_CONFIG_DIR: $r.homePath} else {} end)' <<<"$e")
+  env=$(jq -c --argjson r "$row" --arg d "$drv" '.env // (if $r.homePath != null and $d == "claude" then {CLAUDE_CONFIG_DIR: $r.homePath} else {} end)' <<<"$e")
   if [ -z "$cmd" ] && { [ "$drv" = cursor ] || [ "$drv" = grok ]; }; then
     q_status=unknown q_reason=$(jq -cn --arg d "$drv" '"no non-interactive usage read for driver \($d)"')
   elif [ -z "$cmd" ]; then
@@ -59,10 +57,10 @@ probe_instance() { # <row json>
   [ "$auth" = failed ] && auth_checked=$(date -u '+"%Y-%m-%dT%H:%M:%SZ"')
   facts=$(jq -c --arg k "$key" --arg s "$q_status" --argjson r "$q_reason" --arg a "$auth" --argjson ar "$reason" --argjson as "$auth_source" --argjson ac "$auth_checked" \
     '.providers[$k] = {status: $s, reason: $r, auth: $a, auth_reason: $ar, auth_source: $as, auth_checked: $ac}' <<<"$facts")
-  proposed=$(jq -c --arg k "$key" --arg d "$drv" --arg c "$cmd" --arg a "$authcmd" --argjson env "$env" --argjson x "$extra" \
+  proposed=$(jq -c --arg k "$key" --arg d "$drv" --arg c "$cmd" --arg a "$authcmd" --argjson env "$env" \
     '.providers[$k] = ({driver: $d, quota_command: (if $c == "" then null else $c end)}
-      + (if $a == "" then {} else {auth_command: $a} end) + (if $env == {} then {} else {env: $env} end) + {weekly_weight: 1} + $x)' <<<"$proposed")
-  n=$(jq -r --arg d "$drv" '[.[] | select((if .driverKind == "claudeAgent" then "claude" else .driverKind end) == $d)] | length' <<<"$rows")
+      + (if $a == "" then {} else {auth_command: $a} end) + (if $env == {} then {} else {env: $env} end) + {weekly_weight: 1})' <<<"$proposed")
+  n=$(jq -r --arg d "$drv" "$driver_jq"' [.[] | select(driver == $d)] | length' <<<"$rows")
   if [ "$drv" = claude ] && [ "$n" -gt 1 ] && [ "$env" = '{}' ]; then
     warn "$key: no env set, so its quota and auth read the default account: set env.CLAUDE_CONFIG_DIR in the fleet file if it has its own"
   fi

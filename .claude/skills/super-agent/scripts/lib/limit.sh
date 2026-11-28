@@ -1,4 +1,12 @@
-# A usage-limit stop's reset time, sourced by _lib.sh for `sa_observe`.
+# Usage limits, sourced by _lib.sh: a usage-limit stop's reset time for `sa_observe`, and
+# the quota defs `route` and the scorecard review share.
+
+# shellcheck disable=SC2034  # read by route.sh and scorecard.d/review.sh
+# sa_quota_jq: jq defs. On a quota file's `floors`, its weekly reserve and 5 hour floor with
+# their defaults; on a driver, true for those `quota` reads (cursor, grok and antigravity get
+# no read, so route picks them only when the owner names one).
+sa_quota_jq='def reserve_floor: .weekly_reserve // 0.05; def five_hour_floor: .five_hour // 0.1;
+  def quota_read: IN("claude", "codex", "agy", "pi");'
 
 # sa_limit_reset: replaces `limit` in $obs with `limit_reset` (absent when null, so a rest with no limit keeps the old snapshot shape), the epoch of the next occurrence of the
 # limit line's clock time in its zone after the thread's `rest_at`; null when the line names none or

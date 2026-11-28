@@ -17,7 +17,7 @@ reset; issue 7 "widgets: add a frobnicator to the pipeline and more" ready-for-a
 out=$(L 7 --area skills/widgets --out "$out_f"); rc=$?
 check_rc "a launch exits 0" 0 "$rc"
 check "the ledger holds the ticket at launching, with no thread or worktree yet" \
-  '["launching",null,null,"fix/add-a-frobnicator-to-the-7","home","claudeAgent","opus","high",["skills/widgets"]]' \
+  '["launching",null,null,"fix/add-a-frobnicator-to-the-7","home","claudeAgent","claude-opus-5-5","high",["skills/widgets"]]' \
   "$(G "$repo#7" | jq -c '[.stage, .thread, .worktree, .branch, .machine, .instance_id, .model, .effort, .areas]')"
 L 7 --area skills/widgets --out "$out_f" >/dev/null
 check "a launch again (the first turn cut before t3_thread_launch) replaces it: one entry" 1 \
@@ -43,7 +43,7 @@ check "and leaves its entry on the old thread until record --rethread" '["t-7","
 # --- a task launched with --skill is recorded first too ------------------------------------
 reset; issue 7 "widgets: add a frobnicator to the pipeline and more" ready-for-agent L bug
 sa_skill_file "$repo" .claude/skills/grill-with-artifact/SKILL.md 1.0.0
-L 7 --skill grill-with-artifact --out "$out_f" >/dev/null
+L 7 --skill grill-with-artifact --job design --out "$out_f" >/dev/null
 check "a --skill launch's task entry is at launching" '["launching",null,"task"]' \
   "$(G task:grill-with-artifact-widgets-7 | jq -c '[.stage, .thread, .kind]')"
 sa_thread t-g running 1 0 /wt/grill grill-with-artifact/add-a-frobnicator-to-the-7

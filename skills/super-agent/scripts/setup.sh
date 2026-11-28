@@ -62,15 +62,11 @@
 # `five_hour_floor` 0.1 and `weekly_reserve` 0.05 (fractions under which `route`
 # skips an instance); a re-run keeps the owner's values, the instances answer
 # carries each `weekly_weight`.
-# A `claude` instance also gets `models`, the exact `sonnet` and `opus` ids its
-# row lists, for `route` to launch on; a re-run keeps the file's own `models`,
-# so the owner edits them after a model release.
-# A `pi` instance also gets `route` false (the
-# owner's allowance to place a tier on it) and `models`, its `sonnet` and `opus`
-# agy model ids; its quota is agy's. The legacy CLI-named `claude` and `codex`
+# A `pi` instance's quota is agy's. The legacy CLI-named `claude` and `codex`
 # keys give way to instances of their drivers. The `agy` provider is still
 # probed by its CLI. Without --instances the providers are the three CLIs, as
 # before.
+# The fleet file's `routes` table: setup.d/routes.sh.
 #
 # stdout: {fleet_file, written, fleet, warnings, ssh_refused, instances, home}: `fleet` the merged
 #         file as it is or would be written, `warnings` one string per probe
@@ -174,6 +170,8 @@ existing=$(jq -c --arg o "$last_fix_old" --arg n "$last_fix_new" \
 own=$(jq -r --arg n "$last_fix_new" 'first(.waivers[]? | select(.id == "last-fix-after-cap" and .condition != $n)) | .condition // empty' <<<"$existing")
 [ -z "$own" ] || warn "last-fix-after-cap: the file's condition is not the default, so it was kept; check it does not skip ship's local review: $own"
 
+# a T3 row's driver as the fleet file names it: T3's claudeAgent is the fleet's claude
+driver_jq='def driver: if .driverKind == "claudeAgent" then "claude" else .driverKind end;'
 # One machine's facts and proposal from a probe line: slots the lesser of half
 # its cores and its RAM over the floor, at least 1. A GPU read that failed is
 # left out of the facts, so the file keeps what it holds.
@@ -231,7 +229,7 @@ codex_test='.id == 2 and (.result.rateLimits | type) == "object"' agy_cmd='agy -
 
 while IFS= read -r row; do [ -z "$row" ] || probe_instance "$row"; done < <(jq -c '.[]' <<<"$rows")
 # the CLI-named providers, for each driver no instance covers
-covered() { jq -e --arg d "$1" 'any(.[]; (if .driverKind == "claudeAgent" then "claude" else .driverKind end) == $d)' <<<"$rows" >/dev/null; }
+covered() { jq -e --arg d "$1" "$driver_jq"' any(.[]; driver == $d)' <<<"$rows" >/dev/null; }
 covered claude || probe_provider claude "$claude_cmd" "$claude_test"
 covered codex || probe_provider codex "$codex_cmd" "$codex_test"
 probe_provider agy "$agy_cmd" "$agy_test"
@@ -245,6 +243,9 @@ done
 
 # proposal < the file's own values < the probed facts
 merged=$(jq -cn --argjson p "$proposed" --argjson e "$existing" --argjson f "$facts" '$p * $e * $f')
+
+source "$(dirname "${BASH_SOURCE[0]}")/setup.d/routes.sh" || { printf '{"error":"cannot source setup.d/routes.sh"}\n'; exit 2; }
+merge_routes
 
 if $write; then sa_write "$fleet_file" "$merged"; fi
 sa_home "$write"

@@ -1,99 +1,89 @@
 #!/usr/bin/env bash
-# Pick a supervised thread's launch instance and starting model tier from the
-# issue's Size label, or the driver for a bounded text job, from `quota`'s
-# answer.
+# Pick the instance, model and effort a job launches on, from the fleet file's
+# routes table and `quota`'s answer. The table holds every model id: this script
+# holds none, and no ladder.
 #
-#   route --size <XS|S|M|L|XL> [--raise <n>] [--instance <id>] [--owner-go] --quota <file>
-#   route --job text [--claude] --quota <file>
+#   route --job <code|triage|research|review|text|design> [--size <XS|S|M|L|XL>] [--raise <n>]
+#         [--instance <id>] [--model <id>] [--owner-go] --fleet <file> --quota <file>
 #
-# --quota is a file holding `quota`'s output. The tier ladder is Sonnet medium,
-# Opus medium, Opus high (medium is the lowest effort a ship launch gets, owner
-# ruling 2026-11-11); XS and S start on the first rung, M on the second, L and XL
-# on the third (owner ruling 2026-11-13). --raise (default 0) climbs one rung per stall or hard finding, and
-# stops at the top. Each provider is a T3
-# provider instance, its key the instance id. A launch's candidates are the
-# `claude` instances plus the `pi`, `cursor` and `grok` instances the owner
-# allowed (`route: true`); a `pi` one also needs a `models` map giving the tier's
-# `sonnet` and `opus` a model id. One whose
-# `auth` is `failed`, whose weekly bucket is at 0 or under the weekly reserve, or
-# (a `claude` instance) whose 5 hour bucket is under the 5 hour floor, is skipped.
-# The floor and the reserve are fractions the quota read carries from the fleet
-# file (`floors.five_hour`, default 0.1; `floors.weekly_reserve`, default 0.05).
-# In the last hour of a weekly window the reserve is 0: an instance whose weekly
-# bucket's `resets_at` (epoch, from `quota`; null keeps the reserve) is at most
-# 3600 s ahead of now (`SA_NOW` pins it for tests) has a reserve of 0, so queued
-# work spends the last of that week; its 5 hour floor and a weekly bucket at 0
-# still skip it.
-# --owner-go is the owner's go past both, taken only when no instance passes them:
-# then a floor or the reserve skips none, and only a failed auth, a weekly bucket at 0
-# or no model for the tier still skips one (`owner_go` true: the pick is an instance
-# the go let through).
-# Of the rest the one with the most weekly headroom wins, its weekly remaining
-# times its `weekly_weight` (default 1, the quota read carries it from the fleet
-# entry: 40% of a seat three times the size is more work than 60% of one), an
-# instance with no measured weekly bucket after every measured one, and a tie goes
-# to a `claude` instance, then to the first id. A Claude instance's weekly bucket is its `week`, a Pi
-# instance's the weekly bucket of agy's Claude group. A tier above the default
-# is a question for the owner only when the chosen instance's weekly bucket has
-# under 50% remaining; the tier to launch meanwhile is the default. A quota that
-# is unknown never asks: the tier is the default. A `cursor` or `grok` instance has
-# no non-interactive usage read (measured 2026-11-09), so its quota is always
-# unknown: it is a last resort, and one only the owner allowed (`route: true`, off
-# by default: they are for side tasks, not a full ship run), a candidate only when
-# no `claude` or allowed `pi` instance can launch, on the model the entry's
-# `models` map gives the tier or else its own default (`model` and `options` null).
-# --instance <id> is the owner naming an instance: only it is considered, an
-# unallowed `pi`, `cursor` or `grok` one included, and its auth and weekly bucket
-# still disqualify it. With no candidate left,
-# `instance_id` is null with the reason, for the caller to escalate. Each instance
-# skipped on a floor or the reserve is named in `reason`, also when another wins. An old
-# quota file keyed `claude` routes as before, on the instance `claude`.
-# A text job goes to agy on its Gemini group. With --claude the job wants a
-# Claude model: it stays on Claude Code, and overflows to agy's Claude group
-# only when the best weekly bucket among the `claude` instances not signed out
-# is under 50% and agy's Claude weekly bucket is not, both known.
+# A job kind's row (`routes.<kind>`, `routes.code.<size>` for code, which alone
+# takes --size and --raise) is an ordered list of {driver, model, effort}. An
+# entry's candidates are the quota read's instances of its driver (`.driver //
+# key`) whose driver `quota` reads (claude, codex, agy, pi: `sa_quota_jq`); any
+# other, such as cursor, grok or antigravity, launches only when named with --instance. A candidate is skipped when its auth failed, the
+# weekly bucket its model draws from is at 0 or under the weekly reserve
+# (`floors.weekly_reserve`, default 0.05; 0 when that bucket resets within 3600 s),
+# or, on a claude instance, its 5 hour bucket is under `floors.five_hour` (default
+# 0.1). --owner-go lets the floor and reserve skips through only when no candidate
+# passes them (`owner_go` true when the pick needed it).
+# The bucket a model draws from: on claude the weekly `week-<family>` (the model
+# id's second dash word) else `week`; on codex `week`; on agy and pi the weekly
+# bucket whose `group` starts with the model's family (its first dash word past
+# any `provider/`); else none. Pace: with `left` the share of the week still to
+# run until that bucket's `resets_at` (`SA_NOW` pins the clock), a candidate is
+# behind when its remaining is under `left`, ahead otherwise, and on pace with no
+# bucket or no reset; its margin is remaining minus left (0 on pace).
+# The pick walks the row in order: the first entry with a passing candidate wins
+# (two instances of one driver: the larger remaining times `weekly_weight`, an
+# unread bucket last, then the instance id), unless that candidate is behind
+# while a later entry has one ahead: then the first such wins and `fallback` says
+# why, as it does whenever the pick is not the row's first entry. `text` ignores
+# the order: the largest margin wins, ties to the earlier entry.
+# --raise climbs the distinct code rows in size order from the size's row. `ask`
+# is true when the raised rung's pick is behind, none of its candidates is
+# ahead and the size's rung can launch; `tier` is then the size's rung, to
+# launch meanwhile. When either rung has no candidate the other launches,
+# unasked, its `reason` naming the skips.
+# --instance restricts the candidates to that instance, any driver: its model is
+# --model, else its driver's first entry in the row, else null (its own default).
+# --model alone replaces the model of each entry on a driver serving it: one a
+# table entry is on whose model shares its first word (`claude`, `gpt`), any
+# driver when no entry does. No candidate is `instance_id` null with
+# `reason` naming each skip, for the caller to ask the owner.
 #
-# stdout: with --size: {size, raise, default, wanted, tier, ask, reason, bucket,
-#         instance_id, model, options, wanted_model, wanted_options, owner_go}, each tier a {model, effort}; `tier` is
-#         what to launch now and `ask` true when `wanted` needs the owner's yes
-#         first; `bucket` the weekly bucket read, {provider (the instance id),
-#         id, remaining}, null when unknown; `instance_id` the T3 instance to
-#         launch on, `model` the model id to send there (the exact id the
-#         instance's `models` map gives the tier, the tier's alias on a Claude
-#         instance whose map names none) and `options` the
-#         `modelSelection` options for it, `wanted_model` and `wanted_options` the
-#         same for `wanted` (what to send on the owner's yes); a Pi instance
-#         always thinks `high`; `reason` one line, naming each instance skipped
-#         on the 5 hour floor or the weekly reserve. With --job: {job,
-#         driver, group, model, reason}, `driver` `agy` or `claude`, `group` and
-#         `model` null for `claude`
-# exit: 0 a route, an unknown quota included · 2 usage, or a --quota file that
-#       is missing, not JSON, or of the wrong shape (providers an object, every
-#       bucket's remaining a number)
+# stdout: {job, size, raise, default, wanted, tier, ask, reason, fallback, bucket, pace,
+#         instance_id, driver, model, options, wanted_model, wanted_options,
+#         wanted_instance_id, wanted_fallback, owner_go}:
+#         `default`, `wanted` and `tier` each {model, effort}: the size's rung, the
+#         raised rung and what to launch now (a kind other than code: all three the
+#         pick; a rung with no pick: its row's first entry); `size` and `raise` null
+#         outside code; `bucket` the pick's {provider, id, remaining, resets_at} or
+#         null; `pace` `ahead`, `behind`, `on` or null with no pick; `fallback` one
+#         line or null; `model` and `options` what to send T3 for `tier`
+#         (`options` claude [{id: effort}], codex [{id: reasoningEffort}], pi
+#         [{id: thinking}], null for a null effort or another driver),
+#         `wanted_model`, `wanted_options`, `wanted_instance_id` and
+#         `wanted_fallback` the same for `wanted`, what an owner's yes to `ask`
+#         launches on
+# exit: 0 a route, no candidate included · 2 usage, a --quota file that is missing,
+#       not JSON or of the wrong shape (providers an object, every bucket's
+#       remaining a number), or a --fleet file that is missing, not JSON, or has no
+#       routes table, a stale one, or no row for the job
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: route --size <XS|S|M|L|XL> [--raise <n>] [--instance <id>] [--owner-go] --quota <file> | --job text [--claude] --quota <file>'
+usage='usage: route --job <code|triage|research|review|text|design> [--size <XS|S|M|L|XL>] [--raise <n>] [--instance <id>] [--model <id>] [--owner-go] --fleet <file> --quota <file>'
 sa_help "$usage" "$@"
-size='' raise=0 job='' claude=false quota='' named='' go=false
+job='' size='' raise='' quota='' fleet='' named='' model='' go=false
 while [ $# -gt 0 ]; do
   case $1 in
+    --job) sa_flag_value "$usage" "${2:-}"; job=$2; shift 2 ;;
     --size) sa_flag_value "$usage" "${2:-}"; size=$2; shift 2 ;;
     --raise) sa_flag_value "$usage" "${2:-}"; case $2 in *[!0-9]*) sa_tooling "$usage" ;; esac; raise=$2; shift 2 ;;
     --instance) sa_flag_value "$usage" "${2:-}"; named=$2; shift 2 ;;
-    --job) sa_flag_value "$usage" "${2:-}"; job=$2; shift 2 ;;
-    --claude) claude=true; shift ;;
+    --model) sa_flag_value "$usage" "${2:-}"; model=$2; shift 2 ;;
     --owner-go) go=true; shift ;;
+    --fleet) sa_flag_value "$usage" "${2:-}"; fleet=$2; shift 2 ;;
     --quota) sa_flag_value "$usage" "${2:-}"; quota=$2; shift 2 ;;
     *) sa_tooling "$usage" ;;
   esac
 done
-[ -n "$quota" ] || sa_tooling "$usage"
-if [ -n "$job" ]; then
-  [ "$job" = text ] && [ -z "$size" ] && [ "$raise" = 0 ] && [ -z "$named" ] && ! $go || sa_tooling "$usage"
-else
+[ -n "$quota" ] && [ -n "$fleet" ] || sa_tooling "$usage"
+sa_job_ok "$job" || sa_tooling "$usage"
+if [ "$job" = code ]; then
   case $size in XS|S|M|L|XL) ;; *) sa_tooling "$usage" ;; esac
-  ! $claude || sa_tooling "$usage"
+else
+  [ -z "$size$raise" ] || sa_tooling "$usage"
 fi
 [ -f "$quota" ] || sa_tooling "$quota: no such file"
 jq -e . "$quota" >/dev/null 2>&1 || sa_tooling "$quota: not JSON"
@@ -106,71 +96,106 @@ jq -e '[.providers[]? | .weekly_weight // 1 | type == "number" and . > 0] | all'
   || sa_tooling "$quota: every weekly_weight must be a number above 0"
 jq -e '[.floors[]?] | all(type == "number" and . >= 0 and . <= 1)' "$quota" >/dev/null \
   || sa_tooling "$quota: every floor must be a fraction 0 to 1"
+[ -f "$fleet" ] || sa_tooling "$fleet: no such file, run setup"
+jq -e . "$fleet" >/dev/null 2>&1 || sa_tooling "$fleet: not JSON"
+err=$(jq -r --arg j "$job" '
+  def row_ok: type == "array" and length > 0 and all(.[]; type == "object" and (.driver | type) == "string");
+  .routes as $r
+  | if $r == null then "no routes table: run setup"
+    elif ($r | type) != "object" or $r.schema != 1 then "stale routes table (schema \($r.schema? // "none"), want 1): run setup"
+    elif $j == "code" then first(("XS", "S", "M", "L", "XL") | select(($r.code[.]? // null) | row_ok | not) | "routes table has no code \(.) row: run setup") // empty
+    elif ($r[$j] | row_ok | not) then "routes table has no \($j) row: run setup"
+    else empty end' "$fleet")
+[ -z "$err" ] || sa_tooling "$fleet: $err"
 
-# low: the weekly remaining below which a bucket counts as low
-low=0.5
-if [ -n "$job" ]; then
-  jq -c --argjson claude "$claude" --argjson low "$low" '
-    def weekly($p; pred): [.providers[$p].buckets[]? | select(.window == "weekly" and pred)] | first | .remaining;
-    ([.providers | to_entries[] | select((.value.driver // .key) == "claude" and .value.auth != "failed")
-      | [.value.buckets[]? | select(.window == "weekly" and .id == "week")] | first | .remaining] | max) as $cc
-    | (weekly("agy"; (.group // "") | startswith("Claude"))) as $agyc
-    | if ($claude | not) then {job: "text", driver: "agy", group: "gemini", model: "gemini-3.8-flash-medium", reason: "text jobs run on the agy quota"}
-      elif $cc != null and $cc < $low and $agyc != null and $agyc >= $low
-        then {job: "text", driver: "agy", group: "claude", model: "claude-sonnet-4-6", reason: "Claude Code weekly under 50%: overflow to the agy Claude group"}
-      else {job: "text", driver: "claude", group: null, model: null, reason: "stays on Claude Code"} end' "$quota" || sa_tooling "$quota: cannot be read"
-  exit 0
-fi
-jq -c --arg size "$size" --argjson raise "$raise" --argjson low "$low" --arg named "$named" --argjson go "$go" --argjson now "$(sa_now_s)" '
-  [{model: "sonnet", effort: "medium"}, {model: "opus", effort: "medium"}, {model: "opus", effort: "high"}] as $ladder
-  | ({XS: 0, S: 0, M: 1, L: 2, XL: 2}[$size]) as $d
-  | ([$d + $raise, 2] | min) as $w
-  | (.floors.five_hour // 0.1) as $f5
-  | (.floors.weekly_reserve // 0.05) as $res
-  | ([$ladder[$d].model, $ladder[$w].model] | unique) as $models
-  | def weekly($e): [$e.value.buckets[]? | select(.window == "weekly"
-      and (if $e.driver == "pi" then ((.group // "") | startswith("Claude")) else .id == "week" end))] | first;
-    [.providers | to_entries[] | (.value.driver // .key) as $drv | . + {driver: $drv}
-      | ($drv == "cursor" or $drv == "grok") as $lr
-      | select(if $named != "" then .key == $named and ($drv == "claude" or $drv == "pi" or $lr)
-               else $drv == "claude" or (($drv == "pi" or $lr) and .value.route == true) end)
-      | . + {lr: $lr, bucket: weekly(.), fivehour: ([.value.buckets[]? | select(.window == "5h")] | first)}
-      | (if (.bucket.resets_at | type) == "number" and .bucket.resets_at >= $now and .bucket.resets_at - $now <= 3600 then 0 else $res end) as $res
-      | . + {skip: (if .value.auth == "failed" then "auth failed"
-                    elif .bucket != null and .bucket.remaining == 0 then "weekly at 0"
-                    elif .bucket != null and .bucket.remaining < $res then "weekly under the weekly reserve \($res)"
-                    elif $drv == "claude" and .fivehour != null and .fivehour.remaining < $f5 then "5 hour bucket under the 5 hour floor \($f5)"
-                    elif $drv == "pi" and ([$models[] as $m | (.value.models[$m] // null)] | any(. == null)) then "no model for the tier"
-                    else null end)}] as $all
-  | ($go and ([$all[] | select(.skip == null and (.lr | not))] | length) == 0) as $past
-  | [$all[] | if $past and (.skip // "" | test("floor|reserve")) and (.driver != "pi" or ([$models[] as $m | (.value.models[$m] // null)] | all(. != null)))
-      then .skip = null | .went = true else . end] as $cands
-  | ([$cands[] | select(.skip == null)] as $ok
-      | (if ($ok | any(.lr | not)) then [$ok[] | select(.lr | not)] else $ok end)
-      | sort_by([(if .bucket == null then 1 else 0 end), -((.bucket.remaining // 0) * (.value.weekly_weight // 1)), (if .driver == "claude" then 0 else 1 end), .key]) | first) as $pick
-  | (if $pick == null or $pick.bucket == null then null else {provider: $pick.key, id: $pick.bucket.id, remaining: $pick.bucket.remaining} end) as $bucket
-  | ([$all[] | select(.skip != null and (.skip | test("floor|reserve"))) | "\(.key) \(.skip)"] | join(", ")) as $floored
-  | ($w > $d and $bucket != null and $bucket.remaining < $low) as $ask
-  | (if $w > $d and ($bucket == null or $ask) then $ladder[$d] else $ladder[$w] end) as $tier
-  | def model($t): if $pick == null then null elif $pick.lr then ($pick.value.models[$t.model] // null) else ($pick.value.models[$t.model] // $t.model) end;
-    def options($t): if $pick == null or $pick.lr then null elif $pick.driver == "pi" then [{id: "thinking", value: "high"}] else [{id: "effort", value: $t.effort}] end;
-    {size: $size, raise: $raise, default: $ladder[$d], wanted: $ladder[$w],
-     tier: $tier,
-     ask: $ask,
-     reason: ((if $pick == null then
-         "no instance can launch: " + (if $named != "" and ($cands | length) == 0 then "\($named) is not a routable instance in the quota read"
-           elif ($cands | length) == 0 then "no claude instance, and no pi, cursor or grok instance the owner allowed, in the quota read"
-           else ([$cands[] | "\(.key) \(.skip)"] | join(", ")) end)
-       elif $pick.lr then (if $named != "" then "owner named the instance" else "no routable instance has a measured quota: last resort" end)
-       elif $w == $d then "the default tier"
-       elif $bucket == null then "quota unknown: default tier"
-       elif $ask then "weekly under 50%: the owner decides the raise"
-       else "weekly at or above 50%: raised" end)
-       + (if $pick != null and $floored != "" then (if $past then " (owner go past: \($floored))" else " (skipped: \($floored))" end) else "" end)),
-     bucket: $bucket,
-     instance_id: ($pick.key // null),
-     model: model($tier),
-     options: options($tier),
-     wanted_model: model($ladder[$w]),
-     wanted_options: options($ladder[$w]),
-     owner_go: ($pick.went == true)}' "$quota" || sa_tooling "$quota: cannot be read"
+jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg named "$named" --arg model "$model" \
+  --argjson go "$go" --argjson now "$(sa_now_s)" --argjson routes "$(jq -c .routes "$fleet")" "$sa_quota_jq"'
+  (.floors // {} | five_hour_floor) as $f5
+  | (.floors // {} | reserve_floor) as $res
+  | [.providers | to_entries[] | {id: .key, driver: (.value.driver // .key), q: .value}] as $insts
+  | def family($d; $m): ($m // "" | sub("^.*/"; "") | split("-")) as $t | if $d == "claude" then $t[1] else $t[0] end;
+    def bucket($i; $m):
+      [$i.q.buckets[]? | select(.window == "weekly")] as $w | family($i.driver; $m) as $fam
+      | if $i.driver == "claude" then first($w[] | select($fam != null and (.id | startswith("week-\($fam)")))) // first($w[] | select(.id == "week")) // null
+        elif $i.driver == "codex" then first($w[] | select(.id == "week")) // null
+        elif $i.driver == "agy" or $i.driver == "pi" then first($w[] | select($fam != null and ((.group // "") | split(" ")[0] | test("^\($fam)$"; "i")))) // null
+        else null end;
+    def pace($b):
+      if ($b.resets_at | type) != "number" then {pace: "on", margin: 0}
+      else (($b.resets_at - $now) / 604800 | if . < 0 then 0 elif . > 1 then 1 else . end) as $left
+        | {pace: (if $b.remaining < $left then "behind" else "ahead" end), margin: ($b.remaining - $left)} end;
+    # A claude model bucket (`week-sonnet`) sits inside the all-models `week`, which
+    # bounds every model, so both are checked for 0 and the reserve; pace reads the model bucket.
+    def skip($c):
+      ([$c.bucket] + (if $c.i.driver == "claude" then [first($c.i.q.buckets[]? | select(.window == "weekly" and .id == "week"))] else [] end)
+        | map(select(. != null) | . + {r: (if (.resets_at | type) == "number" and .resets_at >= $now and .resets_at - $now <= 3600 then 0 else $res end)})) as $bs
+      | ([$c.i.q.buckets[]? | select(.window == "5h")] | first) as $s
+      | if $c.i.q.auth == "failed" then "auth failed"
+        elif any($bs[]; .remaining == 0) then "weekly at 0"
+        elif any($bs[]; .remaining < .r) then "weekly under the weekly reserve \(first($bs[] | select(.remaining < .r)) | .r)"
+        elif $c.i.driver == "claude" and $s != null and $s.remaining < $f5 then "5 hour bucket under the 5 hour floor \($f5)"
+        else null end;
+    def cands($row):
+      (if $named != "" then
+         [$insts[] | select(.id == $named) | . as $i
+           | {i: $i, ei: 0, e: (first($row[] | select(.driver == $i.driver)) // {driver: $i.driver, model: null, effort: null})}]
+       else
+         # --model alone stays on the drivers serving it: those of a table entry whose model shares its first word
+         def word($m): $m // "" | sub("^.*/"; "") | split("-")[0];
+         ([$routes | .. | objects | select(has("driver") and word(.model) == word($model)) | .driver] | unique
+          | if $model == "" or length == 0 then null else . end) as $srv
+         | [$row | to_entries[] | .key as $k | .value as $e | select($srv == null or ($e.driver | IN($srv[])))
+               | $insts[] | select(.driver == $e.driver and (.driver | quota_read)) | {i: ., ei: $k, e: $e}] end)
+      # --model applies before the bucket, so its own quota floors and pace judge it
+      | map((if $model != "" then .e.model = $model else . end)
+            | . + {bucket: bucket(.i; .e.model)} | . + pace(.bucket) | . + {skip: skip(.)});
+    def choose($row):
+      cands($row) as $all
+      | ($go and ([$all[] | select(.skip == null)] | length) == 0) as $past
+      | [$all[] | if $past and (.skip // "" | test("floor|reserve")) then .skip = null | .went = true else . end] as $c
+      | ([$c[] | select(.skip == null)]
+         # within an entry, pace first: headroom only breaks a tie between instances on the same side of it
+         | sort_by([.ei, (if .pace == "behind" then 1 else 0 end), (if .bucket == null then 1 else 0 end), -((.bucket.remaining // 0) * (.i.q.weekly_weight // 1)), .i.id])) as $ok
+      | (if $job == "text" then ($ok | to_entries | sort_by([-.value.margin, .key]) | .[0].value)
+         else $ok[0] as $f
+           | if $f.pace == "behind" then first($ok[] | select(.ei > $f.ei and .pace == "ahead")) // $f else $f end end) as $p
+      | {row: $row, all: $c, ok: $ok, pick: $p, past: $past,
+         fallback: (if $p == null or $p.ei == 0 then null
+           elif $job == "text" then "\($p.i.id) furthest ahead of pace"
+           else (first($ok[] | select(.ei == 0)) // null) as $f0
+             | if $f0 != null then "\($f0.i.id) behind pace: \($p.i.id) ahead"
+               else "\($row[0].driver): " + ([$c[] | select(.ei == 0) | "\(.i.id) \(.skip)"] | if length == 0 then "no instance in the quota read" else join(", ") end) end end)};
+    def sel($ch): ($ch.pick.e // $ch.row[0]) | {model: (if $model != "" then $model else .model end), effort};
+    def model($ch): if $ch.pick == null then null else sel($ch).model end;
+    def options($ch):
+      ({claude: "effort", codex: "reasoningEffort", pi: "thinking"}[$ch.pick.i.driver // ""]) as $k
+      | if $k == null or $ch.pick.e.effort == null then null else [{id: $k, value: $ch.pick.e.effort}] end;
+  (if $job == "code" then reduce $routes.code[("XS", "S", "M", "L", "XL")] as $r ([]; if any(.[]; . == $r) then . else . + [$r] end)
+   else [$routes[$job]] end) as $rungs
+  | (if $job == "code" then first(range($rungs | length) as $k | select($rungs[$k] == $routes.code[$size]) | $k) else 0 end) as $d
+  | ([$d + $raise, ($rungs | length) - 1] | min) as $w
+  | choose($rungs[$d]) as $dc | choose($rungs[$w]) as $wc
+  | ($w > $d and $dc.pick != null and $wc.pick.pace == "behind" and ([$wc.ok[] | select(.pace == "ahead")] | length) == 0) as $ask
+  | ($w > $d and $wc.pick == null and $dc.pick != null) as $nowant
+  | (if $ask or $nowant then $dc else $wc end) as $tc
+  | ([$tc.all[] | select(.skip != null and (.skip | test("floor|reserve"))) | "\(.i.id) \(.skip)"] | unique | join(", ")) as $floored
+  | {job: $job, size: (if $job == "code" then $size else null end), raise: (if $job == "code" then $raise else null end),
+     default: sel($dc), wanted: sel($wc), tier: sel($tc), ask: $ask,
+     reason: ((if $tc.pick == null then
+         "no instance can launch: " + (if $named != "" and ($tc.all | length) == 0 then "\($named) is not an instance in the quota read"
+           elif ($tc.all | length) == 0 then "no instance of " + ([$tc.row[].driver] | unique | join(", ")) + " in the quota read"
+           else [$tc.all[] | "\(.i.id) \(.skip)"] | unique | join(", ") end)
+       elif $named != "" then "owner named the instance"
+       elif $ask then "the raised rung is behind pace and none of its instances is ahead: the owner decides the raise"
+       elif $w > $d and $dc.pick == null then "the size'"'"'s rung has no instance that can launch (" + ([$dc.all[] | "\(.i.id) \(.skip)"] | unique | join(", ")) + "): the raised rung launches"
+       elif $nowant then "the raised rung has no instance that can launch (" + ([$wc.all[] | "\(.i.id) \(.skip)"] | unique | join(", ")) + "): the size'"'"'s rung launches"
+       elif $tc.fallback != null then "fallback: \($tc.fallback)"
+       else "the row'"'"'s first entry" end)
+       + (if $tc.pick != null and $floored != "" then (if $tc.past then " (owner go past: \($floored))" else " (skipped: \($floored))" end) else "" end)),
+     fallback: $tc.fallback,
+     bucket: (if $tc.pick.bucket == null then null
+              else {provider: $tc.pick.i.id, id: $tc.pick.bucket.id, remaining: $tc.pick.bucket.remaining, resets_at: ($tc.pick.bucket.resets_at // null)} end),
+     pace: ($tc.pick.pace // null), instance_id: ($tc.pick.i.id // null), driver: ($tc.pick.i.driver // null),
+     model: model($tc), options: options($tc), wanted_model: model($wc), wanted_options: options($wc),
+     wanted_instance_id: ($wc.pick.i.id // null), wanted_fallback: $wc.fallback,
+     owner_go: ($tc.pick.went == true)}' "$quota" || sa_tooling "$quota: cannot be read"

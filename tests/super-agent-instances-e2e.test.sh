@@ -15,7 +15,7 @@ week() { # <used percent>: a Claude `/usage` print
 # launch <size>: the chain a launch runs, and the instance, model and options it would send
 launch() {
   bash "$s/quota.sh" --fleet "$fleet" > "$tmp/quota.json"
-  bash "$s/route.sh" --size "$1" --quota "$tmp/quota.json" | jq -c '{instance_id, model, options}'
+  bash "$s/route.sh" --job code --size "$1" --fleet "$fleet" --quota "$tmp/quota.json" | jq -c '{instance_id, model, options}'
 }
 chain() { # <capabilities file>: a fresh fleet file written by setup from the saved answer
   rm -f "$fleet" "$SA_FAKE/calls"
@@ -30,7 +30,7 @@ sa_instances "$tmp/unauth.json" claudeAgent:claudeAgent:unauth claudeAgent_b:cla
 chain "$tmp/unauth.json"
 sa_account claude b 0 "$(week 20)"
 check "setup recorded the signed-out instance as auth failed" failed "$(jq -r '.providers.claudeAgent.auth' "$fleet")"
-check "the launch goes to the healthy instance, with the exact model id setup proposed and its effort" '{"instance_id":"claudeAgent_b","model":"claude-opus-5-5","options":[{"id":"effort","value":"medium"}]}' "$(launch M)"
+check "the launch goes to the healthy instance, on the model and effort of the routes table setup wrote" '{"instance_id":"claudeAgent_b","model":"claude-opus-5-5","options":[{"id":"effort","value":"medium"}]}' "$(launch M)"
 
 # --- both signed in, A at 0% weekly, B healthy: B launches ------------------------------------------
 sa_instances "$tmp/empty.json" claudeAgent:claudeAgent:home=/acct/a claudeAgent_b:claudeAgent:home=/acct/b

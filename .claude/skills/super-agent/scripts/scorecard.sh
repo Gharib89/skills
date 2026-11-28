@@ -27,11 +27,13 @@
 #
 # stdout: `row` {row, file}: the row and the file it went to · `review` {week:
 #         {from, to}, days, call_guard: {refused, merge_refused}, ask_first: {untold},
-#         denied: {calls}, needs: [text]}: the rows read, the week's call guard refusals
-#         (merges among them), ask-first calls with no ruling or cleared need before them,
-#         calls naming what the context floor cut took out, one line per row to raise
+#         denied: {calls}, quota: {imbalanced}, needs: [text]}: the rows read, the week's
+#         call guard refusals (merges among them), ask-first calls with no ruling or cleared
+#         need before them, calls naming what the context floor cut took out, whether one
+#         instance hit its quota floor while another left a weekly window unspent (1 or 0,
+#         null with no `quota.jsonl`), one line per row to raise
 # exit: 0 answered · 2 usage, an unreadable ledger, no thread id, no transcript
-#       for it, an unread version, a malformed transcript, log, targets or
+#       for it, an unread version, a malformed transcript, log, quota history, targets or
 #       pattern file, a week missing some day's row, or a file that could not
 #       be read or written
 set -uo pipefail
@@ -199,6 +201,8 @@ row=$(jq -c --arg day "$day" --argjson v "$(printf '%s\n' "${versions[@]}" | jq 
       passes: map(select(.event == "pass" and (.at // "" | startswith($day)))) | length};
   {day: $day, versions: $v, thread: (if $thread == "" then null else $thread end),
    workload: {open: $open, settled: $settled},
+   routing: ([$ents[] | select(.adopted != true) | select((.launched_at | epoch) as $a | $a != null and $a >= $d0 and $a < $d1)]
+     | {launches: length, unrouted: map(select((.routed // "") | IN("route", "owner") | not)) | length}),
    messages: {count: ($msgs | length), per_open: ($msgs | length | per($open)),
      nothing_changed: ([$msgs[] | select(test($nc; "i"))] | length),
      over_1500: ([$msgs[] | select(length > 1500)] | length), median_chars: ($msgs | map(length) | median)},

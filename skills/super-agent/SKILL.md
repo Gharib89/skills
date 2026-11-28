@@ -44,18 +44,18 @@ follow [reference/setup.md](reference/setup.md).
 
 ## Routing
 
-Every launch, a rethread included, runs on the instance and tier `route.sh`
-picks, which `launch.sh` runs for you:
+Every launch, a rethread included, runs where `route.sh` picks from the fleet
+file's routes table; `launch.sh` runs it:
 
 1. Run `scripts/quota.sh --fleet <fleet> --save <file> --wake <id>` here,
    `<file>` `super-agent/quota.json` under `$XDG_STATE_HOME` and `<id>`
    made once per wake (the epoch). Every launch of the wake reuses the saved
    read (`launch.sh --quota <file>`); the next wake's id reads again. Quota is
    per provider instance; a remote machine is never extra quota.
-2. `route.sh` takes the size from the issue's Size label (M with none), with
-   `--raise <n>` on a raised launch (the stall ladder below). The ladder is
-   Sonnet medium, Opus medium, Opus high; XS and S start on the first rung,
-   M the second, L and XL the third.
+2. Each launch has a **job kind**: a ship ticket is `code`, sized by its Size
+   label (M with none), `--raise <n>` when raised; a triage ticket `triage`. A
+   task takes `--job <kind>`, judged from the ask ([tasks](reference/tasks.md)).
+   The owner may name `--instance` or `--model`.
 3. A launch answering `ask` or `no_instance` is escalated first, as
    [routing](reference/routing.md) says.
 
@@ -222,8 +222,8 @@ any thread the owner names, by its id.
   skill the labels pick. It must be installed in the repo or on this machine
   (`no_skill` when it is in neither); one only this machine holds keeps the
   thread here. A skill other than ship or triage records a
-  `task:<name>-<repo name>-<n>` entry; a grill's is **interactive**: no stall,
-  and it leaves only on `drop`.
+  `task:<name>-<repo name>-<n>` entry and takes `--job`; a grill's is
+  **interactive**: no stall, and it leaves only on `drop`.
 - "Watch <thread>", "I'll take <thread>", "Drop <thread>", "Tell <thread> X":
   echo the phrase in one line, then run it
   ([handing over](reference/handing-over.md)). The call guard refuses a send
@@ -271,11 +271,10 @@ A message that asks and tells gets the answer, then exactly the told action;
 "can you launch 1234?" is a request. A `Question flag:` reminder is your own
 hook's, not the owner's: read [owner question](reference/owner-question.md).
 
-## Agy jobs
+## Text jobs
 
-Bounded text work (a draft, a summary, a second-opinion review, triage
-reading) goes to agy rather than a supervised thread: follow
-[reference/agy-jobs.md](reference/agy-jobs.md).
+A `text` job (a bounded draft or summary) runs headless, with no thread: follow
+[reference/text-jobs.md](reference/text-jobs.md).
 
 ## Schedules and lessons
 

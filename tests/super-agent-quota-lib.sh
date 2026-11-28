@@ -7,7 +7,7 @@ s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/tools" "$tmp/fake"
-for t in bash env jq awk sed grep cat mktemp mv rm mkdir dirname basename tr head tail date timeout sort cut wc chmod diff; do
+for t in bash env jq awk sed grep cat mktemp mv rm mkdir dirname basename tr head tail date timeout sort cut wc chmod diff find id; do
   ln -s "$(command -v $t)" "$tmp/tools/$t" 2>/dev/null || true
 done
 export PATH="$tmp/bin:$tmp/tools" SA_FAKE=$tmp/fake
