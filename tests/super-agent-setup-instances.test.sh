@@ -3,8 +3,9 @@
 # probes on PATH (tests/super-agent-fake.sh) and a saved `orchestrator_capabilities`
 # answer: every enabled T3 provider instance becomes a provider keyed by its
 # instance id, with its driver, its own account's quota source, an auth verdict
-# (T3's own, else the auth command's) and, for Pi, the agy models; --write saves
-# them, a re-run keeps the owner's edits, and the legacy CLI-named keys give way.
+# (T3's own, else the auth command's); a routes table model no instance lists is
+# warned about; --write saves them, a re-run keeps the owner's edits, and the
+# legacy CLI-named keys give way.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/super-agent-setup-lib.sh
@@ -45,11 +46,13 @@ check "an ok instance records no auth source or date" 'null null' \
 check "an instance whose auth command passes is ok, and its own account's quota was read" 'ok available' \
   "$(jq -r '.providers.claudeAgent_b | "\(.auth) \(.status)"' <<<"$f")"
 check "the auth command ran under the instance's account" 1 "$(grep -c '^claude auth status' "$SA_FAKE/calls")"
-check "Pi is a provider with its agy quota command, not routed until the owner allows it" 'pi false agy -p /usage --output-format json' \
-  "$(jq -r '.providers.pi | "\(.driver) \(.route) \(.quota_command)"' <<<"$f")"
-check "its sonnet and opus come from the agy models it lists" '{"sonnet":"antigravity/claude-sonnet-4-6","opus":"antigravity/claude-opus-4-6"}' "$(jq -c .providers.pi.models <<<"$f")"
-check "a Claude instance's sonnet and opus are the exact ids it lists, and it gets no route allowance" '{"sonnet":"claude-sonnet-5-5","opus":"claude-opus-5-5"} null' \
-  "$(jq -c .providers.claudeAgent.models <<<"$f") $(jq -c .providers.claudeAgent.route <<<"$f")"
+check "Pi is a provider with its agy quota command" 'pi agy -p /usage --output-format json' \
+  "$(jq -r '.providers.pi | "\(.driver) \(.quota_command)"' <<<"$f")"
+check "no provider gets a models map or a route allowance: the routes table names the models" '[]' \
+  "$(jq -c '[.providers[] | select(has("models") or has("route"))]' <<<"$f")"
+check "a table model no instance of its driver lists is warned about, once, naming its rows" \
+  'routes: claude-fable-5-2 (research): no claude instance lists it' "$(jq -r '.warnings[] | select(contains("claude-fable"))' <<<"$out")"
+check "a model the instances list is not" 0 "$(jq '[.warnings[] | select(contains("claude-opus-5-5"))] | length' <<<"$out")"
 check "its quota was read through agy" available "$(jq -r .providers.pi.status <<<"$f")"
 check "the proposal lists each instance with driver, quota source and auth result" \
   'claudeAgent|claude|the default account|failed claudeAgent_b|claude|CLAUDE_CONFIG_DIR=/acct/b|ok pi|pi|the caller'"'"'s own account|unknown' \
@@ -125,11 +128,11 @@ check "a newline in the home path does not replace the command that runs" availa
 inst_reset
 S --write --name laptop --instances "$tmp/inst.json" >/dev/null
 check "--write saves the instances" 'claudeAgent claudeAgent_b codex pi' "$(jq -r '[.providers | keys[] | select(. != "agy")] | join(" ")' "$fleet")"
-jq '.providers.pi.route = true | .providers.claudeAgent.env = {CLAUDE_CONFIG_DIR: "/acct/a"} | .providers.claudeAgent_b.quota_command = "claude -p /usage --output-format json"' "$fleet" > "$tmp/edit.json" && mv "$tmp/edit.json" "$fleet"
+jq '.routes.triage = [{driver: "pi", model: "x", effort: null}] | .providers.claudeAgent.env = {CLAUDE_CONFIG_DIR: "/acct/a"} | .providers.claudeAgent_b.quota_command = "claude -p /usage --output-format json"' "$fleet" > "$tmp/edit.json" && mv "$tmp/edit.json" "$fleet"
 sa_instances "$tmp/inst.json" claudeAgent:claudeAgent claudeAgent_b:claudeAgent:home=/acct/b pi:pi
 sa_account claude a 0 "$claude_b"
 out=$(S --write --name laptop --instances "$tmp/inst.json")
-check "the owner's route allowance on a Pi instance survives" true "$(jq .providers.pi.route "$fleet")"
+check "the owner's routes table survives" '[{"driver":"pi","model":"x","effort":null}]' "$(jq -c .routes.triage "$fleet")"
 check "so do an env and a quota command the owner edited" '{"CLAUDE_CONFIG_DIR":"/acct/a"} claude -p /usage --output-format json' \
   "$(jq -r '"\(.providers.claudeAgent.env | tostring) \(.providers.claudeAgent_b.quota_command)"' "$fleet")"
 check "an instance T3 now reports signed in is refreshed to ok" 'ok' "$(jq -r .providers.claudeAgent.auth "$fleet")"

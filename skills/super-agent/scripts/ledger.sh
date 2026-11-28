@@ -6,9 +6,11 @@
 #   ledger --ledger <file> add --repo <owner/name> --number <n> --thread <id>
 #          --worktree <path> --branch <name> [--kind ship|triage] [--machine <name>]
 #          [--environment <id>] [--instance <id>] [--model <id>] [--effort <level>] [--area <path>]...
+#          [--job <kind>] [--routed owner|route] [--route-reason <text>]
 #   ledger --ledger <file> add --task <slug> --thread <id> [--worktree <path>] [--branch <name>]
 #          [--repo <owner/name>] [--machine <name>] [--environment <id>] [--instance <id>]
 #          [--model <id>] [--effort <level>] [--area <path>]... [--interactive]
+#          [--job <kind>] [--routed owner|route] [--route-reason <text>]
 #   ledger --ledger <file> add --launching <the add flags, less --thread and --worktree>
 #   ledger --ledger <file> adopt <the same flags as add>
 #   ledger --ledger <file> adopt --read <t3_thread_read file> [--thread <id>] [--task <slug>] [--repo <owner/name>]
@@ -20,7 +22,8 @@
 #   ledger --ledger <file> set <key> <field> <json>
 #   ledger --ledger <file> rethread <key> --thread <id> --worktree <path>
 #          --branch <name> [--kind ship|triage|task] [--environment <id>] [--instance <id>]
-#          [--model <id>] [--effort <level>] [--area <path>]...
+#          [--model <id>] [--effort <level>] [--area <path>]... [--job <kind>] [--routed owner|route]
+#          [--route-reason <text>]
 #   ledger --ledger <file> ruling <text> [--allow <call>]... [--repo <owner/name>]
 #   ledger --ledger <file> pin <date> <text>
 #   ledger --ledger <file> migrate-rulings <list.json>
@@ -28,7 +31,7 @@
 #   ledger --ledger <file> scoped [--repo <owner/name>]
 #   ledger --ledger <file> wait <key> --reason <text> [--order <n>] [--after <key>]
 #   ledger --ledger <file> wait task:<slug> --reason <text> --ask <text> [--repo <owner/name>]
-#          [--skill <name>] [--gpu] [--account <login>] [--area <path>]... [--exclude <key>]...
+#          [--skill <name>] [--job <kind>] [--gpu] [--account <login>] [--area <path>]... [--exclude <key>]...
 #          [--order <n>]
 #   ledger --ledger <file> unwait <key>
 #   ledger --ledger <file> need <key> --action <text> --reason <word> --why <clause>
@@ -85,7 +88,7 @@
 # that could not be placed is `wait`ed: a row in `waiting` (no thread, no
 # stage, never watched) that the morning report lists, and that `add` or
 # `unwait` removes. A one-off task nothing fits (`launch task`) waits as a `task:<slug>` row
-# carrying its `ask`, `repo` and `skill`, and the place flags it was launched with (`gpu`
+# carrying its `ask`, `repo`, `skill` and `job`, and the place flags it was launched with (`gpu`
 # true, `account`, `areas`, `exclude`, each only when given), which `reconcile` lists ready on
 # every pass for a relaunch with them, and which takes no `--after`. The waiting list is also the owner's queue: a row takes an
 # `--order` (a whole number of up to 9 digits, lowest first, 0 allowed; rows with none follow the
@@ -154,7 +157,12 @@
 # <option>` (`88 1`), or a bare `<option>` while exactly one need with options is
 # open, and changes nothing.
 # `status` reads the rows. `--instance` is the T3 provider instance the thread
-# launched on (route's `instance_id`), which `status` names on the Running row. A
+# launched on (route's `instance_id`), which `status` names on the Running row.
+# `--job` is the job kind route picked by (code, triage, research, review, text,
+# design), `--routed` who chose the instance and model (`route`, or `owner` when the
+# owner named one) and `--route-reason` route's `fallback` line for a pick that was
+# not its row's first entry: the scorecard reads all three. `rethread` with
+# `--routed` replaces the reason. A
 # `limit` records that a repo's hosted reviewer answered a review request with a
 # usage-limit notice: one row in `review_limits` per repo, its reviewer and
 # `since`, the time of the first notice (`SA_NOW`, an epoch, pins the clock for
@@ -171,7 +179,7 @@
 #         [ruling]}; `migrate-rulings` {pinned: [{date, text}], lapsed: [{date,
 #         text}], moved: [{date, text, to}]}; `allowed` {allowed: [{date, call, line}]};
 #         `scoped` {scoped: [{date, text, repo}]}; `wait`
-#         {waiting: {key, repo, number, reason, since, order, after}}, a task's also {ask, skill}; `unwait` {key,
+#         {waiting: {key, repo, number, reason, since, order, after}}, a task's also {ask, skill, job}; `unwait` {key,
 #         removed}; `need` {need: {key, action, reason, class, why, options:
 #         [{label, consequence}], answer_in, since, alerted, reminded}}; `unneed` {key,
 #         removed}; `ack` {ack: {key, reason, stage, since}}; `answer` {key, action,
@@ -194,7 +202,7 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: ledger --ledger <file> add (--repo <owner/name> --number <n> --worktree <path> --branch <name> [--kind ship|triage] | --task <slug> [--worktree <path>] [--branch <name>] [--repo <owner/name>]) --thread <id> [--machine <name>] [--environment <id>] [--instance <id>] [--model <id>] [--effort <level>] [--area <path>]... [--interactive] | adopt (--read <t3_thread_read file> | --thread <id>) [--repo <owner/name>] [--number <n>] [--worktree <path>] [--branch <name>] [--kind ship|triage] [--task <slug>] [--machine <name>] [--environment <id>] [--instance <id>] [--model <id>] [--effort <level>] [--area <path>]... [--interactive] | add --launching <the add flags, less --thread and --worktree> | get <key> | list [--open] | set <key> <field> <json> | rethread <key> --thread <id> [--worktree <path>] [--branch <name>] [--kind ship|triage|task] [--environment <id>] [--instance <id>] [--model <id>] [--effort <level>] [--area <path>]... | ruling <text> [--allow <call>]... [--repo <owner/name>] | pin <date> <text> | migrate-rulings <list.json> | allowed | scoped [--repo <owner/name>] | wait <key> --reason <text> [--order <n>] [--after <key>] [--ask <text> [--repo <owner/name>] [--skill <name>] [--gpu] [--account <login>] [--area <path>]... [--exclude <key>]...] | unwait <key> | need <key> --action <text> --reason <word> --why <clause> (--option <label>[: <consequence>]... | --answer-in <thread link>) | unneed <key> | ack <key> --reason <word> | answer <reply> | limit <owner/name> --reviewer <name> | unlimit <owner/name> | take <key> | tell <key or thread id> | drop <key> | reset-stalls <key> | self [<thread id>]'
+usage='usage: ledger --ledger <file> add (--repo <owner/name> --number <n> --worktree <path> --branch <name> [--kind ship|triage] | --task <slug> [--worktree <path>] [--branch <name>] [--repo <owner/name>]) --thread <id> [--machine <name>] [--environment <id>] [--instance <id>] [--model <id>] [--effort <level>] [--area <path>]... [--interactive] [--job <kind>] [--routed owner|route] [--route-reason <text>] | adopt (--read <t3_thread_read file> | --thread <id>) [--repo <owner/name>] [--number <n>] [--worktree <path>] [--branch <name>] [--kind ship|triage] [--task <slug>] [--machine <name>] [--environment <id>] [--instance <id>] [--model <id>] [--effort <level>] [--area <path>]... [--interactive] | add --launching <the add flags, less --thread and --worktree> | get <key> | list [--open] | set <key> <field> <json> | rethread <key> --thread <id> [--worktree <path>] [--branch <name>] [--kind ship|triage|task] [--environment <id>] [--instance <id>] [--model <id>] [--effort <level>] [--area <path>]... [--job <kind>] [--routed owner|route] [--route-reason <text>] | ruling <text> [--allow <call>]... [--repo <owner/name>] | pin <date> <text> | migrate-rulings <list.json> | allowed | scoped [--repo <owner/name>] | wait <key> --reason <text> [--order <n>] [--after <key>] [--ask <text> [--repo <owner/name>] [--skill <name>] [--job <kind>] [--gpu] [--account <login>] [--area <path>]... [--exclude <key>]...] | unwait <key> | need <key> --action <text> --reason <word> --why <clause> (--option <label>[: <consequence>]... | --answer-in <thread link>) | unneed <key> | ack <key> --reason <word> | answer <reply> | limit <owner/name> --reviewer <name> | unlimit <owner/name> | take <key> | tell <key or thread id> | drop <key> | reset-stalls <key> | self [<thread id>]'
 sa_help "$usage" "$@"
 [ "${1:-}" = --ledger ] || sa_tooling "$usage"
 sa_flag_value "$usage" "${2:-}"; ledger=$2; shift 2

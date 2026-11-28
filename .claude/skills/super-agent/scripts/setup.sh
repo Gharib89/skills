@@ -62,15 +62,11 @@
 # `five_hour_floor` 0.1 and `weekly_reserve` 0.05 (fractions under which `route`
 # skips an instance); a re-run keeps the owner's values, the instances answer
 # carries each `weekly_weight`.
-# A `claude` instance also gets `models`, the exact `sonnet` and `opus` ids its
-# row lists, for `route` to launch on; a re-run keeps the file's own `models`,
-# so the owner edits them after a model release.
-# A `pi` instance also gets `route` false (the
-# owner's allowance to place a tier on it) and `models`, its `sonnet` and `opus`
-# agy model ids; its quota is agy's. The legacy CLI-named `claude` and `codex`
+# A `pi` instance's quota is agy's. The legacy CLI-named `claude` and `codex`
 # keys give way to instances of their drivers. The `agy` provider is still
 # probed by its CLI. Without --instances the providers are the three CLIs, as
 # before.
+# The fleet file's `routes` table: setup.d/routes.sh.
 #
 # stdout: {fleet_file, written, fleet, warnings, ssh_refused, instances, home}: `fleet` the merged
 #         file as it is or would be written, `warnings` one string per probe
@@ -245,6 +241,9 @@ done
 
 # proposal < the file's own values < the probed facts
 merged=$(jq -cn --argjson p "$proposed" --argjson e "$existing" --argjson f "$facts" '$p * $e * $f')
+
+source "$(dirname "${BASH_SOURCE[0]}")/setup.d/routes.sh" || { printf '{"error":"cannot source setup.d/routes.sh"}\n'; exit 2; }
+merge_routes
 
 if $write; then sa_write "$fleet_file" "$merged"; fi
 sa_home "$write"

@@ -24,3 +24,6 @@ here in the same diff. A cell holds no `|`.
 | 0.51.0 | probe thread | None. |
 | 0.51.0 | reply file | None. |
 | 0.51.0 | reply.sh | owner-read.sh |
+| 0.53.0 | agy-job.sh | text-job.sh |
+| 0.53.0 | agy-jobs.md | text-jobs.md |
+| 0.53.0 | agy job | text job |

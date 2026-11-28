@@ -29,19 +29,22 @@ it.
 ## Launching a task
 
 `scripts/launch.sh task <slug> --ask '<the ask>' --fleet <fleet> --ledger
-<ledger> --quota <file> --machine <this machine's fleet key> --skill <name>
---out <launch file>`, `<slug>` a short name in letters, digits, `.`, `_` and
-`-`, `--skill` naming the skill that runs it (`scripts/skills.sh` lists them),
-or `--no-skill` in its place when none does: with neither it answers
-`no_skill_choice`, since a hand-written ask never stands in for an owner skill.
-Add `--repo <owner/name>` when the work belongs to a repo, `--interactive` for
-a grill (`--skill` naming a grill skill sets it), and the placement flags a
-ticket takes (`--gpu`, `--account`, `--area` with a repo, `--exclude`). It
-claims nothing and reads no issue, routes the task as an M and records it at
-`launching`. Act on its answer as on a ticket's (step 1 of the loop): `ask`
-and `no_instance` the same way; `launch: true` goes to
-`t3_thread_launch` and `launch.sh record --launch <launch file> --thread <id>
---ledger <ledger>`.
+<ledger> --quota <file> --machine <this machine's fleet key> --job <kind>
+--skill <name> --out <launch file>`, `<slug>` a short name in letters,
+digits, `.`, `_` and `-`, `--skill` naming the skill that runs it
+(`scripts/skills.sh` lists them), or `--no-skill` in its place when none
+does: with neither it answers `no_skill_choice`, since a hand-written ask never
+stands in for an owner skill. Add `--repo <owner/name>` when the work belongs to
+a repo, `--interactive` for a grill (`--skill` naming a grill skill sets it),
+and the placement flags a ticket takes (`--gpu`, `--account`, `--area` with a
+repo, `--exclude`). It claims nothing and reads no issue, routes the task by its
+`--job` (the job kind you judge from the ask: `code`, `triage`, `research`,
+`review`, `text` or `design`; a `code` task routes as an M, and with no `--job`
+it answers `no_job`) and records it at `launching`. A bounded `text` job needs
+no thread: run it headless ([text jobs](text-jobs.md)). Act on its answer as on
+a ticket's (step 1 of the loop): `ask` and `no_instance` the same way; `launch:
+true` goes to `t3_thread_launch` and `launch.sh record --launch <launch file>
+--thread <id> --ledger <ledger>`.
 
 - A one-off task is placed as a ticket is: it takes a slot and honours pins.
   When nothing fits it answers `waiting`, and the ledger holds a `task:<slug>`

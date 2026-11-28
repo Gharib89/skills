@@ -4,12 +4,12 @@
 # shellcheck disable=SC2154  # usage, ledger and the sa_jq_* helpers come from ledger.sh and _lib.sh
 
 ledger_waiting() {
-  local cmd=$1 key reason order after k row had ask trepo skill tkeys place
+  local cmd=$1 key reason order after k row had ask trepo skill tkeys place job
   shift
   case $cmd in
   wait)
     [ $# -ge 3 ] || sa_tooling "$usage"
-    key=$1; shift; reason='' order='' after='' ask='' trepo='' skill='' place='{}'
+    key=$1; shift; reason='' order='' after='' ask='' trepo='' skill='' place='{}' job=''
     while [ $# -gt 0 ]; do
       case $1 in
         --gpu) place=$(jq -c '.gpu = true' <<<"$place"); shift; continue ;;
@@ -20,6 +20,7 @@ ledger_waiting() {
         --ask) sa_flag_value "$usage" "${2:-}"; ask=$2 ;;
         --repo) sa_flag_value "$usage" "${2:-}"; trepo=$2 ;;
         --skill) sa_flag_value "$usage" "${2:-}"; skill=$2 ;;
+        --job) sa_flag_value "$usage" "${2:-}"; job=$2 ;;
         --order) sa_flag_value "$usage" "${2:-}"; case $2 in ''|*[!0-9]*|??????????*) sa_tooling "$usage" ;; esac; order=$2 ;;
         --after) sa_flag_value "$usage" "${2:-}"; after=$2 ;;
         *) sa_tooling "$usage" ;;
@@ -27,12 +28,12 @@ ledger_waiting() {
       shift 2
     done
     [ -n "$reason" ] || sa_tooling "$usage"
-    # a task's row carries what relaunches it (`launch task`: its ask, repo, skill and place
+    # a task's row carries what relaunches it (`launch task`: its ask, repo, skill, job and place
     # flags); a ticket's is read from its issue
     case $key in
       task:*) sa_task_slug_ok "${key#task:}" || sa_tooling "$usage"
         [ -n "$ask" ] && [ -z "$after" ] || sa_tooling "$usage"; tkeys=() ;;
-      *) [ -z "$ask$trepo$skill" ] && [ "$place" = '{}' ] || sa_tooling "$usage"; tkeys=("$key") ;;
+      *) [ -z "$ask$trepo$skill$job" ] && [ "$place" = '{}' ] || sa_tooling "$usage"; tkeys=("$key") ;;
     esac
     for k in ${tkeys[@]+"${tkeys[@]}"} ${after:+"$after"}; do
       case $k in */*#*[0-9]) ;; *) sa_tooling "$usage" ;; esac
@@ -45,10 +46,10 @@ ledger_waiting() {
     # point) and the order and blocker it is not given anew (placement rewrites
     # a row's reason and knows neither).
     row=$(jq -cn --arg k "$key" --arg why "$reason" --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-      --arg order "$order" --arg after "$after" --arg ask "$ask" --arg tr "$trepo" --arg skill "$skill" --argjson place "$place" \
+      --arg order "$order" --arg after "$after" --arg ask "$ask" --arg tr "$trepo" --arg skill "$skill" --arg job "$job" --argjson place "$place" \
       --argjson old "$(jq -c --arg k "$key" "$sa_jq_norm"'(.waiting // []) | map(select((.key | norm_repo) == ($k | norm_repo))) | first // null' <<<"$doc")" \
       '(if $k | startswith("task:") then {key: $k, repo: (if $tr == "" then null else $tr end), number: null, ask: $ask}
-          + (if $skill == "" then {} else {skill: $skill} end) + $place
+          + (if $skill == "" then {} else {skill: $skill} end) + (if $job == "" then {} else {job: $job} end) + $place
         else {key: $k, repo: ($k | sub("#[^#]*$"; "")), number: ($k | sub("^.*#"; "") | tonumber)} end)
         + {reason: $why, since: ($old.since // $now),
         order: (if $order != "" then ($order | tonumber) else $old.order end),

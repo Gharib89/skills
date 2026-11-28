@@ -40,12 +40,12 @@ check "the title is the repo and the slug" "widgets#7 add-a-frobnicator-to-the" 
 check "the worktree strategy names the base and the branch /ship-run would" \
   '{"type":"worktree","baseRef":"main","branch":"fix/add-a-frobnicator-to-the-7","startFromOrigin":true}' "$(jq -c .args.workspaceStrategy <<<"$out")"
 check "L starts on the third rung, on route's instance, options an array" \
-  '{"instanceId":"claudeAgent","model":"opus","options":[{"id":"effort","value":"high"}]}' "$(jq -c .args.modelSelection <<<"$out")"
+  '{"instanceId":"claudeAgent","model":"claude-opus-5-5","options":[{"id":"effort","value":"high"}]}' "$(jq -c .args.modelSelection <<<"$out")"
 check "a local launch carries no environment id" false "$(jq '.args | has("environmentId")' <<<"$out")"
 check "with --note the message is the invocation plus one Note: line, nothing else" "$(printf '/ship-run 7\nNote: Mind the flaky test.')" "$(jq -r .args.message <<<"$out")"
 check "the argument only an MCP read fills is named" '["projectId"]' "$(jq -c .needs <<<"$out")"
 check "the record block holds what the ledger will carry" \
-  '{"key":"acme/widgets#7","kind":"ship","machine":"home","environment_id":null,"instance_id":"claudeAgent","model":"opus","effort":"high","areas":["skills/widgets"],"branch":"fix/add-a-frobnicator-to-the-7"}' "$(jq -c .record <<<"$out")"
+  '{"key":"acme/widgets#7","kind":"ship","machine":"home","environment_id":null,"instance_id":"claudeAgent","model":"claude-opus-5-5","effort":"high","areas":["skills/widgets"],"branch":"fix/add-a-frobnicator-to-the-7","job":"code","routed":"route"}' "$(jq -c .record <<<"$out")"
 check "--out wrote the same answer" "$(jq -c . <<<"$out")" "$(jq -c . "$out_f")"
 check "the claim comment was posted" 1 "$(grep -c -- '-X POST' "$SA_FAKE/calls")"
 check "and nothing was assigned" 0 "$(grep -c 'assignees' "$SA_FAKE/calls")"
@@ -54,10 +54,9 @@ check "a refactor ticket branches as refactor, the type its label names" "refact
 issue 14 "widgets: bump a tool" ready-for-agent S chore
 check "a chore ticket branches as chore" "chore/bump-a-tool-14" "$(L 14 --area skills/widgets | jq -r .args.workspaceStrategy.branch)"
 
-jq '.providers.claudeAgent.models = {opus: "claude-opus-5-5"}' "$quota" > "$tmp/qm.json"
 reset; issue 7 "widgets: add a frobnicator to the pipeline and more" ready-for-agent L bug
-check "the exact id the fleet entry maps for the tier rides into modelSelection" claude-opus-5-5 \
-  "$(L 7 --area skills/widgets --quota "$tmp/qm.json" | jq -r .args.modelSelection.model)"
+check "a model the owner names rides into modelSelection, the record owner-routed" 'claude-x owner' \
+  "$(L 7 --area skills/widgets --model claude-x | jq -r '"\(.args.modelSelection.model) \(.record.routed)"')"
 
 # --- a triage ticket with no Size label ------------------------------------------
 issue 11 "Something is off" needs-triage
@@ -125,14 +124,17 @@ sa_route "repos/$repo/issues/9/comments" "$(jq -cn '[{id: 5, created_at: "2026-1
 check "a claim past the stale window is stale" stale "$(L 9 | jq -r .reason)"
 
 issue 12 "Owner decides" ready-for-agent S
-quota_with 0.3
+# a week half gone with 30% left: behind pace, so the raise is the owner's
+export SA_NOW=1800000000
+quota_with 0.3 ok $((SA_NOW + 302400))
 out=$(L 12 --raise 1)
-check "a raise the quota cannot afford asks, with the wanted tier and no argument object" '{"launch":false,"reason":"ask","wanted":"opus","tier":"sonnet","args":false}' \
+check "a raise the quota cannot afford asks, with the wanted tier and no argument object" '{"launch":false,"reason":"ask","wanted":"claude-opus-5-5","tier":"claude-sonnet-5-5","args":false}' \
   "$(jq -c '{launch, reason, wanted: .detail.wanted.model, tier: .detail.tier.model, args: has("args")}' <<<"$out")"
-check "--wanted yes launches the wanted tier" '{"model":"opus","effort":"medium"}' "$(L 12 --raise 1 --wanted yes | jq -c '{model: .args.modelSelection.model, effort: .args.modelSelection.options[0].value}')"
-check "--wanted no launches the default tier" '{"model":"sonnet","effort":"medium"}' "$(L 12 --raise 1 --wanted no | jq -c '{model: .args.modelSelection.model, effort: .args.modelSelection.options[0].value}')"
-check "the ledger entry for it carries the tier launched" '{"model":"opus","effort":"medium"}' "$(L 12 --raise 1 --wanted yes | jq -c '.record | {model, effort}')"
+check "--wanted yes launches the wanted tier" '{"model":"claude-opus-5-5","effort":"medium"}' "$(L 12 --raise 1 --wanted yes | jq -c '{model: .args.modelSelection.model, effort: .args.modelSelection.options[0].value}')"
+check "--wanted no launches the default tier" '{"model":"claude-sonnet-5-5","effort":"medium"}' "$(L 12 --raise 1 --wanted no | jq -c '{model: .args.modelSelection.model, effort: .args.modelSelection.options[0].value}')"
+check "the ledger entry for it carries the tier launched" '{"model":"claude-opus-5-5","effort":"medium"}' "$(L 12 --raise 1 --wanted yes | jq -c '.record | {model, effort}')"
 
+unset SA_NOW
 quota_with 0.8 failed
 check "no instance able to launch is no_instance, with route's reason" no_instance "$(L 7 | jq -r .reason)"
 echo stale > "$out_f"; L 7 --out "$out_f" >/dev/null
@@ -160,7 +162,7 @@ check_rc "record exits 0" 0 "$rc"
 e=$(bash "$s/ledger.sh" --ledger "$led" get "$repo#7")
 check "the entry holds the thread, the worktree read from T3 and the branch" '["t-7","/wt/seven","fix/add-a-frobnicator-to-the-7"]' "$(jq -c '[.thread, .worktree, .branch]' <<<"$e")"
 check "the fleet's machine key, instance, kind and areas" '["home","claudeAgent","ship",["skills/widgets"]]' "$(jq -c '[.machine, .instance_id, .kind, .areas]' <<<"$e")"
-check "the routed tier's model and effort, one spelling" '["opus","high"]' "$(jq -c '[.model, .effort]' <<<"$e")"
+check "the routed tier's model and effort, one spelling" '["claude-opus-5-5","high"]' "$(jq -c '[.model, .effort]' <<<"$e")"
 check "the baseline reconcile ran: the entry is observed" '{"stage":"running","observed":true}' "$(jq -c '{stage, observed: (.observed != null)}' <<<"$e")"
 check "the answer reports the reconcile" '{"checked":1,"errors":[]}' "$(jq -c .reconcile <<<"$out")"
 out=$(bash "$s/launch.sh" record --launch "$out_f" --thread t-7 --ledger "$led"); rc=$?
@@ -195,10 +197,10 @@ sa_thread t-7 running 1 0 /wt/seven fix/add-a-frobnicator-to-the-7; sa_pr $repo 
 bash "$s/launch.sh" record --launch "$out_f" --thread t-7 --ledger "$led" >/dev/null
 sa_load 9 12288
 out=$(L 7 --raise 1 --out "$out_f"); rc=$?
-check "the open entry does not count against the repo or the cap for its own relaunch" '["env-box","opus"]' "$(jq -c '[.args.environmentId, .args.modelSelection.model]' <<<"$out")"
+check "the open entry does not count against the repo or the cap for its own relaunch" '["env-box","claude-opus-5-5"]' "$(jq -c '[.args.environmentId, .args.modelSelection.model]' <<<"$out")"
 out=$(bash "$s/launch.sh" record --launch "$out_f" --thread t-8 --worktree /wt/eight --ledger "$led" --rethread); rc=$?
 check_rc "record --rethread exits 0" 0 "$rc"
-check "the one entry now holds the new thread, machine, environment and tier, back at launched" '["t-8","box","env-box","opus"]' \
+check "the one entry now holds the new thread, machine, environment and tier, back at launched" '["t-8","box","env-box","claude-opus-5-5"]' \
   "$(bash "$s/ledger.sh" --ledger "$led" get "$repo#7" | jq -c '[.thread, .machine, .environment_id, .model]')"
 check "and the ledger still has one entry" 1 "$(bash "$s/ledger.sh" --ledger "$led" list | jq '.entries | length')"
 

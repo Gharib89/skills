@@ -29,9 +29,13 @@
 # Quota is read once per wake: with --save <file> and --wake <id> a read whose
 # saved file holds that wake id is printed as saved, with no command run, and a
 # new wake id reads again and replaces the file. The caller makes one id per
-# wake, so every launch of that wake routes on the same read.
-# The fleet file's `weekly_weight` (a number above 0), `models` and `route` on a
-# provider entry are carried to that provider's answer, and its top-level `five_hour_floor` and
+# wake, so every launch of that wake routes on the same read. A fresh read taken
+# with --save is also appended as one line to `quota.jsonl` beside the --save
+# file, the history the scorecard's weekly review reads to judge whether the
+# fleet's quota was spent evenly; a saved read reprinted for the same wake
+# appends nothing, so each wake is one line.
+# The fleet file's `weekly_weight` (a number above 0) on a provider entry is
+# carried to that provider's answer, and its top-level `five_hour_floor` and
 # `weekly_reserve` (fractions 0 to 1) to `floors`, for `route` to rank and skip by.
 #
 # stdout: {read_at, wake, floors, providers: {<instance id>: {driver, status, reason, auth, auth_reason,
@@ -49,7 +53,7 @@
 #         `session`, `week` (all models) and `week-<model>`; Codex's are `session`
 #         and `week`; agy's are its own bucket ids
 # exit: 0 a read, unknown providers included · 2 usage (--save without --wake
-#       included), a failed save, or a fleet file that is missing, not JSON,
+#       included), a failed save or history append, or a fleet file that is missing, not JSON,
 #       has providers that are not an object, a weekly_weight not above 0 or
 #       a floor outside 0 to 1
 set -uo pipefail
@@ -165,11 +169,14 @@ for name in ${names[@]+"${names[@]}"}; do
   out=$(jq -c --arg n "$name" --arg d "$driver" --arg s "$status" --arg r "$reason" --arg a "$auth" --arg ar "$auth_reason" --argjson b "$buckets" --argjson c "$cfg" \
     '.[$n] = {driver: $d, status: $s, reason: (if $r == "" then null else $r end),
       auth: $a, auth_reason: (if $ar == "" then null else $ar end), buckets: $b}
-      + ($c | {weekly_weight, models, route} | with_entries(select(.value != null)))' <<<"$out")
+      + ($c | {weekly_weight} | with_entries(select(.value != null)))' <<<"$out")
 done
 result=$(jq -cn --argjson p "$out" --argjson now "$(sa_epoch)" --arg w "$wake" \
   --slurpfile f "$fleet_file" '{read_at: (($now // now) | strftime("%Y-%m-%dT%H:%M:%SZ")), wake: (if $w == "" then null else $w end),
     floors: ({five_hour: $f[0].five_hour_floor, weekly_reserve: $f[0].weekly_reserve} | with_entries(select(.value != null))),
     providers: $p}')
-[ -z "$save" ] || sa_write "$save" "$result"
+if [ -n "$save" ]; then
+  sa_write "$save" "$result"
+  printf '%s\n' "$result" >> "$(dirname "$save")/quota.jsonl" || sa_tooling "cannot append to $(dirname "$save")/quota.jsonl"
+fi
 printf '%s\n' "$result"

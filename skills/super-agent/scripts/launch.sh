@@ -12,11 +12,11 @@
 #          --machine <key> --thread <id> [--area <path>]... [--gpu]
 #          [--account <login>] [--blocked-by <n>]... [--instance <id>]
 #          [--raise <n>] [--wanted yes|no] [--exclude <key>]...
-#          [--owner-go] [--skill <name>] [--note <text>] [--whole-repo] [--out <file>]
-#   launch task <slug> --ask <text> --fleet <file> --ledger <file> --quota <file>
+#          [--owner-go] [--skill <name> [--job <kind>]] [--model <id>] [--note <text>] [--whole-repo] [--out <file>]
+#   launch task <slug> --ask <text> --job <kind> --fleet <file> --ledger <file> --quota <file>
 #          --machine <key> (--skill <name> | --no-skill) [--repo <owner/name>] [--interactive]
 #          [--gpu] [--account <login>] [--area <path>]... [--exclude <key>]...
-#          [--instance <id>] [--raise <n>] [--wanted yes|no]
+#          [--instance <id>] [--model <id>] [--raise <n>] [--wanted yes|no]
 #          [--owner-go] [--out <file>]
 #   launch record --launch <file> --thread <id> --ledger <file> [--fleet <file>]
 #          [--rethread] [--worktree <path>]
@@ -28,12 +28,16 @@
 # ticket spans the repo (the two exclude each other); with neither it answers `no_area`
 # before the claim. A task launch names its skill, --skill <name> or --no-skill (one,
 # never both); with neither it answers `no_skill_choice` before anything is routed.
+# Every launch is routed by its job kind (`route --job`): a ship launch is `code` at its
+# Size, a triage one `triage`; a --skill that records a `task` names its kind with
+# --job (code, triage, research, review, text or design), and with none answers `no_job`
+# before the claim. --job on a ship or triage launch is a usage error.
 # --machine is this machine's fleet key (the key whose entry's `hostname`, or the
 # key itself when it records none, is what `hostname` prints here: any other key
 # is a tooling error) and --thread the super agent's own thread, which `claim`
 # records; --quota is the saved `quota` read of this wake. --area,
 # --gpu, --account, --blocked-by and --exclude go to `place`,
-# --instance and --raise to `route`. --wanted answers a route's `ask`: `yes`
+# --instance, --model (the owner naming a model) and --raise to `route`. --wanted answers a route's `ask`: `yes`
 # launches the wanted tier, `no` the default one. --owner-go is the owner's go past
 # the 5 hour floor and the weekly reserve when no instance passes them (`route`); a
 # launch that used it carries `owner_go` in `record`, and `record` writes a dated
@@ -46,8 +50,8 @@
 # by design (`sa_interactive_skills`, `_lib.sh`). --note is the owner's note for
 # this ticket, one line: a newline in it exits 2. --out also writes the answer to a
 # file, only when it launches; `record` reads that file as --launch.
-# The ticket's Size label picks the tier (M when it has none, `size_source` says
-# so); `ready-for-agent` is a `ship` launch, `needs-triage` a `triage` one.
+# The ticket's Size label picks a code launch's row (M when it has none, `size_source`
+# says so); `ready-for-agent` is a `ship` launch, `needs-triage` a `triage` one.
 # The launch message (`args.message`) is the owner-skill invocation (`/ship-run <n>`,
 # `/triage <n>`, or `/<name> <n>` with --skill), plus one `Note: <text>` line with
 # --note: every rule a run follows lives in its skill, its repo's profile or the global rules, and the super agent says
@@ -77,7 +81,9 @@
 #         arguments only an MCP read can fill (`projectId`, from `t3_project_list`
 #         on the placed machine), `record` the entry `launch` wrote at `launching` and `record` binds (a --skill
 #         task's also its `repo` and `interactive`, an --owner-go launch's
-#         `owner_go`). A task launch's {kind: task, args, needs, record}: `args.scratch`
+#         `owner_go`; every one its `job`, `routed` (`owner` when --instance or
+#         --model named it, else `route`) and, for a fallback pick, `route_reason`,
+#         route's `fallback`). A task launch's {kind: task, args, needs, record}: `args.scratch`
 #         true and no workspaceStrategy for a task with no repo, `needs` then [].
 #         `launch` false:
 #         {reason, detail}, `reason` one of `no_owner_skill` (detail the labels),
@@ -85,6 +91,8 @@
 #         before the claim, so none is taken),
 #         `no_area` (a ship launch with no --area and no --whole-repo; detail {}),
 #         `no_skill_choice` (a task launch with no --skill and no --no-skill; detail {}),
+#         `no_job` (a task launch, or a --skill launch that records a task, with no
+#         --job; detail {}),
 #         `stale_ship` (installed, minimum: the repo's installed ship is below
 #         `sa_min_ship`; read before the claim, so none is taken),
 #         `claimed` or `stale` (the claim), `ask` (route's wanted, tier, bucket,
@@ -106,7 +114,7 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: launch <owner/name>#<n> --fleet <file> --ledger <file> --quota <file> --machine <key> --thread <id> [--area <path>]... [--gpu] [--account <login>] [--blocked-by <n>]... [--instance <id>] [--raise <n>] [--wanted yes|no] [--exclude <key>]... [--owner-go] [--skill <name>] [--note <text>] [--whole-repo] [--out <file>] | launch task <slug> --ask <text> --fleet <file> --ledger <file> --quota <file> --machine <key> (--skill <name> | --no-skill) [--repo <owner/name>] [--interactive] [--gpu] [--account <login>] [--area <path>]... [--exclude <key>]... [--instance <id>] [--raise <n>] [--wanted yes|no] [--owner-go] [--out <file>] | launch record (--launch <file> [--rethread] | --task <slug> [--branch <name>] [--repo <owner/name>] [--machine <key>] [--environment <id>] [--interactive]) --thread <id> --ledger <file> [--fleet <file>] [--worktree <path>]'
+usage='usage: launch <owner/name>#<n> --fleet <file> --ledger <file> --quota <file> --machine <key> --thread <id> [--area <path>]... [--gpu] [--account <login>] [--blocked-by <n>]... [--instance <id>] [--raise <n>] [--wanted yes|no] [--exclude <key>]... [--owner-go] [--skill <name> [--job <kind>]] [--model <id>] [--note <text>] [--whole-repo] [--out <file>] | launch task <slug> --ask <text> --job <kind> --fleet <file> --ledger <file> --quota <file> --machine <key> (--skill <name> | --no-skill) [--repo <owner/name>] [--interactive] [--gpu] [--account <login>] [--area <path>]... [--exclude <key>]... [--instance <id>] [--model <id>] [--raise <n>] [--wanted yes|no] [--owner-go] [--out <file>] | launch record (--launch <file> [--rethread] | --task <slug> [--branch <name>] [--repo <owner/name>] [--machine <key>] [--environment <id>] [--interactive]) --thread <id> --ledger <file> [--fleet <file>] [--worktree <path>]'
 sa_help "$usage" "$@"
 here=$(dirname "${BASH_SOURCE[0]}")
 source "$here/launch.d/steps.sh" || sa_tooling "cannot source launch.d/steps.sh"
@@ -125,7 +133,7 @@ case $key in */*#[0-9]*) ;; *) sa_tooling "$usage" ;; esac
 repo=${key%#*} number=${key##*#}
 case $number in *[!0-9]*) sa_tooling "$usage" ;; esac
 fleet='' ledger='' quota='' machine='' thread='' raise='' named='' wanted='' note='' outf='' gpu=''
-account='' go='' skill='' whole=false
+account='' go='' skill='' whole=false job='' model=''
 pargs=()
 areas='[]'
 while [ $# -gt 0 ]; do
@@ -134,7 +142,7 @@ while [ $# -gt 0 ]; do
   case $1 in
     --fleet) fleet=$2 ;; --ledger) ledger=$2 ;; --quota) quota=$2 ;; --machine) machine=$2 ;; --thread) thread=$2 ;;
     --raise) case $2 in *[!0-9]*) sa_tooling "$usage" ;; esac; raise=$2 ;;
-    --instance) named=$2 ;; --note) case $2 in *$'\n'*) sa_tooling "--note holds a newline: the launch message takes one Note: line" ;; esac; note=$2 ;; --out) outf=$2 ;; --account) account=$2 ;;
+    --instance) named=$2 ;; --model) model=$2 ;; --job) job_ok "$2"; job=$2 ;; --note) case $2 in *$'\n'*) sa_tooling "--note holds a newline: the launch message takes one Note: line" ;; esac; note=$2 ;; --out) outf=$2 ;; --account) account=$2 ;;
     --wanted) case $2 in yes|no) wanted=$2 ;; *) sa_tooling "$usage" ;; esac ;;
     --area) areas=$(jq -c --arg a "$2" '. + [$a]' <<<"$areas"); pargs+=(--area "$2") ;;
     --blocked-by) case $2 in *[!0-9]*) sa_tooling "$usage" ;; esac; pargs+=(--blocked-by "$2") ;;
@@ -168,6 +176,13 @@ else
   [ -n "$kind" ] || answer no_owner_skill "$labels"
   skill=$kind; [ "$kind" != ship ] || skill=ship-run
 fi
+# the job kind route reads: a ship run writes code, a triage run triages, and the owner
+# names a task's, read before the claim so a refused launch leaves none
+case $kind in
+  ship) [ -z "$job" ] || sa_tooling "--job: a ship launch is code"; job=code ;;
+  triage) [ -z "$job" ] || sa_tooling "--job: a triage launch is triage"; job=triage ;;
+  *) [ -n "$job" ] || answer no_job '{}' ;;
+esac
 interactive=false
 case $sa_interactive_skills in *" $skill "*) [ "$kind" != task ] || interactive=true ;; esac
 size=$(jq -r '[.[] | select(IN("XS", "S", "M", "L", "XL"))] | first // ""' <<<"$labels")
@@ -221,7 +236,7 @@ branch="$type/$slug-$number"
 # `record` is what the ledger entry carries: the fleet's machine key and the
 # routed tier's model and effort, one spelling each.
 answer_json=$(jq -cn --arg k "$key" --arg kind "$kind" --arg size "$size" --arg ss "$size_source" --arg claim "$claim" \
-  --argjson route "$route" --argjson use "\"$use\"" --argjson placed "$placed" --argjson sel "$selection" --argjson areas "$areas" \
+  --argjson route "$route" --argjson use "\"$use\"" --arg job "$job" --arg routed "$routed" --argjson placed "$placed" --argjson sel "$selection" --argjson areas "$areas" \
   --arg base "$base" --arg branch "$branch" --arg slug "$slug" --arg msg "/$skill $number" --arg skill "$skill" --argjson ia "$interactive" \
   --arg note "$note" --arg n "$number" --arg short "${repo#*/}" --arg contract "$([ "$kind" = triage ] && printf %s "$sa_triage_contract")" \
   --arg tcontract "$([ "$kind" = task ] && [ "$interactive" = false ] && printf %s "$sa_task_contract")" '
@@ -233,7 +248,8 @@ answer_json=$(jq -cn --arg k "$key" --arg kind "$kind" --arg size "$size" --arg 
             + (if $placed.environment_id == null then {} else {environmentId: $placed.environment_id} end)),
      needs: ["projectId"],
      record: ({key: (if $kind == "task" then "task:\($skill)-\($short)-\($n)" else $k end), kind: $kind, machine: $placed.machine, environment_id: $placed.environment_id, instance_id: $route.instance_id,
-              model: $tier.model, effort: $tier.effort, areas: $areas, branch: $branch}
+              model: $tier.model, effort: $tier.effort, areas: $areas, branch: $branch, job: $job, routed: $routed}
+              + (if $route.fallback == null then {} else {route_reason: $route.fallback} end)
               + (if $kind == "task" then {repo: ($k | sub("#.*$"; "")), interactive: $ia} else {} end)
               + (if $route.owner_go == true then {owner_go: true} else {} end))}') \
   || sa_tooling "cannot build the launch answer"

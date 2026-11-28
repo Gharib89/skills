@@ -3,7 +3,7 @@
 # `record`, the fleet and machine checks, the no-launch answer and the route. They read
 # the caller's $here, $usage and flag variables.
 
-# shellcheck disable=SC2154,SC2034  # here, usage and the flag variables come from launch.sh; route, use, selection, host, fields and base are read there
+# shellcheck disable=SC2154,SC2034  # here, usage and the flag variables come from launch.sh; route, use, selection, routed, host, fields and base are read there
 
 # sub <script> <args>...: one script's answer in $out and its exit in $rc. Its exit 2
 # is this script's own, carrying its message.
@@ -14,9 +14,11 @@ sub() {
 }
 # rec_fields <record>: a launch answer's `record` as the ledger flags in $fields.
 rec_fields() {
-  local a env br; env=$(jq -r '.environment_id // empty' <<<"$1") br=$(jq -r '.branch // empty' <<<"$1")
+  local a env br why; env=$(jq -r '.environment_id // empty' <<<"$1") br=$(jq -r '.branch // empty' <<<"$1")
+  why=$(jq -r '.route_reason // empty' <<<"$1")
   fields=(${br:+--branch "$br"} --instance "$(jq -r .instance_id <<<"$1")"
-    --model "$(jq -r .model <<<"$1")" --effort "$(jq -r .effort <<<"$1")" ${env:+--environment "$env"})
+    --model "$(jq -r .model <<<"$1")" --effort "$(jq -r .effort <<<"$1")" ${env:+--environment "$env"}
+    --job "$(jq -r .job <<<"$1")" --routed "$(jq -r .routed <<<"$1")" ${why:+--route-reason "$why"})
   while IFS= read -r a; do fields+=(--area "$a"); done < <(jq -r '.areas[]' <<<"$1")
 }
 # rec_add <record> <flag>...: `ledger add` its entry to $ledger, a task keyed by its
@@ -50,17 +52,24 @@ fleet_ok() {
   # An answer that does not launch leaves no file, so a stale one is never recorded.
   [ -z "$outf" ] || rm -f "$outf"
 }
+# job_ok <kind>: --job names one of route's job kinds, or the call is a usage error.
+job_ok() { case $1 in code|triage|research|review|text|design) ;; *) sa_tooling "$usage" ;; esac; }
 # answer <reason> <detail json>: no launch, exit 1
 answer() { jq -cn --arg k "$key" --arg r "$1" --argjson d "$2" '{key: $k, launch: false, reason: $r, detail: $d}'; exit 1; }
-# route_pick: route $size into $route, $use and $selection, or answer `no_instance` or `ask`.
+# route_pick: route $job (and $size for code) into $route, $use, $selection and $routed,
+# or answer `no_instance` or `ask`. A raise climbs only code's rungs: any other job
+# relaunches on its own route.
 route_pick() {
-  sub route --size "$size" --quota "$quota" ${raise:+--raise "$raise"} ${named:+--instance "$named"} ${go:+"$go"}
+  local sz=()
+  [ "$job" != code ] || sz=(--size "$size" ${raise:+--raise "$raise"})
+  sub route --job "$job" ${sz[@]+"${sz[@]}"} --fleet "$fleet" --quota "$quota" ${named:+--instance "$named"} ${model:+--model "$model"} ${go:+"$go"}
   [ "$rc" = 0 ] && jq -e 'type == "object"' <<<"$out" >/dev/null 2>&1 || sa_tooling "route gave no answer"
   route=$out
   jq -e '.instance_id != null' <<<"$route" >/dev/null || answer no_instance "$(jq -c '{reason}' <<<"$route")"
   ask=$(jq -r .ask <<<"$route")
   if [ "$ask" = true ] && [ -z "$wanted" ]; then answer ask "$(jq -c '{wanted, tier, bucket, reason}' <<<"$route")"; fi
   use=tier; if [ "$ask" = true ] && [ "$wanted" = yes ]; then use=wanted; fi
+  routed=route; [ -z "$named$model" ] || routed=owner
   selection=$(jq -c --arg u "$use" '{instanceId: .instance_id}
     + (if $u == "wanted" then {model: .wanted_model, options: .wanted_options} else {model, options} end
        | with_entries(select(.value != null)))' <<<"$route")

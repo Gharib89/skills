@@ -77,4 +77,69 @@ week 0 | jq -c 'if .day == "2026-11-11" then .call_guard = {refused: 2, told: 0,
 check "the review sums merges refused and untold ask-first calls" '{"merge_refused":2,"untold":1}' "$(V | jq -c '{merge_refused: .call_guard.merge_refused, untold: .ask_first.untold}')"
 check "and lists the untold call for the owner to read" 1 "$(V | jq '[.needs[] | select(startswith("Scorecard: an ask-first issue call at 2026-11-11T10:00:00Z"))] | length')"
 
+# --- the week's quota balance, from quota.jsonl beside the ledger -------------------------------------
+# One instance at its floor while another ended a weekly window with over 30% left is imbalanced (1).
+dir=$(dirname "$led")
+rm -f "$dir/quota.jsonl"
+jq -n '{"quota.imbalanced": {max: 0}}' > "$tmp/qt.json"
+QV() { SA_NOW=$(jq -n '"2026-11-18T08:00:00Z" | fromdateiso8601') bash "$sc" review --ledger "$led" --targets "$tmp/qt.json"; }
+ep() { date -u -d "$1" +%s; }
+rin=$(ep 2026-11-12T12:00:00Z) rout=$(ep 2026-11-19T12:00:00Z)
+inst() { # <driver> <weekly remaining> <5h remaining> <weekly resets_at> [status]
+  jq -cn --arg d "$1" --argjson w "$2" --argjson h "$3" --argjson r "$4" --arg st "${5:-available}" \
+    '{driver: $d, status: $st, reason: null, auth: "ok", auth_reason: null,
+      buckets: [{id: "session", window: "5h", remaining: $h, resets_at: null}, {id: "week", window: "weekly", remaining: $w, resets_at: $r}]}'
+}
+rd() { # <read_at> <floors json> <name=instance json>...
+  local at=$1 f=$2; shift 2
+  printf '%s\n' "$@" | jq -Rn --arg at "$at" --argjson f "$f" '{read_at: $at, wake: null, floors: $f, providers: ([inputs | capture("^(?<k>[^=]+)=(?<v>.*)$") | {key: .k, value: (.v | fromjson)}] | from_entries)}'
+}
+imb() { QV | jq -c '.quota.imbalanced'; }
+week 0 > "$card"
+check "with no quota.jsonl the week's quota number is null, never an error, and raises no row" 'null []' "$(out=$(QV); echo "$(jq -c .quota.imbalanced <<<"$out") $(jq -c .needs <<<"$out")")"
+# a is a Claude account that hit the weekly floor on the 10th; b a Codex account whose window reset on the 12th with half left
+{ rd 2026-11-10T10:00:00Z '{}' "a=$(inst claude 0.02 0.9 "$rout")" "b=$(inst codex 0.5 1 "$rin")"
+  rd 2026-11-12T10:00:00Z '{}' "a=$(inst claude 0.02 0.9 "$rout")" "b=$(inst codex 0.5 1 "$rin")"
+  rd 2026-11-12T18:00:00Z '{}' "a=$(inst claude 0.4 0.9 "$rout")" "b=$(inst codex 0.9 1 "$rout")"; } > "$dir/quota.jsonl"
+check "one instance at its floor while another's window ended with 50% left: imbalanced" 1 "$(imb)"
+check "and the review names both in one row" '["Scorecard: quota.imbalanced missed its target of 0: a hit its quota floor while b ended a weekly window with 50% left; read whether routing should have spent b first."]' "$(QV | jq -c .needs)"
+jq -n '{"quota.imbalanced": {max: 0, slice: 7}}' > "$tmp/qt2.json"
+check "a target still tagged with its slice raises no row, the number still counted" '1 []' \
+  "$(out=$(SA_NOW=$(jq -n '"2026-11-18T08:00:00Z" | fromdateiso8601') bash "$sc" review --ledger "$led" --targets "$tmp/qt2.json"); echo "$(jq -c .quota.imbalanced <<<"$out") $(jq -c .needs <<<"$out")")"
+{ rd 2026-11-10T10:00:00Z '{}' "a=$(inst claude 0.02 0.9 "$rout")" "b=$(inst codex 0.5 1 "$rin")"
+  rd 2026-11-12T10:00:00Z '{}' "a=$(inst claude 0.02 0.9 "$rout")" "b=$(inst codex 0.3 1 "$rin")"
+  rd 2026-11-12T18:00:00Z '{}' "a=$(inst claude 0.4 0.9 "$rout")" "b=$(inst codex 0.9 1 "$rout")"; } > "$dir/quota.jsonl"
+check "a window that ended with 30% left or less is no spare" 0 "$(imb)"
+{ rd 2026-11-10T10:00:00Z '{}' "a=$(inst claude 0.5 0.9 "$rout")" "b=$(inst codex 0.5 1 "$rin")"
+  rd 2026-11-12T18:00:00Z '{}' "a=$(inst claude 0.4 0.9 "$rout")" "b=$(inst codex 0.9 1 "$rout")"; } > "$dir/quota.jsonl"
+check "no instance at its floor: balanced" 0 "$(imb)"
+{ rd 2026-11-10T10:00:00Z '{}' "a=$(inst claude 0.5 0.9 "$rin")"
+  rd 2026-11-12T18:00:00Z '{}' "a=$(inst claude 0.02 0.9 "$rout")"; } > "$dir/quota.jsonl"
+check "one instance that both left a window unspent and hit the floor is no imbalance between two" 0 "$(imb)"
+{ rd 2026-11-10T10:00:00Z '{}' "a=$(inst claude 0.02 0.9 "$rout")" "b=$(inst codex 0.6 1 "$rin")"; } > "$dir/quota.jsonl"
+check "a window ends at its instance's last read when its reset falls inside the week" 1 "$(imb)"
+{ rd 2026-11-10T10:00:00Z '{}' "a=$(inst claude 0.02 0.9 "$rout")" "b=$(inst codex 0.6 1 "$rout")"; } > "$dir/quota.jsonl"
+check "a reset after the week ends no window in it" 0 "$(imb)"
+{ rd 2026-11-10T10:00:00Z '{}' "a=$(inst claude 0.08 0.9 "$rout")" "b=$(inst codex 0.6 1 "$rin")"; } > "$dir/quota.jsonl"
+check "the default weekly reserve is 5%: 8% left is no floor" 0 "$(imb)"
+{ rd 2026-11-10T10:00:00Z '{"weekly_reserve":0.1}' "a=$(inst claude 0.08 0.9 "$rout")" "b=$(inst codex 0.6 1 "$rin")"; } > "$dir/quota.jsonl"
+check "that read's own weekly_reserve is the floor" 1 "$(imb)"
+{ rd 2026-11-10T10:00:00Z '{}' "a=$(inst claude 0.5 0.05 "$rout")" "b=$(inst codex 0.6 1 "$rin")"; } > "$dir/quota.jsonl"
+check "a Claude instance under the default 10% five-hour floor hit its floor" 1 "$(imb)"
+{ rd 2026-11-10T10:00:00Z '{"five_hour":0.02}' "a=$(inst claude 0.5 0.05 "$rout")" "b=$(inst codex 0.6 1 "$rin")"; } > "$dir/quota.jsonl"
+check "that read's own five_hour floor decides it" 0 "$(imb)"
+{ rd 2026-11-10T10:00:00Z '{}' "a=$(inst codex 0.5 0.05 "$rout")" "b=$(inst codex 0.6 1 "$rin")"; } > "$dir/quota.jsonl"
+check "a codex instance's five-hour bucket is no floor" 0 "$(imb)"
+{ rd 2026-11-10T10:00:00Z '{}' "a=$(inst claude 0.02 0.9 "$rout")" "b=$(inst codex 0.6 1 "$rin" unknown)"; } > "$dir/quota.jsonl"
+check "an instance that was not readable counts for neither side" 0 "$(imb)"
+{ rd 2026-11-10T10:00:00Z '{}' "a=$(inst grok 0.02 0.9 "$rout")" "b=$(inst codex 0.6 1 "$rin")"; } > "$dir/quota.jsonl"
+check "a driver with no quota read counts for neither side" 0 "$(imb)"
+{ rd 2026-11-08T23:00:00Z '{}' "a=$(inst claude 0.02 0.9 "$rout")" "b=$(inst codex 0.6 1 "$rin")"
+  rd 2026-11-16T00:00:00Z '{}' "a=$(inst claude 0.02 0.9 "$rout")" "b=$(inst codex 0.6 1 "$rin")"; } > "$dir/quota.jsonl"
+check "reads outside the week are not read" 0 "$(imb)"
+printf '%s\n' "$(rd 2026-11-10T10:00:00Z '{}' "a=$(inst claude 0.02 0.9 "$rout")")" '{"read_at":' > "$dir/quota.jsonl"
+check "a quota.jsonl with a malformed line is refused by name, exit 2" "2 $dir/quota.jsonl: not JSON lines" \
+  "$(out=$(QV 2>/dev/null); echo "$? $(jq -r .error <<<"$out")")"
+rm -f "$dir/quota.jsonl"
+
 finish

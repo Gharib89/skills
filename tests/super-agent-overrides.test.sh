@@ -44,42 +44,42 @@ jq '.providers.claudeAgent.buckets[0].remaining = 0.01' "$quota" > "$tmp/q2.json
 check "--owner-go also passes the weekly reserve" claudeAgent "$(L 7 --owner-go --quota "$tmp/q2.json" | jq -r .args.modelSelection.instanceId)"
 jq '.providers.claudeAgent.buckets[0].remaining = 0' "$quota" > "$tmp/q3.json"
 check "an empty weekly bucket still has no instance" no_instance "$(L 7 --owner-go --quota "$tmp/q3.json" | jq -r .reason)"
-check "route reads --owner-go too" claudeAgent "$(bash "$s/route.sh" --size S --quota "$quota" --owner-go | jq -r .instance_id)"
+check "route reads --owner-go too" claudeAgent "$(bash "$s/route.sh" --job code --size S --fleet "$fleet" --quota "$quota" --owner-go | jq -r .instance_id)"
 jq -cn '{providers: {a: {driver: "claude", auth: "ok", buckets: [{id: "week", window: "weekly", remaining: 0.9}, {id: "five", window: "5h", remaining: 0}]},
   b: {driver: "claude", auth: "ok", buckets: [{id: "week", window: "weekly", remaining: 0.5}, {id: "five", window: "5h", remaining: 0.8}]}}}' > "$tmp/q4.json"
 check "with an instance inside the floors, --owner-go is not used and routes as without it" "b false" \
-  "$(bash "$s/route.sh" --size S --quota "$tmp/q4.json" --owner-go | jq -r '"\(.instance_id) \(.owner_go)"')"
-jq '.providers.cur = {driver: "cursor", auth: "ok", route: true, buckets: []}' "$quota" > "$tmp/q5.json"
-check "a last-resort instance does not stand in for the go" "claudeAgent true" \
-  "$(bash "$s/route.sh" --size S --quota "$tmp/q5.json" --owner-go | jq -r '"\(.instance_id) \(.owner_go)"')"
+  "$(bash "$s/route.sh" --job code --size S --fleet "$fleet" --quota "$tmp/q4.json" --owner-go | jq -r '"\(.instance_id) \(.owner_go)"')"
+jq '.providers.cur = {driver: "cursor", auth: "ok", buckets: []}' "$quota" > "$tmp/q5.json"
+check "an instance with no quota read does not stand in for the go" "claudeAgent true" \
+  "$(bash "$s/route.sh" --job code --size S --fleet "$fleet" --quota "$tmp/q5.json" --owner-go | jq -r '"\(.instance_id) \(.owner_go)"')"
 jq '.providers.claudeAgent.auth = "failed"' "$tmp/q5.json" > "$tmp/q6.json"
-check "a go that lets no instance through is not reported as used" "cur false" \
-  "$(bash "$s/route.sh" --size S --quota "$tmp/q6.json" --owner-go | jq -r '"\(.instance_id) \(.owner_go)"')"
+check "a go that lets no instance through is not reported as used" "null false" \
+  "$(bash "$s/route.sh" --job code --size S --fleet "$fleet" --quota "$tmp/q6.json" --owner-go | jq -r '"\(.instance_id) \(.owner_go)"')"
 
 # --- --skill launches a named skill; an interactive entry gets no stall -----------------
 reset; issue 9 "widgets: settle the design" enhancement
 check "without an owner-skill label there is no launch" no_owner_skill "$(L 9 | jq -r .reason)"
-out=$(L 9 --skill grill-with-artifact); rc=$?
+out=$(L 9 --skill grill-with-artifact --job design); rc=$?
 check "a skill installed nowhere is refused before the claim" "1 no_skill 0" \
   "$rc $(jq -r .reason <<<"$out") $(grep -c -- '-X POST' "$SA_FAKE/calls")"
 sa_skill_file "$repo" .claude/skills/grill-with-artifact/SKILL.md 1.0.0
-out=$(L 9 --skill grill-with-artifact --out "$out_f"); rc=$?
+out=$(L 9 --skill grill-with-artifact --job design --out "$out_f"); rc=$?
 check_rc "a skill the repo installs launches" 0 "$rc"
 check "its message invokes the skill on the ticket" "/grill-with-artifact 9" "$(jq -r .args.message <<<"$out")"
 check "it records a task entry for the skill and the repo, interactive" '{"key":"task:grill-with-artifact-widgets-9","kind":"task","interactive":true}' \
   "$(jq -c '.record | {key, kind, interactive}' <<<"$out")"
 mkdir -p "$HOME/.claude/skills/to-tickets"; printf -- '---\nname: to-tickets\n---\n' > "$HOME/.claude/skills/to-tickets/SKILL.md"
 check "a personal skill counts as installed, and is not interactive" "true false" \
-  "$(L 9 --skill to-tickets | jq -r '[.launch, .record.interactive] | map(tostring) | join(" ")')"
+  "$(L 9 --skill to-tickets --job design | jq -r '[.launch, .record.interactive] | map(tostring) | join(" ")')"
 check "--skill ship-run launches a ship whatever the labels" "ship /ship-run 9" "$(L 9 --skill ship-run | jq -r '"\(.kind) \(.args.message)"')"
 check "--skill ship launches ship-run, never the built-in /ship" "ship /ship-run 9" "$(L 9 --skill ship | jq -r '"\(.kind) \(.args.message)"')"
 check "a skill name opening on a dot is refused" 2 "$(L 9 --skill .. >/dev/null 2>&1; echo $?)"
 sa_gh_fail contents/.claude/skills/to-tickets 1
-check "a failed read of the repo's skill is no verdict" 2 "$(L 9 --skill to-tickets >/dev/null 2>&1; echo $?)"
+check "a failed read of the repo's skill is no verdict" 2 "$(L 9 --skill to-tickets --job design >/dev/null 2>&1; echo $?)"
 jq '.machines.home.slots = 0' "$fleet" > "$tmp/fleet0.json"
 F0() { bash "$s/launch.sh" "$repo#9" --fleet "$tmp/fleet0.json" --ledger "$led" --quota "$quota" --machine home --thread th-super --whole-repo "$@"; }
-check "a repo skill goes to another machine when this one is full" env-box "$(F0 --skill grill-with-artifact | jq -r .args.environmentId)"
-check "a skill only this machine installs waits for this machine" waiting "$(F0 --skill to-tickets | jq -r .reason)"
+check "a repo skill goes to another machine when this one is full" env-box "$(F0 --skill grill-with-artifact --job design | jq -r .args.environmentId)"
+check "a skill only this machine installs waits for this machine" waiting "$(F0 --skill to-tickets --job design | jq -r .reason)"
 sa_thread th-g running 1 0 /wt/g "$(jq -r .args.workspaceStrategy.branch "$out_f")"
 sa_pr $repo "$(jq -r .args.workspaceStrategy.branch "$out_f")" none
 out=$(bash "$s/launch.sh" record --launch "$out_f" --thread th-g --ledger "$led"); rc=$?

@@ -5,7 +5,7 @@
 - [Steps](#steps)
 - [The guard hook](#the-guard-hook)
 - [The context floor cut](#the-context-floor-cut)
-- [Cursor and Grok](#cursor-and-grok)
+- [Cursor, Grok and Antigravity](#cursor-grok-and-antigravity)
 - [Fleet repo entries](#fleet-repo-entries)
 - [Fleet keys the owner sets](#fleet-keys-the-owner-sets)
 - [The super agent's own tier](#the-super-agents-own-tier)
@@ -46,12 +46,11 @@ skill's base directory.
    number of times larger its weekly quota is than their smallest instance's
    (40% of a seat three times the size is more work than 60% of the small
    one), and whether to change the floor and the reserve, fractions under
-   which route skips an instance. Each Claude instance carries `models`, its
-   `sonnet` and `opus` keys the exact model ids its capabilities row lists
-   (for example `claude-sonnet-5-5`): route launches on these, and on the
-   tier's alias only where `models` names none. A re-run keeps the file's own
-   `models`, like every value already there, so after a model release edit
-   `models` to the new ids.
+   which route skips an instance. Show the **routes table** (`routes`) setup
+   wrote: each job kind's ordered driver, exact model id and effort
+   ([routing](routing.md)). A `warnings` line names an entry whose model no
+   instance of its driver lists; ask the owner for the current id. A re-run
+   keeps the owner's table, so after a model release edit `routes`.
    Show each machine's `ssh` string and each `ssh_refused` row. A linked
    machine's string is proposed from its own T3 host name and recorded only
    after a key-only test passes; a new machine whose test fails is not added.
@@ -159,18 +158,13 @@ an item returns to the context only if neither can carry it. At two weeks the
 weekly review settles the trial: it keeps the cut when every miss was fixed that
 way and `floor.fresh` held near its target, and otherwise writes `cut-off`.
 
-## Cursor and Grok
+## Cursor, Grok and Antigravity
 
-They are for side tasks (code review, focused research, probes), so an unnamed
-launch never picks one unless the owner allows it. No CLI prints their usage, so
-`route.sh` treats a signed-in `cursor` or `grok` instance whose fleet entry sets
-`route: true` as a last resort for any launch: picked only when no Claude or
-allowed Pi instance can launch. Without `route: true` it is off. The other way
-in is the owner naming it (`--instance <id>`), which routes to it with `route`
-unset. A null
-`model` in its answer (also `wanted_model`, `options`) means omit that key from
-`modelSelection` and launch on the instance's own default; map a tier to a
-model in the fleet file's `models` to choose one.
+They have no quota read, so route never picks one on its own: they launch only
+when the owner names the instance (`--instance <id>`). A null `model` in route's
+answer (also `wanted_model`, `options`) means omit that key from
+`modelSelection` and launch on the instance's own default; `--model <id>` names
+one.
 
 ## Fleet repo entries
 

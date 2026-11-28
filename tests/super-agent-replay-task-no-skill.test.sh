@@ -14,7 +14,7 @@ source tests/super-agent-fake.sh
 source tests/super-agent-launch-lib.sh
 T() { # <slug> [<flags>...]: the task launch on this machine
   local slug=$1; shift
-  bash "$s/launch.sh" task "$slug" --fleet "$fleet" --ledger "$led" --quota "$quota" --machine home "$@"
+  bash "$s/launch.sh" task "$slug" --job code --fleet "$fleet" --ledger "$led" --quota "$quota" --machine home "$@"
 }
 
 reset

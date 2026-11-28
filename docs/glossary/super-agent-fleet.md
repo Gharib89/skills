@@ -1,7 +1,7 @@
 ### Super agent: fleet and placement
 
 **Fleet file**:
-The owner's user-scope file, written by the super agent's setup step and carried to every machine, that lists what the super agent may use: each linked machine with its capabilities and slot count, each provider instance with its quota read and auth result, the GitHub accounts, the active repos (each with its ship cap and machine pin), the default standing waivers, who rules on a merge-gate hold and the notify command. Each linked machine also carries its `ssh` string (`user@host` or a config alias), recorded only after a key-only test passed, and the file may hold a **check-only machine**. The skill itself names none of these, so it stays the same for every owner.
+The owner's user-scope file, written by the super agent's setup step and carried to every machine, that lists what the super agent may use: each linked machine with its capabilities and slot count, each provider instance with its quota read and auth result, the GitHub accounts, the active repos (each with its ship cap and machine pin), the default standing waivers, who rules on a merge-gate hold, the notify command and the **routes table**. Each linked machine also carries its `ssh` string (`user@host` or a config alias), recorded only after a key-only test passed, and the file may hold a **check-only machine**. The skill itself names none of these, so it stays the same for every owner.
 _Avoid_: config, inventory, profile (a ship profile is per repo)
 
 **Machine check**:
@@ -13,8 +13,24 @@ A machine in the fleet file with an `ssh` string, no T3 environment id and `chec
 _Avoid_: monitored host, unlinked machine
 
 **Provider instance**:
-One T3 provider the super agent may launch on, named by T3's instance id: two Claude accounts are two instances of one driver, Pi another. Each is signed in and read for quota under its own account directory, so the fleet file keys its providers by instance id and routing picks the instance with the most weekly headroom, skipping one that is signed out; two instances on one account read the same buckets. An instance's **weekly weight** (a number, default 1, the owner's) says how many times larger its weekly quota is than another's, so headroom is its weekly remaining times that weight: 40% of a seat three times the size outranks 60% of the small one. Two fractions in the fleet file set the **floors**: an instance whose weekly bucket is under the weekly reserve, or a `claude` instance whose 5 hour bucket is under the 5 hour floor, is skipped, and the route's reason names which.
+One T3 provider the super agent may launch on, named by T3's instance id: two Claude accounts are two instances of one driver, Pi another. Each is signed in and read for quota under its own account directory, so the fleet file keys its providers by instance id; two instances on one account read the same buckets, and agy, Pi and Antigravity draw on one account's buckets, so they are one quota. Routing picks an instance through the routes table and pace; the most weekly headroom only breaks a tie between two instances of one driver. An instance's **weekly weight** (a number, default 1, the owner's) says how many times larger its weekly quota is than another's, so headroom is its weekly remaining times that weight. Two fractions in the fleet file set the **floors**: an instance whose weekly bucket is under the weekly reserve, or a `claude` instance whose 5 hour bucket is under the 5 hour floor, is skipped, and the route's reason names which. An instance with no quota read (Grok, Cursor, Antigravity) is never routed to on its own: it launches only when the owner names it.
 _Avoid_: account, provider (that is the driver), subscription
+
+**Job kind**:
+What a piece of work demands of a model, which picks its row in the routes table: `code`, `triage`, `research`, `review`, `text` (a bounded draft or summary) or `design` (a critique, a grill, a spec). A ship entry is always `code`; the super agent judges a task's and passes it to the launch, which refuses a task with none. Separate from an entry's kind in the ledger (`ship`, `triage`, `task`).
+_Avoid_: task type, model class, tier
+
+**Routes table**:
+The fleet file's `routes`: each job kind mapped to an ordered list of driver, exact model id and effort, the `code` row keyed by Size. Setup writes the defaults and keeps the owner's edits; the route script holds no model id, and a missing or stale table (a schema other than the one route reads) fails by name. The first entry wins unless it is behind pace while a later entry is ahead; `text` ignores the order and takes the candidate furthest ahead of pace. A pick from a later entry is a **fallback**, recorded with its reason on the ledger entry and never asked.
+_Avoid_: ladder, model map, routing config
+
+**Ahead of pace**:
+An instance whose weekly remaining, on the bucket the picked model draws from, is at or above the share of the week still to run before that bucket resets: it can spend faster than an even burn. A bucket with no readable reset counts as on pace.
+_Avoid_: healthy, has headroom
+
+**Behind pace**:
+An instance whose weekly remaining, on the bucket the picked model draws from, is below the share of the week still to run: an even burn would exhaust it before the reset. A first entry behind pace gives way to a later entry that is ahead, and a raise that lands on one with no ahead-of-pace alternative is asked of the owner.
+_Avoid_: low quota, under 50%
 
 **Slot**:
 One supervised thread a machine may run at once. The fleet file sets each machine's slot count as a ceiling, less the slots it keeps for the owner's messages (`reserve`, 1 on the super agent's own machine); a launch still checks the machine's free memory and load before it takes a slot. An interactive task takes none. The `fleet` script sets it. A slot bounds a machine; the **ship cap** bounds a repo.
