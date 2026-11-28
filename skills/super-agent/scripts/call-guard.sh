@@ -3,7 +3,7 @@
 # agent has no business in, a merge, and a direct `ssh`, `scp` or `rsync` call.
 #
 # A merge is `mcp__t3-code__pull_request_merge`, or a Bash command that `is_merge`
-# (lib/changing.sh) reads as one: `gh pr merge`, a `gh api` call on `pulls/<n>/merge`
+# (lib/changing.sh) reads as one: `gh pr merge`, a `gh api` PUT to `pulls/<n>/merge`
 # or a `mergePullRequest` mutation, or a run of ship's `merge.sh`, read with quoted
 # text emptied, so a commit message naming one is no merge, and read one level into a
 # `bash -c`, `sh -c`, `zsh -c` or `eval` script and a `$(...)`, so a wrapped merge is

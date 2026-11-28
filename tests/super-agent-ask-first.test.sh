@@ -115,6 +115,10 @@ check "a wrapped call keeps its subject" "issue ruling" "$(asked)"
 rm -f "$log"
 O "$(bash_call 'git commit -m "doc: sh -c '"'gh issue close 5'"'"' p6)" >/dev/null
 check "a wrapper named inside a message is no ask-first call" "" "$(asked)"
+jq '.rulings = [] | .cleared_needs = [{key: "acme/widgets#9", action: "approve a permission hold", reason: "permission-hold", cleared: "2026-11-28T00:00:00Z"}]' "$led" > "$tmp/l" && mv "$tmp/l" "$led"
+rm -f "$log"
+O "$(bash_call 'gh issue close 9 --repo acme/widgets' p6)" >/dev/null
+check "a cleared need of another reason tells no ask-first call" "issue null" "$(asked)"
 
 # --- a ledger it cannot read leaves the call untold, never refused ----------------
 echo 'not json' > "$led"

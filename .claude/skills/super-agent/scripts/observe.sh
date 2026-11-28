@@ -20,7 +20,7 @@
 # no call of this list), `fleet` (`fleet.sh pin`, `unpin` or `slots`), and `fix`, any
 # other changing call of a flagged turn. `before` says what the ledger (--ledger) held
 # for the call's subject before it: `standing` (closing a spec parent in
-# `parents_offered`), `cleared-need` (a need `unneed` cleared), `ruling` (a live
+# `parents_offered`), `cleared-need` (an `ask-first` need `unneed` cleared), `ruling` (a live
 # ruling's text or allow list) or null. A subject is a ticket, matched as the same key
 # (`owner/name#n`, or the same `#n` where the call names no repo), or, for a thread or
 # a fleet change, the thread id or the verb with its first argument, matched as text.
@@ -108,7 +108,7 @@ lines=$(jq -c --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg id "$id" --arg too
     def names: . as $s | (any($s | tickets[]; is_subject)) or any($words[]; . as $w | $s | contains($w));
   (if $class == null then empty
    elif $class == "issue" and any(($doc.parents_offered // [])[]; is_subject) then "standing"
-   elif any(($doc.cleared_needs // [])[]; (.key | is_subject) or (.action // "" | names)) then "cleared-need"
+   elif any(($doc.cleared_needs // [])[]; .reason == "ask-first" and ((.key | is_subject) or (.action // "" | names))) then "cleared-need"
    elif any(($doc.rulings // [])[]; live($today) and (([.text] + (.allow // [])) | join(" ") | names)) then "ruling"
    else null end) as $before
   | (if $flagged and $changing then {at: $at, event: "changing", prompt_id: $id, tool: $tool, call: ($text | .[0:300])} else empty end),
