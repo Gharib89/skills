@@ -109,6 +109,12 @@ Lg ruling "owner: close widgets#90 now" >/dev/null
 rm -f "$log"
 O "$(bash_call 'gh issue close 90 --repo acme/widgets' p6)" >/dev/null
 check "a ruling naming widgets#90 tells the close of acme/widgets#90" "issue ruling" "$(asked)"
+rm -f "$log"
+O "$(bash_call 'bash -c "gh issue close 90 --repo acme/widgets"' p6)" >/dev/null
+check "a wrapped call keeps its subject" "issue ruling" "$(asked)"
+rm -f "$log"
+O "$(bash_call 'git commit -m "doc: sh -c '"'gh issue close 5'"'"' p6)" >/dev/null
+check "a wrapper named inside a message is no ask-first call" "" "$(asked)"
 
 # --- a ledger it cannot read leaves the call untold, never refused ----------------
 echo 'not json' > "$led"

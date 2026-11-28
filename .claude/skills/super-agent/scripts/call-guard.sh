@@ -6,7 +6,8 @@
 # (lib/changing.sh) reads as one: `gh pr merge`, a `gh api` call on `pulls/<n>/merge`
 # or a `mergePullRequest` mutation, or a run of ship's `merge.sh`, read with quoted
 # text emptied, so a commit message naming one is no merge, and read one level into a
-# `bash -c`, `sh -c` or `eval` script and a `$(...)`, so a wrapped merge is one. It is refused with reason
+# `bash -c`, `sh -c`, `zsh -c` or `eval` script and a `$(...)`, so a wrapped merge is
+# one. It is refused with reason
 # `merge` and logged `{at, event: "refused", reason, tool, command}` (`command` cut at
 # 300 characters, none for the T3 tool): ship's merge gate merges, never the pinned
 # thread.

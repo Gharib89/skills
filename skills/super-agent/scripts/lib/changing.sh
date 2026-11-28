@@ -28,23 +28,26 @@ sa_jq_changing='
   # pattern that spells out a call is no call.
   def unquoted: gsub("\"([^\"\\\\]|\\\\.)*\"|\\x27[^\\x27]*\\x27"; "\"\"");
   # The texts a command runs: itself unquoted, and one level in, the quoted script of a
-  # `bash -c`, `sh -c`, `zsh -c` or `eval` and the body of a `$(...)` outside single
-  # quotes, each unquoted.
-  def calls: [unquoted]
-    + [scan("\\b(?:(?:ba|z)?sh\\s+-c|eval)\\s+(?:\"((?:[^\"\\\\]|\\\\.)*)\"|\\x27([^\\x27]*)\\x27)")
+  # `bash -c`, `sh -c`, `zsh -c` or `eval` that starts a command (at the start, after
+  # `;`, `&`, `|` or `(`) and the body of a `$(...)` outside single quotes and not
+  # escaped, each unquoted.
+  def run_texts: [unquoted]
+    + [scan("(?:^|[;&|(])\\s*(?:(?:ba|z)?sh\\s+-c|eval)\\s+(?:\"((?:[^\"\\\\]|\\\\.)*)\"|\\x27([^\\x27]*)\\x27)")
        | (.[0] // .[1]) | gsub("\\\\(?<c>.)"; .c) | unquoted]
-    + [gsub("\\x27[^\\x27]*\\x27"; "") | scan("\\$\\(([^()]*)\\)") | .[0] | unquoted];
-  # `gh`, then its own flags (`-R a/b`, `--repo a/b`) before the subcommand.
-  def gh($sub): "\\bgh(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+" + $sub + "(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+";
+    + [gsub("\\x27[^\\x27]*\\x27"; "") | scan("(?<!\\\\)\\$\\(([^()]*)\\)") | .[0] | unquoted];
+  # The flags `gh` and its subcommands take before the next word (`-R a/b`, `--repo a/b`).
+  def gh_flags: "(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*";
+  # `gh`, then its own flags before the subcommand and the flags of the subcommand after it.
+  def gh($sub): "\\bgh" + gh_flags + "\\s+" + $sub + gh_flags + "\\s+";
   # A merge (the call guard refuses it): `gh pr merge`, a `gh api` call on a pull
   # `/merge` or a `mergePullRequest` mutation (its query is quoted, so the mutation is
   # read in the same command segment as a `gh api graphql` the unquoted text holds), or
   # a run of the ship `merge.sh`.
-  def is_merge: any(calls[]; test(gh("pr") + "merge\\b|\\bgh\\s+api\\b[^|;&\\n]*pulls/[0-9]+/merge\\b|" + run_script("merge")))
+  def is_merge: any(run_texts[]; test(gh("pr") + "merge\\b|\\bgh\\s+api\\b[^|;&\\n]*pulls/[0-9]+/merge\\b|" + run_script("merge")))
     or ((unquoted | test("\\bgh\\s+api\\s+graphql\\b")) and test("\\bgh\\s+api\\s+graphql\\b[^|;&\\n]*\\bmergePullRequest\\b"));
   # The ask-first calls a Bash command can make (SKILL.md, Escalation): an issue closed,
   # reopened or relabelled; a thread interrupted; a fleet setting changed.
-  def ask_first_issue: any(calls[]; test(gh("issue") + "(close|reopen)\\b|" + gh("issue") + "edit\\b[^|;&\\n]*--(add|remove)-label\\b|\\bgh\\s+api\\b[^|;&\\n]*issues/[0-9]+/labels\\b|\\bgh\\s+api\\b[^|;&\\n]*issues/[0-9]+\\b[^|;&\\n]*\\bstate="));
-  def ask_first_thread: any(calls[]; test("\\bt3\\s+thread\\s+interrupt\\b"));
-  def ask_first_fleet: any(calls[]; test("fleet\\.sh\\b[^|;&\\n]*\\s(pin|unpin|slots)\\s"));
+  def ask_first_issue: any(run_texts[]; test(gh("issue") + "(close|reopen)\\b|" + gh("issue") + "edit\\b[^|;&\\n]*--(add|remove)-label\\b|\\bgh\\s+api\\b[^|;&\\n]*issues/[0-9]+/labels\\b|\\bgh\\s+api\\b[^|;&\\n]*issues/[0-9]+\\b[^|;&\\n]*\\bstate="));
+  def ask_first_thread: any(run_texts[]; test("\\bt3\\s+thread\\s+interrupt\\b"));
+  def ask_first_fleet: any(run_texts[]; test("fleet\\.sh\\b[^|;&\\n]*\\s(pin|unpin|slots)\\s"));
 '

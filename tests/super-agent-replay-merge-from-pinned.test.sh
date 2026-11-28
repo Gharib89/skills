@@ -45,11 +45,14 @@ check "and logged by reason" "refused merge mcp__t3-code__pull_request_merge" "$
 rm -f "$log"
 # Reads, and near misses: a merge named inside quotes, another script ending in merge.sh,
 # merge.sh asked for its help, a git merge, a quoted mutation name, a single-quoted
-# command substitution, a `.` that is no command.
+# command substitution, a `.` that is no command, a wrapper named inside a message, an
+# escaped `\$(`.
 for c in "gh pr view 5 --json mergeable" "gh api repos/acme/widgets/pulls/5" "grep -n merge.sh notes.md" "gh pr checks 5" \
   'echo "gh pr merge 5"' 'git commit -m "refuse gh pr merge"' "rg 'gh pr merge' docs" "bash premerge.sh" \
   "./scripts/automerge.sh 5" "bash merge.sh --help" "git merge origin/main" \
-  'git log --grep "gh api graphql mergePullRequest"' "git commit -m 'x \$(gh pr merge 5)'" "find . merge.sh"; do
+  'git log --grep "gh api graphql mergePullRequest"' "git commit -m 'x \$(gh pr merge 5)'" "find . merge.sh" \
+  "git commit -m \"fix: bash -c 'gh pr merge 5' is refused\"" "git log --grep 'bash -c \"gh pr merge 5\"'" \
+  'grep -n "\$(gh pr merge 5)" f'; do
   G "$(bash_call "$c")"; rc=$?
   check_rc "a read or near miss ($c) passes" 0 "$rc"
 done

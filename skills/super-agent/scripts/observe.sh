@@ -87,20 +87,23 @@ lines=$(jq -c --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg id "$id" --arg too
   | (($tool | IN(question_tools[])) or ($tool == "Bash" and ($cmd | test(question_bash)))) as $changing
   | (if $issue then "issue" elif $thread then "thread" elif $fleet then "fleet" elif $flagged and $changing then "fix" else null end) as $class
   | ($cmd | if . == "" then ($in | tojson) else . end) as $text
+  # The text the subject is read from: the texts the command runs, so the repo and thread of a
+  # wrapped call are read without the quotes around it.
+  | (if $cmd == "" then $text else $cmd | run_texts | join("\n") end) as $read
   # What the call is about. Keys: each issue as `owner/name#n` (its repo from `--repo`, `-R`
   # or the `repos/<owner>/<name>/` path) or a bare `#n`, and an interrupted thread entry key.
   # Words: the thread id and the fleet verb with its first argument (`pin acme/widgets`).
-  | ($text | (capture("(?:--repo|-R)[ =](?<r>[^\\s/]+/[^\\s/#]+)") // capture("repos/(?<r>[^/\\s]+/[^/\\s]+)/issues/")).r // "") as $repo
-  | (if $thread then [($in.threadId // ($cmd | capture("interrupt\\s+(?<t>\\S+)").t)) // empty] else [] end) as $tid
-  | ([$text | scan("(?:issues/|" + gh("issue") + "\\w+(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+|\"number\":)([0-9]+)") | $repo + "#" + .[0]]
+  | ($read | (capture("(?:--repo|-R)[ =](?<r>[^\\s/]+/[^\\s/#]+)") // capture("repos/(?<r>[^/\\s]+/[^/\\s]+)/issues/")).r // "") as $repo
+  | (if $thread then [($in.threadId // ($read | capture("interrupt\\s+(?<t>\\S+)").t)) // empty] else [] end) as $tid
+  | ([$read | scan("(?:issues/|" + gh("issue") + "\\w+" + gh_flags + "\\s+|\"number\":)([0-9]+)") | $repo + "#" + .[0]]
      + [($doc.entries // {})[] | select(.thread | IN($tid[])) | .key]) as $keys
-  | ($tid + (if $fleet then [$cmd | capture("\\s(?<v>pin|unpin|slots)\\s+(?<a>\\S+)") | "\(.v) \(.a)"] else [] end)) as $words
+  | ($tid + (if $fleet then [$read | capture("\\s(?<v>pin|unpin|slots)\\s+(?<a>\\S+)") | "\(.v) \(.a)"] else [] end)) as $words
   # A key names a subject when it is the same ticket: the same normalised key, or, where
   # one side leaves out the owner or the whole repo (`widgets#5`, `#5`), the same number
   # and what repo it does name. A word is matched as text.
-  | def same($a; $b): ($a | norm_repo) as $x | ($b | norm_repo) as $y
-      | $x == $y or ($x | startswith("#")) and ($y | endswith($x)) or ($y | startswith("#")) and ($x | endswith($y))
-        or ($x | contains("/") | not) and ($y | endswith("/" + $x)) or ($y | contains("/") | not) and ($x | endswith("/" + $y));
+  | def part_of($k): . as $p | if startswith("#") then $k | endswith($p) elif contains("/") then false else $k | endswith("/" + $p) end;
+    def same($a; $b): ($a | norm_repo) as $x | ($b | norm_repo) as $y
+      | $x == $y or ($x | part_of($y)) or ($y | part_of($x));
     def is_subject: . as $k | any($keys[]; same($k; .));
     def names: . as $s | (any($s | tickets[]; is_subject)) or any($words[]; . as $w | $s | contains($w));
   (if $class == null then empty
