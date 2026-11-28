@@ -47,7 +47,7 @@ S --write --name laptop >/dev/null
 out=$(S --write --name laptop)
 check "its third PreToolUse entry is the call guard, which refuses with exit 2 and so ends no || true" "1 1 true" \
   "$(jq -r '.hooks.PreToolUse[2].hooks[0].command' "$hc" | grep -c "super-agent/scripts/call-guard.sh'$") \
-$(jq -r '.hooks.PreToolUse[2].matcher' "$hc" | grep -c 't3_thread_send_attachments|Bash$') $(jq .home.call_guard <<<"$out")"
+$(jq -r '.hooks.PreToolUse[2].matcher' "$hc" | grep -c 't3_thread_send_attachments|mcp__t3-code__pull_request_merge|Bash$') $(jq .home.call_guard <<<"$out")"
 check "the proposal's missing call guard is one Needs you row" 1 "$(jq '[.home.needs[] | select(test("call guard"))] | length' <<<"$prop")"
 cp "$hc" "$tmp/first.json"; printf '{"x":1}\n' > "$hc"
 S --write --name laptop >/dev/null

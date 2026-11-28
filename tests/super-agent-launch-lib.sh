@@ -35,6 +35,9 @@ issue() { # <number> <title> <label>...
 }
 L() { # <number> [<launch flags>...]: the launch call for one ticket of the repo
   local n=$1 rc k; shift
+  # With $scope set (`--whole-repo`), a call naming no --area or --whole-repo takes it:
+  # a ship launch names its scope (#1389), which most cases here do not test.
+  case " $* " in *" --area "*|*" --whole-repo "*) ;; *) [ -z "${scope:-}" ] || set -- "$@" "$scope" ;; esac
   bash "$s/launch.sh" "$repo#$n" --fleet "$fleet" --ledger "$led" --quota "$quota" --machine home --thread th-super "$@"; rc=$?
   # With $unlaunch set, a test that reads only each launch's answer drops the `launching`
   # entry it recorded, which would otherwise take the next case's slot.

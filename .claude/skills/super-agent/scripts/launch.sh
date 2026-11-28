@@ -12,9 +12,9 @@
 #          --machine <key> --thread <id> [--area <path>]... [--gpu]
 #          [--account <login>] [--blocked-by <n>]... [--instance <id>]
 #          [--raise <n>] [--wanted yes|no] [--exclude <key>]...
-#          [--owner-go] [--skill <name>] [--note <text>] [--out <file>]
+#          [--owner-go] [--skill <name>] [--note <text>] [--whole-repo] [--out <file>]
 #   launch task <slug> --ask <text> --fleet <file> --ledger <file> --quota <file>
-#          --machine <key> [--repo <owner/name>] [--skill <name>] [--interactive]
+#          --machine <key> (--skill <name> | --no-skill) [--repo <owner/name>] [--interactive]
 #          [--gpu] [--account <login>] [--area <path>]... [--exclude <key>]...
 #          [--instance <id>] [--raise <n>] [--wanted yes|no]
 #          [--owner-go] [--out <file>]
@@ -24,6 +24,10 @@
 #          [--branch <name>] [--repo <owner/name>] [--machine <key>] [--environment <id>]
 #          [--interactive]
 #
+# A ship launch names what it touches: one --area per path, or --whole-repo when the
+# ticket spans the repo (the two exclude each other); with neither it answers `no_area`
+# before the claim. A task launch names its skill, --skill <name> or --no-skill (one,
+# never both); with neither it answers `no_skill_choice` before anything is routed.
 # --machine is this machine's fleet key (the key whose entry's `hostname`, or the
 # key itself when it records none, is what `hostname` prints here: any other key
 # is a tooling error) and --thread the super agent's own thread, which `claim`
@@ -79,6 +83,8 @@
 #         {reason, detail}, `reason` one of `no_owner_skill` (detail the labels),
 #         `no_skill` (detail {skill}: --skill names a skill installed nowhere; read
 #         before the claim, so none is taken),
+#         `no_area` (a ship launch with no --area and no --whole-repo; detail {}),
+#         `no_skill_choice` (a task launch with no --skill and no --no-skill; detail {}),
 #         `stale_ship` (installed, minimum: the repo's installed ship is below
 #         `sa_min_ship`; read before the claim, so none is taken),
 #         `claimed` or `stale` (the claim), `ask` (route's wanted, tier, bucket,
@@ -100,7 +106,7 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: launch <owner/name>#<n> --fleet <file> --ledger <file> --quota <file> --machine <key> --thread <id> [--area <path>]... [--gpu] [--account <login>] [--blocked-by <n>]... [--instance <id>] [--raise <n>] [--wanted yes|no] [--exclude <key>]... [--owner-go] [--skill <name>] [--note <text>] [--out <file>] | launch task <slug> --ask <text> --fleet <file> --ledger <file> --quota <file> --machine <key> [--repo <owner/name>] [--skill <name>] [--interactive] [--gpu] [--account <login>] [--area <path>]... [--exclude <key>]... [--instance <id>] [--raise <n>] [--wanted yes|no] [--owner-go] [--out <file>] | launch record (--launch <file> [--rethread] | --task <slug> [--branch <name>] [--repo <owner/name>] [--machine <key>] [--environment <id>] [--interactive]) --thread <id> --ledger <file> [--fleet <file>] [--worktree <path>]'
+usage='usage: launch <owner/name>#<n> --fleet <file> --ledger <file> --quota <file> --machine <key> --thread <id> [--area <path>]... [--gpu] [--account <login>] [--blocked-by <n>]... [--instance <id>] [--raise <n>] [--wanted yes|no] [--exclude <key>]... [--owner-go] [--skill <name>] [--note <text>] [--whole-repo] [--out <file>] | launch task <slug> --ask <text> --fleet <file> --ledger <file> --quota <file> --machine <key> (--skill <name> | --no-skill) [--repo <owner/name>] [--interactive] [--gpu] [--account <login>] [--area <path>]... [--exclude <key>]... [--instance <id>] [--raise <n>] [--wanted yes|no] [--owner-go] [--out <file>] | launch record (--launch <file> [--rethread] | --task <slug> [--branch <name>] [--repo <owner/name>] [--machine <key>] [--environment <id>] [--interactive]) --thread <id> --ledger <file> [--fleet <file>] [--worktree <path>]'
 sa_help "$usage" "$@"
 here=$(dirname "${BASH_SOURCE[0]}")
 source "$here/launch.d/steps.sh" || sa_tooling "cannot source launch.d/steps.sh"
@@ -119,11 +125,11 @@ case $key in */*#[0-9]*) ;; *) sa_tooling "$usage" ;; esac
 repo=${key%#*} number=${key##*#}
 case $number in *[!0-9]*) sa_tooling "$usage" ;; esac
 fleet='' ledger='' quota='' machine='' thread='' raise='' named='' wanted='' note='' outf='' gpu=''
-account='' go='' skill=''
+account='' go='' skill='' whole=false
 pargs=()
 areas='[]'
 while [ $# -gt 0 ]; do
-  case $1 in --gpu) gpu=--gpu; shift; continue ;; --owner-go) go=--owner-go; shift; continue ;; esac
+  case $1 in --gpu) gpu=--gpu; shift; continue ;; --owner-go) go=--owner-go; shift; continue ;; --whole-repo) whole=true; shift; continue ;; esac
   sa_flag_value "$usage" "${2:-}"
   case $1 in
     --fleet) fleet=$2 ;; --ledger) ledger=$2 ;; --quota) quota=$2 ;; --machine) machine=$2 ;; --thread) thread=$2 ;;
@@ -139,6 +145,7 @@ while [ $# -gt 0 ]; do
   shift 2
 done
 [ -n "$fleet" ] && [ -n "$ledger" ] && [ -n "$quota" ] && [ -n "$machine" ] && [ -n "$thread" ] || sa_tooling "$usage"
+[ "$whole" = false ] || [ "$areas" = '[]' ] || sa_tooling "--whole-repo and --area exclude each other"
 fleet_ok
 
 # 1. The owner skill and the Size, from one read of the issue.
@@ -165,6 +172,9 @@ interactive=false
 case $sa_interactive_skills in *" $skill "*) [ "$kind" != task ] || interactive=true ;; esac
 size=$(jq -r '[.[] | select(IN("XS", "S", "M", "L", "XL"))] | first // ""' <<<"$labels")
 size_source=label; [ -n "$size" ] || { size=M size_source=default; }
+# 1a. A ship run says what it touches: an area, or the whole repo on purpose, read before
+# the claim so a refused launch leaves none.
+if [ "$kind" = ship ] && [ "$areas" = '[]' ] && [ "$whole" = false ]; then answer no_area '{}'; fi
 
 # 1b. A ship launch needs the repo's installed ship at `sa_min_ship` or above, read before
 # the claim so a refused launch leaves none.

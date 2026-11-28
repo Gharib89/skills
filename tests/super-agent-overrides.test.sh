@@ -11,6 +11,7 @@ source tests/lib.sh
 source tests/super-agent-fake.sh
 extra=$(command -v sleep ln setsid)
 source tests/super-agent-launch-lib.sh
+scope=--whole-repo
 unlaunch=1 # each case reads one launch's answer; the launching entry is super-agent-launch-prerecord's
 for t in $extra; do "$tmp/tools/ln" -s "$t" "$tmp/tools/" 2>/dev/null || /bin/ln -s "$t" "$tmp/tools/" || exit 2; done
 mkdir -p "$SA_FAKE/threads" "$tmp/home"
@@ -76,7 +77,7 @@ check "a skill name opening on a dot is refused" 2 "$(L 9 --skill .. >/dev/null 
 sa_gh_fail contents/.claude/skills/to-tickets 1
 check "a failed read of the repo's skill is no verdict" 2 "$(L 9 --skill to-tickets >/dev/null 2>&1; echo $?)"
 jq '.machines.home.slots = 0' "$fleet" > "$tmp/fleet0.json"
-F0() { bash "$s/launch.sh" "$repo#9" --fleet "$tmp/fleet0.json" --ledger "$led" --quota "$quota" --machine home --thread th-super "$@"; }
+F0() { bash "$s/launch.sh" "$repo#9" --fleet "$tmp/fleet0.json" --ledger "$led" --quota "$quota" --machine home --thread th-super --whole-repo "$@"; }
 check "a repo skill goes to another machine when this one is full" env-box "$(F0 --skill grill-with-artifact | jq -r .args.environmentId)"
 check "a skill only this machine installs waits for this machine" waiting "$(F0 --skill to-tickets | jq -r .reason)"
 sa_thread th-g running 1 0 /wt/g "$(jq -r .args.workspaceStrategy.branch "$out_f")"
@@ -127,7 +128,7 @@ out=$(bash "$s/status.sh" --ledger "$led" --digest)
 check "the Yours row lists it, and the Running row does not" "1 0" "$(jq -r .block <<<"$out" | grep -c '^Yours (1): .*widgets#20') $(jq -r .block <<<"$out" | grep '^Running' | grep -c 'widgets#20')"
 jq '.machines.home.slots = 1 | .machines.home.reserve = 0' "$fleet" > "$tmp/fleet1.json"
 issue 21 "widgets: next" ready-for-agent S
-out=$(bash "$s/launch.sh" "$repo#21" --fleet "$tmp/fleet1.json" --ledger "$led" --quota "$quota" --machine home --thread th-super --exclude box)
+out=$(bash "$s/launch.sh" "$repo#21" --fleet "$tmp/fleet1.json" --ledger "$led" --quota "$quota" --machine home --thread th-super --whole-repo --exclude box)
 check "it still takes its machine's slot" waiting "$(jq -r .reason <<<"$out")"
 
 # --- a second adopt watches it again, from the thread's current state ---------------------------

@@ -11,8 +11,11 @@ source tests/lib.sh
 source tests/super-agent-fake.sh
 source tests/super-agent-launch-lib.sh
 contract=$(bash -c 'source skills/super-agent/scripts/_lib.sh && printf %s "$sa_task_contract"')
+# A task launch names its skill or says none (#1389): the helpers add --no-skill
+# unless the call names one.
 T() { # <slug> [<flags>...]: the task launch on this machine
   local slug=$1; shift
+  case " $* " in *" --skill "*) ;; *) set -- "$@" --no-skill ;; esac
   bash "$s/launch.sh" task "$slug" --fleet "$fleet" --ledger "$led" --quota "$quota" --machine home "$@"
 }
 
@@ -63,7 +66,7 @@ check_rc "a slug outside the ledger's charset is a usage error" 2 "$rc"
 # --- slots: a one-off task takes one, an interactive one none -----------------------------
 reset
 jq '.machines = {home: {cores: 8, slots: 1, max_load: 8, gh_logins: ["alice"]}}' "$fleet" > "$tmp/one.json"
-F() { local slug=$1; shift; bash "$s/launch.sh" task "$slug" --fleet "$tmp/one.json" --ledger "$led" --quota "$quota" --machine home "$@"; }
+F() { local slug=$1; shift; case " $* " in *" --skill "*) ;; *) set -- "$@" --no-skill ;; esac; bash "$s/launch.sh" task "$slug" --fleet "$tmp/one.json" --ledger "$led" --quota "$quota" --machine home "$@"; }
 out=$(F grill-a --ask "Grill me on the cache" --skill grill-with-artifact); rc=$?
 check_rc "an interactive task launches" 0 "$rc"
 check "its message is the skill call alone, no contract line" "/grill-with-artifact Grill me on the cache" "$(jq -r .args.message <<<"$out")"

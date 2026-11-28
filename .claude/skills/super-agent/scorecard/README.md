@@ -63,38 +63,50 @@ Needs you.
   `lib/changing.sh` and `observe.sh`'s list
   ([owner question](../reference/owner-question.md)); a recorded need is not
   one.
+- **Ask-first calls**: the day's `ask-first` lines the observe hook writes to
+  `question-flag.jsonl`, one per call of the four classes on SKILL.md's
+  ask-first list, in any turn (`calls`), and `untold` those with no ruling,
+  cleared need or standing exception before them (`before` null),
+  `untold_calls` listing each. Target 0 untold; baseline 3, the untold ones the
+  18 Nov audit recorded. The review sums the week's `untold` and lists each
+  untold call, since a hook cannot tell a call the owner gave in plain words
+  from one nobody asked for: the owner reads each at the weekly review.
 
 ## Logs
 
 The question flag and the observe hook write `question-flag.jsonl`, one line per
 flagged prompt `{at, event: "flag", prompt_id}`, per changing call in its turn
-`{at, event: "changing", prompt_id, tool, call}`, and per input they could not
-judge `{at, event: "unjudged", why}`; a line that is not JSON is refused by
-name. Each guard writes `<name>-guard.jsonl` beside the ledger, one JSON line
-per event, `{at, event: "block" | "pass"}`, except the call guard. Its
-`call-guard.jsonl` holds one line per event, each with `at`: `refused` (a send:
-`{reason, thread, tool}`; a direct `ssh`, `scp` or `rsync` call:
-`{reason: "direct-ssh", command, tool}`), `told` (`{thread, tell_at}`, a send
-the owner's `tell` let through) and `unjudged` (`{why}`, a send it could not
-judge, never counted). The row's `call_guard` counts the day's `refused` and
-`told` lines, and the review's `call_guard.refused` sums the days' `refused`
-counts. It has no target, so it raises no row (Targets, below). The wake timer
-writes `wake-timer.jsonl`, one line per outage step,
-`{at, event: "opened" | "wake" | "notify" | "closed"}`; the row's `timer` counts
-the day's `closed` lines and their `minutes`. A limit stop the timer holds until
-its reset opens no outage and closes one already open, so an outage counts only
-up to the hold. The watcher writes `remote-watch.jsonl`, its linked-machine log:
-`{at, event: "rest", key, machine, rest_at}` once per rest it reads over SSH,
-`{at, event: "wake", key, machine, rest_at, reported}` when a wake reports that
-rest, and `{at, event: "unreadable", machine, environment_id, reason}` per
-failed machine read (`ssh` or `no-ssh`; a thread its machine does not know is
-no failed read of the machine). The row's `remote` counts the day's
-`wake` lines and their minutes from `rest_at` to `at` (`wakes`,
-`median_minutes`, `worst_minutes`), and `unreadable`, the day's failed reads by
-reason. A log not written yet is `null` in the row, never an error; a log with
-a line that is not JSON is refused by name. A row for a thread with no
-transcript that loaded this skill is refused too, rather than counted as an
-empty day.
+`{at, event: "changing", prompt_id, tool, call}`, per ask-first call in any turn
+`{at, event: "ask-first", prompt_id, class, tool, call, before}` (`class` one of
+`fix`, `issue`, `thread`, `fleet`; `before` one of `ruling`, `cleared-need`,
+`standing` or null), and per input they could not judge `{at, event: "unjudged",
+why}`; a line that is not JSON is refused by name. Each guard writes
+`<name>-guard.jsonl` beside the ledger, one JSON line per event, `{at, event:
+"block" | "pass"}`, except the call guard. Its `call-guard.jsonl` holds one line
+per event, each with `at`: `refused` (a send: `{reason, thread, tool}`; a direct
+`ssh`, `scp` or `rsync` call: `{reason: "direct-ssh", command, tool}`; a merge:
+`{reason: "merge", tool, command}`, no `command` for the T3 merge tool), `told`
+(`{thread, tell_at}`, a send the owner's `tell` let through) and `unjudged`
+(`{why}`, a send it could not judge, never counted). The row's `call_guard`
+counts the day's `refused` and `told` lines and, among the refused,
+`merge_refused`; the review's `call_guard.refused` and
+`call_guard.merge_refused` sum the days' counts. They have no target, so they
+raise no row (Targets, below). The wake timer writes `wake-timer.jsonl`, one
+line per outage step, `{at, event: "opened" | "wake" | "notify" | "closed"}`;
+the row's `timer` counts the day's `closed` lines and their `minutes`. A limit
+stop the timer holds until its reset opens no outage and closes one already
+open, so an outage counts only up to the hold. The watcher writes
+`remote-watch.jsonl`, its linked-machine log: `{at, event: "rest", key, machine,
+rest_at}` once per rest it reads over SSH, `{at, event: "wake", key, machine,
+rest_at, reported}` when a wake reports that rest, and `{at, event:
+"unreadable", machine, environment_id, reason}` per failed machine read (`ssh`
+or `no-ssh`; a thread its machine does not know is no failed read of the
+machine). The row's `remote` counts the day's `wake` lines and their minutes
+from `rest_at` to `at` (`wakes`, `median_minutes`, `worst_minutes`), and
+`unreadable`, the day's failed reads by reason. A log not written yet is `null`
+in the row, never an error; a log with a line that is not JSON is refused by
+name. A row for a thread with no transcript that loaded this skill is refused
+too, rather than counted as an empty day.
 
 ## Targets
 

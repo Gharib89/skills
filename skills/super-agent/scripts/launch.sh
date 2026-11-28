@@ -174,7 +174,7 @@ size=$(jq -r '[.[] | select(IN("XS", "S", "M", "L", "XL"))] | first // ""' <<<"$
 size_source=label; [ -n "$size" ] || { size=M size_source=default; }
 # 1a. A ship run says what it touches: an area, or the whole repo on purpose, read before
 # the claim so a refused launch leaves none.
-[ "$kind" != ship ] || [ "$areas" != '[]' ] || [ "$whole" = true ] || answer no_area '{}'
+if [ "$kind" = ship ] && [ "$areas" = '[]' ] && [ "$whole" = false ]; then answer no_area '{}'; fi
 
 # 1b. A ship launch needs the repo's installed ship at `sa_min_ship` or above, read before
 # the claim so a refused launch leaves none.

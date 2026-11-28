@@ -9,6 +9,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
 source tests/super-agent-fake.sh
 source tests/super-agent-launch-lib.sh
+scope=--whole-repo
 G() { bash "$s/ledger.sh" --ledger "$led" get "$1"; }
 
 # --- launch writes the entry before it answers -------------------------------------------
