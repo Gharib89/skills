@@ -26,7 +26,7 @@
 #
 # A block's optional `Quota-check: <command>` is run once before any post, from
 # the checkout's top, with the PR number as its last argument (stdout's last
-# non-empty line is its reason, stderr is dropped, 60 s limit). Its exit decides
+# non-empty line is kept as `check.line`, stderr is dropped, 60 s limit). Its exit decides
 # whether the round is asked for: 0 requests as above, 1 declines (nothing is
 # posted and the reviewer is `not reviewed: quota`), and any other exit (127 a
 # command that is not there, 2 a missing reading, 124 the limit) fails open and

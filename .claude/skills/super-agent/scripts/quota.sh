@@ -85,9 +85,8 @@ fi
 jq -e . "$fleet_file" >/dev/null 2>&1 || sa_tooling "$fleet_file: not JSON"
 jq -e '((.providers // {}) | type) == "object"' "$fleet_file" >/dev/null || sa_tooling "$fleet_file: providers must be an object"
 jq -e '[.providers[]? | objects | .weekly_weight // 1 | type == "number" and . > 0] | all' "$fleet_file" >/dev/null || sa_tooling "$fleet_file: every weekly_weight must be a number above 0"
-jq -e '[.five_hour_floor, .weekly_reserve | select(. != null) | type == "number" and . >= 0 and . <= 1] | all' "$fleet_file" >/dev/null || sa_tooling "$fleet_file: five_hour_floor and weekly_reserve must be fractions 0 to 1"
-bad=$(jq -r '[.providers // {} | to_entries[] | select(.value | objects | [.five_hour_floor, .weekly_reserve | select(. != null) | type != "number" or . < 0 or . > 1] | any) | .key] | first // empty' "$fleet_file")
-[ -z "$bad" ] || sa_tooling "$fleet_file: $bad: five_hour_floor and weekly_reserve must be fractions 0 to 1"
+bad=$(jq -r "$sa_quota_jq"'fleet_floor_error // empty' "$fleet_file")
+[ -z "$bad" ] || sa_tooling "$fleet_file: $bad"
 
 # Each parser reads the command's stdout and prints the bucket array, or nothing
 # when the output holds no quota.

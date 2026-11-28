@@ -135,12 +135,12 @@
     "setup-skills": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "1aced2131304602a11c2e03d13dff6da5cff94655e50e255033a98fa339f4465"
+      "computedHash": "a6143dab7e7218fe00c67a62940617ecc752f4794c6e0f5030ae2f2b2130e823"
     },
     "ship-run": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "f17040d36c97d07d7b5ebee0e7bd3ea25ae0b3bd2f7ae1a1e20a428fcf1631aa"
+      "computedHash": "5ac7ca463979c63275d7e959617952f3b70df2babf010ef7d86b80d8256aef93"
     },
     "show-me": {
       "source": "humanlayer/skills",
@@ -152,7 +152,7 @@
     "super-agent": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "252a9322ba37343681934de84ac9eeaba92e7d6ad21b2c7c0b9ca980917e4a8d"
+      "computedHash": "67175a30d94e3d31505739c34375c5feb863482b8d8218760a4799c216da8237"
     },
     "tdd": {
       "source": "mattpocock/skills",

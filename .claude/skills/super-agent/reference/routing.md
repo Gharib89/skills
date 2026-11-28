@@ -42,9 +42,5 @@ instance (a provider entry's own `five_hour_floor` and `weekly_reserve`, else
 the file's), and the 5 hour floor holds on every driver with a 5 hour bucket.
 
 `scripts/review-check.sh <pr>` is the Codex quota check the ship profile's
-`Quota-check:` names: it reads the saved quota read, takes a fresh one when that
-is over 30 minutes old, and declines a review request under the codex
-instance's floors, for a small diff behind pace, or with a bucket at 0 (270
-changed lines and over is large). It logs each decision to
-`review-checks.jsonl` beside the quota file and exits 2, so ship requests
-anyway, when it cannot read.
+`Quota-check:` names. It reads the same quota file and the same per-instance
+floors as route; its steps, thresholds and log are in its header.

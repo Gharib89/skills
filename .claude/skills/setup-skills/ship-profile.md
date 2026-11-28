@@ -47,7 +47,7 @@ Cap: <on-request: max rounds, required, no default; on-push: max rounds, or None
 Resolve: <on-push and on-request: how a dispositioned thread is resolved, else None.>
 Gating: <yes | no>
 Fallback-for: <the reviewer this one stands in for, driven only when that reviewer exits not reviewed, is capped with findings (its Cap: spent, the last round's fixes changing the tree) or stops not landed (a later round did not land after a fix changed the tree); on-request only, else None.>
-Quota-check: <optional, on-request only: a command ship runs before each request with the PR number as its last argument; exit 0 requests, 1 skips the round as not reviewed: quota and drives the fallback, any other exit (the command or its reading missing) requests anyway; else None.>
+Quota-check: <optional, on-request only: a command ship runs from the checkout's top before each request, the PR number its last argument; exit 0 requests, 1 skips the round as `not reviewed: quota` and drives the fallback, any other exit requests anyway; else None.>
 Instructions: <path of the file this reviewer reads, or None.>
 
 ## Coding standards

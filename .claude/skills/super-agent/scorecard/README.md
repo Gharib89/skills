@@ -94,9 +94,10 @@ side. Its weekly bucket is `week` when it has one, else the weekly bucket with
 the most left.
 
 - **Hit its floor**: in one read, the weekly bucket's `remaining` is under the
-  instance's `weekly_reserve`, or its 5h bucket is under its `five_hour` floor,
-  on any driver: the instance's own `floors`, else that read's, else 0.1 and
-  0.05.
+  instance's `weekly_reserve` (0 in the hour before that bucket resets), or its
+  5h bucket (the one with the least left) is under its `five_hour` floor, on any
+  driver, as route and `review-check` judge it: the instance's own `floors`,
+  else that read's, else `five_hour` 0.1 and `weekly_reserve` 0.05.
 - **A window ended**: a window is the run of an instance's reads that share one
   weekly `resets_at`. It ends at the instance's last read before a read with
   another `resets_at`, or at its last read in the week when its `resets_at`
@@ -112,10 +113,10 @@ spent the second first.
 
 `review-check` (a ship profile's `Quota-check:` for Codex) logs each decision as
 one line of `review-checks.jsonl`, beside the ledger: {at, repo, pr, lines, size
-(`large` from 270 changed lines), instance, verdict (`request`, `skip` or
-`unchecked`), step, reason}. The weekly review reads it, `quota.jsonl` and the
-ledger's `review_limits` for the `codex_reviews` numbers. A log that is not
-written yet is `null`, a line that is not JSON is refused by name.
+(`large` or `small`, as `review-check` sizes it), instance, verdict (`request`,
+`skip` or `unchecked`), step, reason}. The weekly review reads it, `quota.jsonl`
+and the ledger's `review_limits` for the `codex_reviews` numbers. With no log
+yet each number is `null`; a line that is not JSON exits 2 naming the file.
 
 - **`read_share`**: `{large, small}`, the share (0 to 1) of the week's distinct
   `repo#pr` decisions whose verdict was `request`, by size, the last decision on
@@ -127,8 +128,9 @@ written yet is `null`, a line that is not JSON is refused by name.
   row names the window with the most left.
 - **`refused_after_pass`**: how many of the ledger's open `review_limits` rows
   for reviewer `codex`, whose `since` is in the week, follow a `request`
-  decision in that repo in `review-checks.jsonl`. A row `ledger unlimit`
-  already cleared is not seen, so the count is a floor. Target 0: one row names
+  decision in that repo in `review-checks.jsonl` made earlier that same week. A
+  row `ledger unlimit` already cleared is not seen, so the count is a lower
+  bound. Target 0: one row names
   the repos.
 
 ## Logs
