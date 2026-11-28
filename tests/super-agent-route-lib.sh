@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fixtures shared by the super-agent route and launch tests; `inst`, `quotas` and
-# `routes_fleet` need $tmp from the sourcing test.
+# `routes_fleet` need $tmp from the sourcing test, and `wk` its $now.
 # shellcheck disable=SC2154,SC2034
 # inst <id> <driver> <weekly|null> <auth> [extra json]: one provider entry of a `quota` answer
 inst() {
@@ -25,3 +25,9 @@ sa_routes_default='{"schema": 1,
 
 # routes_fleet [<routes json>]: $tmp/fleet.json holding only a routes table, the default one when none is given
 routes_fleet() { jq -n --argjson r "${1:-$sa_routes_default}" '{routes: $r}' > "$tmp/fleet.json"; }
+# wk <id> <remaining> <weeks to reset|null> [<group>]: one weekly bucket
+wk() {
+  jq -cn --arg id "$1" --argjson r "$2" --argjson w "$3" --arg g "${4:-}" --argjson now "$now" \
+    '{id: $id, window: "weekly", remaining: $r, resets: "x", resets_at: (if $w == null then null else $now + ($w * 604800 | floor) end)} + (if $g == "" then {} else {group: $g} end)'
+}
+bk() { jq -cn '{buckets: $ARGS.positional | map(fromjson)}' --args "$@"; }

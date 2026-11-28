@@ -133,6 +133,13 @@ check "a raise the quota cannot afford asks, with the wanted tier and no argumen
 check "--wanted yes launches the wanted tier" '{"model":"claude-opus-5-5","effort":"medium"}' "$(L 12 --raise 1 --wanted yes | jq -c '{model: .args.modelSelection.model, effort: .args.modelSelection.options[0].value}')"
 check "--wanted no launches the default tier" '{"model":"claude-sonnet-5-5","effort":"medium"}' "$(L 12 --raise 1 --wanted no | jq -c '{model: .args.modelSelection.model, effort: .args.modelSelection.options[0].value}')"
 check "the ledger entry for it carries the tier launched" '{"model":"claude-opus-5-5","effort":"medium"}' "$(L 12 --raise 1 --wanted yes | jq -c '.record | {model, effort}')"
+# the size's rung on claudeAgent, the raised Opus rung only on claudeB (behind): a yes launches on claudeB
+jq -cn --argjson r $((SA_NOW + 302400)) '{providers: {
+  claudeAgent: {driver: "claude", status: "available", auth: "ok", buckets: [{id: "week", window: "weekly", remaining: 0.9, resets_at: $r},
+    {id: "week-opus", window: "weekly", remaining: 0, resets_at: $r}]},
+  claudeB: {driver: "claude", status: "available", auth: "ok", buckets: [{id: "week", window: "weekly", remaining: 0.3, resets_at: $r}]}}}' > "$quota"
+check "--wanted yes launches on the raised rung's own instance, and records it" 'claudeB claudeB claude-opus-5-5' \
+  "$(L 12 --raise 1 --wanted yes | jq -r '"\(.args.modelSelection.instanceId) \(.record.instance_id) \(.args.modelSelection.model)"')"
 
 unset SA_NOW
 quota_with 0.8 failed

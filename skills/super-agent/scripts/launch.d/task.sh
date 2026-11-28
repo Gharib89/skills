@@ -88,7 +88,7 @@ answer_json=$(jq -cn --arg k "$key" --arg slug "$slug" --arg repo "$repo" --arg 
                else {workspaceStrategy: {type: "worktree", baseRef: $base, branch: "task/\($slug)", startFromOrigin: true}} end)
             + (if $placed.environment_id == null then {} else {environmentId: $placed.environment_id} end)),
      needs: (if $repo == "" then [] else ["projectId"] end),
-     record: ({key: $k, kind: "task", machine: $placed.machine, environment_id: $placed.environment_id, instance_id: $route.instance_id,
+     record: ({key: $k, kind: "task", machine: $placed.machine, environment_id: $placed.environment_id, instance_id: $sel.instanceId,
               model: $tier.model, effort: $tier.effort, areas: $areas, repo: (if $repo == "" then null else $repo end), interactive: $ia,
               job: $job, routed: $routed}
               + (if $route.fallback == null then {} else {route_reason: $route.fallback} end)

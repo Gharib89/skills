@@ -31,14 +31,18 @@
 # the order: the largest margin wins, ties to the earlier entry.
 # --raise climbs the distinct code rows in size order from the size's row. `ask`
 # is true when the raised rung's pick is behind and none of its candidates is
-# ahead; `tier` is then the size's rung, to launch meanwhile.
+# ahead; `tier` is then the size's rung, to launch meanwhile. A raised rung with
+# no candidate launches the size's rung, unasked, its `reason` naming the skips.
 # --instance restricts the candidates to that instance, any driver: its model is
 # --model, else its driver's first entry in the row, else null (its own default).
-# --model alone replaces the pick's model. No candidate is `instance_id` null with
+# --model alone replaces the model of each entry on a driver serving it: one a
+# table entry is on whose model shares its first word (`claude`, `gpt`), any
+# driver when no entry does. No candidate is `instance_id` null with
 # `reason` naming each skip, for the caller to ask the owner.
 #
 # stdout: {job, size, raise, default, wanted, tier, ask, reason, fallback, bucket, pace,
-#         instance_id, driver, model, options, wanted_model, wanted_options, owner_go}:
+#         instance_id, driver, model, options, wanted_model, wanted_options,
+#         wanted_instance_id, owner_go}:
 #         `default`, `wanted` and `tier` each {model, effort}: the size's rung, the
 #         raised rung and what to launch now (a kind other than code: all three the
 #         pick; a rung with no pick: its row's first entry); `size` and `raise` null
@@ -47,7 +51,8 @@
 #         line or null; `model` and `options` what to send T3 for `tier`
 #         (`options` claude [{id: effort}], codex [{id: reasoningEffort}], pi
 #         [{id: thinking}], null for a null effort or another driver),
-#         `wanted_model` and `wanted_options` the same for `wanted`
+#         `wanted_model`, `wanted_options` and `wanted_instance_id` the same for
+#         `wanted`, the instance an owner's yes to `ask` launches on
 # exit: 0 a route, no candidate included · 2 usage, a --quota file that is missing,
 #       not JSON or of the wrong shape (providers an object, every bucket's
 #       remaining a number), or a --fleet file that is missing, not JSON, or has no
@@ -132,7 +137,12 @@ jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg na
       (if $named != "" then
          [$insts[] | select(.id == $named) | . as $i
            | {i: $i, ei: 0, e: (first($row[] | select(.driver == $i.driver)) // {driver: $i.driver, model: null, effort: null})}]
-       else [$row | to_entries[] | .key as $k | .value as $e
+       else
+         # --model alone stays on the drivers serving it: those of a table entry whose model shares its first word
+         def word($m): $m // "" | sub("^.*/"; "") | split("-")[0];
+         ([$routes | .. | objects | select(has("driver") and word(.model) == word($model)) | .driver] | unique
+          | if $model == "" or length == 0 then null else . end) as $srv
+         | [$row | to_entries[] | .key as $k | .value as $e | select($srv == null or ($e.driver | IN($srv[])))
                | $insts[] | select(.driver == $e.driver and (.driver | quota_read)) | {i: ., ei: $k, e: $e}] end)
       # --model applies before the bucket, so its own quota floors and pace judge it
       | map((if $model != "" then .e.model = $model else . end)
@@ -164,7 +174,8 @@ jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg na
   | ([$d + $raise, ($rungs | length) - 1] | min) as $w
   | choose($rungs[$d]) as $dc | choose($rungs[$w]) as $wc
   | ($w > $d and $wc.pick.pace == "behind" and ([$wc.ok[] | select(.pace == "ahead")] | length) == 0) as $ask
-  | (if $ask then $dc else $wc end) as $tc
+  | ($w > $d and $wc.pick == null and $dc.pick != null) as $nowant
+  | (if $ask or $nowant then $dc else $wc end) as $tc
   | ([$tc.all[] | select(.skip != null and (.skip | test("floor|reserve"))) | "\(.i.id) \(.skip)"] | unique | join(", ")) as $floored
   | {job: $job, size: (if $job == "code" then $size else null end), raise: (if $job == "code" then $raise else null end),
      default: sel($dc), wanted: sel($wc), tier: sel($tc), ask: $ask,
@@ -174,6 +185,7 @@ jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg na
            else [$tc.all[] | "\(.i.id) \(.skip)"] | unique | join(", ") end)
        elif $named != "" then "owner named the instance"
        elif $ask then "the raised rung is behind pace and none of its instances is ahead: the owner decides the raise"
+       elif $nowant then "the raised rung has no instance that can launch (" + ([$wc.all[] | "\(.i.id) \(.skip)"] | unique | join(", ")) + "): the size'"'"'s rung launches"
        elif $tc.fallback != null then "fallback: \($tc.fallback)"
        else "the row'"'"'s first entry" end)
        + (if $tc.pick != null and $floored != "" then (if $tc.past then " (owner go past: \($floored))" else " (skipped: \($floored))" end) else "" end)),
@@ -182,4 +194,5 @@ jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg na
               else {provider: $tc.pick.i.id, id: $tc.pick.bucket.id, remaining: $tc.pick.bucket.remaining, resets_at: ($tc.pick.bucket.resets_at // null)} end),
      pace: ($tc.pick.pace // null), instance_id: ($tc.pick.i.id // null), driver: ($tc.pick.i.driver // null),
      model: model($tc), options: options($tc), wanted_model: model($wc), wanted_options: options($wc),
+     wanted_instance_id: ($wc.pick.i.id // null),
      owner_go: ($tc.pick.went == true)}' "$quota" || sa_tooling "$quota: cannot be read"

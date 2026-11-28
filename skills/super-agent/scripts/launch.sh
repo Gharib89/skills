@@ -38,7 +38,7 @@
 # records; --quota is the saved `quota` read of this wake. --area,
 # --gpu, --account, --blocked-by and --exclude go to `place`,
 # --instance, --model (the owner naming a model) and --raise to `route`. --wanted answers a route's `ask`: `yes`
-# launches the wanted tier, `no` the default one. --owner-go is the owner's go past
+# launches the wanted tier on its own instance, `no` the default one. --owner-go is the owner's go past
 # the 5 hour floor and the weekly reserve when no instance passes them (`route`); a
 # launch that used it carries `owner_go` in `record`, and `record` writes a dated
 # ruling naming the override and the ticket. --skill <name> is the owner naming the
@@ -95,8 +95,8 @@
 #         --job; detail {}),
 #         `stale_ship` (installed, minimum: the repo's installed ship is below
 #         `sa_min_ship`; read before the claim, so none is taken),
-#         `claimed` or `stale` (the claim), `ask` (route's wanted, tier, bucket,
-#         reason), `no_instance` (route's reason) or `waiting` (place's reason and
+#         `claimed` or `stale` (the claim), `ask` (route's wanted, wanted_instance_id,
+#         tier, bucket, reason), `no_instance` (route's reason) or `waiting` (place's reason and
 #         considered, and the ledger now holds the waiting row, a task's carrying its ask).
 #         record: {key, entry, reconcile: {checked, errors}, status}, `status`
 #         the baseline reconcile's status answer, its block to post; or the
@@ -247,7 +247,7 @@ answer_json=$(jq -cn --arg k "$key" --arg kind "$kind" --arg size "$size" --arg 
              modelSelection: $sel, message: ([$msg, $contract, (if $note == "" then "" else "Note: \($note)" end), $tcontract] | map(select(. != "")) | join("\n"))}
             + (if $placed.environment_id == null then {} else {environmentId: $placed.environment_id} end)),
      needs: ["projectId"],
-     record: ({key: (if $kind == "task" then "task:\($skill)-\($short)-\($n)" else $k end), kind: $kind, machine: $placed.machine, environment_id: $placed.environment_id, instance_id: $route.instance_id,
+     record: ({key: (if $kind == "task" then "task:\($skill)-\($short)-\($n)" else $k end), kind: $kind, machine: $placed.machine, environment_id: $placed.environment_id, instance_id: $sel.instanceId,
               model: $tier.model, effort: $tier.effort, areas: $areas, branch: $branch, job: $job, routed: $routed}
               + (if $route.fallback == null then {} else {route_reason: $route.fallback} end)
               + (if $kind == "task" then {repo: ($k | sub("#.*$"; "")), interactive: $ia} else {} end)

@@ -65,11 +65,11 @@ route_pick() {
   route=$out
   jq -e '.instance_id != null' <<<"$route" >/dev/null || answer no_instance "$(jq -c '{reason}' <<<"$route")"
   ask=$(jq -r .ask <<<"$route")
-  if [ "$ask" = true ] && [ -z "$wanted" ]; then answer ask "$(jq -c '{wanted, tier, bucket, reason}' <<<"$route")"; fi
+  if [ "$ask" = true ] && [ -z "$wanted" ]; then answer ask "$(jq -c '{wanted, wanted_instance_id, tier, bucket, reason}' <<<"$route")"; fi
   use=tier; if [ "$ask" = true ] && [ "$wanted" = yes ]; then use=wanted; fi
   routed=route; [ -z "$named$model" ] || routed=owner
-  selection=$(jq -c --arg u "$use" '{instanceId: .instance_id}
-    + (if $u == "wanted" then {model: .wanted_model, options: .wanted_options} else {model, options} end
+  selection=$(jq -c --arg u "$use" '(if $u == "wanted" then {instanceId: .wanted_instance_id, model: .wanted_model, options: .wanted_options}
+    else {instanceId: .instance_id, model, options} end
        | with_entries(select(.value != null)))' <<<"$route")
 }
 # base_of <owner/name>: the repo's default branch into $base, the base a worktree starts from.

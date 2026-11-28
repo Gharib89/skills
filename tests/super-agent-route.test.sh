@@ -3,8 +3,8 @@
 # read and a fleet file's routes table: a job kind routes to its row's first entry
 # unless that entry is behind pace while a later one is ahead, `text` spends where
 # the most pace is left, an instance with no quota read is the owner's to name,
-# a code raise asks only when its rung is behind pace, and a missing or stale table
-# fails by name.
+# and a missing or stale table fails by name. The raise is in
+# super-agent-route-raise.test.sh.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -15,12 +15,6 @@ trap 'rm -rf "$tmp"' EXIT
 source tests/super-agent-route-lib.sh
 now=1800000000
 R() { SA_NOW=$now bash "$s/route.sh" "$@" --fleet "$tmp/fleet.json" --quota "$tmp/q.json"; }
-# wk <id> <remaining> <weeks to reset|null> [<group>]: one weekly bucket
-wk() {
-  jq -cn --arg id "$1" --argjson r "$2" --argjson w "$3" --arg g "${4:-}" --argjson now "$now" \
-    '{id: $id, window: "weekly", remaining: $r, resets: "x", resets_at: (if $w == null then null else $now + ($w * 604800 | floor) end)} + (if $g == "" then {} else {group: $g} end)'
-}
-bk() { jq -cn '{buckets: $ARGS.positional | map(fromjson)}' --args "$@"; }
 pick() { jq -r '"\(.instance_id) \(.model) \(.options | tostring)"'; }
 routes_fleet
 
@@ -129,8 +123,8 @@ res=$(R --job code --size S)
 check "a Sonnet pick is paced on Claude's Sonnet bucket: behind, so Codex ahead takes it" 'codex claudeAgent behind pace: codex ahead' "$(jq -r '"\(.instance_id) \(.fallback)"' <<<"$res")"
 res=$(R --job code --size M)
 check "an Opus pick on the all-models week, ahead: Claude keeps it" 'claudeAgent week ahead' "$(jq -r '"\(.instance_id) \(.bucket.id) \(.pace)"' <<<"$res")"
-check "--model is paced on its own bucket: Sonnet on the Opus row is behind, so Codex ahead takes it" 'codex claudeAgent behind pace: codex ahead' \
-  "$(R --job code --size M --model claude-sonnet-5-5 | jq -r '"\(.instance_id) \(.fallback)"')"
+check "--model is paced on its own bucket: Sonnet on the Opus row reads week-sonnet, behind" 'claudeAgent week-sonnet behind' \
+  "$(R --job code --size M --model claude-sonnet-5-5 | jq -r '"\(.instance_id) \(.bucket.id) \(.pace)"')"
 quotas "$(inst claudeAgent claude 0 ok "$(bk "$(wk week 0 0.5)" "$(wk week-sonnet 0.9 0.5)")")" "$(inst codex codex 0.9 ok "$(bk "$(wk week 0.9 0.5)")")"
 check "a Sonnet pick is skipped when the all-models week is at 0, which bounds every model" 'codex claude: claudeAgent weekly at 0' "$(R --job code --size S | jq -r '"\(.instance_id) \(.fallback)"')"
 routes_fleet
@@ -170,31 +164,13 @@ check "and the row's first entry as the tier, no pace" '{"model":"gpt-6.2-sol","
 quotas "$(inst codex codex 0.9 ok)"
 check "a row with no instance of its drivers says so" 'no instance can launch: no instance of claude in the quota read' "$(R --job triage | jq -r .reason)"
 
-# --- a raise climbs the distinct code rows, and asks only when its rung is behind pace -------------------------
-quotas "$(inst claudeAgent claude 0.9 ok)"
-tier() { jq -r '"\(.tier.model) \(.tier.effort) ask=\(.ask)"'; }
-check "a raise of 1 takes S past the equal XS and S rows to M" "claude-opus-5-5 medium ask=false" "$(R --job code --size S --raise 1 | tier)"
-check "a raise of 2 takes S to Opus high" "claude-opus-5-5 high ask=false" "$(R --job code --size S --raise 2 | tier)"
-check "a raise of 1 takes M to Opus high" "claude-opus-5-5 high ask=false" "$(R --job code --size M --raise 1 | tier)"
-check "a raise past the top stays there" "claude-opus-5-5 high ask=false" "$(R --job code --size XL --raise 3 | tier)"
-check "the size and raise are echoed with the default and wanted rungs" '{"size":"S","raise":1,"default":{"model":"claude-sonnet-5-5","effort":"medium"},"wanted":{"model":"claude-opus-5-5","effort":"medium"}}' \
-  "$(R --job code --size S --raise 1 | jq -c '{size, raise, default, wanted}')"
-quotas "$(inst claudeAgent claude 0.3 ok "$(bk "$(wk week 0.3 0.5)")")"
-res=$(R --job code --size S --raise 1)
-check "a wanted rung behind pace with none ahead asks, the default launching meanwhile" "claude-sonnet-5-5 medium ask=true" "$(tier <<<"$res")"
-check "the answer names what to send on the owner's yes" 'claude-opus-5-5 [{"id":"effort","value":"medium"}] claude-sonnet-5-5' \
-  "$(jq -r '"\(.wanted_model) \(.wanted_options | tostring) \(.model)"' <<<"$res")"
-check "at the default rung behind pace: no ask" "claude-sonnet-5-5 medium ask=false" "$(R --job code --size S | tier)"
-quotas "$(inst claudeAgent claude 0.3 ok "$(bk "$(wk week 0.3 0.2)")")"
-check "a wanted rung ahead of pace raises unasked" "claude-opus-5-5 medium ask=false" "$(R --job code --size S --raise 1 | tier)"
-quotas "$(inst claudeAgent claude 0.3 ok "$(bk "$(wk week 0.3 null)")")"
-check "a wanted rung on pace (no reset) raises unasked" "claude-opus-5-5 medium ask=false" "$(R --job code --size S --raise 1 | tier)"
-quotas "$(inst a claude 0.45 ok "$(bk "$(wk week 0.45 0.9)")")" "$(inst b claude 0.4 ok "$(bk "$(wk week 0.4 0.2)")")"
-check "an ahead candidate of the rung is picked, no ask" "b ask=false" "$(R --job code --size S --raise 1 | jq -r '"\(.instance_id) ask=\(.ask)"')"
-
 # --- the owner naming a model, options per driver ---------------------------------------------------------
 quotas "$(inst claudeAgent claude 0.9 ok)"
 check "--model alone overrides the picked entry's model" 'claudeAgent claude-x claude-x medium' "$(R --job triage --model claude-x | jq -r '"\(.instance_id) \(.model) \(.tier.model) \(.tier.effort)"')"
+quotas "$(inst claudeAgent claude 0.9 ok "$(bk "$(wk week 0.9 0.5)")")" "$(inst codex codex 0.9 ok "$(bk "$(wk week 0.9 0.5)")")"
+check "--model alone stays on a driver serving it: a Claude model on the Codex-first review row goes to Claude" 'claudeAgent claude-opus-5-5' \
+  "$(R --job review --model claude-opus-5-5 | jq -r '"\(.instance_id) \(.model)"')"
+quotas "$(inst claudeAgent claude 0.9 ok)"
 pi_t=$(jq -c '.triage = [{driver: "pi", model: "antigravity/claude-opus-4-6", effort: "high"}]' <<<"$sa_routes_default")
 routes_fleet "$pi_t"
 quotas "$(inst pi pi 0.9 ok "$(bk "$(wk gemini-weekly 0.1 null 'Gemini Models')" "$(wk 3p-weekly 0.8 null 'Claude and GPT models')")")"
