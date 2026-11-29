@@ -70,4 +70,23 @@ check "status prints the ledger entry once under Finished" 1 "$(bash "$s/status.
 check "and not on the next block" "" "$(bash "$s/status.sh" --ledger "$led" | jq -r .block | grep '^Finished')"
 check "without --on the comparison is the file, and its path the place" "$state/second-views/2/comparison.md" "$(RUN | jq -r .where)"
 
+
+# --- after the comment posts, a failed write or a missing URL says the comment is up --------------
+sv_reset; printf '%s\n' "$sv_merge_ok" > "$SA_FAKE/codex.merge"
+printf 'chmod a-w %q\n' "$state" > "$SA_FAKE/on-post"
+out=$(RUN --on acme/widgets#4 2>/dev/null); rc=$?; chmod u+w "$state"
+check_rc "a table line that cannot be written after the post exits 1" 1 "$rc"
+check "its error says the view is posted, and the comment is up" "1 1" "$(echo "$(jq -r .error <<<"$out" | grep -c 'is posted') $(jq length "$comments")")"
+sv_reset; printf '%s\n' "$sv_merge_ok" > "$SA_FAKE/codex.merge"
+mv "$tmp/bin/gh" "$tmp/bin/gh.real" || exit 2
+printf '#!/usr/bin/env bash\n"%s" "$@" | jq -c "del(.html_url?)"\n' "$tmp/bin/gh.real" > "$tmp/bin/gh" && chmod +x "$tmp/bin/gh" || exit 2
+out=$(RUN --on acme/widgets#4 2>/dev/null); rc=$?; mv "$tmp/bin/gh.real" "$tmp/bin/gh"
+check_rc "a posted comment that answered no URL exits 1" 1 "$rc"
+check "its error says the comment is posted" 1 "$(jq -r .error <<<"$out" | grep -c 'is posted')"
+
+# --- a quota read the reader pick cannot judge is tooling, never "no claude reader" ---------------
+sv_reset; printf '%s\n' '{"at":"2026-11-06T12:00:00Z","providers":{"claude":"x"}}' > "$tmp/q.json"
+out=$(RUN 2>/dev/null); rc=$?
+check_rc "an unjudgeable quota read exits 2" 2 "$rc"
+check "and names no missing reader" 0 "$(jq -r .error <<<"$out" | grep -c 'no claude reader')"
 finish
