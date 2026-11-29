@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Run one bounded text job (a draft or a summary whose answer comes back to the
-# caller) through one of three headless drivers, on that driver's own quota.
+# caller) through one of four headless drivers, on that driver's own quota.
 # Every driver runs from the same disposable scratch worktree of --repo's HEAD,
-# with no thread and no ledger entry, and confined by what its CLI offers:
+# made read-only before the driver starts (agy, claude, codex and grok each
+# answered from a `chmod -R a-w` directory with nothing denied, measured
+# 2026-11-29), with no thread and no ledger entry, and confined by what its CLI
+# offers:
 #   agy     a session-only allow list. agy's `--mode auto` is closed for this
 #           account and `--sandbox` does not confine it (measured 2026-11-06).
 #   claude  `--allowedTools "Bash(<binary>:*)"` with `--permission-mode dontAsk`:
@@ -11,15 +14,19 @@
 #   codex   its read-only sandbox, since it has no per-binary list: a write is
 #           refused while `ls` runs (measured 2026-11-28), so `denied` is always
 #           empty and --allow is ignored.
+#   grok    `--tools read_file,list_dir,grep` with `--permission-mode dontAsk`:
+#           a write is refused (measured 2026-11-29), so `denied` is always empty
+#           and --allow is ignored. It prints one pretty-printed JSON object, and
+#           no `-m` means its own default model.
 # Never `--dangerously-skip-permissions`, never a rule that allows every
 # command, never codex's `--dangerously-bypass-approvals-and-sandbox` or a
 # writable sandbox.
 #
-#   text-job --driver <agy|codex|claude> --repo <dir> --task <text> [--model <id>] [--effort <low|medium|high>]
+#   text-job --driver <agy|codex|claude|grok> --repo <dir> --task <text> [--model <id>] [--effort <low|medium|high>]
 #            [--instance <id> --fleet <file>] [--allow <binary>]... [--timeout <s>]
 #
 # --effort is codex's `model_reasoning_effort`; agy and claude carry it in the
-# model id and ignore it. --instance with --fleet runs the driver under that
+# model id and grok has none; they ignore it. --instance with --fleet runs the driver under that
 # instance's fleet `env` (as quota does), so the job spends that instance's
 # account; the instance's driver must be --driver.
 # A rule names a binary exactly: agy's `command(ls)` allows `ls .`, while a
@@ -35,13 +42,13 @@
 # refused. The refusal is a list, not a proof: what `--allow` adds past it is
 # the caller's judgment.
 # --timeout (default 300 s) bounds the job: agy's own print time plus a hard
-# limit just past it, and the hard limit alone for claude and codex. The scratch
-# worktree is a detached one of --repo's HEAD, removed afterwards however the
-# job ended.
+# limit just past it, and the hard limit alone for claude, codex and grok. The scratch
+# worktree is a detached, read-only one of --repo's HEAD, removed afterwards
+# however the job ended.
 #
 # stdout: {driver, status, response, allow, denied, duration_seconds, worktree}
 #         on a job that answered, `allow` the binary names permitted (what
-#         codex's sandbox ignores) and `denied` the commands the driver refused
+#         codex's sandbox and grok ignore) and `denied` the commands the driver refused
 #         (the job needed one the list lacks, and its response is then usually
 #         empty); {error, ...} with the same fields the driver printed
 #         otherwise. `worktree` is the scratch path, gone by the time it prints
@@ -52,7 +59,7 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: text-job --driver <agy|codex|claude> --repo <dir> --task <text> [--model <id>] [--effort <low|medium|high>] [--instance <id> --fleet <file>] [--allow <binary>]... [--timeout <s>]'
+usage='usage: text-job --driver <agy|codex|claude|grok> --repo <dir> --task <text> [--model <id>] [--effort <low|medium|high>] [--instance <id> --fleet <file>] [--allow <binary>]... [--timeout <s>]'
 sa_help "$usage" "$@"
 driver='' repo='' task='' model='' effort='' instance='' fleet='' timeout_s=300 allow=(ls cat head tail wc grep cut tr diff jq file stat pwd echo basename dirname)
 while [ $# -gt 0 ]; do
@@ -73,7 +80,7 @@ while [ $# -gt 0 ]; do
     *) sa_tooling "$usage" ;;
   esac
 done
-case $driver in agy|codex|claude) ;; *) sa_tooling "$usage" ;; esac
+case $driver in agy|codex|claude|grok) ;; *) sa_tooling "$usage" ;; esac
 case $effort in ''|low|medium|high) ;; *) sa_tooling "$usage" ;; esac
 [ -n "$repo" ] && [ -n "$task" ] || sa_tooling "$usage"
 { [ -n "$instance" ] && [ -n "$fleet" ]; } || { [ -z "$instance" ] && [ -z "$fleet" ]; } || sa_tooling "$usage"
@@ -88,9 +95,10 @@ fi
 # codex takes its answer file by a normalized absolute path (a `..` was refused), so resolve the scratch dir
 scratch=$(mktemp -d) && scratch=$(cd "$scratch" && pwd -P) || sa_tooling "cannot make a scratch directory"
 wt=$scratch/worktree
-cleanup() { git -C "$repo" worktree remove --force "$wt" >/dev/null 2>&1; rm -rf "$scratch"; }
+cleanup() { chmod -R u+w "$wt" 2>/dev/null; git -C "$repo" worktree remove --force "$wt" >/dev/null 2>&1; rm -rf "$scratch"; }
 trap cleanup EXIT
 git -C "$repo" worktree add --detach "$wt" HEAD >/dev/null 2>&1 || sa_tooling "cannot add a scratch worktree of $repo"
+chmod -R a-w "$wt"
 
 allow_json=$(printf '%s\n' "${allow[@]}" | jq -R . | jq -cs .)
 hard=$timeout_s
@@ -116,12 +124,22 @@ case $driver in
     [ -z "$effort" ] || args+=(-c "model_reasoning_effort=$effort")
     args+=(-o "$scratch/response" "$task")
     norm='.' ;;
+  grok)
+    gtools=read_file,list_dir,grep
+    args=(-p "$task" --output-format json --permission-mode dontAsk --tools "$gtools")
+    [ -z "$model" ] || args+=(-m "$model")
+    # one pretty-printed object over several lines, so read the whole stdout as one value
+    norm='{status: (if .stopReason == "end_turn" and ((.text // "") != "") then "SUCCESS" else "ERROR" end),
+        response: (.text // ""), denied: [], duration_seconds: null}
+      + (if .stopReason == "end_turn" and ((.text // "") != "") then {} else {error: "grok stopped: \(.stopReason // "unknown")"} end)' ;;
 esac
 started=$SECONDS
 (cd "$wt" && env ${env_args[@]+"${env_args[@]}"} timeout "$hard" "$driver" "${args[@]}" >"$scratch/raw" 2>"$scratch/stderr" </dev/null); rc=$?
 if [ "$driver" = codex ]; then
   line=''
   [ ! -f "$scratch/response" ] || line=$(jq -cn --rawfile r "$scratch/response" --argjson s "$((SECONDS - started))" '{status: "SUCCESS", response: $r, denied: [], duration_seconds: $s}')
+elif [ "$driver" = grok ]; then
+  line=$(jq -cs 'last // empty' "$scratch/raw" 2>/dev/null)
 else
   line=$(grep '^{' "$scratch/raw" | tail -1)
 fi

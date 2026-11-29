@@ -75,7 +75,7 @@ adopt_fill() {
 
 ledger_add() {
   repo='' number='' thread='' worktree='' branch='' machine='' environment='' instance='' model='' effort='' areas='[]' kind='' task='' adopted=false
-  job='' routed='' route_reason=''
+  job='' routed='' route_reason='' result='' headless=false
   interactive=false launching=false read_file=''
   [ "$cmd" != adopt ] || adopted=true
   while [ $# -gt 0 ]; do
@@ -96,6 +96,7 @@ ledger_add() {
       --task) sa_flag_value "$usage" "${2:-}"; sa_task_slug_ok "$2" || sa_tooling "$usage"; task=$2 ;;
       --model) sa_flag_value "$usage" "${2:-}"; model=$2 ;;
       --effort) sa_flag_value "$usage" "${2:-}"; effort=$2 ;;
+      --result) [ "$cmd" = add ] || sa_tooling "$usage"; sa_flag_value "$usage" "${2:-}"; result=$2; headless=true ;;
       --job) sa_flag_value "$usage" "${2:-}"; sa_job_ok "$2" || sa_tooling "$usage"; job=$2 ;;
       --routed) sa_flag_value "$usage" "${2:-}"; case $2 in owner|route) routed=$2 ;; *) sa_tooling "$usage" ;; esac ;;
       --route-reason) sa_flag_value "$usage" "${2:-}"; route_reason=$2 ;;
@@ -117,8 +118,9 @@ ledger_add() {
     if [ -n "$thread" ]; then sa_lock "$ledger"; sa_read "$ledger"; adopt_held "$thread"; fi
     [ -z "$read_file" ] || adopt_fill
   fi
-  # a launching entry has no thread yet, and every other has one
-  if $launching; then [ -z "$thread$worktree" ] || sa_tooling "$usage"; else [ -n "$thread" ] || sa_tooling "$usage"; fi
+  # a launching entry has no thread yet, a headless one never has, and every other has one
+  if $launching || $headless; then [ -z "$thread$worktree" ] || sa_tooling "$usage"; else [ -n "$thread" ] || sa_tooling "$usage"; fi
+  ! $headless || { [ -n "$task" ] && ! $launching && ! $interactive; } || sa_tooling "$usage"
   # a task on a linked machine counts against that machine's slots, so it names it
   [ -z "$task" ] || [ -z "$environment" ] || [ -n "$machine" ] || sa_tooling "$usage"
   machine=${machine:-local}
@@ -149,15 +151,16 @@ ledger_add() {
   entry=$(jq -cn --arg k "$key" --arg repo "$repo" --argjson n "${number:-null}" --arg t "$thread" \
     --arg w "$worktree" --arg b "$branch" --arg m "$machine" --arg env "$environment" --arg inst "$instance" --arg model "$model" \
     --arg effort "$effort" --arg now "$now" --argjson areas "$areas" --arg kind "$kind" --argjson adopted "$adopted" --arg task "$task" --argjson ia "$interactive" \
-    --argjson launching "$launching" --arg job "$job" --arg routed "$routed" --arg why "$route_reason" \
+    --argjson launching "$launching" --argjson headless "$headless" --arg result "$result" --arg job "$job" --arg routed "$routed" --arg why "$route_reason" \
     '{key: $k, repo: (if $repo == "" then null else $repo end), number: (if $task == "" then $n else null end),
-      thread: (if $launching then null else $t end), worktree: (if $launching then null else $w end), branch: $b, machine: $m, areas: $areas, kind: $kind, adopted: $adopted,
+      thread: (if $launching or $headless then null else $t end), worktree: (if $launching or $headless then null else $w end), branch: $b, machine: $m, areas: $areas, kind: $kind, adopted: $adopted,
       environment_id: (if $env == "" then null else $env end),
       instance_id: (if $inst == "" then null else $inst end),
       model: (if $model == "" then null else $model end),
       effort: (if $effort == "" then null else $effort end),
-      stage: (if $launching then "launching" else "launched" end), stalls: 0, observed: null, launched_at: $now, updated_at: $now}
+      stage: (if $launching then "launching" elif $headless then "settled" else "launched" end), stalls: 0, observed: null, launched_at: $now, updated_at: $now}
       + (if $ia then {interactive: true} else {} end)
+      + (if $headless then {headless: true, result: $result, settled_at: $now} else {} end)
       + (if $adopted then {held_since: $now} else {} end)
       + ({job: $job, routed: $routed, route_reason: $why} | with_entries(select(.value != "")))')
   sa_update "$ledger" "$sa_jq_norm"'del(.entries[$old]) | .entries[$k] = $e | .waiting = ((.waiting // []) | map(select((.key | norm_repo) != ($k | norm_repo))))' \
