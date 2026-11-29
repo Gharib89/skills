@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.34.0 (2026-11-29)
+
+### Features
+
+- **super-agent**: A quota check decides each Codex review request, with per-instance quota floors
+  ([#1441](https://github.com/Gharib89/skills/pull/1441),
+  [`b87d988`](https://github.com/Gharib89/skills/commit/b87d9881688b2c83bd7d6e2fc79eabd1338e6702))
+
+
 ## v0.33.1 (2026-11-26)
 
 ### Bug Fixes
