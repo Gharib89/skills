@@ -228,9 +228,9 @@ exceptions bound these rules.
   though `sa_transcript_roots` accepts other roots; on #1436 a non-default
   `--fleet <file>` was dropped on the `record` and `reconcile` paths.
 - **A tool outside POSIX and the repo's declared dependencies is probed before
-  use, with a stated fallback.** The fallback is never an exit 127 read as a
-  pass. On #1441 GNU `timeout` is absent on default macOS, so every quota check
-  exited 127 and failed open.
+  use, with a stated fallback.** A missing tool never reads as a pass: an exit
+  127 fails closed. On #1441 GNU `timeout` is absent on default macOS, so every
+  quota check exited 127 and failed open.
 
 ## Matching and comparing
 
