@@ -64,9 +64,10 @@ sa_home_cut() {
   saved=$(jq -cn --argjson s "$saved" --argjson l "$listing" '$s + $l | del(.["super-agent"])')
   (sa_write "$(sa_home_skills)" "$saved") >/dev/null || { echo "cannot write $(sa_home_skills)" >&2; return 1; }
   mcp=$(cd "$(sa_home_dir)" && timeout 60 claude mcp list 2>/dev/null </dev/null) || { echo "claude mcp list failed or timed out in $(sa_home_dir)" >&2; return 1; }
-  # The pinned thread always has t3-code, so a parse that misses it read nothing.
+  # A parse that finds no server read nothing. t3-code is never among them: T3 hands
+  # it to each session it starts, outside Claude Code's own config (#1445).
   servers=$(jq -cn --arg mcp "$mcp" '[$mcp | split("\n")[] | capture("^(?<n>[^ ].*?): .* - [\u2714\u2718!]").n]')
-  jq -e 'index("t3-code")' <<<"$servers" >/dev/null || { echo "claude mcp list: no t3-code server parsed" >&2; return 1; }
+  jq -e 'length > 0' <<<"$servers" >/dev/null || { echo "claude mcp list: no server parsed" >&2; return 1; }
   # The rules folder of the config root the pinned thread runs under: the found
   # transcript's, else the default one. `**` reaches subfolders (probed).
   rules=${t%/projects/*}; [ -n "$t" ] || rules=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
