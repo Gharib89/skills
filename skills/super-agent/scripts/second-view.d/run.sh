@@ -64,11 +64,11 @@ sv_run() {
     sa_tooling "$key already has a line in the trial table: a second view of it is the owner's to ask for"
   fi
   letters=ABC rdrv=() rinst=() rmodel=() reff=() rok=() rr=()
-  a_inst=$(sv_id claude false)
+  a_inst=$(sv_id claude false) || sa_tooling "$quota: cannot judge the claude reader"
   [ -n "$a_inst" ] || sa_fail "no claude reader"
   drow=$(jq -c '[.routes.design[] | select(.driver == "claude")][0] // {}' "$fleet")
   rdrv[0]=claude rinst[0]=$a_inst rmodel[0]=$(jq -r '.model // empty' <<<"$drow") reff[0]=$(jq -r '.effort // empty' <<<"$drow")
-  b_inst=$(sv_id codex true)
+  b_inst=$(sv_id codex true) || sa_tooling "$quota: cannot judge the codex reader"
   if [ -n "$b_inst" ]; then
     drow=$(jq -c '[.routes.design[] | select(.driver == "codex")][0] // {}' "$fleet")
     rdrv[1]=codex rinst[1]=$b_inst rmodel[1]=$(jq -r '.model // empty' <<<"$drow") reff[1]=$(jq -r '.effort // empty' <<<"$drow")
@@ -143,18 +143,18 @@ sv_run() {
   # the quota read after the run, taken before the comment posts
   spent=$(sv_spent "${rinst[@]}" "$codex_inst") || spent='{}'
   trial_flag=false
-  if [ -z "$one" ] && [ -z "$third" ] && jq -e 'keys == ["A", "B"]' <<<"$readers_json" >/dev/null; then
+  if [ -z "$one" ] && [ -z "$third" ]; then
     trial_flag=$(jq -r --argjson now "$(sa_now_s)" "$sv_jq"'trial_ended($now) | not' <<<"$tbl") && [ -n "$trial_flag" ] || sa_tooling "$table: cannot judge the trial"
   fi
   if [ -n "$on" ]; then
     r=${on%%#*} num=${on##*#}
     posted=$(gh api -X POST "repos/$r/issues/$num/comments" -F "body=@$work/comparison.md" </dev/null) || sv_fail "the comment was not posted on $on"
-    where=$(jq -r '.html_url // empty' <<<"$posted") && [ -n "$where" ] || sv_fail "the comment on $on answered no html_url"
+    where=$(jq -r '.html_url // empty' <<<"$posted") && [ -n "$where" ] || sv_fail "the comment on $on is posted, but answered no html_url"
   else where=$work/comparison.md; fi
   m=$(jq -cn --arg at "$(sv_at)" --argjson n "$n" --arg k "$key" --arg l "$label" --argjson t "$trial_flag" --arg one "$one" --arg w "$where" \
     --argjson r "$readers_json" --argjson s "$sec" --argjson sp "$spent" \
     '{at: $at, event: "view", view: $n, key: $k, label: $l, trial: $t, one_view: (if $one == "" then null else $one end), where: $w, readers: $r, points: $s.points, ids: $s.ids, spent: $sp}') && [ -n "$m" ] || sa_fail "view $n is posted, but its table line could not be built"
-  sv_append "$m"
+  sv_append "$m" "view $n is posted, but its table line could not be written"
   bash "$sd/ledger.sh" --ledger "$ledger" add --task "second-view-$n" --job design --routed "$routed" \
     --result "Second view on $label: $(jq -r '.points | add' <<<"$m") points $where" >/dev/null || sa_fail "view $n is posted and recorded, but the ledger entry failed"
   jq -c '{view, key, where, one_view, points, trial}' <<<"$m"

@@ -40,7 +40,8 @@
 #         trial; `trial` {views: [{view, key, at, points, taken, spent}], ended}; any failure {error}
 # exit: 0 ok, a view posted, or a view outside the trial answered · 1 no claude reader, no read
 #       survived, the merge answer failed its check, the comment was not posted, a point the view
-#       lacks, or the comment is posted but its table line or ledger entry failed (posted already)
+#       lacks, or the comment is posted but answered no URL, or its table line or ledger entry
+#       failed (posted already)
 #       · 2 usage, a --doc that is missing or over 100000 bytes, a key already viewed
 #       (`--routed route`), a quota read that is no quota read, a fleet with no routes.design
 #       row, pull requests `due` cannot read, a view directory or file that cannot be written, or
@@ -83,8 +84,13 @@ sv_table() {
   [ -f "$table" ] || { printf '[]'; return 0; }
   jq -cs 'if all(.[]; type == "object") then . else error("not objects") end' "$table" 2>/dev/null || sa_tooling "$table: not JSON lines of objects"
 }
-# sv_append <json>: one line on the table.
-sv_append() { mkdir -p "$state" && printf '%s\n' "$1" >> "$table" || sa_tooling "cannot write $table"; }
+# sv_append <json> [<posted message>]: one line on the table; a failed write is tooling, or, with the
+# second argument (the comment is already up), an exit 1 with that message.
+sv_append() {
+  mkdir -p "$state" && printf '%s\n' "$1" >> "$table" && return
+  [ -z "${2:-}" ] || sa_fail "$2"
+  sa_tooling "cannot write $table"
+}
 # sv_held <key> <table JSON array>: whether the table holds a line for that key, any event.
 sv_held() { jq -e --arg k "$1" "$sa_jq_norm"'any(.[]; (.key // "" | norm_repo) == ($k | norm_repo))' <<<"$2" >/dev/null; }
 # sv_pick <driver> <ahead: true|false>: the quota read's instance of that driver that is available,
@@ -103,8 +109,9 @@ sv_pick() {
       elif ($over | length) == 0 then {reason: "under the \($av[0].s.hit) floor"}
       else {reason: "behind pace"} end' "$quota"
 }
-# sv_id <driver> <ahead>: sv_pick's instance id, empty when none passes.
-sv_id() { jq -r '.id // empty' <<<"$(sv_pick "$@")"; }
+# sv_id <driver> <ahead>: sv_pick's instance id, empty when none passes; fails, printing nothing,
+# when the quota read cannot be judged.
+sv_id() { local p; p=$(sv_pick "$@") && [ -n "$p" ] && jq -r '.id // empty' <<<"$p"; }
 # sv_grok: the quota read's first grok instance, empty when it has none.
 sv_grok() { jq -r "$sa_quota_jq"'[.providers | driver_instances("grok")[].key][0] // empty' "$quota"; }
 # sv_jq: the trial's own rule, over the table as an array: a trial view is a view the

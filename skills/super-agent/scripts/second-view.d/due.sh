@@ -8,7 +8,7 @@
 # quota's, not the document's; each document not yet in the table is then due or skipped on it.
 # It is `run`'s own test: a codex instance `sv_pick` takes and a claude instance over its floors.
 sv_due() {
-  local tbl verdict cands line k task r br num n_due='[]' n_skip='[]' at
+  local tbl verdict c cands line k task r br num n_due='[]' n_skip='[]' at
   [ -n "$fleet" ] && [ -n "$quota" ] || sa_tooling "$usage"
   sa_quota_file "$quota"
   sa_read "$ledger"
@@ -16,7 +16,8 @@ sv_due() {
   verdict=$(sv_pick codex true) && [ -n "$verdict" ] || sa_tooling "$quota: cannot judge the codex reader"
   # read-checked: $verdict is sv_pick's answer, checked non-empty above
   if jq -e '.id' <<<"$verdict" >/dev/null; then
-    if [ -n "$(sv_id claude false)" ]; then verdict='{"ok":true}'; else verdict='{"ok":false,"reason":"no claude reader"}'; fi
+    c=$(sv_id claude false) || sa_tooling "$quota: cannot judge the claude reader"
+    if [ -n "$c" ]; then verdict='{"ok":true}'; else verdict='{"ok":false,"reason":"no claude reader"}'; fi
   else verdict=$(jq -c '{ok: false, reason}' <<<"$verdict"); fi
   cands=$(jq -c '
     def link: .result | gsub("^\\s+|\\s+$"; "") | split("\\s+"; null) | last;
