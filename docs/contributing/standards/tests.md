@@ -87,9 +87,9 @@ index's clock exception bounds the clock rule below.
   assertion) on `[ "$(id -u)" -ne 0 ]` and report it skipped there rather than
   letting it fail for the wrong reason (#1438, #1443).
 - **A test run under a bare fixture PATH links every tool it calls.** A tool the
-  fixture does not link is absent, or resolves to something else, and an
-  assertion then passes vacuously: on #1438 a test called `find` and `id` under
-  the bare PATH, which it did not link.
+  fixture does not link is absent, and an assertion then passes vacuously: on
+  #1438 a test called `find` and `id` under the bare PATH, which it did not
+  link.
 
 ## Replay cases
 
