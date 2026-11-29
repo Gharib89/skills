@@ -65,6 +65,11 @@ check_rc "no claude instance exits 1" 1 "$rc"
 check "and says so" "no claude reader" "$(jq -r .error <<<"$out")"
 check "and no reader ran" "0" "$(sv_ran)"
 
+sv_reset; quotas "$(inst claude claude 0.9 ok "$(bk "$(wk week 0.9 0.5)" "$(wk week-opus 0.02 0.5)")")" "$(inst codex codex 0.9 ok "$(bk "$(wk week 0.9 0.5)")")"
+out=$(RUN 2>/dev/null); rc=$?
+check_rc "a claude instance whose design model's family bucket is under the reserve exits 1" 1 "$rc"
+check "and is no claude reader, though its week has headroom" "no claude reader 0" "$(jq -r .error <<<"$out") $(sv_ran)"
+
 # --- a third reader ----------------------------------------------------------------------------------------------------------------
 sv_reset
 printf '%s\n' '{"shared": [["A1", "B1", "C1"]], "only": {"A": ["A2", "A3"]}, "disagree": [["B2", "A3"]]}' > "$SA_FAKE/codex.merge"

@@ -1,8 +1,7 @@
 # The `run` arm of `second-view`, sourced by it: the readers, the merge and the comment. It
 # reads the caller's flags and the helpers `second-view.sh` defines.
 
-# shellcheck disable=SC2154  # the flags, usage, state, table, sv_jq and doc come from second-view.sh and _lib.sh
-sd=$(dirname "${BASH_SOURCE[0]}")/..
+# shellcheck disable=SC2154  # the flags, usage, state, table, sd, sv_jq and doc come from second-view.sh and _lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/render.sh"
 
 # sv_fail <reason>: record a failed view, keep its files and exit 1.

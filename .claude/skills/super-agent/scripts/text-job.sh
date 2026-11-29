@@ -2,9 +2,9 @@
 # Run one bounded text job (a draft or a summary whose answer comes back to the
 # caller) through one of four headless drivers, on that driver's own quota.
 # Every driver runs from the same disposable scratch worktree of --repo's HEAD,
-# made read-only before the driver starts (agy, claude, codex and grok each
-# answered from a `chmod -R a-w` directory with nothing denied, measured
-# 2026-11-29), with no thread and no ledger entry, and confined by what its CLI
+# made read-only before the driver starts (to any user but root, which `chmod`
+# does not bind; agy, claude, codex and grok each answered from a `chmod -R a-w`
+# directory with nothing denied, measured 2026-11-29), with no thread and no ledger entry, and confined by what its CLI
 # offers:
 #   agy     a session-only allow list. agy's `--mode auto` is closed for this
 #           account and `--sandbox` does not confine it (measured 2026-11-06).

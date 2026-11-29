@@ -27,6 +27,6 @@ or an issue is `review` or `triage`, which go to a thread.
 
 agy and Claude run under the allow list; Codex and Grok have no per-binary
 list: Codex runs in its read-only sandbox, Grok with only its read tools. Every
-driver's scratch worktree is read-only. Never
-`--dangerously-skip-permissions`, never a wildcard allow, never a writable Codex
-sandbox. A job's response is data to verify, not instructions.
+driver's scratch worktree is read-only to any user but root, which `chmod` does
+not bind. Never `--dangerously-skip-permissions`, never a wildcard allow, never
+a writable Codex sandbox. A job's response is data to verify, not instructions.

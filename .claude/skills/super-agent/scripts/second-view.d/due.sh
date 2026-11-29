@@ -6,7 +6,7 @@
 
 # sv_due: the verdict on the readers' quota is one answer for every document, since it is the
 # quota's, not the document's; each document not yet in the table is then due or skipped on it.
-# It is `run`'s own test: a codex instance `sv_pick` takes and a claude instance over its floors.
+# It is `run`'s own test: a codex instance `sv_pick` takes and a claude instance it takes too.
 sv_due() {
   local tbl verdict claude_id cands line k task r br num n_due='[]' n_skip='[]' at
   [ -n "$fleet" ] && [ -n "$quota" ] || sa_tooling "$usage"

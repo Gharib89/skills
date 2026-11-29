@@ -4,7 +4,8 @@
 
 # shellcheck disable=SC2154  # usage, table, point, view and sv_jq come from second-view.sh and _lib.sh
 
-# sv_take: records that the owner took <point> from a view, when the view is in the trial.
+# sv_take: records that the owner took <point> from a view, when the view is in the trial and the
+# point is not already taken (a repeated take would count one point twice in the trial).
 sv_take() {
   local tbl v
   [ -n "$point" ] || sa_tooling "$usage"
@@ -16,6 +17,11 @@ sv_take() {
   # read-checked: $v is a view line, checked non-empty above
   if jq -e '.trial | not' <<<"$v" >/dev/null; then
     jq -cn '{recorded: false, reason: "not in the trial"}'
+    return 0
+  fi
+  # read-checked: $v is a view line, checked non-empty above
+  if jq -e --arg p "$point" --argjson n "$(jq .view <<<"$v")" 'any(.[]; .event == "taken" and .view == $n and .point == $p)' <<<"$tbl" >/dev/null; then
+    jq -cn '{recorded: false, reason: "already taken"}'
     return 0
   fi
   v=$(jq -c --arg p "$point" --arg at "$(sv_at)" '{at: $at, event: "taken", view: .view, point: $p, section: .ids[$p]}' <<<"$v")

@@ -48,8 +48,11 @@ on this wake's quota read. It answers `due`, the settled `design` tasks whose
 `Result:` links a spec or an ADR draft that has had no view yet, each with its
 `key`, `link`, `label` and `on` (the issue or PR to comment on, or null), and
 `skipped`, the ones it will not read now, each with its reason: `no codex
-instance`, `codex unavailable`, `under the five_hour floor` or `under the
-weekly floor`, `behind pace` (all about Codex) or `no claude reader`.
+instance`, `codex unavailable`, `behind pace` (all about Codex), `no claude
+reader`, or the reason `route` gives for an instance it skips, such as `weekly
+under the weekly reserve 0.05` or `5 hour bucket under the 5 hour floor 0.1`.
+An instance is judged on the weekly bucket of its design model, as routing
+does, so Claude's `week-opus` spent skips it though its `week` has headroom.
 Run each `due` row with its `key`, `label` and `on`, `--brief critique
 --routed route`. Say nothing about a `skipped` row: the script counted it, and
 it is never queued or asked about. A document gets one automatic view, keyed by
@@ -86,9 +89,11 @@ Nobody revises the document unasked: the comparison is the answer.
 
 "Take B3" in this thread: run `scripts/second-view.sh take B3 --ledger
 <ledger>` (`--view <n>` when the owner names an older view), which records the
-point in the trial table with its section. Then make the point work: a
-[step-in](step-ins.md) into the thread that holds the document, or a one-off
-task ([tasks](tasks.md)) when none does.
+point in the trial table with its section. When it answers `recorded: false`,
+say why in one chat line: the view is outside the trial (`not in the trial`) or
+the point was already taken (`already taken`), and stop there. Otherwise make
+the point work: a [step-in](step-ins.md) into the thread that holds the
+document, or a one-off task ([tasks](tasks.md)) when none does.
 
 ## The trial
 

@@ -78,7 +78,7 @@ check "a later due, ahead of pace again, lists it nowhere" '{"due":[],"skipped":
 rm -f "$table"
 sv_quota 0.9 0.9 0.05
 out=$(D)
-check "under the five-hour floor it is skipped" "under the five_hour floor" "$(jq -r '.skipped[0].reason' <<<"$out")"
+check "under the five-hour floor it is skipped" "5 hour bucket under the 5 hour floor 0.1" "$(jq -r '.skipped[0].reason' <<<"$out")"
 check "and a later due lists it nowhere" '{"due":[],"skipped":[]}' "$(sv_quota 0.9 0.9; D | jq -c .)"
 rm -f "$table"
 quotas "$(inst claude claude 0.9 ok)"
@@ -90,6 +90,12 @@ out=$(D)
 check "a second codex instance that passes makes the document due though the first is behind pace" "acme/widgets:docs/adr/0009-x.md []" "$(jq -r '"\(.due[0].key) \(.skipped)"' <<<"$out" | sed 's/\[\]/[]/')"
 quotas "$(inst claude claude 0.9 ok "$good")" "$(inst codex codex 0.2 ok "$low")" "$(inst codex-b codex 0.9 ok "$good" | jq -c '.["codex-b"].auth = "failed"')"
 check "a codex instance whose auth failed does not count: with the other behind pace the document is skipped" "behind pace" "$(D | jq -r '.skipped[0].reason')"
+rm -f "$table"
+sv_quota 0.9 0.9
+rm -f "$table"
+quotas "$(inst claude claude 0.9 ok "$(bk "$(wk week 0.9 0.5)" "$(wk week-opus 0.02 0.5)")")" "$(inst codex codex 0.9 ok "$good")"
+out=$(D)
+check "a claude reader whose week has headroom but whose design model's family bucket is under the reserve is not picked" "[] no claude reader" "$(jq -r '"\(.due) \(.skipped[0].reason)"' <<<"$out" | sed 's/\[\]/[]/')"
 rm -f "$table"
 sv_quota 0.02 0.9
 out=$(D)
@@ -108,6 +114,8 @@ out=$(SV take B3 --ledger "$led"); rc=$?
 check_rc "take exits 0" 0 "$rc"
 check "take answers what it recorded" '{"recorded":true,"view":1,"point":"B3","section":"only_B"}' "$(jq -c . <<<"$out")"
 check "the table holds a taken line with the point's section" '{"event":"taken","view":1,"point":"B3","section":"only_B"}' "$(tail -1 "$table" | jq -c '{event, view, point, section}')"
+check "taking the same point again records nothing and says so" '{"recorded":false,"reason":"already taken"}' "$(SV take B3 --ledger "$led" | jq -c .)"
+check "and the table still holds one taken line for it" 1 "$(jq -c 'select(.event == "taken" and .point == "B3")' "$table" | wc -l)"
 SV take A1 --ledger "$led" >/dev/null; SV take A3 --ledger "$led" >/dev/null
 out=$(SV trial --ledger "$led")
 check "trial holds the view's points per section" '{"shared":1,"only_A":1,"only_B":1,"disagree":1}' "$(jq -c '.views[0].points' <<<"$out")"
