@@ -45,8 +45,7 @@ check_rc "--help exits 0" 0 "$rc"
 # --- refusals ---------------------------------------------------------------------
 fresh refuse
 refused() { add "$@" 2>/dev/null | jq -r .error; echo "${PIPESTATUS[0]}"; }
-allow() { refused "a$((n += 1))" --every 5 --changed --keep -- "$@" | tail -n1; }
-n=0
+allow() { refused a --every 5 --changed --keep -- "$@" | tail -n1; }
 off='not on the recurring check'"'"'s read-only allow-list'
 check "an interval under 5 minutes is refused" "--every is at least 5 minutes, the wake timer's tick 2" "$(refused r1 --every 4 --changed --keep -- uptime | paste -sd' ')"
 check "a command off the allow-list is refused" "$off: rm -rf /tmp/x 2" "$(refused r2 --every 5 --changed --keep -- rm -rf /tmp/x | paste -sd' ')"
@@ -179,9 +178,13 @@ fresh malformed
 add b --every 5 --changed --keep -- uptime >/dev/null
 jq '.checks["check:b"].every = "five"' "$led" > "$led.tmp" && mv "$led.tmp" "$led"
 out=$(tick 0 2>/dev/null); rc=$?
-check "a malformed check stops the pass, named" "2 check:b in $led is malformed" "$rc $(jq -r .error <<<"$out")"
-jq '.checks["check:b"].every = 5 | .checks["check:b"].command = []' "$led" > "$led.tmp" && mv "$led.tmp" "$led"
-check "an empty command is malformed too" "check:b in $led is malformed" "$(tick 0 2>/dev/null | jq -r .error)"
+check "a malformed check stops the pass, named with its field" "2 check:b in $led is malformed: every" "$rc $(jq -r .error <<<"$out")"
+bad() { jq ".checks[\"check:b\"] |= (.every = 5 | $1)" "$led" > "$led.tmp" && mv "$led.tmp" "$led"; tick 0 2>/dev/null | jq -r .error; }
+check "an empty command is malformed too" "check:b in $led is malformed: command" "$(bad '.command = []')"
+check "an expiry that is no date is malformed" "check:b in $led is malformed: expires" "$(bad '.command = ["uptime"] | .expires = "garbage"')"
+check "a last run that is no number is malformed" "check:b in $led is malformed: last_run" "$(bad '.expires = "2099-01-01T00:00:00Z" | .last_run = "abc"')"
+check "a checks map that is no object cannot be read" "cannot read the checks in $led" "$(jq '.checks = [1]' "$led" > "$led.tmp" && mv "$led.tmp" "$led"; tick 0 2>/dev/null | jq -r .error)"
+jq '.checks = {"check:b": {"key": "check:b", "every": "five"}}' "$led" > "$led.tmp" && mv "$led.tmp" "$led"
 SA_NOW=$T bash "$s/wake-timer.sh" --ledger "$led" --fleet "$fleet" >/dev/null
 check "and the wake timer raises it on the desktop" 1 "$(grep -c '^notify-send .*recurring checks' "$SA_FAKE/calls")"
 

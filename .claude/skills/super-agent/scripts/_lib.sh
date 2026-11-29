@@ -9,6 +9,10 @@ sa_tooling() { jq -cn --arg e "$1" '{error: $e}'; printf '%s\n' "$1" >&2; exit 2
 # sa_fail <message>: the script's own not-ok answer, exit 1.
 sa_fail() { jq -cn --arg e "$1" '{error: $e}'; printf '%s\n' "$1" >&2; exit 1; }
 
+# sa_json_args <arg>...: the arguments as one JSON array of strings. NUL-split,
+# since `jq --args` reads a leading-dash argument as its own option.
+sa_json_args() { printf '%s\0' "$@" | jq -Rsc 'split("\u0000")[:-1]'; }
+
 # sa_help <usage> "$@": on --help, the usage line then the calling script's
 # header from its `# stdout:` line to its `# exit:` line, exit 0.
 sa_help() {

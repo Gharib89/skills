@@ -59,23 +59,32 @@ sa_read "$ledger"
 answer='{"ran":[],"fired":[],"ended":[]}'
 [ "$(jq '(.checks // {}) | length' <<<"$doc")" -gt 0 ] || { printf '%s\n' "$answer"; exit 0; }
 # The ledger is hand-editable: a check this pass cannot run stops it, by name.
-bad=$(jq -r '(.checks // {}) | to_entries[] | select(.value | (.every | type == "number" and . >= 5 and . == floor)
-    and (.command | type == "array" and length > 0 and all(type == "string"))
-    and (.condition.kind == "changed" or (.condition.kind | IN("above", "below")) and (.condition.value | type == "number"))
-    and (.created_at | type == "string") and (.expires | type == "string") | not) | .key' <<<"$doc" 2>/dev/null | head -n1)
-[ -z "$bad" ] || sa_tooling "$bad in $ledger is malformed"
+# The first field of the first check that fails its test, by name.
+bad=$(jq -r 'def need($ok; $f): if $ok then empty else $f end;
+  first((.checks // {}) | to_entries[] | .key as $k | .value | [
+    need(.every | type == "number" and . >= 5 and . == floor; "every"),
+    need(.command | type == "array" and length > 0 and all(type == "string"); "command"),
+    need(.condition.kind == "changed" or ((.condition.kind | IN("above", "below")) and (.condition.value | type == "number")); "condition"),
+    need(.ends | IN("first-fire", "uncheck"); "ends"),
+    need(.created_at | type == "string"; "created_at"),
+    need(.expires | type == "string" and (try fromdate catch null) != null; "expires"),
+    need(.last_run | . == null or type == "number"; "last_run"),
+    need(.hash | . == null or type == "string"; "hash"),
+    need((.crossed | type == "boolean") and (.failed | type == "boolean"); "crossed or failed")
+  ] | select(length > 0) | "\($k): \(.[0])")' <<<"$doc" 2>/dev/null) || sa_tooling "cannot read the checks in $ledger"
+[ -z "$bad" ] || sa_tooling "${bad%%: *} in $ledger is malformed: ${bad#*: }"
 now=$(sa_now_s) own=$(jq -r '.own_thread // empty' <<<"$doc")
 at=$(jq -rn --argjson s "$now" '$s | todate')
 log=$(dirname "$ledger")/checks.jsonl
 log_failed=''
 event() { jq -cn --arg at "$at" --arg e "$1" --argjson f "$2" '{at: $at, event: $e} + $f' >> "$log" || log_failed=1; }
 add() { answer=$(jq -c --arg f "$1" --argjson v "$2" '.[$f] += [$v]' <<<"$answer"); }
-end_check() { local f; f=$(jq -cn --arg k "$key" --arg w "$1" '{key: $k, why: $w}'); event ended "$f"; add ended "$f"; }
+end_check() { local f; f=$(jq -cn --arg k "$1" --arg w "$2" '{key: $k, why: $w}'); event ended "$f"; add ended "$f"; }
 updates='{}'
 
 while IFS= read -r c; do
   key=$(jq -r .key <<<"$c")
-  if [ "$(jq --argjson n "$now" '(.expires | fromdate) <= $n' <<<"$c")" = true ]; then end_check expired; continue; fi
+  if [ "$(jq --argjson n "$now" '(.expires | fromdate) <= $n' <<<"$c")" = true ]; then end_check "$key" expired; continue; fi
   every=$(($(jq -r .every <<<"$c") * 60)) last=$(jq -r '.last_run // empty' <<<"$c")
   [ -z "$last" ] || [ $((now - last)) -ge $((every - 60)) ] || continue
   add ran "$(jq -cn --arg k "$key" '$k')"
@@ -121,10 +130,10 @@ while IFS= read -r c; do
   line="Recurring check: $key $(printf '%s; ' "${reasons[@]}" | sed 's/; $//')"
   sent=false
   if [ -n "$own" ] && t3 thread send "$own" "$line" >/dev/null 2>&1 </dev/null; then sent=true; fi
-  event fire "$(jq -cn --arg k "$key" --argjson s "$sent" --argjson r "$(printf '%s\0' "${reasons[@]}" | jq -Rsc 'split("\u0000")[:-1]')" \
+  event fire "$(jq -cn --arg k "$key" --argjson s "$sent" --argjson r "$(sa_json_args "${reasons[@]}")" \
     '{key: $k, reasons: $r, sent: $s}')"
   add fired "$(jq -cn --arg k "$key" --arg l "$line" --argjson s "$sent" '{key: $k, line: $l, sent: $s}')"
-  if [ "$hit" = true ] && [ "$(jq -r .ends <<<"$c")" = first-fire ]; then end_check first-fire; fi
+  if [ "$hit" = true ] && [ "$(jq -r .ends <<<"$c")" = first-fire ]; then end_check "$key" first-fire; fi
 done < <(jq -c '.checks[]' <<<"$doc")
 
 # Under the lock, re-read: a check dropped, or replaced by a new `check` of its slug

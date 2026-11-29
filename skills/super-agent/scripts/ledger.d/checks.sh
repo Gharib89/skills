@@ -46,7 +46,7 @@ ledger_checks() {
         condition: ({kind: $cond} + (if $v == null then {} else {value: $v} end)), ends: $ends,
         created_at: ($now | todate), expires: ($x | todate),
         last_run: null, hash: null, crossed: false, failed: false}' \
-      --arg k "$key" --argjson c "$(printf '%s\0' "$@" | jq -Rsc 'split("\u0000")[:-1]')" --argjson e "$every" --arg cond "$cond" \
+      --arg k "$key" --argjson c "$(sa_json_args "$@")" --argjson e "$every" --arg cond "$cond" \
       --argjson v "$value" --arg ends "$ends" --argjson now "$now" --argjson x "$expires"
     jq -c --arg l "$ledger" --arg k "$key" '{ledger: $l, key: $k, entry: .checks[$k]}' <<<"$doc" ;;
   uncheck)

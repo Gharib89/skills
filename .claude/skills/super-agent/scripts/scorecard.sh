@@ -234,8 +234,9 @@ row=$(jq -c --arg day "$day" --argjson v "$(printf '%s\n' "${versions[@]}" | jq 
    checks: (if $clog == null then null
      else [$clog[] | select(.at // "" | startswith($day))] as $c
        | {fires: ([$c[] | select(.event == "fire")] | length),
-          missed: ([$c[] | select(.event == "missed" or (.event == "fire" and .sent == false
-            and (.reasons | any(startswith("missed")) | not)))] | length)} end),
+          missed: ([$c[] | select(.event == "missed") | "\(.key) \(.at)"] as $m
+            | [$c[] | select(.event == "missed" or (.event == "fire" and .sent == false and ("\(.key) \(.at)" | IN($m[]) | not)))]
+            | length)} end),
    questions: (if $qlog == null then null
      else [$qlog[] | select(.event == "changing")] as $ch
        | [$qlog[] | select(.event == "flag" and (.at // "" | startswith($day)))] as $fl
