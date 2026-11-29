@@ -157,12 +157,12 @@ block=$(jq -r --argjson d "$digest" --argjson p "$printed" --argjson q "$qdoc" -
   | [if $d or ($now.raised | length) > 0 then $nt // empty
      elif $nt == $p["Needs you"] then empty
      else $nt // "Nothing needs you now." end] as $needs
-  | [("Merged", "Finished", "Running", "Yours", "Waiting", "Reviewer limit") as $n
+  | ([("Merged", "Finished", "Running", "Yours", "Waiting", "Reviewer limit") as $n
       | if $d then $now.rows[$n] // empty
         elif $now.rows[$n] == $p[$n] then empty
         elif $now.rows[$n] != null then $now.rows[$n]
         elif $n == "Merged" or $n == "Finished" then empty
-        else "\($n): none" end] + (if $d and $checks != "" then [$checks] else [] end) as $rows
+        else "\($n): none" end] + (if $d and $checks != "" then [$checks] else [] end)) as $rows
   | ([($q.providers // {}) | to_entries[] | "Quota \(.key): weekly \(bucket(.value; "weekly") | pct), 5 hour \(bucket(.value; "5h") | pct)"]) as $qlines
   | (($q.providers // {}) | codex_available) as $cx
   | ([if ($cx | length) != 1 then empty else ($cx[0].value | limit_state(($q.floors // {}); $nowS)) as $s

@@ -2,7 +2,8 @@
 # super-agent's `scorecard`, driven through its command line: a day's row counted
 # from a hand-built ledger, archive, guard, timer and alert logs and transcript;
 # and the transcript found by thread id. The weekly review over a week of rows:
-# super-agent-scorecard-review.test.sh.
+# super-agent-scorecard-review.test.sh; the recurring checks' counts:
+# super-agent-scorecard-checks.test.sh.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -115,19 +116,6 @@ R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9 >/dev/null
 R --day 2026-11-18 --transcript "$tmp/t.jsonl" --version 9.9.9 >/dev/null
 check "a day counted again replaces its row; another day is appended" "2026-11-18 2026-11-19" \
   "$(jq -r .day "$card" | sort | tr '\n' ' ' | sed 's/ $//')"
-
-# --- the recurring checks' log: fires, and missed fires (a missed run or an unsent fire) ---
-{ printf '{"at":"%sT08:00:00Z","event":"fire","key":"check:a","reasons":["changed: 2"],"sent":true}\n' "$day"
-  printf '{"at":"%sT08:05:00Z","event":"fire","key":"check:a","reasons":["changed: 3"],"sent":false}\n' "$day"
-  printf '{"at":"%sT09:00:00Z","event":"missed","key":"check:b","minutes":30}\n' "$day"
-  printf '{"at":"%sT09:00:00Z","event":"fire","key":"check:b","reasons":["missed a run: last ran 30 minutes ago"],"sent":false}\n' "$day"
-  printf '{"at":"%sT10:00:00Z","event":"missed","key":"check:c","minutes":40}\n' "$day"
-  printf '{"at":"%sT10:00:00Z","event":"fire","key":"check:c","reasons":["changed"],"sent":false}\n' "$day"
-  printf '{"at":"2026-11-18T09:00:00Z","event":"missed","key":"check:b","minutes":30}\n'; } > "$dir/checks.jsonl"
-out=$(R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9)
-check "checks: the day's fires, and its missed runs plus unsent fires, a missed run sent unsent counted once by key and time" '{"fires":4,"missed":3}' "$(jq -c .row.checks <<<"$out")"
-rm -f "$dir/checks.jsonl"
-check "checks: null with no recurring-check log" null "$(R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9 | jq -c .row.checks)"
 
 # --- a log not written yet reads as absent -------------------------------------
 rm -f "$dir/watch-guard.jsonl" "$dir/wake-timer.jsonl" "$dir/remote-watch.jsonl"

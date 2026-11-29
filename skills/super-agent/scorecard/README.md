@@ -40,7 +40,8 @@ the bearings file's Needs you.
   running to the next one. A wake that made no API call is not counted. Its
   cause comes from its text: `watcher`, `backstop`, `owner`, `compaction
   resume`, `other background`, `other scheduled`, `restart or harness`,
-  `wake timer` (the line the wake timer sends) or `other`.
+  `wake timer` (the line the wake timer sends), `recurring check` (a
+  `Recurring check:` line) or `other`.
 - **Changing call**: a tool call that writes state: a `ledger.sh` write, a
   launch, claim, merge, cleanup, owner-read, intake or handover script, a `gh`
   issue or PR write, a `git` commit, push, merge or worktree change, a T3
