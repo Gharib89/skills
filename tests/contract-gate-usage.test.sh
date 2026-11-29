@@ -257,6 +257,10 @@ check "and is named at its line" \
 shell_run near-misses '#!/usr/bin/env bash
 # curl -fsSL "$url" is prose, and so is a ``` fence in a comment
 command -v curl >/dev/null || exit 2
+case $1 in
+  curl) shift ;;
+  wget|curl) shift ;;
+esac
 _curl() { curl -fsSL --max-time 30 "$@"; }
 curl -fsSL \
   --connect-timeout 30 --max-time 600 "$url"

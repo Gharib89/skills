@@ -103,6 +103,8 @@ if [ -s "$work/required" ]; then
       }
       function check(call, ln,   toks, nt, m, padded, r, sel, np, q, hit, s, rq, nq, x, na, alt, y, ok, base, jt, w, kt, lw) {
         nt = split(call, toks, " "); m = mech(toks[1]); padded = " " call " "
+        # a group spelled as the usage line spells it, `(--a | --b)`, still names its flags
+        gsub(/[()]/, " ", padded)
         for (r = 1; r <= nr; r++) {
           if (rm[r] != m) continue
           sel = rsel[r]; base = 1
@@ -209,8 +211,8 @@ fi
 # check 3).
 # (a) curl with no --max-time on its logical line, `\` continuations joined: a
 #     hung connection hangs the caller, and a mechanic or hook has no human to
-#     interrupt it. `command -v curl` and a name ending in curl (`_curl`) are
-#     not invocations.
+#     interrupt it. `command -v curl`, a name ending in curl (`_curl`) and a
+#     case arm's pattern (`curl)`, `wget|curl)`) are not invocations.
 # (b) a `bash -c`, `sh -c` or `eval` with no stdin redirect (a `<`, `<<` or
 #     `<<<` outside a `$(...)`, and not a `<(`) inside a `while read` loop
 #     whose `done` takes a redirect: a file, a process substitution, a heredoc
@@ -240,6 +242,7 @@ find "$skills" -name '*.sh' | sort | tr '\n' '\0' | xargs -0 awk -v lib="$skills
       else {
         cmd = acc line; acc = ""
         gsub(/(command|type|which|hash)( +-[a-zA-Z]+)* +curl/, "", cmd)
+        sub(/^[ \t]*[^ \t()]+(\|[^ \t()]+)*\)/, "", cmd)
         if (cmd ~ /(^|[^A-Za-z0-9_."\047-])curl([^A-Za-z0-9_]|$)/ && cmd !~ /--max-time/)
           printf "%s:%d: curl without --max-time; a hung download hangs the caller with it\n", FILENAME, start
       }
