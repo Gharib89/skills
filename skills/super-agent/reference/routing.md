@@ -37,4 +37,10 @@ name: run setup, which writes the defaults.
 
 When an instance's weekly bucket resets within the hour, route drops its
 weekly reserve to 0, so queued work spends what the week has left; its 5 hour
-floor still holds, and a weekly bucket at 0 still skips it.
+floor still holds, and a weekly bucket at 0 still skips it. The floors are per
+instance (a provider entry's own `five_hour_floor` and `weekly_reserve`, else
+the file's), and the 5 hour floor holds on every driver with a 5 hour bucket.
+
+`scripts/review-check.sh <pr>` is the Codex quota check the ship profile's
+`Quota-check:` names. It reads the same quota file and the same per-instance
+floors as route; its steps, thresholds and log are in its header.

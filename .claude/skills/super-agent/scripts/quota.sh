@@ -38,6 +38,9 @@
 # The fleet file's `weekly_weight` (a number above 0) on a provider entry is
 # carried to that provider's answer, and its top-level `five_hour_floor` and
 # `weekly_reserve` (fractions 0 to 1) to `floors`, for `route` to rank and skip by.
+# A provider entry may set the same two keys itself: they ride its own answer as
+# `floors`, which beat the top-level ones for that instance (`inst_floors` in
+# lib/limit.sh), so a codex instance can hold a higher 5 hour floor than claude.
 #
 # stdout: {read_at, wake, floors, providers: {<instance id>: {driver, status, reason, auth, auth_reason,
 #         buckets}}}: `status` `available` or `unknown`, `reason` null or why;
@@ -48,7 +51,8 @@
 #         epoch second (`route` reads the weekly one), null when `date` cannot
 #         read it, it is a time with no day, or its zone names no zoneinfo
 #         file; a provider also
-#         holds `weekly_weight` where the fleet entry sets it; `floors` is
+#         holds `weekly_weight` and its own `floors` {five_hour, weekly_reserve}
+#         where the fleet entry sets them; the top-level `floors` is
 #         {five_hour, weekly_reserve}, a key only where the file sets it;
 #         `read_at` the UTC time of the read, `wake` the --wake id or null. Claude's ids are
 #         `session`, `week` (all models) and `week-<model>`; Codex's are `session`
@@ -57,7 +61,7 @@
 #       included), a failed save or history append, an unreadable or malformed
 #       quota.jsonl (left as it was), or a fleet file that is missing, not JSON,
 #       has providers that are not an object, a weekly_weight not above 0 or
-#       a floor outside 0 to 1
+#       a floor outside 0 to 1, at the top or on a provider (named)
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
@@ -81,7 +85,8 @@ fi
 jq -e . "$fleet_file" >/dev/null 2>&1 || sa_tooling "$fleet_file: not JSON"
 jq -e '((.providers // {}) | type) == "object"' "$fleet_file" >/dev/null || sa_tooling "$fleet_file: providers must be an object"
 jq -e '[.providers[]? | objects | .weekly_weight // 1 | type == "number" and . > 0] | all' "$fleet_file" >/dev/null || sa_tooling "$fleet_file: every weekly_weight must be a number above 0"
-jq -e '[.five_hour_floor, .weekly_reserve | select(. != null) | type == "number" and . >= 0 and . <= 1] | all' "$fleet_file" >/dev/null || sa_tooling "$fleet_file: five_hour_floor and weekly_reserve must be fractions 0 to 1"
+bad=$(jq -r "$sa_quota_jq"'fleet_floor_error // empty' "$fleet_file")
+[ -z "$bad" ] || sa_tooling "$fleet_file: $bad"
 
 # Each parser reads the command's stdout and prints the bucket array, or nothing
 # when the output holds no quota.
@@ -171,7 +176,9 @@ for name in ${names[@]+"${names[@]}"}; do
   out=$(jq -c --arg n "$name" --arg d "$driver" --arg s "$status" --arg r "$reason" --arg a "$auth" --arg ar "$auth_reason" --argjson b "$buckets" --argjson c "$cfg" \
     '.[$n] = {driver: $d, status: $s, reason: (if $r == "" then null else $r end),
       auth: $a, auth_reason: (if $ar == "" then null else $ar end), buckets: $b}
-      + ($c | {weekly_weight} | with_entries(select(.value != null)))' <<<"$out")
+      + ($c | {weekly_weight} | with_entries(select(.value != null)))
+      + ($c | {five_hour: .five_hour_floor, weekly_reserve: .weekly_reserve} | with_entries(select(.value != null))
+         | if . == {} then {} else {floors: .} end)' <<<"$out")
 done
 result=$(jq -cn --argjson p "$out" --argjson now "$(sa_epoch)" --arg w "$wake" \
   --slurpfile f "$fleet_file" '{read_at: (($now // now) | strftime("%Y-%m-%dT%H:%M:%SZ")), wake: (if $w == "" then null else $w end),

@@ -10,7 +10,7 @@
 The review gate is phase 4's self-review plus green CI; the reviewers under the
 profile's `## Reviewers` are a second pair of eyes on top of it. So phase 7 is
 best-effort: ask each reviewer for a round, wait a bounded time, triage whatever
-landed, and report what happened. A reviewer that answers nothing costs one
+landed, and report. A reviewer that answers nothing costs one
 bounded wait, not an investigation. Zero reviewers: skip the phase. Every
 reviewer whose `Fallback-for:` reads `None.` goes first; a fallback is driven
 when its primary exits `not reviewed` (`inline lane` aside), is capped with
@@ -29,8 +29,9 @@ The block's `Trigger:` fixes how a round starts; the brand fixes nothing.
   DevOps, which records none, pass `--since` its `requested_at`. The block's
   `Request:` picks the transport (the host's own request call, or a PR comment
   of the phrase for a reviewer a comment triggers), and `request-review`
-  confirms the request queued; a request it cannot confirm exits 1, and the
-  reviewer is `not reviewed: never-queued`, with no poll.
+  confirms the request queued; one it cannot confirm exits 1 (`never-queued`),
+  a `Quota-check:` decline exits 3 (`quota`, nothing posted): `not reviewed`
+  each, with no poll.
   Under the host's own request call, round 1 first polls `--since` `open-pr
   --verify`'s `created_at` at `--timeout 0`: a round the host opened unbidden
   with the PR (a Copilot ruleset, `review_on_push: false`) that has landed is
@@ -174,8 +175,8 @@ Each reviewer exits with one of:
 - `not reviewed: <reason>`: no round landed, or one did and its threads could
   not be read (`unreachable`): triage that one off its body and answer it with
   `comment-pr`. The reason is `not_reviewed` off the last poll,
-  `never-queued` off `request-review`'s exit 1, or `inline lane` where that
-  lane requested no round, and never one you infer: a human
+  `never-queued` or `quota` off `request-review`'s exit 1 or 3, or `inline lane`
+  where that lane requested no round, and never one you infer: a human
   saying a reviewer "can't review" is a claim to check against the poll. The
   header of `scripts/poll-pr.sh` lists what each cause means. `still-running`
   is a run live at the ceiling: exit with it as read, with no further window,

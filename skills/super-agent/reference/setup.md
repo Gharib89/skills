@@ -42,11 +42,14 @@ skill's base directory.
    `env.CLAUDE_CONFIG_DIR`: with none it reads the default account, so each
    extra account needs its own).
    Each provider carries `weekly_weight` 1 and the file `five_hour_floor` 0.1
-   and `weekly_reserve` 0.05. Ask the owner for each instance's weight: the
+   and `weekly_reserve` 0.05; a codex instance also its own `five_hour_floor`
+   0.3 and `weekly_reserve` 0.1, which a Codex review request is declined under.
+   Ask the owner for each instance's weight: the
    number of times larger its weekly quota is than their smallest instance's
    (40% of a seat three times the size is more work than 60% of the small
    one), and whether to change the floor and the reserve, fractions under
-   which route skips an instance. Show the **routes table** (`routes`) setup
+   which route skips an instance and, on a codex instance, the quota check
+   declines a review. Show the **routes table** (`routes`) setup
    wrote: each job kind's ordered driver, exact model id and effort
    ([routing](routing.md)). A `warnings` line names an entry whose model no
    instance of its driver lists; ask the owner for the current id. A re-run

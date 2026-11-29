@@ -93,9 +93,11 @@ reads (`claude`, `codex`, `agy`, `pi`) and a weekly bucket counts, on either
 side. Its weekly bucket is `week` when it has one, else the weekly bucket with
 the most left.
 
-- **Hit its floor**: in one read, the weekly bucket's `remaining` is under that
-  read's `floors.weekly_reserve` (0.05 when unset), or a `claude` instance's 5h
-  bucket is under `floors.five_hour` (0.1 when unset).
+- **Hit its floor**: in one read, the weekly bucket's `remaining` is under the
+  instance's `weekly_reserve` (0 in the hour before that bucket resets), or its
+  5h bucket (the one with the least left) is under its `five_hour` floor, on any
+  driver, as route and `review-check` judge it: the instance's own `floors`,
+  else that read's, else `five_hour` 0.1 and `weekly_reserve` 0.05.
 - **A window ended**: a window is the run of an instance's reads that share one
   weekly `resets_at`. It ends at the instance's last read before a read with
   another `resets_at`, or at its last read in the week when its `resets_at`
@@ -106,6 +108,31 @@ Target 0, checked by the review itself, not from a row: when the week is
 imbalanced the review raises one row naming the instance at its floor and the
 one with the unspent window, since the owner reads whether routing should have
 spent the second first.
+
+## Codex reviews
+
+`review-check` (a ship profile's `Quota-check:` for Codex) logs each decision as
+one line of `review-checks.jsonl`, beside the ledger: {at, repo, pr, lines, size
+(`large` or `small`, as `review-check` sizes it), instance, verdict (`request`,
+`skip` or `unchecked`), step, reason}. The weekly review reads it, `quota.jsonl`
+and the ledger's `review_limits` for the `codex_reviews` numbers. With no log
+yet each number is `null`; a line that is not JSON exits 2 naming the file.
+
+- **`read_share`**: `{large, small}`, the share (0 to 1) of the week's distinct
+  `repo#pr` decisions whose verdict was `request`, by size, the last decision on
+  a PR counting and `unchecked` ones left out; `null` for a size with no PR.
+  It counts requests per checked PR, not rounds Codex landed on merged PRs, so
+  it is not the 0.15 baseline's measure (Codex read 13 of 89 merged PRs).
+- **`weekly_unused`**: for each weekly window of a codex instance that ended in
+  the week (the window rule of Quota balance above), `{instance, unused}`, the
+  points of its weekly quota left, `remaining` times 100, rounded. Target
+  under 30 (`max` 29): one row names the window with the most left.
+- **`refused_after_pass`**: how many of the ledger's open `review_limits` rows
+  for reviewer `codex`, whose `since` is in the week, follow a `request`
+  decision in that repo in `review-checks.jsonl` made earlier that same week. A
+  row `ledger unlimit` already cleared is not seen, so the count is a lower
+  bound. Target 0: one row names
+  the repos.
 
 ## Logs
 
@@ -153,8 +180,9 @@ count with `row --day`; a week with no row at all predates the scorecard and
 raises nothing. Otherwise it raises one row per live target a day of the
 week went over, and one per guard logged in each of the four weeks ending with
 that week and blocking nothing in them. A number with no target raises none,
-except `denied.calls`. `quota.imbalanced` is no row path: the review counts it
-itself (Quota balance, above).
+except `denied.calls`. `quota.imbalanced`, `codex_reviews.weekly_unused` and
+`codex_reviews.refused_after_pass` are no row paths: the review counts them
+itself (Quota balance and Codex reviews, above).
 
 One number is read at the weekly review rather than counted: **non-ticket asks
 done inline or mishandled**, baseline 7 (the week before tasks shipped),

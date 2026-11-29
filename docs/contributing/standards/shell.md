@@ -8,7 +8,10 @@ exceptions bound these rules.
 
 - **Mechanics print JSON and nothing else on stdout.** Evidence goes to stderr,
   capped at the last 40 lines, with the message of every exit-1 and exit-2
-  error. Exit 0 success, 1 the operation failed, 2 tooling. The one call that
+  error. Exit 0 success, 1 the operation failed, 2 tooling. One named
+  exception: `request-review` exits 3 when its block's `Quota-check:` declines
+  the round (`not reviewed: quota`, nothing posted), an answer and no failure.
+  The one call that
   prints something else is `--help`, which every mechanic answers, on stdout,
   with its usage line then its header's `stdout:` block and exit 0 through
   `ship_help`, called before `ship_load_host` so the answer reaches no host.
@@ -74,7 +77,9 @@ exceptions bound these rules.
   branch and, for a ship launch, the repo's installed ship SKILL.md, or with
   `--skill` the named skill's SKILL.md (`contents/`), with `gh api`, and its
   `record` reads a thread's worktree with `t3 thread show`, the same way; both
-  only read.
+  only read. Its `review-check` reads a PR's changed lines with `gh pr view` and
+  the repo's name with `gh repo view`, for the same reason: it composes no
+  adapter, and it only reads.
   A direct call made in two runs, where this run can see the other, is a
   candidate mechanic, raised as a Ship note.
 - **A host create posts once, through create-then-verify.** A 5xx can be the

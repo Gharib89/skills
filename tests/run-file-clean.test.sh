@@ -120,6 +120,9 @@ base; change_run 's/Stop: primary: tree unchanged at abcdef0123456789/Stop: prim
 # `not reviewed: <reason>` reads as `not reviewed` (#787).
 base; change_run 's/Stop: primary: tree unchanged at abcdef0123456789/Stop: primary: not reviewed: unreachable/'; printf 'Round: fallback 1: dispositioned\nStop: fallback: tree unchanged at abcdef0123456789\n' >> "$f"; clean 'a not-reviewed primary with a reason covered by a fallback'
 base; change_run 's/Stop: primary: tree unchanged at abcdef0123456789/Stop: primary: not reviewed: unreachable/'; held 'a not-reviewed primary with a reason and no fallback' 'reviewer primary: not reviewed'
+# A Quota-check decline (#1392) stops the primary `not reviewed: quota`: the fallback is then owed its round.
+base; change_run 's/Stop: primary: tree unchanged at abcdef0123456789/Stop: primary: not reviewed: quota/'; printf 'Round: fallback 1: dispositioned\nStop: fallback: tree unchanged at abcdef0123456789\n' >> "$f"; clean 'a primary declined by its quota check, covered by a fallback round'
+base; change_run 's/Stop: primary: tree unchanged at abcdef0123456789/Stop: primary: not reviewed: quota/'; held 'a primary declined by its quota check, with the fallback not yet run' 'reviewer primary: not reviewed'
 base; change_run 's/Stop: fallback: not reviewed/Stop: fallback: not reviewed: the primary reviewed/'; clean 'a not-reviewed fallback with a reason behind a settled primary'
 base; change_run 's/Stop: primary: tree unchanged at abcdef0123456789/Stop: primary: cap/'; printf 'Round: fallback 1: dispositioned\nStop: fallback: tree unchanged at abcdef0123456789\n' >> "$f"; held 'cap is not rescued by fallback' 'reviewer primary: cap'
 

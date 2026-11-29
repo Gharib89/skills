@@ -13,8 +13,10 @@
 # other, such as cursor, grok or antigravity, launches only when named with --instance. A candidate is skipped when its auth failed, the
 # weekly bucket its model draws from is at 0 or under the weekly reserve
 # (`floors.weekly_reserve`, default 0.05; 0 when that bucket resets within 3600 s),
-# or, on a claude instance, its 5 hour bucket is under `floors.five_hour` (default
-# 0.1). --owner-go lets the floor and reserve skips through only when no candidate
+# or its 5 hour bucket (the one with the least left, as `review-check` reads it), on
+# any driver that reads one, is under `floors.five_hour` (default 0.1). The floors
+# are per instance: a provider entry's own `floors` beat the quota file's top-level
+# ones (`inst_floors` in lib/limit.sh, which `review-check` reads too). --owner-go lets the floor and reserve skips through only when no candidate
 # passes them (`owner_go` true when the pick needed it).
 # The bucket a model draws from: on claude the weekly `week-<family>` (the model
 # id's second dash word) else `week`; on codex `week`; on agy and pi the weekly
@@ -94,7 +96,7 @@ jq -e '[.providers[]? | .buckets[]? | .remaining | type] | all(. == "number")' "
   || sa_tooling "$quota: every bucket's remaining must be a number"
 jq -e '[.providers[]? | .weekly_weight // 1 | type == "number" and . > 0] | all' "$quota" >/dev/null \
   || sa_tooling "$quota: every weekly_weight must be a number above 0"
-jq -e '[.floors[]?] | all(type == "number" and . >= 0 and . <= 1)' "$quota" >/dev/null \
+jq -e "$sa_quota_jq"'[.floors[]?, (.providers[]? | .floors[]?)] | all(is_fraction)' "$quota" >/dev/null \
   || sa_tooling "$quota: every floor must be a fraction 0 to 1"
 [ -f "$fleet" ] || sa_tooling "$fleet: no such file, run setup"
 jq -e . "$fleet" >/dev/null 2>&1 || sa_tooling "$fleet: not JSON"
@@ -110,8 +112,7 @@ err=$(jq -r --arg j "$job" '
 
 jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg named "$named" --arg model "$model" \
   --argjson go "$go" --argjson now "$(sa_now_s)" --argjson routes "$(jq -c .routes "$fleet")" "$sa_quota_jq"'
-  (.floors // {} | five_hour_floor) as $f5
-  | (.floors // {} | reserve_floor) as $res
+  (.floors // {}) as $fl
   | [.providers | to_entries[] | {id: .key, driver: (.value.driver // .key), q: .value}] as $insts
   | def family($d; $m): ($m // "" | sub("^.*/"; "") | split("-")) as $t | if $d == "claude" then $t[1] else $t[0] end;
     def bucket($i; $m):
@@ -120,20 +121,17 @@ jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg na
         elif $i.driver == "codex" then first($w[] | select(.id == "week")) // null
         elif $i.driver == "agy" or $i.driver == "pi" then first($w[] | select($fam != null and ((.group // "") | split(" ")[0] | test("^\($fam)$"; "i")))) // null
         else null end;
-    def pace($b):
-      if ($b.resets_at | type) != "number" then {pace: "on", margin: 0}
-      else (($b.resets_at - $now) / 604800 | if . < 0 then 0 elif . > 1 then 1 else . end) as $left
-        | {pace: (if $b.remaining < $left then "behind" else "ahead" end), margin: ($b.remaining - $left)} end;
     # A claude model bucket (`week-sonnet`) sits inside the all-models `week`, which
     # bounds every model, so both are checked for 0 and the reserve; pace reads the model bucket.
     def skip($c):
-      ([$c.bucket] + (if $c.i.driver == "claude" then [first($c.i.q.buckets[]? | select(.window == "weekly" and .id == "week"))] else [] end)
-        | map(select(. != null) | . + {r: (if (.resets_at | type) == "number" and .resets_at >= $now and .resets_at - $now <= 3600 then 0 else $res end)})) as $bs
-      | ([$c.i.q.buckets[]? | select(.window == "5h")] | first) as $s
+      ($c.i.q | inst_floors($fl)) as $f
+      | ([$c.bucket] + (if $c.i.driver == "claude" then [first($c.i.q.buckets[]? | select(.window == "weekly" and .id == "week"))] else [] end)
+        | map(select(. != null) | . + {r: week_reserve(.; $f; $now)})) as $bs
+      | ($c.i.q | five_bucket) as $s
       | if $c.i.q.auth == "failed" then "auth failed"
         elif any($bs[]; .remaining == 0) then "weekly at 0"
         elif any($bs[]; .remaining < .r) then "weekly under the weekly reserve \(first($bs[] | select(.remaining < .r)) | .r)"
-        elif $c.i.driver == "claude" and $s != null and $s.remaining < $f5 then "5 hour bucket under the 5 hour floor \($f5)"
+        elif $s != null and $s.remaining < $f.five_hour then "5 hour bucket under the 5 hour floor \($f.five_hour)"
         else null end;
     def cands($row):
       (if $named != "" then
@@ -148,7 +146,7 @@ jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg na
                | $insts[] | select(.driver == $e.driver and (.driver | quota_read)) | {i: ., ei: $k, e: $e}] end)
       # --model applies before the bucket, so its own quota floors and pace judge it
       | map((if $model != "" then .e.model = $model else . end)
-            | . + {bucket: bucket(.i; .e.model)} | . + pace(.bucket) | . + {skip: skip(.)});
+            | . + {bucket: bucket(.i; .e.model)} | . + pace(.bucket; $now) | . + {skip: skip(.)});
     def choose($row):
       cands($row) as $all
       | ($go and ([$all[] | select(.skip == null)] | length) == 0) as $past

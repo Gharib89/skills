@@ -104,7 +104,8 @@ acting for one reviewer (`poll-pr`, `request-review`) takes `--reviewer
 that block.
 
 Each prints one JSON verdict on stdout, a failing step's last 40 log lines on
-stderr, and exits `0` ok, `1` the mechanic's own not-ok answer, `2` tooling. A
+stderr, and exits `0` ok, `1` the mechanic's own not-ok answer, `2` tooling
+(`request-review` also `3`, a `Quota-check:` decline). A
 malformed invocation is tooling: it prints `{"error": "<usage>"}` and exits 2.
 Exit 1 is an answer, not always a fault: `nothing-ready` from `select` and a
 closed `poll-pr` window are not red. Every exit-1 and exit-2 `error` is also

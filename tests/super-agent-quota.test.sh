@@ -200,6 +200,21 @@ jq -n '{providers: {big: {driver: "claude", weekly_weight: 0, quota_command: "x"
 check_rc "a weekly_weight of 0 exits 2" 2 "$(bash "$s/quota.sh" --fleet "$tmp/bw.json" >/dev/null 2>&1; echo $?)"
 jq -n '{weekly_reserve: 1.5, providers: {}}' > "$tmp/bw.json"
 check_rc "a floor above 1 exits 2" 2 "$(bash "$s/quota.sh" --fleet "$tmp/bw.json" >/dev/null 2>&1; echo $?)"
+# a provider entry's own floors (#1392) ride its answer as `floors`, only the keys it sets
+jq -n '{five_hour_floor: 0.2, providers: {
+  a: {driver: "codex", five_hour_floor: 0.3, weekly_reserve: 0.1, quota_command: "codex app-server"},
+  b: {driver: "codex", weekly_reserve: 0, quota_command: "codex app-server"},
+  c: {driver: "claude", quota_command: "x"}}}' > "$tmp/pf.json"
+out=$(bash "$s/quota.sh" --fleet "$tmp/pf.json")
+check "a provider's own floors are carried to its answer" '{"five_hour":0.3,"weekly_reserve":0.1}' "$(jq -c .providers.a.floors <<<"$out")"
+check "only the keys the entry sets, a 0 included" '{"weekly_reserve":0}' "$(jq -c .providers.b.floors <<<"$out")"
+check "an entry that sets none carries no floors key" false "$(jq '.providers.c | has("floors")' <<<"$out")"
+check "the top-level floors stay as they were" '{"five_hour":0.2}' "$(jq -c .floors <<<"$out")"
+jq -n '{providers: {a: {driver: "codex", five_hour_floor: 1.5, quota_command: "x"}}}' > "$tmp/bw.json"
+check_rc "a provider floor above 1 exits 2" 2 "$(bash "$s/quota.sh" --fleet "$tmp/bw.json" >/dev/null 2>&1; echo $?)"
+check "and the refusal names the provider" "$tmp/bw.json: a: five_hour_floor and weekly_reserve must be fractions 0 to 1" "$(bash "$s/quota.sh" --fleet "$tmp/bw.json" 2>&1 | jq -r .error)"
+jq -n '{providers: {a: {driver: "codex", weekly_reserve: "x", quota_command: "x"}}}' > "$tmp/bw.json"
+check_rc "a provider floor that is no number exits 2" 2 "$(bash "$s/quota.sh" --fleet "$tmp/bw.json" >/dev/null 2>&1; echo $?)"
 check_rc "--save without --wake exits 2" 2 "$(bash "$s/quota.sh" --fleet "$fleet" --save "$tmp/sv.json" >/dev/null 2>&1; echo $?)"
 check_rc "--wake without --save exits 2" 2 "$(bash "$s/quota.sh" --fleet "$fleet" --wake w1 >/dev/null 2>&1; echo $?)"
 
