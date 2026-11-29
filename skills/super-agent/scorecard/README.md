@@ -1,11 +1,11 @@
 # Scorecard
 
 `scripts/scorecard.sh` counts one row a day from the ledger and its archive, the
-guard, timer and linked-machine logs, and the super agent's transcripts; its
-header gives the usage and output. `scorecard.jsonl`, beside the ledger, holds
-the rows. The daily handover appends the previous day's row and, at the first
-handover of a week, runs the weekly review, whose rows join the bearings file's
-Needs you.
+guard, timer, recurring-check and linked-machine logs, and the super agent's
+transcripts; its header gives the usage and output. `scorecard.jsonl`, beside
+the ledger, holds the rows. The daily handover appends the previous day's row
+and, at the first handover of a week, runs the weekly review, whose rows join
+the bearings file's Needs you.
 
 ## What a row counts
 
@@ -165,7 +165,13 @@ raise no row (Targets, below). The wake timer writes `wake-timer.jsonl`, one
 line per outage step, `{at, event: "opened" | "wake" | "notify" | "closed"}`;
 the row's `timer` counts the day's `closed` lines and their `minutes`. A limit
 stop the timer holds until its reset opens no outage and closes one already
-open, so an outage counts only up to the hold. The watcher writes
+open, so an outage counts only up to the hold. The recurring checks
+(`checks.sh`, run on each timer tick) write `checks.jsonl`: `{at, event: "fire",
+key, reasons, sent}`, `{at, event: "missed", key, minutes}` (a run two
+intervals late or more) and `{at, event: "ended", key, why}`. The row's
+`checks` counts the day's `fires` and `missed`, the missed check fires: each
+missed run plus each fire whose send failed (`sent` false), target 0. The
+watcher writes
 `remote-watch.jsonl`, its linked-machine log: `{at, event: "rest", key, machine,
 rest_at}` once per rest it reads over SSH, `{at, event: "wake", key, machine,
 rest_at, reported}` when a wake reports that rest, and `{at, event:

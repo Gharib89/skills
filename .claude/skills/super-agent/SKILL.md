@@ -90,7 +90,8 @@ Steps for all three: [reference/claims.md](reference/claims.md).
 Record your own thread first: `scripts/ledger.sh --ledger <ledger> self`.
 Every launched thread runs the same five steps: launch, record, watch, wake,
 reconcile. Answer here only what your record holds (the ledger, the status
-block, its entries' GitHub state); any other ask is a **task**, launched with
+block, its entries' GitHub state); "tell me when X" is a [recurring
+check](reference/checks.md); any other ask is a **task**, launched with
 `launch.sh task` ([tasks](reference/tasks.md)). A thread the owner asks you to
 watch that you did not launch is adopted in place of steps 1 and 2
 ([handing over](reference/handing-over.md#watch-thread)).
@@ -123,9 +124,8 @@ watch that you did not launch is adopted in place of steps 1 and 2
    when they differ, `ledger.sh --ledger <ledger> set <key> branch <json>`.
 3. **Watch.** Start `scripts/watch.sh --ledger <ledger> --fleet <fleet>
    --timeout 7000` (seconds) with Bash `run_in_background: true` and
-   `timeout: 7200000` (ms), then end your turn. Start it blindly: on exit 1
-   `running`, one already watches, so end the turn. A background Bash stops at
-   2 h, so the watcher times out first. Keep one backstop schedule per super
+   `timeout: 7200000` (ms), then end your turn. On exit 1 `running`, one
+   already watches: end the turn. Keep one backstop schedule per super
    agent thread, firing while the watcher lives too: `list_scheduled_tasks`
    first, and only when none is bound here, `schedule_task` the `backstop` of
    `scripts/schedules.sh --fleet <fleet>` (hourly, bound to this thread). When
@@ -149,7 +149,8 @@ watch that you did not launch is adopted in place of steps 1 and 2
 The watcher, a schedule and a shell's exit wake you
 ([watch](reference/watching.md#watch)). A block from the
 **watch guard** (a Stop hook) is your own: run the command it names,
-then end the turn. On a `Wake timer:` line, run step 4's pulse.
+then end the turn. On a `Wake timer:` line, run step 4's pulse; on a
+`Recurring check:` line, [tell the owner](reference/checks.md#when-it-fires).
 
 **Thread reads**: on each wake, before reconcile or pulse, save each open
 entry's `t3_thread_read` (not an owner-run one's; small: a low `limit`,

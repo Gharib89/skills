@@ -116,12 +116,22 @@ R --day 2026-11-18 --transcript "$tmp/t.jsonl" --version 9.9.9 >/dev/null
 check "a day counted again replaces its row; another day is appended" "2026-11-18 2026-11-19" \
   "$(jq -r .day "$card" | sort | tr '\n' ' ' | sed 's/ $//')"
 
+# --- the recurring checks' log: fires, and missed fires (a missed run or an unsent fire) ---
+{ printf '{"at":"%sT08:00:00Z","event":"fire","key":"check:a","reasons":["changed: 2"],"sent":true}\n' "$day"
+  printf '{"at":"%sT08:05:00Z","event":"fire","key":"check:a","reasons":["changed: 3"],"sent":false}\n' "$day"
+  printf '{"at":"%sT09:00:00Z","event":"missed","key":"check:b","minutes":30}\n' "$day"
+  printf '{"at":"2026-11-18T09:00:00Z","event":"missed","key":"check:b","minutes":30}\n'; } > "$dir/checks.jsonl"
+out=$(R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9)
+check "checks: the day's fires, and its missed runs plus unsent fires" '{"fires":2,"missed":2}' "$(jq -c .row.checks <<<"$out")"
+rm -f "$dir/checks.jsonl"
+check "checks: null with no recurring-check log" null "$(R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9 | jq -c .row.checks)"
+
 # --- a log not written yet reads as absent -------------------------------------
 rm -f "$dir/watch-guard.jsonl" "$dir/wake-timer.jsonl" "$dir/remote-watch.jsonl"
 out=$(R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9); rc=$?
 check "no guard, timer or linked-machine log: exit 0, each absent, the rest still counted" "0 null null null 3" \
   "$rc $(jq -c .row.guards <<<"$out") $(jq -c .row.timer <<<"$out") $(jq -c .row.remote <<<"$out") $(jq .row.messages.count <<<"$out")"
-for log in watch-guard.jsonl wake-timer.jsonl remote-watch.jsonl question-flag.jsonl; do
+for log in watch-guard.jsonl wake-timer.jsonl remote-watch.jsonl question-flag.jsonl checks.jsonl; do
   printf '{"at":"2026-11-19T09:00:00Z","event":"block"}\n{"at":"2026-11-19T09:' > "$dir/$log"
   check "a $log with a malformed line is refused by name, exit 2" "2 $dir/$log: not JSON lines" \
     "$(out=$(R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9 2>/dev/null); echo "$? $(jq -r .error <<<"$out")")"

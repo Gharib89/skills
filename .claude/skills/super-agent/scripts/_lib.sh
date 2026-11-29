@@ -181,6 +181,8 @@ sa_triage_contract="A turn that ends only to wait on your own background work (a
 
 # The contract line of a one-off task.
 source "$(dirname "${BASH_SOURCE[0]}")/lib/task.sh" || { printf '{"error":"cannot source lib/task.sh"}\n'; exit 2; }
+# The recurring check's read-only allow-list.
+source "$(dirname "${BASH_SOURCE[0]}")/lib/checks.sh" || { printf '{"error":"cannot source lib/checks.sh"}\n'; exit 2; }
 
 # `running` for a snapshot: T3 reports the thread `running`, or `waiting` (its turn
 # ended while a background task it awaits through `t3_background_wait` is pending;

@@ -3,7 +3,8 @@
 # when its own turn died (a limit stop, an auth error) or a host restart
 # cancelled its watcher. No model runs and no heartbeat file is kept: the tick
 # asks `watch.sh --owed` and reads the super agent's own thread (`own_thread` in
-# the ledger) with the T3 CLI.
+# the ledger) with the T3 CLI. Each tick first runs the due recurring checks
+# (`checks.sh`).
 #
 #   wake-timer [--ledger <file>] [--fleet <file>]
 #
@@ -53,6 +54,8 @@ while [ $# -gt 0 ]; do
   esac
   shift 2
 done
+# The recurring checks run first, so an outage's early answer never skips them.
+bash "$(dirname "${BASH_SOURCE[0]}")/checks.sh" --ledger "$ledger" --fleet "$fleet" >/dev/null 2>&1 </dev/null
 notify_cmd='' notify_delay=600
 # A malformed notify must not silence the tick: nobody reads the journal, so the
 # desktop notifier stands in and its message names the fault.
