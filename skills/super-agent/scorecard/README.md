@@ -22,6 +22,13 @@ Needs you.
   whose `routed` field is neither `route` nor `owner`: `launch` records
   `routed` on every launch, so a launch that skipped `route`, or an entry
   from before the field existed, reads as unrouted. Target 0 unrouted.
+- **Second view**: `second_view.views` is the trial views in
+  `second-views.jsonl` (beside the ledger) up to the end of the day, a trial
+  view being a two-read view the trial counted. `taken_per_view` is, per
+  section (`shared`, `only_A`, `only_B`, `disagree`), the points the owner
+  took from those views divided by `views`, to two decimals. All four are
+  `null` with no trial view yet. No target: the trial's end is when the owner
+  reads these numbers and decides.
 - **Message**: one non-empty text block of an assistant entry, timestamped that
   day. `over_1500` counts those longer than 1,500 characters; `median_chars` is
   their median length, the two middle lengths averaged when the count is even.
