@@ -18,7 +18,7 @@ SV() { bash "$s/second-view.sh" "$@"; }
 sv_install() { # the bare PATH ($SA_FAKE exported first): tools, the shared fakes, and one fake per reader driver
   mkdir -p "$tmp/bin" "$tmp/tools" "$SA_FAKE/gh" "$SA_FAKE/threads"
   local t
-  for t in bash env jq awk sed grep cat mktemp mv rm mkdir dirname basename tr head tail date timeout sort cut wc chmod diff git uniq tee cp ls; do
+  for t in bash env jq awk sed grep cat mktemp mv rm mkdir dirname basename tr head tail date timeout sort cut wc chmod diff git uniq tee cp ls id; do
     ln -sf "$(command -v $t)" "$tmp/tools/$t" 2>/dev/null || true
   done
   sa_fake_install "$tmp/bin"

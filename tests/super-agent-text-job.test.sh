@@ -14,7 +14,7 @@ s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/tools" "$tmp/fake"
-for t in bash env jq awk sed grep cat mktemp mv rm mkdir dirname basename tr head tail date timeout sort cut wc chmod diff git; do
+for t in bash env jq awk sed grep cat mktemp mv rm mkdir dirname basename tr head tail date timeout sort cut wc chmod diff git id; do
   ln -s "$(command -v $t)" "$tmp/tools/$t" 2>/dev/null || true
 done
 export PATH="$tmp/bin:$tmp/tools" SA_FAKE=$tmp/fake
@@ -225,7 +225,7 @@ check "and says so by name" 'cannot read the claude answer' "$(jq -r .error <<<"
 
 reset_claude
 D --driver claude --repo "$repo" --task t >/dev/null
-if [ "$EUID" -ne 0 ]; then
+if [ "$(id -u)" -ne 0 ]; then
   check "claude: the worktree was not writable while it ran" readonly "$(cut -d"|" -f4 "$SA_FAKE/claude-run" 2>/dev/null)"
 else
   skipped "claude: the worktree was not writable while it ran"

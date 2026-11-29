@@ -13,7 +13,7 @@ s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/tools" "$tmp/fake"
-for t in bash env jq awk sed grep cat mktemp mv rm mkdir dirname basename tr head tail date timeout sort cut wc chmod diff git; do
+for t in bash env jq awk sed grep cat mktemp mv rm mkdir dirname basename tr head tail date timeout sort cut wc chmod diff git id; do
   ln -s "$(command -v $t)" "$tmp/tools/$t" 2>/dev/null || true
 done
 export PATH="$tmp/bin:$tmp/tools" SA_FAKE=$tmp/fake
@@ -51,7 +51,7 @@ check "grok: it prints the task after -p, asks for JSON and the read-only tools,
   'grok -p summarise the diff --output-format json --permission-mode dontAsk --tools read_file,list_dir,grep' "$(gcall)"
 check "grok: it never skips permissions" 0 "$(grep -c -E 'dangerously|bypass|--permission-mode (yolo|bypass)' "$SA_FAKE/calls")"
 scratch_ok grok grok-run
-if [ "$EUID" -ne 0 ]; then
+if [ "$(id -u)" -ne 0 ]; then
   check "grok: the worktree was not writable while it ran" readonly "$(cut -d"|" -f3 "$SA_FAKE/grok-run")"
 else
   skipped "grok: the worktree was not writable while it ran"

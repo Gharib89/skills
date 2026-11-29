@@ -28,7 +28,7 @@ check "codex's reader prompt holds none of claude's answer" "1 0" "$(f=$SA_FAKE/
 check "the merge prompt carries the ids and the points but no vendor name" "Read A Read B 0" \
   "$(f=$SA_FAKE/codex.2.prompt; echo "$(grep -o 'Read A' "$f" | head -1) $(grep -o 'Read B' "$f" | head -1) $(grep -ci 'claude\|codex' "$f")")"
 check "each reader ran in its own scratch directory" 1 "$([ "$(head -1 "$SA_FAKE/claude.runs" | cut -d'|' -f2)" != "$(head -1 "$SA_FAKE/codex.runs" | cut -d'|' -f2)" ] && echo 1 || echo 0)"
-if [ "$EUID" -ne 0 ]; then
+if [ "$(id -u)" -ne 0 ]; then
   check "and neither could write there" "readonly readonly" "$(echo "$(head -1 "$SA_FAKE/claude.runs" | cut -d'|' -f3) $(head -1 "$SA_FAKE/codex.runs" | cut -d'|' -f3)")"
 else
   skipped "and neither could write there"
@@ -76,8 +76,8 @@ check "without --on the comparison is the file, and its path the place" "$state/
 
 
 # --- after the comment posts, a failed write or a missing URL says the comment is up --------------
-# a read-only state directory stops no root, so these two skip there ($EUID: the PATH holds no id)
-if [ "$EUID" -ne 0 ]; then
+# a read-only state directory stops no root, so these two skip there
+if [ "$(id -u)" -ne 0 ]; then
   sv_reset; printf '%s\n' "$sv_merge_ok" > "$SA_FAKE/codex.merge"
   printf 'chmod a-w %q\n' "$state" > "$SA_FAKE/on-post"
   out=$(RUN --on acme/widgets#4 2>/dev/null); rc=$?; chmod u+w "$state"
