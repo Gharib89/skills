@@ -167,10 +167,10 @@ the row's `timer` counts the day's `closed` lines and their `minutes`. A limit
 stop the timer holds until its reset opens no outage and closes one already
 open, so an outage counts only up to the hold. The recurring checks
 (`checks.sh`, run on each timer tick) write `checks.jsonl`: `{at, event: "fire",
-key, reasons, sent}`, `{at, event: "missed", key, minutes}` (a run two
-intervals late or more) and `{at, event: "ended", key, why}`. The row's
-`checks` counts the day's `fires` and `missed`, the missed check fires: each
-missed run plus each fire whose send failed (`sent` false), target 0. The
+key, reasons, sent}`, `{at, event: "missed", key, minutes}` (its last run two
+intervals old or more) and `{at, event: "ended", key, why}`. The row's
+`checks` holds `fires`, the day's fire lines, and `missed`, its missed lines
+plus its fire lines with `sent` false that name no missed run (target 0). The
 watcher writes
 `remote-watch.jsonl`, its linked-machine log: `{at, event: "rest", key, machine,
 rest_at}` once per rest it reads over SSH, `{at, event: "wake", key, machine,

@@ -9,7 +9,7 @@ One fixed, read-only check of a fleet machine over its `ssh` string, run by `mac
 _Avoid_: remote command, SSH probe, health check
 
 **Recurring check**:
-A read-only command the wake timer runs every N minutes (5 or more) with no model and no thread, recorded by `ledger.sh check` in the ledger's `checks` map, so it takes no slot. It wakes the super agent with one `Recurring check:` line only on a changed output, a threshold crossed, a command that starts failing or a missed run. "Tell me when X" ends on its first fire; "keep checking X" lasts until dropped and expires after 30 days. It runs on the super agent's own machine; a machine check with a threshold is the only way it reaches another one. The digest lists the checks; the plain status block does not.
+A read-only command the wake timer runs every N minutes (5 or more) with no model and no thread, recorded by `ledger.sh check` in the ledger's `checks` map, so it takes no slot. It wakes the super agent with one `Recurring check:` line only on a changed output, a threshold crossed, a command that starts failing or a missed run. "Tell me when X" ends on its first changed or crossed fire; "keep checking X" lasts until unchecked. Either expires after 30 days. It runs on the super agent's own machine; a machine check with a threshold is the only way it reaches another one. The digest lists the checks; the plain status block does not.
 _Avoid_: monitor, alert, cron job, watch
 
 **Check-only machine**:

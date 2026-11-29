@@ -4,9 +4,9 @@
 # `checks.sh`, which the wake timer runs first on every tick, runs each due check with
 # no model and wakes the super agent's own thread through the fake `t3` with one
 # `Recurring check:` line only on a changed result, a crossed threshold, a failed
-# command or a missed run. A `--once` check ends on its first fire, a `--keep` one
-# expires after 30 days, a machine check runs through `machine-check.sh`, and the
-# status block lists checks in the digest alone.
+# command or a missed run. A `--once` check ends on its first changed or crossed
+# fire, any check expires after 30 days, a machine check runs through
+# `machine-check.sh`, and the status block lists checks in the digest alone.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -44,22 +44,40 @@ check_rc "--help exits 0" 0 "$rc"
 
 # --- refusals ---------------------------------------------------------------------
 fresh refuse
-refused() { add "$@" >/dev/null 2>&1; echo $?; }
-check "an interval under 5 minutes is refused" 2 "$(refused r1 --every 4 --changed --keep -- uptime)"
-check "a command off the allow-list is refused" 2 "$(refused r2 --every 5 --changed --keep -- rm -rf /tmp/x)"
-check "a systemctl verb that writes is refused" 2 "$(refused r3 --every 5 --changed --keep -- systemctl restart t3code)"
-check "a gh verb that writes is refused" 2 "$(refused r4 --every 5 --changed --keep -- gh pr merge 5)"
-check "a curl flag outside the read-only set is refused" 2 "$(refused r5 --every 5 --changed --keep -- curl -X POST https://x.test)"
-check "a machine check with no threshold is refused" 2 "$(refused r6 --every 5 --changed --keep -- machine-check server load)"
-check "a check needs --once or --keep" 2 "$(refused r7 --every 5 --changed -- uptime)"
+refused() { add "$@" 2>/dev/null | jq -r .error; echo "${PIPESTATUS[0]}"; }
+allow() { refused "a$((n += 1))" --every 5 --changed --keep -- "$@" | tail -n1; }
+n=0
+off='not on the recurring check'"'"'s read-only allow-list'
+check "an interval under 5 minutes is refused" "--every is at least 5 minutes, the wake timer's tick 2" "$(refused r1 --every 4 --changed --keep -- uptime | paste -sd' ')"
+check "a command off the allow-list is refused" "$off: rm -rf /tmp/x 2" "$(refused r2 --every 5 --changed --keep -- rm -rf /tmp/x | paste -sd' ')"
+check "a systemctl verb that writes is refused" "$off: systemctl restart t3code 2" "$(refused r3 --every 5 --changed --keep -- systemctl restart t3code | paste -sd' ')"
+check "a gh verb that writes is refused" "$off: gh pr merge 5 2" "$(refused r4 --every 5 --changed --keep -- gh pr merge 5 | paste -sd' ')"
+check "a curl flag outside the read-only set is refused" "$off: curl -X POST https://x.test 2" "$(refused r5 --every 5 --changed --keep -- curl -X POST https://x.test | paste -sd' ')"
+check "a machine check with no threshold is refused" "a machine check takes --above or --below 2" "$(refused r6 --every 5 --changed --keep -- machine-check server load | paste -sd' ')"
+check "a check needs --once or --keep" "a check takes --once or --keep 2" "$(refused r7 --every 5 --changed -- uptime | paste -sd' ')"
+check "a check needs a condition" "a check takes --changed, --above or --below 2" "$(refused r8 --every 5 --keep -- uptime | paste -sd' ')"
 check "nothing refused reached the ledger" "{}" "$(jq -c '.checks // {}' "$led")"
 out=$(add ok --every 5 --changed --keep -- curl -fsS --max-time 10 https://x.test/metric); rc=$?
 check_rc "an allowed command at 5 minutes is recorded" 0 "$rc"
 check "its entry: kind, command, interval, condition, end and expiry 30 days on" \
-  "check [\"curl\",\"-fsS\",\"--max-time\",\"10\",\"https://x.test/metric\"] 5 changed dropped $(jq -rn --argjson t $((T + 30 * 86400)) '$t | todate')" \
+  "check [\"curl\",\"-fsS\",\"--max-time\",\"10\",\"https://x.test/metric\"] 5 changed uncheck $(jq -rn --argjson t $((T + 30 * 86400)) '$t | todate')" \
   "$(jq -r '.entry | "\(.kind) \(.command | tojson) \(.every) \(.condition.kind) \(.ends) \(.expires)"' <<<"$out")"
 check "a check takes no entry, so no slot" "{}" "$(jq -c .entries "$led")"
 check "uncheck removes it" '{"key":"check:ok","removed":true} {}' "$(L uncheck ok) $(jq -c .checks "$led")"
+
+# --- the allow-list against commands built to slip past it ----------------------------
+fresh allowlist
+check "systemctl --user with a writing verb is refused" 2 "$(allow systemctl --user restart t3code)"
+check "systemctl -H, which reaches another machine, is refused" 2 "$(allow systemctl status -H gharib@server nginx)"
+check "systemctl --host= is refused" 2 "$(allow systemctl status --host=server nginx)"
+check "systemctl -M, a container, is refused" 2 "$(allow systemctl is-active -M box nginx)"
+check "systemctl --user with a read verb and --no-pager is allowed" 0 "$(allow systemctl --user status --no-pager t3code)"
+check "gh with a flag before a writing verb is refused" 2 "$(allow gh --repo o/r pr merge 5)"
+check "curl -o, which writes a file, is refused" 2 "$(allow curl -o /tmp/f https://x.test)"
+check "curl -o in a flag cluster is refused" 2 "$(allow curl -sSo /tmp/f https://x.test)"
+check "a curl file: URL is refused" 2 "$(allow curl file:///etc/passwd)"
+check "curl --max-time with no value is refused" 2 "$(allow curl https://x.test --max-time)"
+check "a machine check with no check named is refused" 2 "$(allow machine-check server)"
 
 # --- a due check runs; an unchanged result wakes nothing ---------------------------
 fresh unchanged
@@ -67,40 +85,46 @@ printf 'v1\n' > "$val"
 add c --every 5 --changed --keep -- cat "$val" >/dev/null
 tick 0 >/dev/null; tick 300 >/dev/null
 check "a due check is run by the timer script: last_run is the second tick" "$((T + 300)) 0" "$(field c last_run) $(sends)"
-tick 400 >/dev/null
+tick 539 >/dev/null
 check "a check not yet due is not run" "$((T + 300))" "$(field c last_run)"
-out=$(SA_NOW=$((T + 600)) bash "$s/wake-timer.sh" --ledger "$led" --fleet "$fleet")
-check "the wake timer runs the due check on its tick" "$((T + 600)) 0" "$(field c last_run) $(sends)"
+tick 540 >/dev/null
+check "it is due a minute early, for the timer's jitter" "$((T + 540))" "$(field c last_run)"
+out=$(SA_NOW=$((T + 840)) bash "$s/wake-timer.sh" --ledger "$led" --fleet "$fleet")
+check "the wake timer runs the due check on its tick" "$((T + 840)) 0" "$(field c last_run) $(sends)"
 
 # --- a changed result, a crossed threshold, a failed command and a missed run ------
-printf 'v2\n' > "$val"; tick 900 >/dev/null
-check "a changed result sends one fixed line" "1 Recurring check: check:c changed: v2" "$(sends) $(last_send)"
-tick 1200 >/dev/null
+printf 'v2\n' > "$val"; tick 1140 >/dev/null
+check "a changed result sends one fixed line, none of the output" "1 Recurring check: check:c changed" "$(sends) $(last_send)"
+tick 1440 >/dev/null
 check "and the same result again sends nothing" 1 "$(sends)"
 
 fresh threshold
-printf 'disk 80 percent\n' > "$val"
+printf '/dev/nvme0n1p2 468G 240G 80%% /\n' > "$val"
 add t --every 5 --above 90 --keep -- cat "$val" >/dev/null
 tick 0 >/dev/null
 check "under the threshold: nothing sent" 0 "$(sends)"
-printf 'disk 95 percent\n' > "$val"; tick 300 >/dev/null
-check "a crossed threshold sends one fixed line" "1 Recurring check: check:t crossed above 90: 95" "$(sends) $(last_send)"
-printf 'disk 96 percent\n' > "$val"; tick 600 >/dev/null
+printf '/dev/nvme0n1p2 468G 240G 90%% /\n' > "$val"; tick 300 >/dev/null
+check "a value equal to the threshold is not over it" 0 "$(sends)"
+printf '/dev/nvme0n1p2 468G 240G 95%% /\n' > "$val"; tick 600 >/dev/null
+check "a crossed threshold sends one fixed line, read from the first whole-word number" "1 Recurring check: check:t crossed above 90: 95" "$(sends) $(last_send)"
+printf '/dev/nvme0n1p2 468G 240G 96%% /\n' > "$val"; tick 900 >/dev/null
 check "still over it: nothing more" 1 "$(sends)"
 
 fresh failed
 printf '5\n' > "$val"
 add f --every 5 --changed --keep -- cat "$val" >/dev/null
 tick 0 >/dev/null; rm -f "$val"; tick 300 >/dev/null
-check "a failed command sends one fixed line" "1 Recurring check: check:f failed: exit 1" "$(sends) $(last_send | sed 's/: cat:.*//')"
+check "a failed command sends one fixed line, without its stderr" "1 Recurring check: check:f failed: exit 1" "$(sends) $(last_send)"
 tick 600 >/dev/null
 check "and failing again sends nothing" 1 "$(sends)"
 
 fresh missed
 printf '5\n' > "$val"
 add m --every 10 --changed --keep -- cat "$val" >/dev/null
-tick 0 >/dev/null; tick 1800 >/dev/null
-check "a missed run sends one fixed line" "1 Recurring check: check:m missed a run: last ran 30 minutes ago" "$(sends) $(last_send)"
+tick 0 >/dev/null; tick 1199 >/dev/null
+check "a run under two intervals late is no missed run" 0 "$(sends)"
+tick 2399 >/dev/null
+check "a missed run, two intervals since the last, sends one fixed line" "1 Recurring check: check:m missed a run: last ran 20 minutes ago" "$(sends) $(last_send)"
 check "and is logged for the scorecard" missed "$(jq -r 'select(.event == "missed") | .event' "$log")"
 
 fresh unsent
@@ -115,9 +139,14 @@ fresh once
 printf '80\n' > "$val"
 add o --every 5 --above 90 --once -- cat "$val" >/dev/null
 tick 0 >/dev/null; printf '91\n' > "$val"; tick 300 >/dev/null
-check "a --once check ends on its first fire" "1 {} ended first-fire" \
+check "a --once check ends on its first crossed fire" "1 {} ended first-fire" \
   "$(sends) $(jq -c .checks "$led") $(jq -r 'select(.event == "ended") | "\(.event) \(.why)"' "$log")"
-check "a --once check has no expiry" null "$(SA_NOW=$T L check o2 --every 5 --changed --once -- uptime | jq -r .entry.expires)"
+check "a --once check expires 30 days on too" "$(jq -rn --argjson t $((T + 30 * 86400)) '$t | todate')" "$(SA_NOW=$T L check o2 --every 5 --changed --once -- uptime | jq -r .entry.expires)"
+fresh oncefail
+printf '80\n' > "$val"
+add o --every 5 --above 90 --once -- cat "$val" >/dev/null
+tick 0 >/dev/null; rm -f "$val"; tick 300 >/dev/null
+check "a failed fire leaves a --once check in place" "1 check:o" "$(sends) $(jq -r '.checks | keys[]' "$led")"
 
 fresh keep
 printf '5\n' > "$val"
@@ -138,7 +167,23 @@ check "under its threshold: nothing sent" 0 "$(sends)"
 sa_ssh gharib@server 0 '3.50 0.30 0.20 1/100 123'; tick 300 >/dev/null
 check "over it: one fixed line" "Recurring check: check:mc crossed above 2: 3.50" "$(last_send)"
 sa_ssh gharib@server 255 '' 'ssh: connect to host server port 22: Connection refused'; tick 600 >/dev/null
-check "an unreachable machine is a failed command" "Recurring check: check:mc failed: unreachable: ssh: connect to host server port 22: Connection refused" "$(last_send)"
+check "an unreachable machine is a failed command, named by its result alone" "Recurring check: check:mc failed: unreachable" "$(last_send)"
+fresh machine2
+add mc --every 5 --above 2 --keep -- machine-check server load >/dev/null
+mkdir -p "$d/mcbin"; printf '#!/bin/sh\nexit 0\n' > "$d/mcbin/timeout"; chmod +x "$d/mcbin/timeout"
+PATH="$d/mcbin:$PATH" tick 0 >/dev/null
+check "a machine check with no answer is a failed command" "Recurring check: check:mc failed: no answer" "$(last_send)"
+
+# --- a hand-edited check the runner cannot read is refused by name -------------------
+fresh malformed
+add b --every 5 --changed --keep -- uptime >/dev/null
+jq '.checks["check:b"].every = "five"' "$led" > "$led.tmp" && mv "$led.tmp" "$led"
+out=$(tick 0 2>/dev/null); rc=$?
+check "a malformed check stops the pass, named" "2 check:b in $led is malformed" "$rc $(jq -r .error <<<"$out")"
+jq '.checks["check:b"].every = 5 | .checks["check:b"].command = []' "$led" > "$led.tmp" && mv "$led.tmp" "$led"
+check "an empty command is malformed too" "check:b in $led is malformed" "$(tick 0 2>/dev/null | jq -r .error)"
+SA_NOW=$T bash "$s/wake-timer.sh" --ledger "$led" --fleet "$fleet" >/dev/null
+check "and the wake timer raises it on the desktop" 1 "$(grep -c '^notify-send .*recurring checks' "$SA_FAKE/calls")"
 
 # --- the status block lists checks in the digest alone --------------------------------
 fresh status
@@ -146,6 +191,6 @@ add s1 --every 15 --below 3 --once -- pgrep -c t3 >/dev/null
 plain=$(bash "$s/status.sh" --ledger "$led" | jq -r .block)
 digest=$(bash "$s/status.sh" --ledger "$led" --digest | jq -r .block)
 check "a plain block omits checks" "" "$plain"
-check "the digest lists them" "Checks (1): check:s1 every 15m, below 3, ends on its first fire: pgrep -c t3" "$digest"
+check "the digest lists them" "Checks (1): check:s1 every 15m, below 3, ends on its first changed or crossed fire, expires $(jq -rn --argjson t $((T + 30 * 86400)) '$t | todate | .[:10]'): pgrep -c t3" "$digest"
 
 finish

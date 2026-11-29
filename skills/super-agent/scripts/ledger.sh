@@ -52,13 +52,7 @@
 #          (--once | --keep) -- <command>...
 #   ledger --ledger <file> uncheck <slug>
 #
-# `check` records a recurring check, `check:<slug>` in the ledger's `checks` map (never
-# `entries`, so it takes no slot): a read-only command on the allow-list in lib/checks.sh,
-# run by `checks.sh` on the wake timer's tick every `--every` minutes, 5 or more. It
-# fires on a changed output (`--changed`), on the first number in its output crossing
-# `--above` or `--below` (required for a `machine-check` command), on a failed command
-# or on a missed run. `--once` ends it on its first fire; `--keep` lasts until `uncheck`
-# and expires 30 days on. A repeat `check` of a slug replaces it.
+# `check` and `uncheck` record and remove a recurring check: ledger.d/checks.sh.
 # `self` records the super agent's own thread id (the argument, else
 # `$T3CODE_THREAD_ID`) as `own_thread`: at the loop's start and each handover.
 # A key is `<owner/name>#<number>`, or `task:<slug>` for a `task` entry. `--ledger` comes first and names the file,

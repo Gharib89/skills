@@ -4,7 +4,7 @@
 # cancelled its watcher. No model runs and no heartbeat file is kept: the tick
 # asks `watch.sh --owed` and reads the super agent's own thread (`own_thread` in
 # the ledger) with the T3 CLI. Each tick first runs the due recurring checks
-# (`checks.sh`).
+# (`checks.sh`); a pass that exits non-zero raises a desktop notice.
 #
 #   wake-timer [--ledger <file>] [--fleet <file>]
 #
@@ -55,7 +55,9 @@ while [ $# -gt 0 ]; do
   shift 2
 done
 # The recurring checks run first, so an outage's early answer never skips them.
-bash "$(dirname "${BASH_SOURCE[0]}")/checks.sh" --ledger "$ledger" --fleet "$fleet" >/dev/null 2>&1 </dev/null
+# A failed pass stops every check, and nobody reads the journal: say so on the desktop.
+bash "$(dirname "${BASH_SOURCE[0]}")/checks.sh" --ledger "$ledger" --fleet "$fleet" >/dev/null 2>&1 </dev/null \
+  || notify-send "Super agent" "Super agent: the recurring checks stopped (checks.sh exit $?); run it to read why" >/dev/null 2>&1 </dev/null
 notify_cmd='' notify_delay=600
 # A malformed notify must not silence the tick: nobody reads the journal, so the
 # desktop notifier stands in and its message names the fault.

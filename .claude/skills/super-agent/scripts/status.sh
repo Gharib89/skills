@@ -146,7 +146,7 @@ changed=$(jq -r --argjson p "$printed" '.rows != $p' <<<"$now")
 # being listed). A need to raise prints the needs whatever changed.
 # The recurring checks, a row of the digest alone: never stored, so they make no block post.
 checks=$(jq -r '[(.checks // {})[] | "\(.key) every \(.every)m, \(.condition.kind)\(if .condition.value == null then "" else " \(.condition.value)" end), \(
-    if .ends == "first-fire" then "ends on its first fire" else "until dropped, expires \(.expires[:10])" end): \(.command | join(" "))"]
+    if .ends == "first-fire" then "ends on its first changed or crossed fire" else "until unchecked" end), expires \(.expires[:10]): \(.command | join(" "))"]
   | if length == 0 then "" else "Checks (\(length)): \(join("; "))" end' <<<"$doc")
 block=$(jq -r --argjson d "$digest" --argjson p "$printed" --argjson q "$qdoc" --arg inst "$instance" --arg checks "$checks" --argjson nowS "$(sa_now_s)" "$sa_quota_jq"'
   def pct: if . == null then "unknown" else "\((. * 100) | round)%" end;
