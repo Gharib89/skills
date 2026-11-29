@@ -80,7 +80,8 @@ another only on the owner's phrase.
 3. Exit 0 settles a ledger entry with no thread, `task:second-view-<n>`, which
    the next status block lists once under `Finished` with the comment's link.
    Any other exit: say its `error` in one chat line. Most post nothing, but an
-   error that says the view "is posted" means the comment is already up. A view
+   error that says the view "is posted" means the comment is already up, and
+   "may be posted" means look on the issue or PR before running it again. A view
    the owner asked for that cannot run gets that one line too, never a need.
 
 Nobody revises the document unasked: the comparison is the answer.

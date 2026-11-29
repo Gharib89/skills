@@ -13,6 +13,16 @@ sv_fail() {
   sa_fail "$1 (files kept in $dir)"
 }
 
+# sv_posted <repo> <num> <since>: after a failed POST, the comparison comment it may have created
+# (a 5xx can hide a create that landed), found by its first line among the comments since the
+# run began. Prints it, or nothing when none landed; exit 1 when the read fails.
+sv_posted() {
+  local c
+  c=$(gh api --paginate -X GET "repos/$1/issues/$2/comments" -f since="$3" </dev/null) || return 1
+  jq -cs --arg h "$(head -n 1 "$work/comparison.md")" --arg s "$3" \
+    '[add // [] | .[] | select(.created_at >= $s and (.body | split("\n") | first) == $h)] | last // empty' <<<"$c"
+}
+
 # sv_read <i>: reader i's text-job, its answer in $work/<letter>.json and its exit in <letter>.rc.
 sv_read() {
   local L=${letters:$1:1} a
@@ -51,9 +61,10 @@ sv_spent() {
 }
 
 sv_run() {
-  local size tbl i L n a_inst b_inst codex_inst='' drow m merged reason one='' msg mrc r num posted where trial_flag spent sec readers_json ids texts_json
+  local t0 size tbl i L n a_inst b_inst codex_inst='' drow m merged reason one='' msg mrc r num posted where trial_flag spent sec readers_json ids texts_json
   [ -n "$doc_file" ] && [ -n "$label" ] && [ -n "$brief" ] && [ -n "$key" ] && [ -n "$repo" ] && [ -n "$fleet" ] && [ -n "$quota" ] || sa_tooling "$usage"
   [ -f "$doc_file" ] || sa_tooling "$doc_file: no such file"
+  t0=$(sv_at)
   size=$(wc -c < "$doc_file") || sa_tooling "cannot read $doc_file"
   [ "$size" -le 100000 ] || sa_tooling "$doc_file is $size bytes, over the 100000 one reader argument carries"
   sa_quota_file "$quota"
@@ -147,7 +158,11 @@ sv_run() {
   fi
   if [ -n "$on" ]; then
     r=${on%%#*} num=${on##*#}
-    posted=$(gh api -X POST "repos/$r/issues/$num/comments" -F "body=@$work/comparison.md" </dev/null) || sv_fail "the comment was not posted on $on"
+    if ! posted=$(gh api -X POST "repos/$r/issues/$num/comments" -F "body=@$work/comparison.md" </dev/null); then
+      sleep 2
+      posted=$(sv_posted "$r" "$num" "$t0") || sa_fail "the comment on $on may be posted: the post and its read-back both failed, so look before running it again"
+      [ -n "$posted" ] || sv_fail "the comment was not posted on $on"
+    fi
     where=$(jq -r '.html_url // empty' <<<"$posted") && [ -n "$where" ] || sv_fail "the comment on $on is posted, but answered no html_url"
   else where=$work/comparison.md; fi
   m=$(jq -cn --arg at "$(sv_at)" --argjson n "$n" --arg k "$key" --arg l "$label" --argjson t "$trial_flag" --arg one "$one" --arg w "$where" \

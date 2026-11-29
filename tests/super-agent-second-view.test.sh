@@ -84,6 +84,22 @@ out=$(RUN --on acme/widgets#4 2>/dev/null); rc=$?; mv "$tmp/bin/gh.real" "$tmp/b
 check_rc "a posted comment that answered no URL exits 1" 1 "$rc"
 check "its error says the comment is posted" 1 "$(jq -r .error <<<"$out" | grep -c 'is posted')"
 
+# --- a failed POST is read back before it is called not posted (a 5xx can hide a create) ---------
+sv_reset; printf '%s\n' "$sv_merge_ok" > "$SA_FAKE/codex.merge"; date -u -d "@$now" +%Y-%m-%dT%H:%M:%SZ > "$SA_FAKE/now"
+mv "$tmp/bin/gh" "$tmp/bin/gh.real" || exit 2
+printf '#!/usr/bin/env bash\n"%s" "$@"; case " $* " in *" POST "*) echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1 ;; esac\n' "$tmp/bin/gh.real" > "$tmp/bin/gh" && chmod +x "$tmp/bin/gh" || exit 2
+out=$(RUN --on acme/widgets#4 2>/dev/null); rc=$?; mv "$tmp/bin/gh.real" "$tmp/bin/gh"
+check_rc "a POST that landed but answered 502 is found on the read-back and the view settles" 0 "$rc"
+check "with the one comment's URL as its place" "https://github.com/acme/widgets/issues/4#issuecomment-1001 1" "$(jq -r .where <<<"$out") $(jq length "$comments")"
+sv_reset; printf '%s\n' "$sv_merge_ok" > "$SA_FAKE/codex.merge"; date -u -d "@$now" +%Y-%m-%dT%H:%M:%SZ > "$SA_FAKE/now"; echo "[]" > "$comments"; sa_gh_fail issues/4/comments 1
+out=$(RUN --on acme/widgets#4 2>/dev/null); rc=$?
+check_rc "a POST that failed and left no comment exits 1" 1 "$rc"
+check "and says it was not posted" 1 "$(jq -r .error <<<"$out" | grep -c 'was not posted')"
+sv_reset; printf '%s\n' "$sv_merge_ok" > "$SA_FAKE/codex.merge"; sa_gh_fail issues/4/comments 2
+out=$(RUN --on acme/widgets#4 2>/dev/null); rc=$?
+check_rc "a POST whose read-back fails too exits 1" 1 "$rc"
+check "and says the comment may be posted, never that it was not" "1 0" "$(echo "$(jq -r .error <<<"$out" | grep -c 'may be posted') $(jq -r .error <<<"$out" | grep -c 'not posted')")"
+
 # --- a quota read the reader pick cannot judge is tooling, never "no claude reader" ---------------
 sv_reset; printf '%s\n' '{"at":"2026-11-06T12:00:00Z","providers":{"claude":"x"}}' > "$tmp/q.json"
 out=$(RUN 2>/dev/null); rc=$?

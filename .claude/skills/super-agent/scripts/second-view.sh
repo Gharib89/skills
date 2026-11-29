@@ -43,7 +43,8 @@
 #         `take` {recorded, view, point, section}, or {recorded: false, reason} for a view outside the
 #         trial (`not in the trial`) or a point already taken from that view (`already taken`); `trial` {views: [{view, key, at, points, taken, spent}], ended}; any failure {error}
 # exit: 0 ok, a view posted, or a view outside the trial answered · 1 no claude reader, no read
-#       survived, the merge answer failed its check, the comment was not posted, a point the view
+#       survived, the merge answer failed its check, the comment was not posted or may be (the post
+#       and its read-back both failed), a point the view
 #       lacks, or the comment is posted but answered no URL, or its table line or ledger entry
 #       failed (posted already)
 #       · 2 usage, a --doc that is missing or over 100000 bytes, a key already viewed
