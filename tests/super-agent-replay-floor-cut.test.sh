@@ -9,7 +9,8 @@
 # writes the folder's `.claude/settings.json` with the cut, the five tools and
 # every server but T3 and smart-compact denied, the global rules files excluded
 # and every skill but super-agent switched off; the trial's off switch deletes it,
-# and a failed read writes no cut and raises a need.
+# and a failed read writes no cut and raises a need. A read that names no
+# t3-code is not a failed one: T3 hands that server to each session (#1445).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/super-agent-setup-lib.sh
@@ -70,9 +71,17 @@ sa_pinned_transcript "$HOME/.claude/projects/p/pinned.jsonl" '["code-review", "s
 for bad in "" $'t3-code: t3 mcp - \xe2\x9c\x93 Connected'; do
   sa_mcp_list "$bad"
   out=$(S --write --name laptop 2>/dev/null)
-  check "a claude mcp list with no t3-code parsed ($( [ -z "$bad" ] && echo empty || echo 'an unknown status')) writes no cut, and raises a need" "false false 1" \
-    "$(jq -r .home.written <<<"$out") $([ -f "$cut" ] && echo true || echo false) $(jq '[.home.needs[] | select(test("no t3-code server parsed"))] | length' <<<"$out")"
+  check "a claude mcp list with no server parsed ($( [ -z "$bad" ] && echo empty || echo 'an unknown status')) writes no cut, and raises a need" "false false 1" \
+    "$(jq -r .home.written <<<"$out") $([ -f "$cut" ] && echo true || echo false) $(jq '[.home.needs[] | select(test("no server parsed"))] | length' <<<"$out")"
 done
+
+# T3 hands t3-code to each session it starts, so `claude mcp list` never names it
+# (measured on the owner's machine, #1445): a full answer without it is a good read.
+sa_mcp_list $'Checking MCP server health\xe2\x80\xa6\n\nclaude.ai Exa: https://mcp.example/exa - \xe2\x9c\x94 Connected'
+out=$(S --write --name laptop 2>/dev/null)
+check "a claude mcp list that never names t3-code still writes the cut" "true true [\"mcp__claude_ai_Exa\"]" \
+  "$(jq -r .home.written <<<"$out") $([ -f "$cut" ] && echo true || echo false) $(jq -c '[.permissions.deny[] | select(startswith("mcp__claude_ai"))]' "$cut")"
+rm -f "$cut"
 
 sa_mcp_list $'t3-code: t3 mcp - \xe2\x9c\x94 Connected'
 # A config root whose own path holds /projects/ still names its rules folder.

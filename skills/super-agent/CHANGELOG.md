@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.56.1 (2026-11-29)
+
+### Bug Fixes
+
+- **super-agent**: The context floor cut is written when claude mcp list names no t3-code
+  ([#1448](https://github.com/Gharib89/skills/pull/1448),
+  [`3240a7a`](https://github.com/Gharib89/skills/commit/3240a7aa6380cfdbc6b19b3a8b07164c5f22c2d7))
+
+
 ## v0.56.0 (2026-11-29)
 
 ### Features

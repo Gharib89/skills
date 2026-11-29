@@ -135,7 +135,7 @@ The skills come from the first request of the newest transcript that loaded this
 skill, the servers from `claude mcp list`. Each list keeps what the file already
 holds, so a skill or server added later is cut at the next rewrite and raises
 `floor.fresh` until then. A failed read (`claude mcp list`, or one with no
-`t3-code` server in it, the listing, a cut file or `skills.json` that is no JSON
+server parsed in it, the listing, a cut file or `skills.json` that is no JSON
 object) writes no cut and raises a need. When no listing, found or saved,
 names a skill to switch off, the rest of the cut is written and a need says to
 run `scripts/setup.sh --write` from the pinned thread.
