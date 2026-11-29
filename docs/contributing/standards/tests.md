@@ -81,10 +81,15 @@ index's clock exception bounds the clock rule below.
   `# clock-exception: <reason>` on its line, the reason required; a site that
   cannot be fixed without changing a script under `skills/` carries it with that
   reason.
-- **A test that makes a file unreadable skips under root.** `chmod 000` does not
-  stop root from reading the file, and a Cloud sandbox runs as root, so guard
-  the case on `[ "$(id -u)" -ne 0 ]` and report it skipped there rather than
-  letting it fail for the wrong reason.
+- **A test that makes a file unreadable or unwritable skips under root.**
+  `chmod 000` and `chmod -R a-w` do not stop root from reading or writing, and
+  a Cloud sandbox runs as root, so guard any permission case (and any `id -u`
+  assertion) on `[ "$(id -u)" -ne 0 ]` and report it skipped there rather than
+  letting it fail for the wrong reason (#1438, #1443).
+- **A test run under a bare fixture PATH links every tool it calls.** A tool the
+  fixture does not link is absent, and an assertion then passes vacuously: on
+  #1438 a test called `find` and `id` under the bare PATH, which it did not
+  link.
 
 ## Replay cases
 
