@@ -101,6 +101,7 @@ Over a line: `ledger.sh --ledger l wait k
 --reason r --after j`.
 By value: `ledger.sh --ledger l set k branch '"main"'` and `ledger.sh --ledger l set k stalls 0`.
 By lead flag: `ledger.sh --ledger l get k`.
+A group as the usage line writes it: `setup.sh (--propose | --write)`.
 
 ```sh
 scripts/quota.sh --fleet f --save f --wake w
