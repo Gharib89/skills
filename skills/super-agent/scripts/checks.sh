@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the due recurring checks: one pass, made by the wake timer first on each of its
+# Run the due recurring checks: one pass, made by the wake timer last on each of its
 # ticks, with no model and no thread. A recurring check (`ledger check`) is a
 # read-only command on the allow-list (lib/checks.sh) run every `every` minutes,
 # with no shell, under a 60 second timeout, its stdin closed; a `machine-check`

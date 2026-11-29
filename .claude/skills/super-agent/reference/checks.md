@@ -37,7 +37,7 @@ first, or offer a task instead.
 
 ## When it fires
 
-`scripts/checks.sh` runs first on each wake-timer tick. A due check wakes your
+`scripts/checks.sh` runs last on each wake-timer tick. A due check wakes your
 own thread with one line, `Recurring check: check:<slug> <reasons>`, only on a
 changed output, a threshold newly crossed, a command that starts failing, or a
 missed run (two intervals since the last). The line carries no output, only a

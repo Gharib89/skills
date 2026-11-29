@@ -74,7 +74,8 @@ watcher wakes nothing in the loop. `wake-timer.sh`, a systemd user timer every
   seconds, 600 when unset>}`, runs once per outage, with `SA_NOTIFY_MESSAGE`
   set: on a failed send, no reconcile within the delay, or a permission request
   waiting 10 minutes. The desktop notifier stands in when T3 does not answer.
-- Each tick first runs the due [recurring checks](checks.md#when-it-fires).
+- Each tick ends by running the due [recurring checks](checks.md#when-it-fires),
+  after its wake or notify, so a slow check never delays one.
 - `guard.sh --install` prints the unit files; installing them is the owner's.
 
 ## The wake's actions

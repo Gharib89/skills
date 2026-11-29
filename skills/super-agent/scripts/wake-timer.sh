@@ -3,7 +3,7 @@
 # when its own turn died (a limit stop, an auth error) or a host restart
 # cancelled its watcher. No model runs and no heartbeat file is kept: the tick
 # asks `watch.sh --owed` and reads the super agent's own thread (`own_thread` in
-# the ledger) with the T3 CLI. Each tick first runs the due recurring checks
+# the ledger) with the T3 CLI. Each tick ends by running the due recurring checks
 # (`checks.sh`); a pass that exits non-zero raises a desktop notice.
 #
 #   wake-timer [--ledger <file>] [--fleet <file>]
@@ -54,10 +54,13 @@ while [ $# -gt 0 ]; do
   esac
   shift 2
 done
-# The recurring checks run first, so an outage's early answer never skips them.
-# A failed pass stops every check, and nobody reads the journal: say so on the desktop.
-bash "$(dirname "${BASH_SOURCE[0]}")/checks.sh" --ledger "$ledger" --fleet "$fleet" >/dev/null 2>&1 </dev/null \
-  || notify-send "Super agent" "Super agent: the recurring checks stopped (checks.sh exit $?); run it to read why" >/dev/null 2>&1 </dev/null
+# run_checks: the due recurring checks, at the tick's every exit, after the wake
+# is judged, so a slow check (up to 60 s each) never delays a wake. A failed pass
+# stops every check, and nobody reads the journal: say so on the desktop.
+run_checks() {
+  bash "$(dirname "${BASH_SOURCE[0]}")/checks.sh" --ledger "$ledger" --fleet "$fleet" >/dev/null 2>&1 </dev/null \
+    || notify-send "Super agent" "Super agent: the recurring checks stopped (checks.sh exit $?); run it to read why" >/dev/null 2>&1 </dev/null
+}
 notify_cmd='' notify_delay=600
 # A malformed notify must not silence the tick: nobody reads the journal, so the
 # desktop notifier stands in and its message names the fault.
@@ -73,7 +76,7 @@ state='{}'
 # forget the outage's wake and notify and send them again.
 if [ -e "$statef" ] && ! state=$(jq -ce 'select(type == "object")' "$statef" 2>/dev/null); then
   notify-send "Super agent" "Super agent: $statef is no JSON object; the wake timer is stopped until it is fixed or removed" >/dev/null 2>&1 </dev/null
-  jq -cn '{owed: null, action: "unjudged"}'; exit 0
+  jq -cn '{owed: null, action: "unjudged"}'; run_checks; exit 0
 fi
 
 # event <name> [<json fields>]: one log line.
@@ -87,6 +90,7 @@ answer() { # <owed> <action>
   jq -cn --arg o "$1" --arg a "$2" '{owed: (if $o == "" then null else $o end), action: $a}'
   # Written whole, then renamed, so an interrupted tick leaves the old state.
   if [ "$state" = '{}' ]; then rm -f "$statef"; else printf '%s\n' "$state" > "$statef.tmp" && mv "$statef.tmp" "$statef"; fi
+  run_checks
   exit 0
 }
 open_outage() { [ "$(jq -r '.opened // empty' <<<"$state")" ] || { put ".opened = $now"; event opened; }; }

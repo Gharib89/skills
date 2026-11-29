@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # super-agent's recurring check (#1390): `ledger check` records a read-only command
 # on a timer, refusing an interval under 5 minutes and a command off the allow-list;
-# `checks.sh`, which the wake timer runs first on every tick, runs each due check with
+# `checks.sh`, which the wake timer runs at the end of every tick, runs each due check with
 # no model and wakes the super agent's own thread through the fake `t3` with one
 # `Recurring check:` line only on a changed result, a crossed threshold, a failed
 # command or a missed run. A `--once` check ends on its first changed or crossed
@@ -90,6 +90,7 @@ tick 540 >/dev/null
 check "it is due a minute early, for the timer's jitter" "$((T + 540))" "$(field c last_run)"
 out=$(SA_NOW=$((T + 840)) bash "$s/wake-timer.sh" --ledger "$led" --fleet "$fleet")
 check "the wake timer runs the due check on its tick" "$((T + 840)) 0" "$(field c last_run) $(sends)"
+
 
 # --- a changed result, a crossed threshold, a failed command and a missed run ------
 printf 'v2\n' > "$val"; tick 1140 >/dev/null
@@ -192,6 +193,20 @@ check "a checks map that is no object cannot be read" "cannot read the checks in
 put '.checks = {"check:b": {"key": "check:b", "every": "five"}}'
 SA_NOW=$T bash "$s/wake-timer.sh" --ledger "$led" --fleet "$fleet" >/dev/null
 check "and the wake timer raises it on the desktop" 1 "$(grep -c '^notify-send .*recurring checks' "$SA_FAKE/calls")"
+
+# --- the checks run at the tick's end, so a slow check never delays a wake ----------
+fresh order
+printf 'v1\n' > "$val"
+add c --every 5 --changed --keep -- cat "$val" >/dev/null
+tick 0 >/dev/null; printf 'v2\n' > "$val"
+L add --repo Gharib89/skills --number 5 --thread t-5 --worktree /wt/5 --branch feat/x-5 >/dev/null
+L set Gharib89/skills#5 observed '{"status":"running","run_count":1,"pending":0,"pr":{"number":null,"state":"none"}}' >/dev/null
+SA_NOW=$((T + 300)) bash "$s/wake-timer.sh" --ledger "$led" --fleet "$fleet" >/dev/null
+check "the wake line is sent before the check's line" "Wake timer: Recurring check:" \
+  "$(grep '^t3 thread send' "$SA_FAKE/calls" | cut -d' ' -f5-6 | tr '\n' ' ' | sed 's/ $//')"
+echo garbage > "$d/wake-timer.state.json"; printf 'v3\n' > "$val"
+SA_NOW=$((T + 600)) bash "$s/wake-timer.sh" --ledger "$led" --fleet "$fleet" >/dev/null
+check "a tick stopped by a bad state file still runs the checks" "$((T + 600))" "$(field c last_run)"
 
 # --- the status block lists checks in the digest alone --------------------------------
 fresh status
