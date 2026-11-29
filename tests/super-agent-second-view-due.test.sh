@@ -57,6 +57,8 @@ entries "$(task a-2 design "wrote the SPEC /home/ribo/notes/spec-x.md")"
 check "a local path is its own key, with no PR; the word spec is case-insensitive" "/home/ribo/notes/spec-x.md null" "$(D | jq -r '.due[0] | "\(.key) \(.on)"')"
 entries "$(task a-3 research "the ADR is in https://github.com/acme/widgets/issues/12")"
 check "a non-design task is not due" '[]' "$(D | jq -c .due)"
+entries "$(task a-3b code "the spec https://github.com/acme/widgets/issues/12")"
+check "a ship (code) task is not due" '[]' "$(D | jq -c .due)"
 entries "$(task a-4 design "the ADR https://github.com/acme/widgets/issues/12" "" true)"
 check "a headless entry is not due" '[]' "$(D | jq -c .due)"
 entries "$(task a-5 design "a plan for the cache https://github.com/acme/widgets/issues/12")"
@@ -81,6 +83,19 @@ check "and a later due lists it nowhere" '{"due":[],"skipped":[]}' "$(sv_quota 0
 rm -f "$table"
 quotas "$(inst claude claude 0.9 ok)"
 check "with no codex instance it is skipped with that reason" "no codex instance" "$(D | jq -r '.skipped[0].reason')"
+rm -f "$table"
+good=$(bk "$(wk week 0.9 0.5)"); low=$(bk "$(wk week 0.2 0.5)")
+quotas "$(inst claude claude 0.9 ok "$good")" "$(inst codex codex 0.2 ok "$low")" "$(inst codex-b codex 0.9 ok "$good")"
+out=$(D)
+check "a second codex instance that passes makes the document due though the first is behind pace" "acme/widgets:docs/adr/0009-x.md []" "$(jq -r '"\(.due[0].key) \(.skipped)"' <<<"$out" | sed 's/\[\]/[]/')"
+quotas "$(inst claude claude 0.9 ok "$good")" "$(inst codex codex 0.2 ok "$low")" "$(inst codex-b codex 0.9 ok "$good" | jq -c '.["codex-b"].auth = "failed"')"
+check "a codex instance whose auth failed does not count: with the other behind pace the document is skipped" "behind pace" "$(D | jq -r '.skipped[0].reason')"
+rm -f "$table"
+sv_quota 0.02 0.9
+out=$(D)
+check "a claude reader under its weekly floor skips the document" "[] no claude reader" "$(jq -r '"\(.due) \(.skipped[0].reason)"' <<<"$out" | sed 's/\[\]/[]/')"
+check "and the skip is written, so the document is not listed again" "skipped acme/widgets:docs/adr/0009-x.md no claude reader" "$(jq -r '"\(.event) \(.key) \(.reason)"' "$table")"
+sv_quota 0.9 0.9
 
 # --- take and trial: the trial table's view lines, hand-written ----------------------------------
 view() { # <n> <trial> <at>: a view line with B3 only_B, A1/B1 shared, A2 only_A, A3/B2 disagree

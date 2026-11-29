@@ -98,7 +98,7 @@ wt=$scratch/worktree
 cleanup() { chmod -R u+w "$wt" 2>/dev/null; git -C "$repo" worktree remove --force "$wt" >/dev/null 2>&1; rm -rf "$scratch"; }
 trap cleanup EXIT
 git -C "$repo" worktree add --detach "$wt" HEAD >/dev/null 2>&1 || sa_tooling "cannot add a scratch worktree of $repo"
-chmod -R a-w "$wt"
+chmod -R a-w "$wt" || sa_tooling "cannot make the scratch worktree read-only"
 
 allow_json=$(printf '%s\n' "${allow[@]}" | jq -R . | jq -cs .)
 hard=$timeout_s

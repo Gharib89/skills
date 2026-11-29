@@ -1,7 +1,7 @@
 ### Super agent: second views
 
 **Second view**:
-The same fixed brief (critique of a finished document, or a take on a raw idea) sent to two vendors, a fresh-context Claude run and Codex, with Grok standing in once when Codex cannot run, whose blind reads become one comparison. It runs on the owner's "second view on <thing>", or automatically, once per document, when a `design` task settles on a `Result:` linking a spec or ADR draft and Codex is ahead of pace and above its floors (else skipped and counted). `second-view.sh` runs it headless and records a ledger entry with no thread. Never on a ship pull request: "review" stays a pull request's word.
+The same fixed brief (critique of a finished document, or a take on a raw idea) sent to two vendors, a fresh-context Claude run and Codex, with Grok standing in once when Codex cannot run, whose blind reads become one comparison. It runs on the owner's "second view on <thing>", or automatically, once per document, when a `design` task settles on a `Result:` linking a spec or ADR draft, a Codex instance is ahead of pace and above its floors and a Claude one is above its floors (else skipped and counted). `second-view.sh` runs it headless and records a ledger entry with no thread. Never on a ship pull request: "review" stays a pull request's word.
 _Avoid_: council, consensus, second opinion, second-vendor read, review
 
 **Blind read**:
@@ -15,3 +15,7 @@ _Avoid_: consensus, verdict, summary
 **Taken**:
 A comparison point the owner turned into work by saying "take B3" in the pinned thread: it becomes a step-in or a task, and the trial table `second-view.sh` writes records it with its section. Taken points per second view, by section, are the scorecard's measure of whether the second vendor earns its quota.
 _Avoid_: accepted, adopted, upvoted
+
+**Trial**:
+The first 8 two-read second views or 6 weeks, whichever ends first, whose taken points decide whether the automatic view stays.
+_Avoid_: pilot, experiment

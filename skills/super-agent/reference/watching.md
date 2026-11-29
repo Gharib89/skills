@@ -15,10 +15,10 @@ lists the fields; this file holds the rules behind them.
 
 ## Watch
 
-- Only the watcher and a schedule wake the pinned thread. A supervised thread
-  finishing wakes nothing, and neither does its permission hold; a background
-  shell's exit wakes you about 5 s later, and a bound schedule wakes you on
-  time (all measured 2026-11-06).
+- Three things wake the pinned thread: the watcher, a bound schedule (on time)
+  and a background shell's exit (about 5 s later). A supervised thread
+  finishing wakes nothing, nor does its permission hold (all measured
+  2026-11-06).
 - A finished run is reported only if it is still at rest `--recheck` seconds
   later (default 90): a run awaiting its own subagent restarts.
 - `stall-window` is an entry at rest with no new run for `--stall-window`

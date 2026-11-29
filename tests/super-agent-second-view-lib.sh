@@ -3,7 +3,7 @@
 # tests/super-agent-fake.sh and tests/super-agent-route-lib.sh. Needs $tmp from the sourcing
 # test. The fake `claude`, `codex` and `grok` binaries answer the reader prompt from
 # `<driver>.read` and the merge prompt (the one holding "Read A") from `<driver>.merge`, both in
-# $SA_FAKE, and exit with `<driver>.rc` for a read (0 when absent). Each records its prompt
+# $SA_FAKE, and exit with `<driver>.rc` for a read (0 when absent). Each records its arguments (`<driver>.args`), its prompt
 # (`<driver>.<n>.prompt`) and a line `<kind>|<cwd>|<writable or readonly>` in `<driver>.runs`.
 # shellcheck disable=SC2154,SC2034
 
@@ -27,6 +27,7 @@ sv_install() { # the bare PATH ($SA_FAKE exported first): tools, the shared fake
     cat > "$tmp/bin/$d" <<'FAKE'
 #!/usr/bin/env bash
 d=$(basename "$0"); task=''
+printf '%s\n' "$*" >> "$SA_FAKE/$d.args"
 if [ "$d" = codex ]; then out=''; while [ $# -gt 0 ]; do case $1 in -o) out=$2; shift 2 ;; *) task=$1; shift ;; esac; done
 else while [ $# -gt 0 ]; do case $1 in -p) task=$2; shift 2 ;; *) shift ;; esac; done; fi
 n=$(ls "$SA_FAKE" | grep -c "^$d\..*\.prompt$"); printf '%s' "$task" > "$SA_FAKE/$d.$((n + 1)).prompt"

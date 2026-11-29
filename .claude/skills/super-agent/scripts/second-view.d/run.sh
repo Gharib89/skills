@@ -5,16 +5,6 @@
 sd=$(dirname "${BASH_SOURCE[0]}")/..
 source "$(dirname "${BASH_SOURCE[0]}")/render.sh"
 
-# sv_pick <driver> <ahead: true|false>: the quota read's instance of that driver that is available,
-# signed in and over its floors (and, with ahead, ahead of its weekly pace), the one with the most
-# of its week left; nothing when none passes. The test `due` applies to the codex reader.
-sv_pick() {
-  jq -r --arg d "$1" --argjson ahead "$2" --argjson now "$(sa_now_s)" "$sa_quota_jq"'(.floors // {}) as $fl
-    | [.providers | to_entries[] | select((.value.driver // .key) == $d) | .value as $p | ($p | limit_state($fl; $now)) as $s
-      | select($p.status == "available" and $p.auth != "failed" and $s.hit == null and (($ahead | not) or $s.pace.pace == "ahead"))
-      | {id: .key, left: ($s.weekly.remaining // -1)}] | sort_by(-.left) | (.[0].id // empty)' "$quota"
-}
-
 # sv_fail <reason>: record a failed view, keep its files and exit 1.
 sv_fail() {
   local dir
@@ -27,7 +17,7 @@ sv_fail() {
 # sv_read <i>: reader i's text-job, its answer in $work/<letter>.json and its exit in <letter>.rc.
 sv_read() {
   local L=${letters:$1:1} a
-  a=(--driver "${rdrv[$1]}" --repo "$repo" --task "$(cat "$work/input.txt")" --timeout 900 --allow git)
+  a=(--driver "${rdrv[$1]}" --repo "$repo" --task "$(cat "$work/input.txt")" --timeout 900)
   [ -z "${rmodel[$1]}" ] || a+=(--model "${rmodel[$1]}")
   [ -z "${reff[$1]}" ] || a+=(--effort "${reff[$1]}")
   # read-checked: the fleet is validated before the readers start; a miss only leaves the account unnamed
@@ -62,7 +52,7 @@ sv_spent() {
 }
 
 sv_run() {
-  local size tbl i L n a_inst b_inst drow m merged reason one='' msg mrc r num posted where trial_flag spent sec readers_json ids texts_json
+  local size tbl i L n a_inst b_inst codex_inst='' drow m merged reason one='' msg mrc r num posted where trial_flag spent sec readers_json ids texts_json
   [ -n "$doc_file" ] && [ -n "$label" ] && [ -n "$brief" ] && [ -n "$key" ] && [ -n "$repo" ] && [ -n "$fleet" ] && [ -n "$quota" ] || sa_tooling "$usage"
   [ -f "$doc_file" ] || sa_tooling "$doc_file: no such file"
   size=$(wc -c < "$doc_file") || sa_tooling "cannot read $doc_file"
@@ -70,37 +60,40 @@ sv_run() {
   sa_quota_file "$quota"
   jq -e '.routes.design | type == "array"' "$fleet" >/dev/null 2>&1 || sa_tooling "$fleet: no routes.design row"
   tbl=$(sv_table)
-  if [ "$routed" = route ] && jq -e --arg k "$key" "$sa_jq_norm"'any(.[]; (.key // "" | norm_repo) == ($k | norm_repo))' <<<"$tbl" >/dev/null; then
+  if [ "$routed" = route ] && sv_held "$key" "$tbl"; then
     sa_tooling "$key already has a line in the trial table: a second view of it is the owner's to ask for"
   fi
   letters=ABC rdrv=() rinst=() rmodel=() reff=() rok=() rr=()
-  a_inst=$(sv_pick claude false)
+  a_inst=$(sv_id claude false)
   [ -n "$a_inst" ] || sa_fail "no claude reader"
   drow=$(jq -c '[.routes.design[] | select(.driver == "claude")][0] // {}' "$fleet")
   rdrv[0]=claude rinst[0]=$a_inst rmodel[0]=$(jq -r '.model // empty' <<<"$drow") reff[0]=$(jq -r '.effort // empty' <<<"$drow")
-  b_inst=$(sv_pick codex true)
+  b_inst=$(sv_id codex true)
   if [ -n "$b_inst" ]; then
     drow=$(jq -c '[.routes.design[] | select(.driver == "codex")][0] // {}' "$fleet")
     rdrv[1]=codex rinst[1]=$b_inst rmodel[1]=$(jq -r '.model // empty' <<<"$drow") reff[1]=$(jq -r '.effort // empty' <<<"$drow")
   else
-    rdrv[1]=grok rinst[1]=$(jq -r '[.providers | to_entries[] | select((.value.driver // .key) == "grok") | .key][0] // empty' "$quota") rmodel[1]='' reff[1]=''
+    rdrv[1]=grok rinst[1]=$(sv_grok) rmodel[1]='' reff[1]=''
   fi
   if [ -n "$third" ]; then
     jq -e --arg i "$third" '.providers[$i] | type == "object"' "$quota" >/dev/null || sa_tooling "$third: not an instance in the quota read"
     rdrv[2]=$(jq -r --arg i "$third" '.providers[$i].driver // $i' "$quota") rinst[2]=$third rmodel[2]='' reff[2]=''
   fi
   n=$(jq -r '[.[] | select(.event == "view")] | length + 1' <<<"$tbl") || sa_tooling "$table: cannot count the views"
-  while [ -e "$state/second-views/$n" ]; do n=$((n + 1)); done
+  mkdir -p "$state/second-views" || sa_tooling "cannot create $state/second-views"
+  # a plain mkdir claims the number, so two runs at once never share a view
+  while ! mkdir "$state/second-views/$n" 2>/dev/null; do
+    [ -e "$state/second-views/$n" ] || sa_tooling "cannot create $state/second-views/$n"
+    n=$((n + 1))
+  done
   work=$state/second-views/$n
-  mkdir -p "$work" || sa_tooling "cannot create $work"
   m=$(cat "$sd/second-view.d/$brief.md") || sa_tooling "cannot read the $brief brief"
   { printf '%s\n\nDocument: %s\n' "$m" "$label"; cat "$doc_file"; } > "$work/input.txt"
   for i in "${!rdrv[@]}"; do sv_read "$i" & done
   wait
   for i in "${!rdrv[@]}"; do sv_points "$i"; done
   if [ "${rok[1]}" != true ] && [ "${rdrv[1]}" = codex ]; then
-    r=$(jq -r '[.providers | to_entries[] | select((.value.driver // .key) == "grok") | .key][0] // empty' "$quota")
-    msg=${rr[1]}; rdrv[1]=grok rinst[1]=$r rmodel[1]='' reff[1]=''
+    msg=${rr[1]}; codex_inst=${rinst[1]}; rdrv[1]=grok rinst[1]=$(sv_grok) rmodel[1]='' reff[1]=''
     sv_read 1; sv_points 1
     [ "${rok[1]}" = true ] || rr[1]="$msg; ${rr[1]}"
   fi
@@ -112,8 +105,8 @@ sv_run() {
     ids=$(jq -c --slurpfile p "$work/$L.points" '. + [$p[0][].id]' <<<"$ids")
     texts_json=$(jq -c --slurpfile p "$work/$L.points" '. + ($p[0] | map({(.id): .text}) | add)' <<<"$texts_json")
     readers_json=$(jq -c --arg L "$L" --arg v "$(sv_vendor "${rdrv[$i]}")" --arg i "${rinst[$i]}" --arg m "${rmodel[$i]}" '.[$L] = {vendor: $v, instance: (if $i == "" then null else $i end), model: (if $m == "" then null else $m end)}' <<<"$readers_json")
-    jq -c --arg L "$L" --arg v "$(sv_vendor "${rdrv[$i]}")" '.[$L] = $v' "$work/vendors.json" > "$work/vendors.new" && mv "$work/vendors.new" "$work/vendors.json"
-    jq -c --arg L "$L" --rawfile t <(jq -r '.response' "$work/$L.json") '.[$L] = ($t | sub("\\s+$"; ""))' "$work/raws.json" > "$work/raws.new" && mv "$work/raws.new" "$work/raws.json"
+    jq -c --arg L "$L" --arg v "$(sv_vendor "${rdrv[$i]}")" '.[$L] = $v' "$work/vendors.json" > "$work/vendors.new" && mv "$work/vendors.new" "$work/vendors.json" || sa_tooling "cannot write $work/vendors.json"
+    jq -c --arg L "$L" --rawfile t <(jq -r '.response' "$work/$L.json") '.[$L] = ($t | sub("\\s+$"; ""))' "$work/raws.json" > "$work/raws.new" && mv "$work/raws.new" "$work/raws.json" || sa_tooling "cannot write $work/raws.json"
   done
   printf '%s\n' "$texts_json" > "$work/texts.json"
   case $(jq -r length <<<"$readers_json") in
@@ -147,17 +140,20 @@ sv_run() {
       one=''
       sv_render "$merged" '' ;;
   esac
+  # the quota read after the run, taken before the comment posts
+  spent=$(sv_spent "${rinst[@]}" "$codex_inst") || spent='{}'
+  trial_flag=false
+  if [ -z "$one" ] && [ -z "$third" ] && jq -e 'keys == ["A", "B"]' <<<"$readers_json" >/dev/null; then
+    trial_flag=$(jq -r --argjson now "$(sa_now_s)" "$sv_jq"'trial_ended($now) | not' <<<"$tbl") && [ -n "$trial_flag" ] || sa_tooling "$table: cannot judge the trial"
+  fi
   if [ -n "$on" ]; then
     r=${on%%#*} num=${on##*#}
     posted=$(gh api -X POST "repos/$r/issues/$num/comments" -F "body=@$work/comparison.md" </dev/null) || sv_fail "the comment was not posted on $on"
     where=$(jq -r '.html_url // empty' <<<"$posted") && [ -n "$where" ] || sv_fail "the comment on $on answered no html_url"
   else where=$work/comparison.md; fi
-  spent=$(sv_spent "${rinst[@]}") || spent='{}'
-  trial_flag=false
-  [ -n "$one" ] || [ "$(jq -r length <<<"$readers_json")" -ne 2 ] || trial_flag=$(jq -r --argjson now "$(sa_now_s)" "$sv_jq"'trial_ended($now) | not' <<<"$tbl")
   m=$(jq -cn --arg at "$(sv_at)" --argjson n "$n" --arg k "$key" --arg l "$label" --argjson t "$trial_flag" --arg one "$one" --arg w "$where" \
     --argjson r "$readers_json" --argjson s "$sec" --argjson sp "$spent" \
-    '{at: $at, event: "view", view: $n, key: $k, label: $l, trial: $t, one_view: (if $one == "" then null else $one end), where: $w, readers: $r, points: $s.points, ids: $s.ids, spent: $sp}')
+    '{at: $at, event: "view", view: $n, key: $k, label: $l, trial: $t, one_view: (if $one == "" then null else $one end), where: $w, readers: $r, points: $s.points, ids: $s.ids, spent: $sp}') && [ -n "$m" ] || sa_fail "view $n is posted, but its table line could not be built"
   sv_append "$m"
   bash "$sd/ledger.sh" --ledger "$ledger" add --task "second-view-$n" --job design --routed "$routed" \
     --result "Second view on $label: $(jq -r '.points | add' <<<"$m") points $where" >/dev/null || sa_fail "view $n is posted and recorded, but the ledger entry failed"

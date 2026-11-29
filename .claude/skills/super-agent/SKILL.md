@@ -146,7 +146,7 @@ watch that you did not launch is adopted in place of steps 1 and 2
    it prints (Acting on the summary), post its `status.block` (Escalation
    format), then start the watcher again while an entry is open.
 
-Only the watcher and a schedule wake you
+The watcher, a schedule and a shell's exit wake you
 ([watch](reference/watching.md#watch)). A block from the
 **watch guard** (a Stop hook) is your own: run the command it names,
 then end the turn. On a `Wake timer:` line, run step 4's pulse.
@@ -272,9 +272,9 @@ hook's, not the owner's: read [owner question](reference/owner-question.md).
 
 ## Text jobs and second views
 
-A `text` job (a bounded draft or summary) runs headless, with no thread: follow
+A `text` job (a draft or summary) runs headless, with no thread: follow
 [reference/text-jobs.md](reference/text-jobs.md). So does a **second view**
-(two vendors' blind reads of a design document, compared): on "second view on
+(two vendors' blind reads of a design document): on "second view on
 <thing>", "take B3", or a `design` task under `Finished`, follow
 [reference/second-view.md](reference/second-view.md).
 

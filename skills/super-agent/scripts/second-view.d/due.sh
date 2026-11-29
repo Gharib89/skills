@@ -4,21 +4,20 @@
 
 # shellcheck disable=SC2154  # usage, ledger, fleet, quota, table and doc come from second-view.sh and _lib.sh
 
-# sv_due: the verdict on the codex reader's quota is one answer for every document, since it is the
+# sv_due: the verdict on the readers' quota is one answer for every document, since it is the
 # quota's, not the document's; each document not yet in the table is then due or skipped on it.
+# It is `run`'s own test: a codex instance `sv_pick` takes and a claude instance over its floors.
 sv_due() {
   local tbl verdict cands line k task r br num n_due='[]' n_skip='[]' at
   [ -n "$fleet" ] && [ -n "$quota" ] || sa_tooling "$usage"
   sa_quota_file "$quota"
   sa_read "$ledger"
   tbl=$(sv_table)
-  verdict=$(jq -c --argjson now "$(sa_now_s)" "$sa_quota_jq"'(.floors // {}) as $fl
-    | first([.providers | to_entries[] | select((.value.driver // .key) == "codex")][], null) as $c
-    | if $c == null then {ok: false, reason: "no codex instance"}
-      elif $c.value.status != "available" or $c.value.auth == "failed" then {ok: false, reason: "codex unavailable"}
-      else ($c.value | limit_state($fl; $now)) as $s
-        | if $s.hit != null then {ok: false, reason: "under the \($s.hit) floor"}
-          elif $s.pace.pace != "ahead" then {ok: false, reason: "behind pace"} else {ok: true} end end' "$quota") && [ -n "$verdict" ] || sa_tooling "$quota: cannot judge the codex reader"
+  verdict=$(sv_pick codex true) && [ -n "$verdict" ] || sa_tooling "$quota: cannot judge the codex reader"
+  # read-checked: $verdict is sv_pick's answer, checked non-empty above
+  if jq -e '.id' <<<"$verdict" >/dev/null; then
+    if [ -n "$(sv_id claude false)" ]; then verdict='{"ok":true}'; else verdict='{"ok":false,"reason":"no claude reader"}'; fi
+  else verdict=$(jq -c '{ok: false, reason}' <<<"$verdict"); fi
   cands=$(jq -c '
     def link: .result | gsub("^\\s+|\\s+$"; "") | split("\\s+"; null) | last;
     .entries[] | select(.kind == "task" and .stage == "settled" and .job == "design" and ((.headless // false) | not) and (.result | type) == "string")
@@ -33,7 +32,7 @@ sv_due() {
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     k=$(jq -r .key <<<"$line"); task=$(jq -r .task <<<"$line")
-    jq -e --arg k "$k" "$sa_jq_norm"'any(.[]; (.key // "" | norm_repo) == ($k | norm_repo))' <<<"$tbl" >/dev/null && continue
+    sv_held "$k" "$tbl" && continue
     # read-checked: $verdict is the jq answer above, checked non-empty
     if jq -e .ok <<<"$verdict" >/dev/null; then
       r=$(jq -r '.repo // empty' <<<"$line"); br=$(jq -r '.branch // empty' <<<"$line")

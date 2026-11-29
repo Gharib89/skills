@@ -43,7 +43,7 @@ check "the overrun message names the file and the count" \
 d=$(tree sa-at-cap); mkdir -p "$d/skills/super-agent"; words 2496 > "$d/skills/super-agent/SKILL.md"
 check_rc "a 2,496-word super-agent SKILL.md passes" 0 "$(rc_of "$d")"
 d=$(tree sa-over-cap); mkdir -p "$d/skills/super-agent"; words 2497 > "$d/skills/super-agent/SKILL.md"
-check_rc "a 2,514-word super-agent SKILL.md fails" 1 "$(rc_of "$d")"
+check_rc "a 2,497-word super-agent SKILL.md fails" 1 "$(rc_of "$d")"
 check "its overrun message names its own budget" \
   "skills/super-agent/SKILL.md: 2497 words, over the 2496-word budget" "$(out_of "$d")"
 

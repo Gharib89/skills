@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The scorecard: one row per day counted by `jq` from the ledger and its
-# archive, the guard, timer and linked-machine logs, and the pinned thread's transcript, so a
+# archive, the guard, timer and linked-machine logs, the second-view trial table
+# `second-views.jsonl` and the pinned thread's transcript, so a
 # new super-agent version is judged by counts and not by a model. `row` appends
 # a day's row to `scorecard.jsonl` beside the ledger, replacing that day's row
 # if one is there; `review` reads a week of rows against the targets.
@@ -37,7 +38,7 @@
 #         the logs beside the ledger; the usage-limit notices that followed a passed
 #         request; each null with no log), one line per row to raise
 # exit: 0 answered · 2 usage, an unreadable ledger, no thread id, no transcript
-#       for it, an unread version, a malformed transcript, log, quota or review-check history, targets or
+#       for it, an unread version, a malformed transcript, log, trial table, quota or review-check history, targets or
 #       pattern file, a week missing some day's row, or a file that could not
 #       be read or written
 set -uo pipefail

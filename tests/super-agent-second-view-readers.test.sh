@@ -24,11 +24,14 @@ check_rc "a view with grok in codex's place exits 0" 0 "$rc"
 check "grok read once, codex's read was tried once" "1 1" "$(echo "$(calls grok read) $(calls codex read)")"
 check "reader B is grok in the view line, with no model" '["Grok","grok",null]' "$(tail -1 "$table" | jq -c '[.readers.B.vendor, .readers.B.instance, .readers.B.model]')"
 check "and it is still a trial view" true "$(jq .trial <<<"$out")"
+check "the codex instance that read first still shows in spent, beside grok's" "claude,codex,grok" "$(tail -1 "$table" | jq -r '.spent | keys | join(",")')"
+check "the readers are not allowed git" "0 1" "$(echo "$(grep -c 'Bash(git:\*)' "$SA_FAKE/claude.args") $(grep -c 'Bash(ls:\*)' "$SA_FAKE/claude.args")")"
 check "the comment names Grok" 1 "$(jq -r '.[0].body' "$comments" | grep -c '^Brief: critique. Readers: Claude (A), Grok (B)')"
 
 # --- grok failing too leaves one view, outside the trial -----------------------------------------------------
 sv_reset; echo 1 > "$SA_FAKE/codex.rc"; echo 1 > "$SA_FAKE/grok.rc"
 out=$(RUN --on acme/widgets#4); rc=$?
+check "the one-view result is the table's only line, marked out of the trial" '1 view false' "$(echo "$(wc -l < "$table") $(jq -r .event "$table") $(jq -r .trial "$table")")"
 check_rc "claude's read alone still posts and exits 0" 0 "$rc"
 check "grok was called once, and the merge never ran" "1 0" "$(echo "$(calls grok read) $(calls codex merge)")"
 body=$(jq -r '.[0].body' "$comments")
@@ -36,7 +39,7 @@ check "the comment is headed One view only, naming why the other failed" 1 "$(gr
 check "it lists claude's points and the raw read" "1 1 2" "$(echo "$(grep -c '^- \*\*A1\*\* alpha one' <<<"$body") $(grep -c '<details>' <<<"$body") $(grep -c 'alpha three' <<<"$body")" | tr -s ' ')"
 check "the answer says why and is not a trial view" "false" "$(jq .trial <<<"$out")"
 check "one_view holds the reason" 1 "$(jq -r .one_view <<<"$out" | grep -c 'Grok read failed')"
-check "the trial output holds no view" '[]' "$(SV trial --ledger "$led" | jq -c .views)"
+check "the trial output holds no view and has not ended" '{"views":[],"ended":false}' "$(SV trial --ledger "$led" | jq -c .)"
 check "so take records nothing for it" '{"recorded":false,"reason":"not in the trial"}' "$(SV take A1 --ledger "$led" | jq -c .)"
 # the other reader failing alone: claude's read has no numbered point
 sv_reset; printf 'I found nothing to say.\n' > "$SA_FAKE/claude.read"
@@ -73,6 +76,13 @@ check_rc "with every id once it posts" 0 "$rc"
 check "three readers are no trial view" false "$(jq .trial <<<"$out")"
 check "the comment says Raised by more than one" 1 "$(jq -r '.[0].body' "$comments" | grep -c '^### Raised by more than one')"
 check "the merge prompt labels Read C" 1 "$(grep -c '^Read C:' "$SA_FAKE/codex.2.prompt")"
+
+# --- a third reader never makes a trial view, even when it is the one that fails ----------------------------------------------
+sv_reset; echo 1 > "$SA_FAKE/codex.rc"
+printf '%s\n' '{"shared": [["A1", "B1"]], "only": {"A": ["A2", "A3"]}, "disagree": []}' > "$SA_FAKE/codex.merge"
+out=$(RUN --third codex)
+check "with codex failing for B and C, grok stands in for B and the view has two reads" "A,B" "$(tail -1 "$table" | jq -r '.readers | keys | join(",")')"
+check "and is no trial view" false "$(jq .trial <<<"$out")"
 
 # --- spend and the trial flag ---------------------------------------------------------------------------------------------------------
 sv_reset; printf '%s\n' "$sv_merge_ok" > "$SA_FAKE/codex.merge"
