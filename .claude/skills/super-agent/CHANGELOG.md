@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.57.0 (2026-11-29)
+
+### Features
+
+- **super-agent**: A recurring check runs on the wake timer with no model
+  ([#1449](https://github.com/Gharib89/skills/pull/1449),
+  [`5424c42`](https://github.com/Gharib89/skills/commit/5424c426eeac6bbea73f157f7a1d0c8dcb58e681))
+
+
 ## v0.56.1 (2026-11-29)
 
 ### Bug Fixes
