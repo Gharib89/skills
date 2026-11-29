@@ -114,7 +114,7 @@ rm -f "$table"; for n in 1 2 3 4 5 6 7 8; do view "$n" true "2026-11-2${n}T00:00
 check "the trial ends with 8 trial views" true "$(SV trial --ledger "$led" | jq .ended)"
 rm -f "$table"; view 1 true 2026-10-10T00:00:00Z > "$table"
 check "a first view 27 days old has not ended it" false "$(SV trial --ledger "$led" | jq .ended)"
-edge() { local at=$((now - $1)); date -u -d "@$at" +%Y-%m-%dT%H:%M:%SZ; }
+edge() { sv_ago "$1"; }
 rm -f "$table"; view 1 true "$(edge 3628800)" > "$table"
 check "a first view exactly 6 weeks old has ended it" true "$(SV trial --ledger "$led" | jq .ended)"
 rm -f "$table"; view 1 true "$(edge 3628799)" > "$table"

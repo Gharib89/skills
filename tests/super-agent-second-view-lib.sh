@@ -56,6 +56,8 @@ sv_fleet() {
   printf '%s\n' '{"result":"Current week (all models): 40% used · resets Dec 5, 12pm (UTC)"}' > "$tmp/claude-quota.out"
   printf '%s\n' '{"id":2,"result":{"rateLimits":{"secondary":{"windowDurationMins":10080,"usedPercent":30,"resetsAt":1794500000}}}}' > "$tmp/codex-quota.out"
 }
+# sv_text_row <driver> <model>: the fleet's text row, which the merge routes by, is that one entry
+sv_text_row() { jq --arg d "$1" --arg m "$2" '.routes.text = [{driver: $d, model: $m, effort: null}]' "$tmp/fleet.json" > "$tmp/fleet.new" && mv "$tmp/fleet.new" "$tmp/fleet.json"; }
 # sv_quota <claude remaining> <codex remaining> [<codex five-hour remaining>]: the read before the run
 # (a week 0.5 weeks from its reset, so 0.5 is the pace line)
 sv_quota() {
@@ -66,7 +68,23 @@ sv_quota() {
 sv_reset() { # a fresh state, fakes, fleet and quota
   rm -rf "$state" "$SA_FAKE"; mkdir -p "$state" "$SA_FAKE/gh" "$SA_FAKE/threads"
   sv_fleet; sv_quota 0.9 0.9
-  printf '1. Claude point one (a.md)\n2. Claude point two (a.md)\n3. Claude point three (a.md)\n' > "$SA_FAKE/claude.read"
-  printf '1. Codex point one (b.md)\n2. Codex point two (b.md)\n' > "$SA_FAKE/codex.read"
-  printf '1. Grok point one (c.md)\n' > "$SA_FAKE/grok.read"
+  printf '1. alpha one (a.md)\n2. alpha two (a.md)\n3. alpha three (a.md)\n' > "$SA_FAKE/claude.read"
+  printf '1. beta one (b.md)\n2. beta two (b.md)\n' > "$SA_FAKE/codex.read"
+  printf '1. gamma one (c.md)\n' > "$SA_FAKE/grok.read"
 }
+
+# sv_merge_ok: the merge answer for reads A (3 points) and B (2): one shared, one only A, one disagreement
+sv_merge_ok='Here is the grouping:
+{"shared": [["A1", "B1"]], "only": {"A": ["A2"], "B": []}, "disagree": [["A3", "B2"]]}
+Done.'
+doc=$tmp/doc.md
+printf '# ADR 9\nthe cache key drops the tenant\n' > "$doc"
+repo=$tmp/repo
+RUN() { SV run --doc "$doc" --label "ADR 0009" --brief critique --key acme/widgets:docs/adr/0009-x.md --repo "$repo" --ledger "$led" --fleet "$tmp/fleet.json" --quota "$tmp/q.json" "$@"; }
+comments=$SA_FAKE/gh/repos_acme_widgets_issues_4_comments
+
+# sv_ran: how many fake readers ran at all; sv_failed_dirs: how many failed runs kept their files
+sv_ran() { local n=0 f; for f in "$SA_FAKE"/*.runs; do [ ! -e "$f" ] || n=$((n + 1)); done; echo "$n"; }
+sv_failed_dirs() { local n=0 f; for f in "$state"/second-views/failed-*; do [ ! -e "$f" ] || n=$((n + 1)); done; echo "$n"; }
+# sv_ago <seconds>: the table's time for that long before now
+sv_ago() { local at=$((now - $1)); date -u -d "@$at" +%Y-%m-%dT%H:%M:%SZ; }
