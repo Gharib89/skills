@@ -225,6 +225,10 @@ check "and says so by name" 'cannot read the claude answer' "$(jq -r .error <<<"
 
 reset_claude
 D --driver claude --repo "$repo" --task t >/dev/null
-check "claude: the worktree was not writable while it ran" readonly "$(cut -d"|" -f4 "$SA_FAKE/claude-run" 2>/dev/null)"
+if [ "$EUID" -ne 0 ]; then
+  check "claude: the worktree was not writable while it ran" readonly "$(cut -d"|" -f4 "$SA_FAKE/claude-run" 2>/dev/null)"
+else
+  skipped "claude: the worktree was not writable while it ran"
+fi
 
 finish

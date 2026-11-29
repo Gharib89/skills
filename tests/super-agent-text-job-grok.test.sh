@@ -51,7 +51,11 @@ check "grok: it prints the task after -p, asks for JSON and the read-only tools,
   'grok -p summarise the diff --output-format json --permission-mode dontAsk --tools read_file,list_dir,grep' "$(gcall)"
 check "grok: it never skips permissions" 0 "$(grep -c -E 'dangerously|bypass|--permission-mode (yolo|bypass)' "$SA_FAKE/calls")"
 scratch_ok grok grok-run
-check "grok: the worktree was not writable while it ran" readonly "$(cut -d"|" -f3 "$SA_FAKE/grok-run")"
+if [ "$EUID" -ne 0 ]; then
+  check "grok: the worktree was not writable while it ran" readonly "$(cut -d"|" -f3 "$SA_FAKE/grok-run")"
+else
+  skipped "grok: the worktree was not writable while it ran"
+fi
 check "grok: and is removed afterwards though it was read-only" 0 "$([ -e "$(cut -d"|" -f1 "$SA_FAKE/grok-run")" ] && echo 1 || echo 0)"
 reset_grok
 D --driver grok --repo "$repo" --task t --model grok-4.7 --allow git >/dev/null

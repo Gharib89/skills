@@ -28,7 +28,11 @@ check "codex's reader prompt holds none of claude's answer" "1 0" "$(f=$SA_FAKE/
 check "the merge prompt carries the ids and the points but no vendor name" "Read A Read B 0" \
   "$(f=$SA_FAKE/codex.2.prompt; echo "$(grep -o 'Read A' "$f" | head -1) $(grep -o 'Read B' "$f" | head -1) $(grep -ci 'claude\|codex' "$f")")"
 check "each reader ran in its own scratch directory" 1 "$([ "$(head -1 "$SA_FAKE/claude.runs" | cut -d'|' -f2)" != "$(head -1 "$SA_FAKE/codex.runs" | cut -d'|' -f2)" ] && echo 1 || echo 0)"
-check "and neither could write there" "readonly readonly" "$(echo "$(head -1 "$SA_FAKE/claude.runs" | cut -d'|' -f3) $(head -1 "$SA_FAKE/codex.runs" | cut -d'|' -f3)")"
+if [ "$EUID" -ne 0 ]; then
+  check "and neither could write there" "readonly readonly" "$(echo "$(head -1 "$SA_FAKE/claude.runs" | cut -d'|' -f3) $(head -1 "$SA_FAKE/codex.runs" | cut -d'|' -f3)")"
+else
+  skipped "and neither could write there"
+fi
 check "the readers ran once each, the merge once" "1 2" "$(echo "$(grep -c '^read' "$SA_FAKE/claude.runs") $(cat "$SA_FAKE"/codex.runs | wc -l | tr -d ' ')")"
 check "the merge, like each read, runs under the 900 s bound" 3 "$(grep -cx 900 "$SA_FAKE/timeout.args")"
 check "the merge prompt says it needs no file or tool" 1 "$(grep -c 'open no file and run no tool' "$SA_FAKE/codex.2.prompt")"
@@ -72,11 +76,17 @@ check "without --on the comparison is the file, and its path the place" "$state/
 
 
 # --- after the comment posts, a failed write or a missing URL says the comment is up --------------
-sv_reset; printf '%s\n' "$sv_merge_ok" > "$SA_FAKE/codex.merge"
-printf 'chmod a-w %q\n' "$state" > "$SA_FAKE/on-post"
-out=$(RUN --on acme/widgets#4 2>/dev/null); rc=$?; chmod u+w "$state"
-check_rc "a table line that cannot be written after the post exits 1" 1 "$rc"
-check "its error says the view is posted, and the comment is up" "1 1" "$(echo "$(jq -r .error <<<"$out" | grep -c 'is posted') $(jq length "$comments")")"
+# a read-only state directory stops no root, so these two skip there ($EUID: the PATH holds no id)
+if [ "$EUID" -ne 0 ]; then
+  sv_reset; printf '%s\n' "$sv_merge_ok" > "$SA_FAKE/codex.merge"
+  printf 'chmod a-w %q\n' "$state" > "$SA_FAKE/on-post"
+  out=$(RUN --on acme/widgets#4 2>/dev/null); rc=$?; chmod u+w "$state"
+  check_rc "a table line that cannot be written after the post exits 1" 1 "$rc"
+  check "its error says the view is posted, and the comment is up" "1 1" "$(echo "$(jq -r .error <<<"$out" | grep -c 'is posted') $(jq length "$comments")")"
+else
+  skipped "a table line that cannot be written after the post exits 1"
+  skipped "its error says the view is posted, and the comment is up"
+fi
 sv_reset; printf '%s\n' "$sv_merge_ok" > "$SA_FAKE/codex.merge"
 mv "$tmp/bin/gh" "$tmp/bin/gh.real" || exit 2
 printf '#!/usr/bin/env bash\n"%s" "$@" | jq -c "del(.html_url?)"\n' "$tmp/bin/gh.real" > "$tmp/bin/gh" && chmod +x "$tmp/bin/gh" || exit 2
