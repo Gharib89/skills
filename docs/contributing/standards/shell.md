@@ -79,7 +79,9 @@ exceptions bound these rules.
   `record` reads a thread's worktree with `t3 thread show`, the same way; both
   only read. Its `review-check` reads a PR's changed lines with `gh pr view` and
   the repo's name with `gh repo view`, for the same reason: it composes no
-  adapter, and it only reads.
+  adapter, and it only reads. Its `second-view` reads the pull requests of a
+  document's branch with `gh api` and posts its one comparison comment once,
+  never retried, the same way `claim` posts.
   A direct call made in two runs, where this run can see the other, is a
   candidate mechanic, raised as a Ship note.
 - **A host create posts once, through create-then-verify.** A 5xx can be the

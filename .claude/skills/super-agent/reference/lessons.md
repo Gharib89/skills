@@ -37,6 +37,10 @@ the owner's yes: a schedule runs unattended, so the owner chooses each one
    owner's word, or in the
    [daily handover](../SKILL.md#daily-handover), which recreates it in the
    successor thread.
+6. After a restart or compaction, run `list_scheduled_tasks`: a morning report
+   bound here whose prompt is not the one `scripts/schedules.sh --fleet
+   <fleet>` proposes is deleted and recreated with that prompt at its own time,
+   under the owner's earlier yes.
 
 ## A recurring find
 

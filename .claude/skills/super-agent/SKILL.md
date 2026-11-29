@@ -146,9 +146,8 @@ watch that you did not launch is adopted in place of steps 1 and 2
    it prints (Acting on the summary), post its `status.block` (Escalation
    format), then start the watcher again while an entry is open.
 
-A supervised thread finishing wakes nothing, and neither does its
-permission hold; a background shell's exit wakes you about 5 s later, and a
-bound schedule wakes you on time (all measured 2026-11-06). A block from the
+The watcher, a schedule and a shell's exit wake you
+([watch](reference/watching.md#watch)). A block from the
 **watch guard** (a Stop hook) is your own: run the command it names,
 then end the turn. On a `Wake timer:` line, run step 4's pulse.
 
@@ -271,10 +270,13 @@ A message that asks and tells gets the answer, then exactly the told action;
 "can you launch 1234?" is a request. A `Question flag:` reminder is your own
 hook's, not the owner's: read [owner question](reference/owner-question.md).
 
-## Text jobs
+## Text jobs and second views
 
-A `text` job (a bounded draft or summary) runs headless, with no thread: follow
-[reference/text-jobs.md](reference/text-jobs.md).
+A `text` job (a draft or summary) runs headless, with no thread: follow
+[reference/text-jobs.md](reference/text-jobs.md). So does a **second view**
+(two vendors' blind reads of a design document): on "second view on
+<thing>", "take B3", or a `design` task under `Finished`, follow
+[reference/second-view.md](reference/second-view.md).
 
 ## Schedules and lessons
 
@@ -293,9 +295,8 @@ with step 5's flags, then start the watcher, then do the summary's rows (Acting
 on the summary), post its `status` as step 5 does, and launch its
 `ready` rows; `list`'s
 other `waiting` rows get a place rerun when a machine could have come back.
-Then `list_scheduled_tasks`: a morning report bound here whose prompt is not
-the one `scripts/schedules.sh --fleet <fleet>` proposes is deleted and
-recreated with that prompt at its own time, under the owner's earlier yes.
+Then check the morning report ([schedules](reference/lessons.md#schedules)
+step 6).
 
 Compact at about 100k tokens of context, with exactly this instruction:
 `Resume the super-agent loop: run SKILL.md's After a restart or compaction

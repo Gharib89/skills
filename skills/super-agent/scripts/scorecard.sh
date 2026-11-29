@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The scorecard: one row per day counted by `jq` from the ledger and its
-# archive, the guard, timer and linked-machine logs, and the pinned thread's transcript, so a
+# archive, the guard, timer and linked-machine logs, the second-view trial table
+# `second-views.jsonl` and the pinned thread's transcript, so a
 # new super-agent version is judged by counts and not by a model. `row` appends
 # a day's row to `scorecard.jsonl` beside the ledger, replacing that day's row
 # if one is there; `review` reads a week of rows against the targets.
@@ -37,7 +38,7 @@
 #         the logs beside the ledger; the usage-limit notices that followed a passed
 #         request; each null with no log), one line per row to raise
 # exit: 0 answered · 2 usage, an unreadable ledger, no thread id, no transcript
-#       for it, an unread version, a malformed transcript, log, quota or review-check history, targets or
+#       for it, an unread version, a malformed transcript, log, trial table, quota or review-check history, targets or
 #       pattern file, a week missing some day's row, or a file that could not
 #       be read or written
 set -uo pipefail
@@ -98,6 +99,7 @@ patterns=$(jq -Rsr 'split("\n") | map(select(length > 0 and (startswith("#") | n
 [ -n "$patterns" ] && jq -n --arg p "$patterns" '"" | test($p)' >/dev/null 2>&1 \
   || sa_tooling "$data/nothing-changed.txt: no pattern, or one that is no regex"
 [ ! -f "$ledger.archive.jsonl" ] || jq -s . "$ledger.archive.jsonl" >/dev/null 2>&1 || sa_tooling "$ledger.archive.jsonl: not JSON lines"
+[ ! -f "$dir/second-views.jsonl" ] || jq -s . "$dir/second-views.jsonl" >/dev/null 2>&1 || sa_tooling "$dir/second-views.jsonl: not JSON lines"
 
 source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/logs.sh" || sa_tooling "cannot source scorecard.d/logs.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/floor.sh" || sa_tooling "cannot source scorecard.d/floor.sh"
@@ -127,7 +129,7 @@ done | jq -sc .) || sa_tooling "cannot read the transcripts"
 
 row=$(jq -c --arg day "$day" --argjson v "$(printf '%s\n' "${versions[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')" \
   --arg thread "${thread:-}" --arg nc "$patterns" --argjson logs "$logs" --argjson timer "$timer" --argjson rlog "$rlog" --argjson qlog "$qlog" --argjson cglog "$cglog" --argjson nlog "$nlog" --argjson cut "$cut" \
-  --slurpfile led <(printf '%s\n' "$doc") --slurpfile archive <(cat "$ledger.archive.jsonl" 2>/dev/null) "$sa_jq_norm$sa_jq_open$sa_jq_changing$sa_jq_floor"'
+  --slurpfile led <(printf '%s\n' "$doc") --slurpfile archive <(cat "$ledger.archive.jsonl" 2>/dev/null) --slurpfile sv <(cat "$dir/second-views.jsonl" 2>/dev/null) "$sa_jq_norm$sa_jq_open$sa_jq_changing$sa_jq_floor"'
   def wsum: reduce .[] as $t ({in: 0, cw: 0, cr: 0, out: 0}; .in += $t.in | .cw += $t.cw | .cr += $t.cr | .out += $t.out);
   def total: .in + .cw + .cr + .out;
   def weighted: .in + 2 * .cw + 0.1 * .cr + 5 * .out;
@@ -207,6 +209,10 @@ row=$(jq -c --arg day "$day" --argjson v "$(printf '%s\n' "${versions[@]}" | jq 
    workload: {open: $open, settled: $settled},
    routing: ([$ents[] | select(.adopted != true) | select((.launched_at | epoch) as $a | $a != null and $a >= $d0 and $a < $d1)]
      | {launches: length, unrouted: map(select((.routed // "") | IN("route", "owner") | not)) | length}),
+   second_view: ([$sv[] | select((.at // "" | epoch) as $a | $a != null and $a < $d1)] as $sl
+     | [$sl[] | select(.event == "view" and .trial == true)] as $tv | ($tv | length) as $n
+     | [$sl[] | select(.event == "taken" and (.view as $v | any($tv[]; .view == $v)))] as $tk
+     | {views: $n, taken_per_view: (["shared", "only_A", "only_B", "disagree"] | map({key: ., value: (. as $s | if $n == 0 then null else (([$tk[] | select(.section == $s)] | length) / $n * 100 | round) / 100 end)}) | from_entries)}),
    messages: {count: ($msgs | length), per_open: ($msgs | length | per($open)),
      nothing_changed: ([$msgs[] | select(test($nc; "i"))] | length),
      over_1500: ([$msgs[] | select(length > 1500)] | length), median_chars: ($msgs | map(length) | median)},

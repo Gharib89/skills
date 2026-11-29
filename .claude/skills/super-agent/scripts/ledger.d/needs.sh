@@ -2,6 +2,29 @@
 # `ack` and `answer` take, sourced by it. They read the caller's $usage, $ledger and
 # $doc, which `ledger.sh` sets.
 
+# A `need` is something only the owner can settle: one row in `needs` per key
+# (the entry, a waiting ticket, or a `task:` key), printed by `status` as the
+# needs-you message. Its `--reason` word gives its class (`lib/needs.sh`): blocking
+# (a thread or the queue stopped until the owner acts) or an offer; a word the
+# table lacks is refused. The action reads verb, ticket, detail, the ticket its
+# second word (name#n, owner/name#n or task:slug) ending within 30 characters, the
+# whole at most 72; `--why` is one clause; the options are 2 to 4, each a label
+# of at most 5 words before an optional `: <consequence>`, the first the
+# recommended one, or none with `--answer-in`, the link of the thread the need is
+# answered in (a permission hold). A repeat with the same action keeps `since` and
+# the alert and reminder marks `status` set, whatever its reason word; a new action
+# is a new need. Only the escalate row of its reason stays silent for it; a need
+# recorded before reason words were required silences every row of its entry.
+# `unneed` clears the need and keeps it in `cleared_needs` as `{key, action, reason,
+# cleared}`, the last 100 (an older ledger has none, read as empty): the
+# observe hook reads an `ask-first` one as the owner's word before an ask-first
+# call on its ticket.
+# `ack` records an acknowledge mark: the escalate row of
+# that reason stays silent with no need, until reconcile sees the entry's stage
+# change, which drops the mark. `answer` reads the owner's reply, `<ticket>
+# <option>` (`88 1`), or a bare `<option>` while exactly one need with options is
+# open, and changes nothing.
+
 # shellcheck disable=SC2154  # usage, ledger, sa_jq_norm and sa_jq_needs come from ledger.sh and _lib.sh
 
 # need_class_of <word>: the word's class, or a refusal naming the words the table holds.

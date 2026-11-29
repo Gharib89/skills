@@ -4,7 +4,7 @@
 # bounded text job runs from a scratch worktree of the repo through each driver,
 # under agy's session allow list, claude's --allowedTools with dontAsk or codex's
 # read-only sandbox, never with all permissions skipped, and the scratch worktree
-# is gone afterwards.
+# is read-only while it runs and gone afterwards (grok: its own test file).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -14,7 +14,7 @@ s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/tools" "$tmp/fake"
-for t in bash env jq awk sed grep cat mktemp mv rm mkdir dirname basename tr head tail date timeout sort cut wc chmod diff git; do
+for t in bash env jq awk sed grep cat mktemp mv rm mkdir dirname basename tr head tail date timeout sort cut wc chmod diff git id; do
   ln -s "$(command -v $t)" "$tmp/tools/$t" 2>/dev/null || true
 done
 export PATH="$tmp/bin:$tmp/tools" SA_FAKE=$tmp/fake
@@ -43,7 +43,7 @@ refused() { # <case> <args>...: a malformed call exits 2
 }
 refused "an unknown flag" --driver agy --bogus
 refused "no driver" --repo "$repo" --task x
-refused "an unknown driver" --driver grok --repo "$repo" --task x
+refused "an unknown driver" --driver cursor --repo "$repo" --task x
 refused "no repo" --driver agy --task x
 refused "no task" --driver agy --repo "$repo"
 refused "a missing repo" --driver agy --repo "$tmp/none" --task x
@@ -118,7 +118,7 @@ check "the worktree is removed after a failure" 1 "$(git -C "$repo" worktree lis
 cat > "$tmp/bin/claude" <<'FAKE'
 #!/usr/bin/env bash
 printf 'claude %s\n' "$*" >> "$SA_FAKE/calls"
-printf '%s|%s|%s\n' "$PWD" "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" "${CLAUDE_CONFIG_DIR-<unset>}" >> "$SA_FAKE/claude-run"
+printf '%s|%s|%s|%s\n' "$PWD" "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" "${CLAUDE_CONFIG_DIR-<unset>}" "$([ -w "$PWD" ] && echo writable || echo readonly)" >> "$SA_FAKE/claude-run"
 cat "$SA_FAKE/provider/claude.out"; exit "$(cat "$SA_FAKE/provider/claude.rc")"
 FAKE
 cat > "$tmp/bin/codex" <<'FAKE'
@@ -222,5 +222,13 @@ reset_claude; sa_provider claude 0 '{"type":"result","is_error":false,"result":"
 out=$(D --driver claude --repo "$repo" --task t 2>/dev/null); rc=$?
 check_rc "an answer the normaliser cannot read exits 1, inside the contract" 1 "$rc"
 check "and says so by name" 'cannot read the claude answer' "$(jq -r .error <<<"$out" | cut -d: -f1)"
+
+reset_claude
+D --driver claude --repo "$repo" --task t >/dev/null
+if [ "$(id -u)" -ne 0 ]; then
+  check "claude: the worktree was not writable while it ran" readonly "$(cut -d"|" -f4 "$SA_FAKE/claude-run" 2>/dev/null)"
+else
+  skipped "claude: the worktree was not writable while it ran"
+fi
 
 finish
