@@ -24,7 +24,8 @@ first, or offer a task instead.
    which takes a threshold. No shell runs it, so a pipe, redirect or `$` is a
    literal argument.
 2. Run `scripts/ledger.sh --ledger <ledger> check <slug> --every <minutes>
-   (--changed | --above <n> | --below <n>) (--once | --keep) -- <command>...`.
+   ( --changed | --above <n> | --below <n> ) ( --once | --keep )
+   -- <command>...`.
    `--every` is 5 or more. "Tell me when" is `--once`; "keep checking" is
    `--keep`. Either expires 30 days on.
 3. Echo it in one line: the command, the interval, the condition and the end
@@ -33,7 +34,8 @@ first, or offer a task instead.
    names what failed: say so and offer the nearest allowed command.
 
 "Stop checking X" is `ledger.sh --ledger <ledger> uncheck <slug>`. The digest
-(`status.sh --digest`) lists every check; the plain block never does.
+(`status.sh --ledger <ledger> --digest`) lists every check; the plain block
+never does.
 
 ## When it fires
 

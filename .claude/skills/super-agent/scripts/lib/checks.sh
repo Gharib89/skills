@@ -23,7 +23,7 @@ sa_check_cmd_ok() {
         "pr view"*|"pr checks"*|"pr list"*|"issue view"*|"issue list"*|"run view"*|"run list"*|"release view"*|"release list"*) return 0 ;;
         *) return 1 ;;
       esac ;;
-    curl) shift
+    curl) shift # checks.sh runs it under timeout 60, so --max-time is optional
       while [ $# -gt 0 ]; do
         a=$1; shift
         case $a in

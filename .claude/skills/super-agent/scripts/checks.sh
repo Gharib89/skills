@@ -36,6 +36,7 @@
 # `super-agent/ledger.json` under $XDG_STATE_HOME, the fleet file
 # `super-agent/fleet.json` under $XDG_CONFIG_HOME.
 #
+# contract: bare-run
 # stdout: {ran: [key], fired: [{key, line, sent}], ended: [{key, why}]}
 # exit: 0 a pass, whatever the checks found · 2 usage, an unreadable ledger, a check
 #       of another shape than `ledger check` writes (named), or a write that failed
