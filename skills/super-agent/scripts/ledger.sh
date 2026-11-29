@@ -12,6 +12,8 @@
 #          [--model <id>] [--effort <level>] [--area <path>]... [--interactive]
 #          [--job <kind>] [--routed owner|route] [--route-reason <text>]
 #   ledger --ledger <file> add --launching <the add flags, less --thread and --worktree>
+#   ledger --ledger <file> add --task <slug> --result <text> [--repo <owner/name>] [--machine <name>]
+#          [--instance <id>] [--model <id>] [--job <kind>] [--routed owner|route]
 #   ledger --ledger <file> adopt <the same flags as add>
 #   ledger --ledger <file> adopt --read <t3_thread_read file> [--thread <id>] [--task <slug>] [--repo <owner/name>]
 #          [--number <n>] [--worktree <path>] [--branch <name>] [--kind ship|triage] [--machine <name>]
@@ -107,7 +109,10 @@
 # task entry it adopts answers `step_in`, the contract line (`sa_task_contract`) to send
 # into the thread once. `--interactive` marks a task whose skill waits on the owner by
 # design (a grill): `reconcile` counts it no stall
-# and does not settle it on its rest, so it leaves on `drop`.
+# and does not settle it on its rest, so it leaves on `drop`. `add --task <slug> --result <text>`
+# is a headless entry, a second view's: no thread or worktree, settled when its script exits,
+# printed once under Finished by `status`; it refuses `--thread`, `--launching`, `--interactive`
+# and `--worktree`.
 # `take` is the owner taking an open entry's thread ("I'll take <thread>"): the entry
 # is `owner_run` and its open needs are cleared. It keeps its stage, so it still takes
 # its machine's slot, and `reconcile` and `watch` count it no stall and raise no step-in
@@ -134,28 +139,6 @@
 # entry's `--machine`), its status in the answer's `claim`. `drop` removes an
 # entry of any stage. `reset-stalls` zeroes an open entry's stall count and restarts
 # its stall window, and records a dated ruling naming the key and the count it replaced.
-# A `need` is something only the owner can settle: one row in `needs` per key
-# (the entry, a waiting ticket, or a `task:` key), printed by `status` as the
-# needs-you message. Its `--reason` word gives its class (`lib/needs.sh`): blocking
-# (a thread or the queue stopped until the owner acts) or an offer; a word the
-# table lacks is refused. The action reads verb, ticket, detail, the ticket its
-# second word (name#n, owner/name#n or task:slug) ending within 30 characters, the
-# whole at most 72; `--why` is one clause; the options are 2 to 4, each a label
-# of at most 5 words before an optional `: <consequence>`, the first the
-# recommended one, or none with `--answer-in`, the link of the thread the need is
-# answered in (a permission hold). A repeat with the same action keeps `since` and
-# the alert and reminder marks `status` set, whatever its reason word; a new action
-# is a new need. Only the escalate row of its reason stays silent for it; a need
-# recorded before reason words were required silences every row of its entry.
-# `unneed` clears the need and keeps it in `cleared_needs` as `{key, action, reason,
-# cleared}`, the last 100 (an older ledger has none, read as empty): the
-# observe hook reads an `ask-first` one as the owner's word before an ask-first
-# call on its ticket.
-# `ack` records an acknowledge mark: the escalate row of
-# that reason stays silent with no need, until reconcile sees the entry's stage
-# change, which drops the mark. `answer` reads the owner's reply, `<ticket>
-# <option>` (`88 1`), or a bare `<option>` while exactly one need with options is
-# open, and changes nothing.
 # `status` reads the rows. `--instance` is the T3 provider instance the thread
 # launched on (route's `instance_id`), which `status` names on the Running row.
 # `--job` is the job kind route picked by (code, triage, research, review, text,
@@ -202,7 +185,7 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: ledger --ledger <file> add (--repo <owner/name> --number <n> --worktree <path> --branch <name> [--kind ship|triage] | --task <slug> [--worktree <path>] [--branch <name>] [--repo <owner/name>]) --thread <id> [--machine <name>] [--environment <id>] [--instance <id>] [--model <id>] [--effort <level>] [--area <path>]... [--interactive] [--job <kind>] [--routed owner|route] [--route-reason <text>] | adopt (--read <t3_thread_read file> | --thread <id>) [--repo <owner/name>] [--number <n>] [--worktree <path>] [--branch <name>] [--kind ship|triage] [--task <slug>] [--machine <name>] [--environment <id>] [--instance <id>] [--model <id>] [--effort <level>] [--area <path>]... [--interactive] | add --launching <the add flags, less --thread and --worktree> | get <key> | list [--open] | set <key> <field> <json> | rethread <key> --thread <id> [--worktree <path>] [--branch <name>] [--kind ship|triage|task] [--environment <id>] [--instance <id>] [--model <id>] [--effort <level>] [--area <path>]... [--job <kind>] [--routed owner|route] [--route-reason <text>] | ruling <text> [--allow <call>]... [--repo <owner/name>] | pin <date> <text> | migrate-rulings <list.json> | allowed | scoped [--repo <owner/name>] | wait <key> --reason <text> [--order <n>] [--after <key>] [--ask <text> [--repo <owner/name>] [--skill <name>] [--job <kind>] [--gpu] [--account <login>] [--area <path>]... [--exclude <key>]...] | unwait <key> | need <key> --action <text> --reason <word> --why <clause> (--option <label>[: <consequence>]... | --answer-in <thread link>) | unneed <key> | ack <key> --reason <word> | answer <reply> | limit <owner/name> --reviewer <name> | unlimit <owner/name> | take <key> | tell <key or thread id> | drop <key> | reset-stalls <key> | self [<thread id>]'
+usage='usage: ledger --ledger <file> add (--repo <owner/name> --number <n> --worktree <path> --branch <name> [--kind ship|triage] | --task <slug> [--worktree <path>] [--branch <name>] [--repo <owner/name>]) --thread <id> [--machine <name>] [--environment <id>] [--instance <id>] [--model <id>] [--effort <level>] [--area <path>]... [--interactive] [--job <kind>] [--routed owner|route] [--route-reason <text>] | adopt (--read <t3_thread_read file> | --thread <id>) [--repo <owner/name>] [--number <n>] [--worktree <path>] [--branch <name>] [--kind ship|triage] [--task <slug>] [--machine <name>] [--environment <id>] [--instance <id>] [--model <id>] [--effort <level>] [--area <path>]... [--interactive] | add --launching <the add flags, less --thread and --worktree> | add --task <slug> --result <text> [--repo <owner/name>] [--machine <name>] [--instance <id>] [--model <id>] [--job <kind>] [--routed owner|route] | get <key> | list [--open] | set <key> <field> <json> | rethread <key> --thread <id> [--worktree <path>] [--branch <name>] [--kind ship|triage|task] [--environment <id>] [--instance <id>] [--model <id>] [--effort <level>] [--area <path>]... [--job <kind>] [--routed owner|route] [--route-reason <text>] | ruling <text> [--allow <call>]... [--repo <owner/name>] | pin <date> <text> | migrate-rulings <list.json> | allowed | scoped [--repo <owner/name>] | wait <key> --reason <text> [--order <n>] [--after <key>] [--ask <text> [--repo <owner/name>] [--skill <name>] [--job <kind>] [--gpu] [--account <login>] [--area <path>]... [--exclude <key>]...] | unwait <key> | need <key> --action <text> --reason <word> --why <clause> (--option <label>[: <consequence>]... | --answer-in <thread link>) | unneed <key> | ack <key> --reason <word> | answer <reply> | limit <owner/name> --reviewer <name> | unlimit <owner/name> | take <key> | tell <key or thread id> | drop <key> | reset-stalls <key> | self [<thread id>]'
 sa_help "$usage" "$@"
 [ "${1:-}" = --ledger ] || sa_tooling "$usage"
 sa_flag_value "$usage" "${2:-}"; ledger=$2; shift 2
