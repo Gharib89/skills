@@ -9,6 +9,10 @@ sa_tooling() { jq -cn --arg e "$1" '{error: $e}'; printf '%s\n' "$1" >&2; exit 2
 # sa_fail <message>: the script's own not-ok answer, exit 1.
 sa_fail() { jq -cn --arg e "$1" '{error: $e}'; printf '%s\n' "$1" >&2; exit 1; }
 
+# sa_json_args <arg>...: the arguments as one JSON array of strings. NUL-split,
+# since `jq --args` reads a leading-dash argument as its own option.
+sa_json_args() { printf '%s\0' "$@" | jq -Rsc 'split("\u0000")[:-1]'; }
+
 # sa_help <usage> "$@": on --help, the usage line then the calling script's
 # header from its `# stdout:` line to its `# exit:` line, exit 0.
 sa_help() {
@@ -181,6 +185,8 @@ sa_triage_contract="A turn that ends only to wait on your own background work (a
 
 # The contract line of a one-off task.
 source "$(dirname "${BASH_SOURCE[0]}")/lib/task.sh" || { printf '{"error":"cannot source lib/task.sh"}\n'; exit 2; }
+# The recurring check's read-only allow-list.
+source "$(dirname "${BASH_SOURCE[0]}")/lib/checks.sh" || { printf '{"error":"cannot source lib/checks.sh"}\n'; exit 2; }
 
 # `running` for a snapshot: T3 reports the thread `running`, or `waiting` (its turn
 # ended while a background task it awaits through `t3_background_wait` is pending;

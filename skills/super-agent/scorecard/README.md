@@ -1,11 +1,11 @@
 # Scorecard
 
 `scripts/scorecard.sh` counts one row a day from the ledger and its archive, the
-guard, timer and linked-machine logs, and the super agent's transcripts; its
-header gives the usage and output. `scorecard.jsonl`, beside the ledger, holds
-the rows. The daily handover appends the previous day's row and, at the first
-handover of a week, runs the weekly review, whose rows join the bearings file's
-Needs you.
+guard, timer, recurring-check and linked-machine logs, and the super agent's
+transcripts; its header gives the usage and output. `scorecard.jsonl`, beside
+the ledger, holds the rows. The daily handover appends the previous day's row
+and, at the first handover of a week, runs the weekly review, whose rows join
+the bearings file's Needs you.
 
 ## What a row counts
 
@@ -40,7 +40,8 @@ Needs you.
   running to the next one. A wake that made no API call is not counted. Its
   cause comes from its text: `watcher`, `backstop`, `owner`, `compaction
   resume`, `other background`, `other scheduled`, `restart or harness`,
-  `wake timer` (the line the wake timer sends) or `other`.
+  `wake timer` (the line the wake timer sends), `recurring check` (a
+  `Recurring check:` line) or `other`.
 - **Changing call**: a tool call that writes state: a `ledger.sh` write, a
   launch, claim, merge, cleanup, owner-read, intake or handover script, a `gh`
   issue or PR write, a `git` commit, push, merge or worktree change, a T3
@@ -165,7 +166,13 @@ raise no row (Targets, below). The wake timer writes `wake-timer.jsonl`, one
 line per outage step, `{at, event: "opened" | "wake" | "notify" | "closed"}`;
 the row's `timer` counts the day's `closed` lines and their `minutes`. A limit
 stop the timer holds until its reset opens no outage and closes one already
-open, so an outage counts only up to the hold. The watcher writes
+open, so an outage counts only up to the hold. The recurring checks
+(`checks.sh`, run on each timer tick) write `checks.jsonl`: `{at, event: "fire",
+key, reasons, sent}`, `{at, event: "missed", key, minutes}` (its last run two
+intervals old or more) and `{at, event: "ended", key, why}`. The row's
+`checks` holds `fires`, the day's fire lines, and `missed`, its missed lines
+plus its fire lines with `sent` false that name no missed run (target 0). The
+watcher writes
 `remote-watch.jsonl`, its linked-machine log: `{at, event: "rest", key, machine,
 rest_at}` once per rest it reads over SSH, `{at, event: "wake", key, machine,
 rest_at, reported}` when a wake reports that rest, and `{at, event:

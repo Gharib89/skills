@@ -2,7 +2,8 @@
 # super-agent's `scorecard`, driven through its command line: a day's row counted
 # from a hand-built ledger, archive, guard, timer and alert logs and transcript;
 # and the transcript found by thread id. The weekly review over a week of rows:
-# super-agent-scorecard-review.test.sh.
+# super-agent-scorecard-review.test.sh; the recurring checks' counts:
+# super-agent-scorecard-checks.test.sh.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -121,7 +122,7 @@ rm -f "$dir/watch-guard.jsonl" "$dir/wake-timer.jsonl" "$dir/remote-watch.jsonl"
 out=$(R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9); rc=$?
 check "no guard, timer or linked-machine log: exit 0, each absent, the rest still counted" "0 null null null 3" \
   "$rc $(jq -c .row.guards <<<"$out") $(jq -c .row.timer <<<"$out") $(jq -c .row.remote <<<"$out") $(jq .row.messages.count <<<"$out")"
-for log in watch-guard.jsonl wake-timer.jsonl remote-watch.jsonl question-flag.jsonl; do
+for log in watch-guard.jsonl wake-timer.jsonl remote-watch.jsonl question-flag.jsonl checks.jsonl; do
   printf '{"at":"2026-11-19T09:00:00Z","event":"block"}\n{"at":"2026-11-19T09:' > "$dir/$log"
   check "a $log with a malformed line is refused by name, exit 2" "2 $dir/$log: not JSON lines" \
     "$(out=$(R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9 2>/dev/null); echo "$? $(jq -r .error <<<"$out")")"

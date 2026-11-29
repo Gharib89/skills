@@ -29,7 +29,8 @@
 # `<row>: none` (needs that emptied as `Nothing needs you now.`), and a run with nothing
 # changed prints none; `--digest` prints
 # every row whatever changed (the owner's "status", the morning report, an
-# emptied waiting list). Any printed block counts its Merged tickets as listed,
+# emptied waiting list), and only a digest lists the recurring checks (`Checks`,
+# after the rows: each check's key, interval, condition, end and command). Any printed block counts its Merged tickets as listed,
 # so Merged holds only the merges since the last block, and its Finished tasks too
 # (`status.finished_ack` keeps each as `<key> <settled_at>`, so a slug used again prints).
 #
@@ -143,7 +144,11 @@ changed=$(jq -r --argjson p "$printed" '.rows != $p' <<<"$now")
 # A digest prints every row; a plain run only the rows that differ from the last
 # block, a row that emptied as `<row>: none` (bar Merged and Finished, which empty by
 # being listed). A need to raise prints the needs whatever changed.
-block=$(jq -r --argjson d "$digest" --argjson p "$printed" --argjson q "$qdoc" --arg inst "$instance" --argjson nowS "$(sa_now_s)" "$sa_quota_jq"'
+# The recurring checks, a row of the digest alone: never stored, so they make no block post.
+checks=$(jq -r '[(.checks // {})[] | "\(.key) every \(.every)m, \(.condition.kind)\(if .condition.value == null then "" else " \(.condition.value)" end), \(
+    if .ends == "first-fire" then "ends on its first changed or crossed fire" else "until unchecked" end), expires \(.expires[:10]): \(.command | join(" "))"]
+  | if length == 0 then "" else "Checks (\(length)): \(join("; "))" end' <<<"$doc")
+block=$(jq -r --argjson d "$digest" --argjson p "$printed" --argjson q "$qdoc" --arg inst "$instance" --arg checks "$checks" --argjson nowS "$(sa_now_s)" "$sa_quota_jq"'
   def pct: if . == null then "unknown" else "\((. * 100) | round)%" end;
   def bucket($p; $w): (if $w == "5h" then $p | five_bucket
     else [$p.buckets[]? | select(.window == "weekly" and (if $p.driver == "claude" then .id == "week" elif $p.driver == "pi" then ((.group // "") | startswith("Claude")) else true end))] | first end) | .remaining;
@@ -152,12 +157,12 @@ block=$(jq -r --argjson d "$digest" --argjson p "$printed" --argjson q "$qdoc" -
   | [if $d or ($now.raised | length) > 0 then $nt // empty
      elif $nt == $p["Needs you"] then empty
      else $nt // "Nothing needs you now." end] as $needs
-  | [("Merged", "Finished", "Running", "Yours", "Waiting", "Reviewer limit") as $n
+  | ([("Merged", "Finished", "Running", "Yours", "Waiting", "Reviewer limit") as $n
       | if $d then $now.rows[$n] // empty
         elif $now.rows[$n] == $p[$n] then empty
         elif $now.rows[$n] != null then $now.rows[$n]
         elif $n == "Merged" or $n == "Finished" then empty
-        else "\($n): none" end] as $rows
+        else "\($n): none" end] + (if $d and $checks != "" then [$checks] else [] end)) as $rows
   | ([($q.providers // {}) | to_entries[] | "Quota \(.key): weekly \(bucket(.value; "weekly") | pct), 5 hour \(bucket(.value; "5h") | pct)"]) as $qlines
   | (($q.providers // {}) | codex_available) as $cx
   | ([if ($cx | length) != 1 then empty else ($cx[0].value | limit_state(($q.floors // {}); $nowS)) as $s

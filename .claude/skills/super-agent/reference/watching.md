@@ -19,6 +19,8 @@ lists the fields; this file holds the rules behind them.
   and a background shell's exit (about 5 s later). A supervised thread
   finishing wakes nothing, nor does its permission hold (all measured
   2026-11-06).
+- The watcher is started blindly, `--timeout 7000` (seconds): a background
+  Bash stops at 2 h, so the watcher times out first.
 - A finished run is reported only if it is still at rest `--recheck` seconds
   later (default 90): a run awaiting its own subagent restarts.
 - `stall-window` is an entry at rest with no new run for `--stall-window`
@@ -72,6 +74,8 @@ watcher wakes nothing in the loop. `wake-timer.sh`, a systemd user timer every
   seconds, 600 when unset>}`, runs once per outage, with `SA_NOTIFY_MESSAGE`
   set: on a failed send, no reconcile within the delay, or a permission request
   waiting 10 minutes. The desktop notifier stands in when T3 does not answer.
+- Each tick ends by running the due [recurring checks](checks.md#when-it-fires),
+  after its wake or notify, so a slow check never delays one.
 - `guard.sh --install` prints the unit files; installing them is the owner's.
 
 ## The wake's actions

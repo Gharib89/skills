@@ -8,6 +8,10 @@ _Avoid_: config, inventory, profile (a ship profile is per repo)
 One fixed, read-only check of a fleet machine over its `ssh` string, run by `machine-check.sh <machine> <check>`: `up`, `load`, `disk`, `gpu`, `t3`, `clis`, `process <name>` or `log <unit> [lines]` (at most 200). There is no free-form command and no sudo: a read denied to the user prints `needs-root`, and an unreachable host is one attempt that prints `unreachable` with SSH's reason and changes no placement. An asked check runs inline in the super agent's thread, and the call guard refuses a direct `ssh`, `scp` or `rsync` call, so the script is the only route.
 _Avoid_: remote command, SSH probe, health check
 
+**Recurring check**:
+A read-only command the wake timer runs every N minutes (5 or more) with no model and no thread, recorded by `ledger.sh check` in the ledger's `checks` map, so it takes no slot. It wakes the super agent with one `Recurring check:` line only on a changed output, a threshold crossed, a command that starts failing or a missed run. "Tell me when X" ends on its first changed or crossed fire; "keep checking X" lasts until unchecked. Either expires after 30 days. It runs on the super agent's own machine; a machine check with a threshold is the only way it reaches another one. The digest lists the checks; the plain status block does not.
+_Avoid_: monitor, alert, cron job, watch
+
 **Check-only machine**:
 A machine in the fleet file with an `ssh` string, no T3 environment id and `check_only: true`: a machine check reads it, and placement never puts work on it.
 _Avoid_: monitored host, unlinked machine

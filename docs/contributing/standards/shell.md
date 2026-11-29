@@ -81,7 +81,12 @@ exceptions bound these rules.
   the repo's name with `gh repo view`, for the same reason: it composes no
   adapter, and it only reads. Its `second-view` reads the pull requests of a
   document's branch with `gh api` and posts its one comparison comment once,
-  never retried, the same way `claim` posts.
+  never retried, the same way `claim` posts. Its `checks.sh` runs a recurring
+  check the owner recorded, which may be a read verb of `gh` on the
+  allow-list in `scripts/lib/checks.sh` (`pr`, `issue`, `run` or `release`
+  with `view` or `list`, and `pr checks`), for the same reason: it composes
+  no adapter, and those `gh` calls only read. It wakes the super agent's own
+  thread with `t3 thread send` when a check fires.
   A direct call made in two runs, where this run can see the other, is a
   candidate mechanic, raised as a Ship note.
 - **A host create posts once, through create-then-verify.** A 5xx can be the
