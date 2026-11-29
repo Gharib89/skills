@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.56.0 (2026-11-29)
+
+### Features
+
+- **super-agent**: A second view merges two vendors' blind reads into one comparison
+  ([#1443](https://github.com/Gharib89/skills/pull/1443),
+  [`32dc462`](https://github.com/Gharib89/skills/commit/32dc4623e6d816ac8014a7c0e6242444b38e763a))
+
+
 ## v0.55.0 (2026-11-29)
 
 ### Features
