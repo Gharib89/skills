@@ -176,15 +176,20 @@ check "a machine check with no answer is a failed command" "Recurring check: che
 # --- a hand-edited check the runner cannot read is refused by name -------------------
 fresh malformed
 add b --every 5 --changed --keep -- uptime >/dev/null
-jq '.checks["check:b"].every = "five"' "$led" > "$led.tmp" && mv "$led.tmp" "$led"
+put() { jq "$1" "$led" > "$led.tmp" && mv "$led.tmp" "$led"; }
+refusal() { put ".checks[\"check:b\"] |= ($1)"; tick 0 2>/dev/null | jq -r .error; }
+good='.every = 5 | .command = ["uptime"] | .condition = {kind: "changed"} | .ends = "uncheck" | .expires = "2099-01-01T00:00:00Z" | .last_run = null | .hash = null | .crossed = false | .failed = false'
+put '.checks["check:b"].every = "five"'
 out=$(tick 0 2>/dev/null); rc=$?
 check "a malformed check stops the pass, named with its field" "2 check:b in $led is malformed: every" "$rc $(jq -r .error <<<"$out")"
-bad() { jq ".checks[\"check:b\"] |= (.every = 5 | $1)" "$led" > "$led.tmp" && mv "$led.tmp" "$led"; tick 0 2>/dev/null | jq -r .error; }
-check "an empty command is malformed too" "check:b in $led is malformed: command" "$(bad '.command = []')"
-check "an expiry that is no date is malformed" "check:b in $led is malformed: expires" "$(bad '.command = ["uptime"] | .expires = "garbage"')"
-check "a last run that is no number is malformed" "check:b in $led is malformed: last_run" "$(bad '.expires = "2099-01-01T00:00:00Z" | .last_run = "abc"')"
-check "a checks map that is no object cannot be read" "cannot read the checks in $led" "$(jq '.checks = [1]' "$led" > "$led.tmp" && mv "$led.tmp" "$led"; tick 0 2>/dev/null | jq -r .error)"
-jq '.checks = {"check:b": {"key": "check:b", "every": "five"}}' "$led" > "$led.tmp" && mv "$led.tmp" "$led"
+for f in 'command = []' 'condition = {kind: "above"}' 'ends = "never"' 'expires = "garbage"' 'last_run = "abc"' 'hash = 5' 'crossed = "no"'; do
+  name=${f%% =*}; [ "$name" != crossed ] || name="crossed or failed"
+  check "a check whose $name is malformed is refused by that field" "check:b in $led is malformed: $name" "$(refusal "$good | .$f")"
+done
+check "a check of the shape ledger check writes passes" null "$(refusal "$good")"
+put '.checks = [1]'
+check "a checks map that is no object cannot be read" "cannot read the checks in $led" "$(tick 0 2>/dev/null | jq -r .error)"
+put '.checks = {"check:b": {"key": "check:b", "every": "five"}}'
 SA_NOW=$T bash "$s/wake-timer.sh" --ledger "$led" --fleet "$fleet" >/dev/null
 check "and the wake timer raises it on the desktop" 1 "$(grep -c '^notify-send .*recurring checks' "$SA_FAKE/calls")"
 

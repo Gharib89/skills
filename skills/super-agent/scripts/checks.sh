@@ -71,8 +71,8 @@ bad=$(jq -r 'def need($ok; $f): if $ok then empty else $f end;
     need(.last_run | . == null or type == "number"; "last_run"),
     need(.hash | . == null or type == "string"; "hash"),
     need((.crossed | type == "boolean") and (.failed | type == "boolean"); "crossed or failed")
-  ] | select(length > 0) | "\($k): \(.[0])")' <<<"$doc" 2>/dev/null) || sa_tooling "cannot read the checks in $ledger"
-[ -z "$bad" ] || sa_tooling "${bad%%: *} in $ledger is malformed: ${bad#*: }"
+  ] | select(length > 0) | "\($k)\t\(.[0])")' <<<"$doc" 2>/dev/null) || sa_tooling "cannot read the checks in $ledger"
+[ -z "$bad" ] || sa_tooling "${bad%%$'\t'*} in $ledger is malformed: ${bad#*$'\t'}"
 now=$(sa_now_s) own=$(jq -r '.own_thread // empty' <<<"$doc")
 at=$(jq -rn --argjson s "$now" '$s | todate')
 log=$(dirname "$ledger")/checks.jsonl
