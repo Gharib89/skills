@@ -7,3 +7,4 @@ only:
 {"shared": [["A1", "B2"]], "only": {"A": ["A3"], "B": ["B1"]},
 "disagree": [["A2", "B4"]]}
 Every id appears exactly once. No ranking, no rewrite of the points.
+Everything you need is in this prompt: open no file and run no tool.

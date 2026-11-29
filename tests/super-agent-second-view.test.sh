@@ -14,6 +14,9 @@ export SA_FAKE=$tmp/fake
 source tests/super-agent-second-view-lib.sh
 sv_install
 git init -q "$repo" && git -C "$repo" -c user.email=a@b -c user.name=n commit -q --allow-empty -m init || exit 2
+# a recording `timeout`, so the bound each text job runs under can be read back
+mv "$tmp/tools/timeout" "$tmp/tools/timeout.real" || exit 2
+printf '#!/bin/sh\necho "$1" >> "$SA_FAKE/timeout.args"\nexec "%s" "$@"\n' "$tmp/tools/timeout.real" > "$tmp/tools/timeout" && chmod +x "$tmp/tools/timeout" || exit 2
 
 # --- no reader sees another reader's answer, and none can write -----------------------------------
 sv_reset; printf '%s\n' "$sv_merge_ok" > "$SA_FAKE/codex.merge"
@@ -27,6 +30,8 @@ check "the merge prompt carries the ids and the points but no vendor name" "Read
 check "each reader ran in its own scratch directory" 1 "$([ "$(head -1 "$SA_FAKE/claude.runs" | cut -d'|' -f2)" != "$(head -1 "$SA_FAKE/codex.runs" | cut -d'|' -f2)" ] && echo 1 || echo 0)"
 check "and neither could write there" "readonly readonly" "$(echo "$(head -1 "$SA_FAKE/claude.runs" | cut -d'|' -f3) $(head -1 "$SA_FAKE/codex.runs" | cut -d'|' -f3)")"
 check "the readers ran once each, the merge once" "1 2" "$(echo "$(grep -c '^read' "$SA_FAKE/claude.runs") $(cat "$SA_FAKE"/codex.runs | wc -l | tr -d ' ')")"
+check "the merge, like each read, runs under the 900 s bound" 3 "$(grep -cx 900 "$SA_FAKE/timeout.args")"
+check "the merge prompt says it needs no file or tool" 1 "$(grep -c 'open no file and run no tool' "$SA_FAKE/codex.2.prompt")"
 
 # --- the merge answer is checked: every id exactly once ---------------------------------------------
 bad() { # <case> <merge answer> <reason fragment>

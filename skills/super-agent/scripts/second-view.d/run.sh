@@ -125,7 +125,7 @@ sv_run() {
       { printf '%s\n' "$m"; cat "$work/merge-input.txt"; } > "$work/merge-task.txt"
       m=$(bash "$sd/route.sh" --job text --fleet "$fleet" --quota "$quota") || sv_fail "the merge could not be routed"
       [ -n "$(jq -r '.instance_id // empty' <<<"$m")" ] || sv_fail "no instance can run the merge: $(jq -r '.reason // "no candidate"' <<<"$m")"
-      a=(--driver "$(jq -r .driver <<<"$m")" --repo "$repo" --task "$(cat "$work/merge-task.txt")" --instance "$(jq -r .instance_id <<<"$m")" --fleet "$fleet")
+      a=(--driver "$(jq -r .driver <<<"$m")" --repo "$repo" --task "$(cat "$work/merge-task.txt")" --instance "$(jq -r .instance_id <<<"$m")" --fleet "$fleet" --timeout 900)
       [ -z "$(jq -r '.model // empty' <<<"$m")" ] || a+=(--model "$(jq -r .model <<<"$m")")
       [ -z "$(jq -r '.effort // empty' <<<"$m")" ] || a+=(--effort "$(jq -r .effort <<<"$m")")
       bash "$sd/text-job.sh" "${a[@]}" > "$work/merge.json" 2> "$work/merge.err" </dev/null; mrc=$?
