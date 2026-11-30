@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.58.0 (2026-11-30)
+
+### Features
+
+- **super-agent**: Every morning wake backfills scorecard rows, and review reads a work-day window
+  ([#1465](https://github.com/Gharib89/skills/pull/1465),
+  [`06a9dd9`](https://github.com/Gharib89/skills/commit/06a9dd93e9de9e6d3c230f69ca17d48ca53da265))
+
+
 ## v0.57.0 (2026-11-29)
 
 ### Features
