@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.7.2 (2026-11-30)
+
+### Chores
+
+- **grill-with-artifact**: Move domain-modeling and to-tickets to 255351f
+  ([#1471](https://github.com/Gharib89/skills/pull/1471),
+  [`65bcb85`](https://github.com/Gharib89/skills/commit/65bcb8550de6ae20024e099dc6acdbc9b3c2da1e))
+
+
 ## v0.7.1 (2026-11-23)
 
 ### Bug Fixes
