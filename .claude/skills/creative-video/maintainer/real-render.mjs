@@ -2,7 +2,9 @@
 // gates and render stages with real HyperFrames, and prove what the fake backend
 // cannot: the delivered MP4 has exactly the frame grid's frames, three renders
 // match frame for frame, two chapters rendered apart and joined by the chapter
-// join have the sum of their frames and a chapter mark each, and eight hard
+// join have the sum of their frames and a chapter mark each, a plan of chapters
+// rendered by the render stage from its chapter folders has the grid's
+// frames, and eight hard
 // gates (determinism, layout, caption band, anchors, script errors, must and
 // avoid, sounds, joins) each fail a fixture built to fail them and pass the
 // same fixture without the defect: layout also on a clip held at the key or
@@ -155,6 +157,39 @@ const [, got, wanted, marked] = chapterCheck(
   (await backend.ffprobe(output)).chapters,
 );
 check("chapter marks", marked, `${got} vs ${wanted}`);
+
+// A plan of chapters rendered by the render stage itself, which renders each
+// chapter from its own project folder (render/chapter-project.mjs), the path
+// the separate runs above never take. A lone chapter may be under 2 minutes;
+// its first scene draws its title, as the chapter titles gate asks.
+const planned = runFolder(work, "planned", [
+  {
+    ...WHOLE[0],
+    html: authored(
+      WHOLE[0].id,
+      '<div style="position:absolute;left:200px;top:200px;font:700 80px Inter,sans-serif;color:#fff">All</div>',
+    ),
+  },
+  ...WHOLE.slice(1),
+]);
+const plan = path.join(planned, "script.json");
+fs.writeFileSync(
+  plan,
+  JSON.stringify({
+    ...JSON.parse(fs.readFileSync(plan, "utf8")),
+    chapters: [
+      { title: "All", focus: "the whole", scenes: WHOLE.map((s) => s.id) },
+    ],
+  }),
+);
+runStage("render/timing.mjs", planned);
+gatesPass(planned);
+const inChapters = count(runStage("render/render.mjs", planned));
+check(
+  "chaptered render",
+  inChapters === want,
+  `${inChapters} frames vs the grid's ${want}`,
+);
 
 // Six gates, each on a one-scene fixture built to fail it and the same fixture
 // without the defect, layout twice more on a clip seen at one sample only and

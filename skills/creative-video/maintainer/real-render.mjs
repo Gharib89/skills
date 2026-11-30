@@ -160,8 +160,18 @@ check("chapter marks", marked, `${got} vs ${wanted}`);
 
 // A plan of chapters rendered by the render stage itself, which renders each
 // chapter from its own project folder (render/chapter-project.mjs), the path
-// the separate runs above never take. A lone chapter may be under 2 minutes.
-const planned = runFolder(work, "planned", WHOLE);
+// the separate runs above never take. A lone chapter may be under 2 minutes;
+// its first scene draws its title, as the chapter titles gate asks.
+const planned = runFolder(work, "planned", [
+  {
+    ...WHOLE[0],
+    html: authored(
+      WHOLE[0].id,
+      '<div style="position:absolute;left:200px;top:200px;font:700 80px Inter,sans-serif;color:#fff">All</div>',
+    ),
+  },
+  ...WHOLE.slice(1),
+]);
 const plan = path.join(planned, "script.json");
 fs.writeFileSync(
   plan,
