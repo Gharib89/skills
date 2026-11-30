@@ -37,9 +37,9 @@ reconcile_waiting() {
       # A closed issue means merged unless it was closed as not planned.
       [ "$bstate" = closed ] && [ "$(jq -r '.state_reason // empty' <<<"$blocker")" != not_planned ] || continue
     fi
-    # GitHub's own open blocked_by edges hold a ship row too, whatever `--after` says: the
-    # issue's `ready-for-agent` label is what makes `launch` a ship, which alone they hold
-    if jq -e '[.labels[]?.name] | index("ready-for-agent")' <<<"$issue" >/dev/null 2>&1; then # read-checked: its state was read above
+    # GitHub's own open blocked_by edges hold a ship row too, whatever `--after` says:
+    # `launch` holds only a ship, read from the labels as it reads them
+    if jq -e "$sa_jq_kind"'[.labels[]?.name] | label_kind == "ship"' <<<"$issue" >/dev/null 2>&1; then # read-checked: its state was read above
       blockers=$(sa_open_blockers "$repo" "$(jq -r .number <<<"$row")") || { unreadable "$key" "$key"; continue; }
       [ "$blockers" = '[]' ] || continue
     fi

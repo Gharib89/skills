@@ -175,7 +175,7 @@ if [ -n "$skill" ]; then
   fi
   case $skill in ship-run) kind=ship ;; triage) kind=triage ;; *) kind=task ;; esac
 else
-  kind=$(jq -r 'if index("ready-for-agent") then "ship" elif index("needs-triage") then "triage" else "" end' <<<"$labels")
+  kind=$(jq -r "$sa_jq_kind"'label_kind' <<<"$labels")
   [ -n "$kind" ] || answer no_owner_skill "$labels"
   skill=$kind; [ "$kind" != ship ] || skill=ship-run
 fi

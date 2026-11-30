@@ -35,7 +35,7 @@ A task that waits on the owner by design ("grill me on X"): it takes no slot, ru
 _Avoid_: conversation thread, long-running task
 
 **Waiting list**:
-The ledger's `waiting` rows, in order: the owner's queue. A row is a ticket with no thread yet (or a one-off task nothing fit, carrying its ask, skill and placement flags), either one placement could not place (a machine or the ship cap was in the way), one a ship launch held because GitHub lists an open blocking edge on it, or one the owner queued; it may carry an order and an `--after` blocker, another ticket's key that must merge first, which is the ledger's own and adds no blocking edge on GitHub. Reconcile prints its `ready` rows (a ticket's when its `--after` blocker merged, GitHub lists no open blocking edge on it and its repo is under its ship cap, a task's on every pass), drops a ticket's row whose issue closed, and the super agent launches the `ready` ones. The owner's word "queue" means this list.
+The ledger's `waiting` rows, in order: the owner's queue. A row is a ticket with no thread yet (or a one-off task nothing fit, carrying its ask, skill and placement flags), either one placement could not place (a machine or the ship cap was in the way), one a ship launch held because GitHub lists an open blocking edge on it, or one the owner queued; it may carry an order and an `--after` blocker, another ticket's key that must merge first, which is the ledger's own and adds no blocking edge on GitHub. Reconcile prints its `ready` rows (a ticket's when its `--after` blocker merged, GitHub lists no open blocking edge on it if it is a ship, and its repo is under its ship cap, a task's on every pass), drops a ticket's row whose issue closed, and the super agent launches the `ready` ones. The owner's word "queue" means this list.
 _Avoid_: backlog, pending list, a queue kept in a scratch file
 
 **Watcher**:
@@ -119,7 +119,7 @@ The fleet file's list of repos the super agent scans for ready work, edited by t
 _Avoid_: watchlist, subscriptions
 
 **Daily offer**:
-The list of open `ready-for-agent` issues in the active repos that no ledger entry or other machine's claim holds, which the super agent shows the owner once a day; one with an open `blocked_by` edge on GitHub is listed apart as blocked, its blockers named. It writes nothing; a ticket launches only on the owner's go.
+The list of open `ready-for-agent` issues in the active repos that no ledger entry or other machine's claim holds, which the super agent shows the owner once a day; one with an open blocking edge on GitHub is listed apart as blocked, its blockers named. It writes nothing; a ticket launches only on the owner's go.
 _Avoid_: digest, auto-pickup, queue
 
 **Unqueued issue**:

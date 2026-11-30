@@ -60,7 +60,7 @@ exceptions bound these rules.
   A ninth: `super-agent`'s `watch` and `reconcile` read a supervised ticket's
   PR list and issue with `gh api` (`reconcile` also reads the issue of each
   waiting row and of its `--after` blocker, the `blocked_by` list of each
-  waiting row, the issue of a triage cleanup row for its outcome, and the
+  ship waiting row, the issue of a triage cleanup row for its outcome, and the
   issue of a merged ticket with its parent issue, and the version of
   super-agent's own SKILL.md on its source repo through `contents/`, a read
   `handover` makes too), and its thread with the `t3` CLI,

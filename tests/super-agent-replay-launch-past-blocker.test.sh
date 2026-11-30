@@ -4,8 +4,8 @@
 # row named only a same-repo overlap, and neither `reconcile` nor `launch` read GitHub's
 # blocked_by edges, so the row read as ready and the launch claimed the ticket; the owner
 # stopped the thread by hand. Fixed: `reconcile` keeps the row out of `ready`, and a ship
-# `launch` answers `waiting` naming the blocker before it claims anything, whatever
-# --blocked-by says. The fixture is hand-built: ticket numbers 1394 and 1396 of the
+# `launch` given no --blocked-by answers `waiting` naming the blocker before it claims
+# anything. The fixture is hand-built: ticket numbers 1394 and 1396 of the
 # fixture repo, the fake `gh` routing 1396's blocked_by to an open 1394.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2

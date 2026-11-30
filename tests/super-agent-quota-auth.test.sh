@@ -8,7 +8,6 @@ source tests/lib.sh
 source tests/super-agent-fake.sh
 source tests/super-agent-quota-lib.sh
 
-claude_b=$(jq -cn --arg r $'Current session: 2% used · resets x\nCurrent week (all models): 20% used · resets y' '{result:$r}')
 cat > "$tmp/inst.json" <<'JSON'
 {"providers": {
   "claudeAgent_b": {"driver": "claude", "env": {"CLAUDE_CONFIG_DIR": "/acct/b"}, "quota_command": "claude -p \"/usage\" --output-format json", "auth_command": "claude auth status"}}}

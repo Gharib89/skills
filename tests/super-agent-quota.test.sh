@@ -87,7 +87,6 @@ check "a provider keyed * is one provider, not every file here" '["*"]' "$(bash 
 # --- a provider is a T3 instance: its own account, its own auth probe ----------------------------
 # two Claude instances, each its own CLAUDE_CONFIG_DIR, and a Pi instance that reads agy's buckets
 claude_a=$(jq -cn --arg r $'Current session: 1% used · resets x\nCurrent week (all models): 99% used · resets y' '{result:$r}')
-claude_b=$(jq -cn --arg r $'Current session: 2% used · resets x\nCurrent week (all models): 20% used · resets y' '{result:$r}')
 cat > "$tmp/inst.json" <<'JSON'
 {"providers": {
   "claudeAgent": {"driver": "claude", "env": {"CLAUDE_CONFIG_DIR": "/acct/a"}, "quota_command": "claude -p \"/usage\" --output-format json", "auth_command": "claude auth status"},

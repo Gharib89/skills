@@ -36,9 +36,10 @@ reconcile, since a row whose issue closed stays on it until then.
 - `ready`: the rows that could launch now, in the list's order. A row is ready
   when it has no `--after` blocker or that blocker merged (its entry `merged`
   or `settled`, or, with no such entry, its issue closed and not as not
-  planned), GitHub lists no open blocking edge on its issue, and its repo is
-  under its ship cap, `max_ships` in the fleet file (3 when unset), counting
-  the repo's open entries and the ready rows ahead of it.
+  planned), GitHub lists no open blocking edge on its issue if it is a ship
+  (`ready-for-agent`, as launch holds only a ship), and its repo is under its
+  ship cap, `max_ships` in the fleet file (3 when unset), counting the repo's
+  open entries and the ready rows ahead of it.
   Launch each through the loop's launch step, which still places it: a row
   that comes back `waiting` stays on the list. A ship row passes each of its
   `areas` as `--area`, or `--whole-repo` when it has none. A row placement
