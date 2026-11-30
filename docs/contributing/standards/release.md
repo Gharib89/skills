@@ -94,7 +94,11 @@ below lands as a minor
   `skill off pin: <skill> at <ref>, pinned <sha>; run <install line>` for a
   consumer whose lock records the old ref, until it runs that line. Moving
   setup-skills' `triage` pin is not breaking: nothing refuses on it, and
-  setup-skills only prints the new line. Removing one is additive, a minor bump,
+  setup-skills only prints the new line. Moving setup-project's own pin is
+  breaking for setup-project: `setup-status.sh` reads its `composes` line, a
+  consumer whose lock records the old ref gets an `installed-skills` row of
+  `re-run audit`, and setup-project's step 5 stops there until the refresh
+  merges. Removing one is additive, a minor bump,
   because nothing already installed stops working. A minor bump taken for an
   added composed skill before this rule existed is not precedent. A skill
   `ship-run` newly composes is added to that line in the same PR: preflight
