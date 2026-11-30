@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.61.0 (2026-11-30)
+
+### Features
+
+- **super-agent**: A PR closed before launch reads as none, and route skips route:false seats
+  ([#1473](https://github.com/Gharib89/skills/pull/1473),
+  [`c64e45a`](https://github.com/Gharib89/skills/commit/c64e45a65714b7517bd3720aee0cc3c277f001d2))
+
+
 ## v0.60.0 (2026-11-30)
 
 ### Features
