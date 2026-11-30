@@ -22,7 +22,8 @@
 # the same `env`, exits 0 for a signed-in instance. A failure setup recorded
 # (`auth: "failed"`) overrides a passing command only when its `auth_source` is
 # `t3` (T3's own verdict, which a command that cannot tell the account apart
-# would miss) and its `auth_checked` UTC time is under 24 h old. A command-sourced
+# would miss) or `launch` (a thread died at launch on the account, `fleet auth-failed`)
+# and its `auth_checked` UTC time is under 24 h old. A command-sourced
 # failure, a legacy bare one (no source or date) and an expired T3 one are not
 # honored: the live command alone speaks, so a signed-back-in instance routes
 # again without a hand edit. `SA_NOW` (an epoch) pins the clock for tests.
@@ -146,7 +147,7 @@ for name in ${names[@]+"${names[@]}"}; do
     if env ${env_args[@]+"${env_args[@]}"} timeout 15 bash -c "$auth_cmd" >/dev/null 2>&1 </dev/null; then auth=ok auth_reason=''
     else auth=failed auth_reason="auth command exited $?"; fi
   fi
-  jq -e --argjson now "${SA_NOW:-null}" '.auth == "failed" and .auth_source == "t3" and ((.auth_checked // "" | try fromdateiso8601 catch 0) > ($now // now) - 86400)' <<<"$cfg" >/dev/null
+  jq -e --argjson now "${SA_NOW:-null}" '.auth == "failed" and (.auth_source | IN("t3", "launch")) and ((.auth_checked // "" | try fromdateiso8601 catch 0) > ($now // now) - 86400)' <<<"$cfg" >/dev/null
   rec=$?
   if [ "$rec" -eq 0 ]; then
     auth=failed auth_reason=$(jq -r '.auth_reason // "recorded as failed by setup"' <<<"$cfg")

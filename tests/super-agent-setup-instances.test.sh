@@ -161,6 +161,45 @@ out=$(S --write --name laptop --instances "$tmp/inst.json" 2>/dev/null); rc=$?
 check_rc "a provider floor outside 0 to 1 in the file is refused" 2 "$rc"
 check "by name" "$fleet: codex: five_hour_floor and weekly_reserve must be fractions 0 to 1" "$(jq -r .error <<<"$out")"
 
+# a bare array of rows is an instance list too (#1444): the saved answer's `providers` array alone
+inst_reset
+sa_instances "$tmp/inst-full.json" claudeAgent:claudeAgent pi:pi
+jq -c .providers "$tmp/inst-full.json" > "$tmp/inst-bare.json"
+out=$(P --name laptop --instances "$tmp/inst-bare.json"); rc=$?
+check "a bare array of rows exits 0 with its instances listed" '0 claudeAgent pi' "$rc $(jq -r '[.instances[].instance_id] | join(" ")' <<<"$out")"
+
+# a provider entry keyed by an instance T3 no longer lists, or reports disabled, is removed (#1444)
+stale_reset() { # the file holds claudeAgent and claudeAgent_b, both Claude instances
+  inst_reset
+  sa_provider claude 0 "$claude_b"
+  sa_instances "$tmp/inst.json" claudeAgent:claudeAgent claudeAgent_b:claudeAgent:home=/acct/b
+  S --write --name laptop --instances "$tmp/inst.json" >/dev/null
+}
+stale_reset
+sa_instances "$tmp/inst-dis.json" claudeAgent:claudeAgent claudeAgent_b:claudeAgent:disabled
+out=$(P --name laptop --instances "$tmp/inst-dis.json")
+check "--propose shows the removal and writes nothing" 'false ["claudeAgent_b"] true' \
+  "$(jq -c '.fleet.providers | has("claudeAgent_b")' <<<"$out") $(jq -c .removed <<<"$out") $(jq 'has("claudeAgent_b")' <<<"$(jq .providers "$fleet")")"
+out=$(S --write --name laptop --instances "$tmp/inst-dis.json")
+check "an entry whose T3 row is disabled is removed, the CLI-named agy kept, and removed names it" 'false true ["claudeAgent_b"]' \
+  "$(jq -c '.fleet.providers | has("claudeAgent_b")' <<<"$out") $(jq -c '.fleet.providers | has("agy")' <<<"$out") $(jq -c .removed <<<"$out")"
+check "and the written file lacks it" false "$(jq '.providers | has("claudeAgent_b")' "$fleet")"
+# route never picks the removed instance: quota over the written fleet, then the route
+bash "$s/quota.sh" --fleet "$fleet" > "$tmp/q-written.json"
+check "quota reads no entry for it, and route picks the enabled instance" 'false claudeAgent' \
+  "$(jq -c '.providers | has("claudeAgent_b")' "$tmp/q-written.json") $(bash "$s/route.sh" --job triage --fleet "$fleet" --quota "$tmp/q-written.json" | jq -r .instance_id)"
+stale_reset
+sa_instances "$tmp/inst-gone.json" claudeAgent:claudeAgent
+out=$(S --write --name laptop --instances "$tmp/inst-gone.json")
+check "an entry whose instance T3 no longer lists is removed too" 'false ["claudeAgent_b"]' \
+  "$(jq -c '.providers | has("claudeAgent_b")' "$fleet") $(jq -c .removed <<<"$out")"
+stale_reset
+check "a run that removes nothing names nothing" '[]' "$(S --write --name laptop --instances "$tmp/inst.json" | jq -c .removed)"
+stale_reset
+sa_instances "$tmp/inst-codex.json" codex:codex
+out=$(S --write --name laptop --instances "$tmp/inst-codex.json")
+check "an entry whose driver no T3 row has is kept" 'true []' "$(jq -c '.providers | has("claudeAgent_b")' "$fleet") $(jq -c .removed <<<"$out")"
+
 # the instance list is refused by name when it is not one
 inst_reset
 printf 'nope\n' > "$tmp/badinst.json"

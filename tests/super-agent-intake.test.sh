@@ -99,6 +99,24 @@ check "a stale claim is listed apart, never offered" '[{"key":"acme/widgets#3","
 claim acme/widgets 1 alpha 2026-11-01T12:00:00Z
 check "this machine's own claim is no obstacle" '["acme/widgets#1","acme/gadgets#9"]' "$(I | jq -c '[.offer[].key]')"
 
+# --- GitHub's open blocked_by edges: a blocked ticket is listed apart, not offered (#1444) ------
+bl() { jq -cn --arg s "$2" --argjson n "$1" '{number: $n, state: $s, repository_url: "https://api.github.com/repos/acme/widgets"}'; }
+reset
+sa_route repos/acme/widgets/issues/1/dependencies/blocked_by "[$(bl 5 open),$(bl 4 closed)]"
+sa_route repos/acme/widgets/issues/3/dependencies/blocked_by "[$(bl 4 closed)]"
+out=$(I)
+check "a ticket with an open blocker is absent from the offer and named in blocked with its blocker" \
+  '{"offer":["acme/widgets#3","acme/gadgets#9"],"blocked":[{"key":"acme/widgets#1","title":"First","blockers":["acme/widgets#5"]}]}' \
+  "$(jq -c '{offer: [.offer[].key], blocked}' <<<"$out")"
+sa_route repos/acme/widgets/issues/1/dependencies/blocked_by '[]'
+sa_gh_fail issues/3/dependencies 1
+out=$(I)
+check "a failed blocker read names the ticket in errors and never offers it" \
+  '{"errors":[{"key":"acme/widgets#3","error":"cannot read its blockers"}],"offer":["acme/widgets#1","acme/gadgets#9"],"blocked":[]}' \
+  "$(jq -c '{errors, offer: [.offer[].key], blocked}' <<<"$out")"
+rm -f "$SA_FAKE/gh-fail"
+sa_route repos/acme/widgets/issues/3/dependencies/blocked_by '[]'
+
 # --- it launches nothing and writes nothing ----------------------------------------------------
 reset
 claim acme/widgets 3 beta 2026-11-01T12:00:00Z

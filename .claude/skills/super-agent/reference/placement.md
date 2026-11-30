@@ -13,8 +13,10 @@
   absent for this machine and set for a remote one. When the ticket needs a CLI
   (bun, say), check that machine's `clis` in the fleet file first, and rerun
   with `--exclude <machine>` when it lacks one.
-- `waiting`: nothing fits now, and the ledger's `waiting` list already holds
-  the ticket; the block's `Waiting` row says so.
+- `waiting`: nothing fits now, or (a ship ticket) GitHub lists an open
+  `blocked_by` edge on it (`detail.blockers`, read before the claim); the
+  ledger's `waiting` list already holds the ticket; the block's `Waiting` row
+  says so.
 
 ## The rules
 

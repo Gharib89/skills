@@ -66,3 +66,13 @@ probe_instance() { # <row json>
     warn "$key: no env set, so its quota and auth read the default account: set env.CLAUDE_CONFIG_DIR in the fleet file if it has its own"
   fi
 }
+# drop_stale_instances: remove from the file's providers an entry keyed by an instance that
+# is not enabled now, when T3 lists another instance of its driver (a disabled row, or one
+# T3 dropped). A key that is its own driver (a CLI-named entry) stays, and so does one whose
+# driver no T3 row has: that answer says nothing about it.
+drop_stale_instances() {
+  existing=$(jq -c --argjson live "$rows" --argjson all "$all_rows" "$driver_jq"'
+    ([$live[].providerInstanceId]) as $keep | ([$all[] | driver] | unique) as $drivers
+    | if (.providers | type) == "object" then .providers |= with_entries(select(.key as $k | ((.value | objects | .driver) // $k) as $d
+        | ($keep | index($k)) != null or $d == $k or ($drivers | index($d)) == null)) else . end' <<<"$existing")
+}

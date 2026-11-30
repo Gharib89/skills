@@ -65,12 +65,11 @@
 # naming the `environment_id`, the `machine` and the `reason`.
 # It also reads the waiting list, the owner's queue (`ledger wait`): a row whose
 # issue closed is dropped from the ledger and named in `dropped`, and the rows
-# that could launch now are `ready`, in the list's order: no `--after` blocker or
-# a blocker that merged (its entry `merged` or `settled`, or, with no such entry,
-# its issue closed and not as not planned), and the repo under its ship cap, `max_ships` in the fleet
-# file's `repos`, 3 without one, counting its open entries and the ready rows
-# ahead. A ready row is a candidate: `place` still decides the machine. A row
-# whose issue or blocker cannot be read stays, is not ready and is in `errors`,
+# that could launch now are `ready`, in the list's order, by the rules in
+# reconcile.d/waiting.sh: its `--after` blocker merged, no open GitHub `blocked_by`
+# edge on its issue, and its repo under its ship cap.
+# A ready row is a candidate: `place` still decides the machine. A row
+# whose issue, blocker or `blocked_by` list cannot be read stays, is not ready and is in `errors`,
 # its `key` the waiting row and its `detail.key` the issue that could not be read.
 # With `--fleet`, it also lists `unqueued`: an open issue in one of the fleet
 # file's active repos, created since the earliest open entry launched (a batch is
@@ -118,7 +117,8 @@
 #         whose sub-issues are all closed, listed once (the ledger keeps `parents_offered`);
 #         `cleanup` one {key, thread, worktree, kind, stage, environment_id} per
 #         settled or closed entry still owing its cleanup (settle the thread, remove the
-#         worktree); `verify` one {key, repo, number, pr, stage} per merged ship PR whose
+#         worktree), a triage row also its `outcome` read from GitHub (`closed`, `ready`, `parent`,
+#         `needs-info` or `none`, null with an error when unreadable); `verify` one {key, repo, number, pr, stage} per merged ship PR whose
 #         criteria check is not recorded; `escalate` one {key, thread, reason, detail} per
 #         entry only the owner can unblock and with no open need for its reason: `permission-hold`
 #         (detail the pending count), `fault` (detail the error kind), `stall-cap` (an
@@ -129,7 +129,7 @@
 #         `at_rest` one {key, thread}; `woke` one {key, thread, kind} per settled
 #         triage entry reopened now; `errors` one {key, kind, detail}, `kind`
 #         `thread-unreadable`, `thread-mismatch`, `pr-unreadable`,
-#         `issue-unreadable` (a waiting row's issue or its blocker's too), or
+#         `issue-unreadable` (a waiting row's issue, its blocker's or its `blocked_by` list too), or
 #         `claim-unreadable`, `repo-unreadable` for an `unqueued` read; `checked` counts the open entries it looked at
 # exit: 0 a reconcile, errors in the answer included · 2 usage, an unreadable
 #       ledger or --quota file (refused before any write), or a write that failed

@@ -3,8 +3,28 @@
 
 # shellcheck disable=SC2154  # ledger, doc, status_flags and the lists come from reconcile.sh and _lib.sh
 
+# reconcile_outcomes: leaves $outcomes, a map from each triage entry owing cleanup to what its
+# issue shows now (`closed`, `ready`, `parent`, `needs-info` or `none`; null with an
+# `issue-unreadable` error when the read failed), so cleanup need not re-read the issue.
+reconcile_outcomes() {
+  local k repo n issue
+  outcomes='{}'
+  while IFS=$'\t' read -r k repo n; do
+    if issue=$(gh api "repos/$repo/issues/$n" 2>/dev/null </dev/null) && jq -e '.state' <<<"$issue" >/dev/null 2>&1; then
+      outcomes=$(jq -c --arg k "$k" --argjson i "$issue" '.[$k] = ($i | if .state == "closed" then "closed"
+        elif any(.labels[]?.name; IN("ready-for-agent", "ready-for-human")) then "ready"
+        elif (.sub_issues_summary.total // 0) > 0 then "parent"
+        elif any(.labels[]?.name; . == "needs-info") then "needs-info" else "none" end)' <<<"$outcomes")
+    else
+      outcomes=$(jq -c --arg k "$k" '.[$k] = null' <<<"$outcomes")
+      errors=$(jq -c --arg k "$k" '. + [{key: $k, kind: "issue-unreadable", detail: {key: $k}}]' <<<"$errors")
+    fi
+  done < <(jq -r '.entries[]? | select(.kind == "triage" and (.stage == "settled" or .stage == "closed") and .cleanup_owed == true) | [.key, .repo, .number] | @tsv' <<<"$doc")
+}
+
 reconcile_answer() {
-  local status skill
+  local status skill outcomes
+  reconcile_outcomes
   # The write above already recorded the once-only lists as offered, so a failed
   # status is carried as `status.error`, never in place of this answer.
   status=$(bash "$(dirname "${BASH_SOURCE[0]}")/../status.sh" --ledger "$ledger" ${status_flags[@]+"${status_flags[@]}"} 2>/dev/null) \
@@ -12,7 +32,7 @@ reconcile_answer() {
 
   # The ledger goes in on stdin: one argument over 128 KiB (MAX_ARG_STRLEN) fails with "Argument list too long".
   skill=$(sa_skill_stale)
-  jq -c --arg l "$ledger" --argjson n "$checked" --argjson e "$entries" --argjson errs "$errors" --argjson st "$stalled" --argjson wk "$woke" --argjson uq "$unqueued" --argjson rd "$ready" --argjson dr "$dropped" --argjson pd "$parents_done" --argjson rem "$reminders" --argjson sdue "$steered_due" --argjson sk "$skill" --argjson status "$status" "$sa_jq_norm"'
+  jq -c --arg l "$ledger" --argjson n "$checked" --argjson e "$entries" --argjson errs "$errors" --argjson st "$stalled" --argjson wk "$woke" --argjson uq "$unqueued" --argjson rd "$ready" --argjson dr "$dropped" --argjson pd "$parents_done" --argjson rem "$reminders" --argjson sdue "$steered_due" --argjson sk "$skill" --argjson oc "$outcomes" --argjson status "$status" "$sa_jq_norm"'
     . as $d |
     def pick($stage; f): [$e[] | select(.stage == $stage and (.owner_run | not)) | f];
     def entries: [$d.entries[]?];
@@ -33,7 +53,8 @@ reconcile_answer() {
      unqueued: $uq,
      parents_done: $pd,
      cleanup: [entries[] | select((.stage == "settled" or .stage == "closed") and .cleanup_owed == true)
-       | {key, thread, worktree, kind: (.kind // "ship"), stage, environment_id: (.environment_id // null)}],
+       | {key, thread, worktree, kind: (.kind // "ship"), stage, environment_id: (.environment_id // null)}
+         + (if .kind == "triage" then {outcome: $oc[.key]} else {} end)],
      verify: [entries[] | select((.kind // "ship") == "ship" and .verify_owed == true and (.stage == "merged" or .stage == "settled"))
        | {key, repo, number, pr: .observed.pr.number, stage}],
      escalate: ([entries[]

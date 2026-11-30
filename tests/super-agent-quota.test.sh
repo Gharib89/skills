@@ -152,6 +152,12 @@ check "a legacy bare recorded failure (no source, no date) is cleared by a passi
 rec "$tmp/inst2.json" t3 -
 check "a T3-sourced failure with no date counts as expired" 'ok ' \
   "$(authof "$(SA_NOW=$pin bash "$s/quota.sh" --fleet "$tmp/inst2.json")")"
+rec "$tmp/inst2.json" launch "$(ts $((pin - 3600)))"
+check "a launch-sourced failure 1 h old stands though the live command passes" 'failed Provider is not authenticated.' \
+  "$(authof "$(SA_NOW=$pin bash "$s/quota.sh" --fleet "$tmp/inst2.json")")"
+rec "$tmp/inst2.json" launch "$(ts $((pin - 90000)))"
+check "a launch-sourced failure 25 h old is expired" 'ok ' \
+  "$(authof "$(SA_NOW=$pin bash "$s/quota.sh" --fleet "$tmp/inst2.json")")"
 reset; sa_account claude b 0 "$claude_b"; sa_claude_auth b 1
 rec "$tmp/inst2.json" command "$now"
 check "a failing live command still reads failed over a stale record" 'failed auth command exited 1' \
