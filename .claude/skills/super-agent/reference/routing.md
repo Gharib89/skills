@@ -12,8 +12,9 @@ edit the table, never the script, after a model release.
   driver go to the one with more weekly headroom.
 - **`route: false`** on a provider's fleet-file entry keeps that instance out
   of route's own picks, for every job kind, `--model` and `--raise`, with or
-  without `--owner-go`, and out of a second view's reader pick. Only
-  `--instance` naming that instance launches on it.
+  without `--owner-go`, and out of a second view's automatic readers, the Grok
+  stand-in included. Only `--instance`, or a second view's `--third`, naming
+  that instance launches on it.
 - **Pace** is read on the bucket the entry's model draws from. An instance is
   behind pace when its weekly remaining is below the share of the week still
   to run, ahead of pace otherwise; a bucket with no readable reset is on pace.

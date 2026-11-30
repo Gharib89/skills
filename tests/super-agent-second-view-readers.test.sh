@@ -82,6 +82,21 @@ check "three readers are no trial view" false "$(jq .trial <<<"$out")"
 check "the comment says Raised by more than one" 1 "$(jq -r '.[0].body' "$comments" | grep -c '^### Raised by more than one')"
 check "the merge prompt labels Read C" 1 "$(grep -c '^Read C:' "$SA_FAKE/codex.2.prompt")"
 
+# --- a grok instance the owner set route false never stands in on its own ----------------------------------
+grok_off() { jq '.providers.grok.route = false' "$tmp/fleet.json" > "$tmp/fleet.new" && mv "$tmp/fleet.new" "$tmp/fleet.json"; }
+sv_reset; grok_off; echo 1 > "$SA_FAKE/codex.rc"
+out=$(RUN --on acme/widgets#4); rc=$?
+check_rc "with codex failing and grok route false, claude's read alone still posts" 0 "$rc"
+check "grok is never called" 0 "$(calls grok read)"
+check "one_view names the route false skip" 1 "$(jq -r .one_view <<<"$out" | grep -c 'Grok read failed: grok route false')"
+sv_reset; grok_off; sv_quota 0.9 0.2
+RUN >/dev/null
+check "codex behind pace with grok route false: neither reads" "0 0" "$(echo "$(calls codex read) $(calls grok read)")"
+sv_reset; grok_off
+printf '%s\n' '{"shared": [["A1", "B1", "C1"]], "only": {"A": ["A2"]}, "disagree": [["B2", "A3"]]}' > "$SA_FAKE/codex.merge"
+RUN --third grok --on acme/widgets#4 >/dev/null
+check "the owner naming grok as --third still reads it" 1 "$(calls grok read)"
+
 # --- a third reader never makes a trial view, even when it is the one that fails ----------------------------------------------
 sv_reset; echo 1 > "$SA_FAKE/codex.rc"
 printf '%s\n' '{"shared": [["A1", "B1"]], "only": {"A": ["A2", "A3"]}, "disagree": []}' > "$SA_FAKE/codex.merge"

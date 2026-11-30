@@ -128,8 +128,13 @@ sv_pick() {
 # sv_id <driver> <ahead>: sv_pick's instance id, empty when none passes; fails, printing nothing,
 # when the quota read cannot be judged.
 sv_id() { local p; p=$(sv_pick "$@") && [ -n "$p" ] && jq -r '.id // empty' <<<"$p"; }
-# sv_grok: the quota read's first grok instance, empty when it has none.
-sv_grok() { jq -r "$sa_quota_jq"'[.providers | driver_instances("grok")[].key][0] // empty' "$quota"; }
+# sv_grok: the quota read's first grok instance, one the fleet file keeps out of routing
+# (`route: false`) last, so `sv_read` refuses the stand-in only when every grok instance is off;
+# empty when it has none.
+sv_grok() {
+  jq -r --argjson off "$(jq -c "$sa_jq_route_off"'route_off' "$fleet")" "$sa_quota_jq"'
+    [.providers | driver_instances("grok")[].key] | sort_by(IN($off[])) | .[0] // empty' "$quota"
+}
 # sv_jq: the trial's own rule, over the table as an array: a trial view is a view the
 # table recorded as one (exactly two reads, no --third), and the trial has ended with 8 of them
 # or once the first is 6 weeks old.
