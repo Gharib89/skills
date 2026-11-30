@@ -189,16 +189,24 @@ test("a chapter's folder holds only its scene hosts and cues, every time counted
   assert.ok(
     Math.abs(got[0].start - (want[0].start - tl.chapters[1].start)) < 1e-3,
   );
-  const link = (...p) => fs.lstatSync(path.join(dir, ...p)).isSymbolicLink();
-  assert.ok(link("compositions", "c.html"));
-  assert.ok(link("compositions", "d.html"));
-  assert.ok(link("kit") && link("assets"));
+  // Hard links, not symlinks: HyperFrames 0.10 refuses a scene file a symlink
+  // leads outside the project, and serves nothing through a linked folder.
+  const linked = (...p) => {
+    const at = fs.lstatSync(path.join(dir, ...p));
+    return at.isFile() && at.ino === fs.statSync(project(fx, ...p)).ino;
+  };
+  for (const p of [
+    ["compositions", "c.html"],
+    ["compositions", "d.html"],
+    ["kit", "look.css"],
+    ["kit", "devices.js"],
+    ["assets", "gsap.min.js"],
+  ])
+    assert.ok(linked(...p), p.join("/"));
+  for (const d of ["kit", "assets"])
+    assert.ok(fs.lstatSync(path.join(dir, d)).isDirectory(), d);
   assert.ok(!fs.existsSync(path.join(dir, "compositions", "over.html")));
   assert.ok(!fs.existsSync(path.join(dir, "compositions", "a.html")));
-  assert.equal(
-    fs.realpathSync(path.join(dir, "compositions", "c.html")),
-    fs.realpathSync(project(fx, "compositions", "c.html")),
-  );
 });
 
 test("a chapter starting between milliseconds keeps its opening cue, which the timeline rounds to the millisecond", () => {
