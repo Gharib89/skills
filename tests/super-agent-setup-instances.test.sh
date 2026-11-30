@@ -144,6 +144,11 @@ sa_instances "$tmp/inst.json" claudeAgent:claudeAgent claudeAgent_b:claudeAgent:
 printf '{"providers":{"claude":{"driver":"claude","quota_command":"claude -p /usage"},"codex":{"driver":"codex","quota_command":"x"}}}\n' > "$fleet"
 S --write --name laptop --instances "$tmp/inst.json" >/dev/null
 check "the legacy claude key is replaced, so route never launches on an instance T3 lacks" 'agy claudeAgent claudeAgent_b codex pi' "$(jq -r '.providers | keys | join(" ")' "$fleet")"
+# a legacy claude key whose driver T3 lists only disabled goes too, named in removed
+printf '{"providers":{"claude":{"driver":"claude","quota_command":"claude -p /usage"}}}\n' > "$fleet"
+sa_instances "$tmp/inst.json" claudeAgent:claudeAgent:disabled pi:pi
+out=$(S --write --name laptop --instances "$tmp/inst.json")
+check "a legacy claude key over a driver T3 lists only disabled is removed" 'false ["claude"]' "$(jq -c '.providers | has("claude")' "$fleet") $(jq -c .removed <<<"$out")"
 
 # a codex instance is proposed its own quota floors, a claude one the file's alone (#1392); a re-run keeps the owner's
 inst_reset

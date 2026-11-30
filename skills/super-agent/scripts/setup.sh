@@ -66,8 +66,8 @@
 # provider floor outside 0 to 1 is refused by name. The instances answer
 # carries each `weekly_weight`.
 # A `pi` instance's quota is agy's. The legacy CLI-named `claude` and `codex`
-# keys give way to instances of their drivers, and are not proposed for a driver T3 lists
-# only disabled. A provider entry keyed by an instance T3 reports disabled is removed; one
+# keys give way to T3 rows of their drivers, enabled or disabled, so a driver T3 lists
+# only disabled keeps no CLI-named entry. A provider entry keyed by an instance T3 reports disabled is removed; one
 # T3 no longer lists is too, unless it is CLI-named or no T3 row shares its driver;
 # `removed` names every key dropped, legacy CLI keys included. The `agy` provider is still
 # probed by its CLI. Without --instances the providers are the three CLIs, as
@@ -243,11 +243,11 @@ covered claude "$all_rows" || probe_provider claude "$claude_cmd" "$claude_test"
 covered codex "$all_rows" || probe_provider codex "$codex_cmd" "$codex_test"
 probe_provider agy "$agy_cmd" "$agy_test"
 
-# A legacy CLI-named claude or codex key gives way to the instances of its driver: route
-# would otherwise launch on an instance T3 does not have.
+# A legacy CLI-named claude or codex key gives way to the T3 rows of its driver, enabled
+# or disabled: route would otherwise launch on an instance T3 lacks or switched off.
 keys_before=$(jq -c '(.providers // {}) | keys' <<<"$existing")
 for d in claude codex; do
-  covered "$d" && ! jq -e --arg d "$d" 'any(.[]; .providerInstanceId == $d)' <<<"$rows" >/dev/null \
+  covered "$d" "$all_rows" && ! jq -e --arg d "$d" 'any(.[]; .providerInstanceId == $d)' <<<"$rows" >/dev/null \
     && existing=$(jq -c --arg d "$d" 'del(.providers[$d])' <<<"$existing")
 done
 [ -z "$instances_file" ] || drop_stale_instances
