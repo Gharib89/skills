@@ -15,7 +15,7 @@ these for the human and stop:
 
 ```sh
 npx skills@1.8.1 add mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa --skill grilling --agent claude-code -y
-npx skills@1.8.1 add mattpocock/skills#d81f3a183412e71a5b1e84ca21bc1a35eea03a60 --skill domain-modeling --agent claude-code -y
+npx skills@1.8.1 add mattpocock/skills#255351f0a1d3a3a1b6fcf87200c1110f5e8c5777 --skill domain-modeling --agent claude-code -y
 ```
 
 This skill replaces only two things in them: how a
