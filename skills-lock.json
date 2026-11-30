@@ -23,7 +23,7 @@
     "creative-video": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "802eaba69d307057292248e18bfc946e04f85d4596a5de92cb79c9c49eac7858"
+      "computedHash": "e8de6c2a3bed750ae6d74d889dea7c4b380c1cae699037288346fdf482f14014"
     },
     "domain-modeling": {
       "source": "mattpocock/skills",
@@ -152,7 +152,7 @@
     "super-agent": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "f80ca2a095c92eec3b087d57eee65b308135270fafd09e80c329a24d5b082aef"
+      "computedHash": "169bb3fcc7592148cf4f2b2f634f096caa0dbd070c1843f2586759798ff38175"
     },
     "tdd": {
       "source": "mattpocock/skills",

@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.26.2 (2026-11-30)
+
+### Bug Fixes
+
+- **creative-video**: Setup makes the chrome cache private so HyperFrames 0.9.88+ accepts it
+  ([#1466](https://github.com/Gharib89/skills/pull/1466),
+  [`d0e5afe`](https://github.com/Gharib89/skills/commit/d0e5afec759a67cf9e220a3e74e995495a5b1eaf))
+
+
 ## v0.26.1 (2026-11-23)
 
 ### Bug Fixes

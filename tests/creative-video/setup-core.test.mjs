@@ -79,6 +79,32 @@ test("install clears what an earlier Chrome install left half done", () => {
   assert.ok(fs.existsSync(path.join(path.dirname(leftover), ".stamp")));
 });
 
+test("install makes the chrome row's folder and the cache folders above it private under umask 0002, and nothing above the cache root", () => {
+  const fx = fixture();
+  // A cache root an older umask left open is tightened; its parent is not
+  // setup's, so it keeps its mode.
+  const above = path.dirname(cacheDir(fx));
+  fs.mkdirSync(cacheDir(fx), { recursive: true });
+  fs.chmodSync(cacheDir(fx), 0o777);
+  fs.chmodSync(above, 0o777);
+  const old = process.umask(0o002);
+  let r;
+  try {
+    r = run(fx, ["install"]);
+  } finally {
+    process.umask(old);
+  }
+  assert.equal(r.code, 0, r.out + r.err);
+  const chromeDir = row(r.out, "chrome")[5];
+  for (const d of [chromeDir, path.dirname(chromeDir), cacheDir(fx)])
+    assert.equal(
+      fs.statSync(d).mode & 0o022,
+      0,
+      `${d} is group or other writable`,
+    );
+  assert.equal(fs.statSync(above).mode & 0o777, 0o777, `${above} changed`);
+});
+
 test("ffmpeg missing prints its apt, brew and winget lines and installs nothing system-wide", () => {
   const fx = fixture();
   const r = run(fx, ["install"], "");

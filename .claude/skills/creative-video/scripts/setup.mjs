@@ -244,6 +244,11 @@ async function install(r) {
     const nodeDir = dest({ kind: "npm" });
     if (!fs.existsSync(stamp(nodeDir)))
       throw new Error("needs npm-packages first");
+    // HyperFrames (0.9.88 on) refuses a cache under a folder another user can
+    // write to, and its home is this row's folder, which a umask of 0002 makes
+    // group-writable: so it, chrome/ and the cache root lose that bit.
+    for (const d of [dir, path.dirname(dir), dirs.cache])
+      fs.chmodSync(d, fs.statSync(d).mode & ~0o022);
     const code = await backend.ensureChrome(nodeDir, dir, quietEnv);
     if (code !== 0)
       throw new Error(`hyperframes browser ensure exited ${code}`);

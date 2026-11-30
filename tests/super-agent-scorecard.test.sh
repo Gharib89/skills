@@ -3,32 +3,15 @@
 # from a hand-built ledger, archive, guard, timer and alert logs and transcript;
 # and the transcript found by thread id. The weekly review over a week of rows:
 # super-agent-scorecard-review.test.sh; the recurring checks' counts:
-# super-agent-scorecard-checks.test.sh.
+# super-agent-scorecard-checks.test.sh; the backfill with no --day:
+# super-agent-scorecard-backfill.test.sh.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
 source tests/super-agent-fake.sh
 source tests/super-agent-launch-lib.sh
 
-export HOME=$tmp/home CLAUDE_CONFIG_DIR='' T3CODE_THREAD_ID=''
-sc=$s/scorecard.sh
-day=2026-11-19
-dir=$(dirname "$led")
-card=$dir/scorecard.jsonl
-R() { bash "$sc" row --ledger "$led" "$@"; }
-
-# --- transcript fixture: one JSON line per entry, built by hand --------------
-u() { jq -cn --arg ts "$1" --arg t "$2" '{type: "user", timestamp: $ts, message: {role: "user", content: $t}}'; }
-result() { jq -cn --arg ts "$1" '{type: "user", timestamp: $ts, message: {role: "user", content: [{type: "tool_result", content: "ok"}]}}'; }
-# a <ts> <message id> <usage json> <content json>
-a() { jq -cn --arg ts "$1" --arg id "$2" --argjson us "$3" --argjson c "$4" \
-  '{type: "assistant", timestamp: $ts, message: {id: $id, model: "claude-x", usage: $us, content: $c}}'; }
-txt() { jq -cn --arg t "$1" '{type: "text", text: $t}'; }
-bash_call() { jq -cn --arg c "$1" --arg id "${2:-x}" --argjson bg "${3:-false}" \
-  '{type: "tool_use", name: "Bash", id: $id, input: {command: $c, run_in_background: $bg}}'; }
-use() { jq -cn --argjson i "$1" --argjson cr "$2" --argjson o "$3" \
-  '{input_tokens: $i, cache_creation_input_tokens: 0, cache_read_input_tokens: $cr, output_tokens: $o}'; }
-long=$(printf "%01600d" 0)
+source tests/super-agent-scorecard-lib.sh
 
 transcript() { # the day's three wakes, a wake the day before, and noise that is no wake
   u "2026-11-18T23:50:00Z" "an owner message the day before?"
