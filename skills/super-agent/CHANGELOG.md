@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.60.0 (2026-11-30)
+
+### Features
+
+- **super-agent**: GitHub blocking edges hold launch, the waiting list and the daily offer; setup
+  drops disabled instances ([#1469](https://github.com/Gharib89/skills/pull/1469),
+  [`496c90a`](https://github.com/Gharib89/skills/commit/496c90a1be6ce71cebbbfce5fe62c99369029d50))
+
+
 ## v0.59.0 (2026-11-30)
 
 ### Features
