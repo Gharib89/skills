@@ -24,8 +24,13 @@ sv_posted() {
 }
 
 # sv_read <i>: reader i's text-job, its answer in $work/<letter>.json and its exit in <letter>.rc.
+# An automatic reader (A or B) on a `route: false` instance answers {error: "<id> route false"}, rc 1.
 sv_read() {
   local L=${letters:$1:1} a
+  if [ "$1" -lt 2 ] && [ -n "${rinst[$1]}" ] \
+    && jq -e --arg i "${rinst[$1]}" "$sa_jq_route_off"'route_off | index($i) != null' "$fleet" >/dev/null 2>&1; then
+    jq -cn --arg i "${rinst[$1]}" '{error: "\($i) route false"}' > "$work/$L.json"; echo 1 > "$work/$L.rc"; return
+  fi
   a=(--driver "${rdrv[$1]}" --repo "$repo" --task "$(cat "$work/input.txt")" --timeout 900)
   [ -z "${rmodel[$1]}" ] || a+=(--model "${rmodel[$1]}")
   [ -z "${reff[$1]}" ] || a+=(--effort "${reff[$1]}")

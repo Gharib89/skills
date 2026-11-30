@@ -10,7 +10,10 @@
 # takes --size and --raise) is an ordered list of {driver, model, effort}. An
 # entry's candidates are the quota read's instances of its driver (`.driver //
 # key`) whose driver `quota` reads (claude, codex, agy, pi: `sa_quota_jq`); any
-# other, such as cursor, grok or antigravity, launches only when named with --instance. A candidate is skipped when its auth failed, the
+# other, such as cursor, grok or antigravity, launches only when named with --instance.
+# A candidate is skipped when the fleet file's provider entry for it holds
+# `route: false` (the owner keeps it out of route's picks; --instance still names
+# it, and --owner-go does not lift it), when its auth failed, the
 # weekly bucket its model draws from is at 0 or under the weekly reserve
 # (`floors.weekly_reserve`, default 0.05; 0 when that bucket resets within 3600 s),
 # or its 5 hour bucket (the one with the least left, as `review-check` reads it), on
@@ -59,8 +62,9 @@
 #         launches on
 # exit: 0 a route, no candidate included · 2 usage, a --quota file that is missing,
 #       not JSON or of the wrong shape (providers an object, every bucket's
-#       remaining a number), or a --fleet file that is missing, not JSON, or has no
-#       routes table, a stale one, or no row for the job
+#       remaining a number), or a --fleet file that is missing, not JSON, of the
+#       wrong shape (providers an object, every provider's route, where set, true or false),
+#       or has no routes table, a stale one, or no row for the job
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
@@ -100,6 +104,9 @@ jq -e "$sa_quota_jq"'[.floors[]?, (.providers[]? | .floors[]?)] | all(is_fractio
   || sa_tooling "$quota: every floor must be a fraction 0 to 1"
 [ -f "$fleet" ] || sa_tooling "$fleet: no such file, run setup"
 jq -e . "$fleet" >/dev/null 2>&1 || sa_tooling "$fleet: not JSON"
+jq -e '(.providers // {} | type) == "object"' "$fleet" >/dev/null || sa_tooling "$fleet: providers must be an object"
+jq -e '[.providers // {} | .[] | objects | select(has("route")) | .route | type] | all(. == "boolean")' "$fleet" >/dev/null \
+  || sa_tooling "$fleet: every provider's route must be true or false"
 err=$(jq -r --arg j "$job" '
   def row_ok: type == "array" and length > 0 and all(.[]; type == "object" and (.driver | type) == "string");
   .routes as $r
@@ -111,7 +118,8 @@ err=$(jq -r --arg j "$job" '
 [ -z "$err" ] || sa_tooling "$fleet: $err"
 
 jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg named "$named" --arg model "$model" \
-  --argjson go "$go" --argjson now "$(sa_now_s)" --argjson routes "$(jq -c .routes "$fleet")" "$sa_quota_jq"'
+  --argjson go "$go" --argjson now "$(sa_now_s)" --argjson routes "$(jq -c .routes "$fleet")" \
+  --argjson off "$(jq -c "$sa_jq_route_off"'route_off' "$fleet")" "$sa_quota_jq"'
   (.floors // {}) as $fl
   | [.providers | to_entries[] | {id: .key, driver: (.value.driver // .key), q: .value}] as $insts
   | def family($d; $m): ($m // "" | sub("^.*/"; "") | split("-")) as $t | if $d == "claude" then $t[1] else $t[0] end;
@@ -128,7 +136,8 @@ jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg na
       | ([$c.bucket] + (if $c.i.driver == "claude" then [first($c.i.q.buckets[]? | select(.window == "weekly" and .id == "week"))] else [] end)
         | map(select(. != null) | . + {r: week_reserve(.; $f; $now)})) as $bs
       | ($c.i.q | five_bucket) as $s
-      | if $c.i.q.auth == "failed" then "auth failed"
+      | if $named == "" and ($c.i.id | IN($off[])) then "route false"
+        elif $c.i.q.auth == "failed" then "auth failed"
         elif any($bs[]; .remaining == 0) then "weekly at 0"
         elif any($bs[]; .remaining < .r) then "weekly under the weekly reserve \(first($bs[] | select(.remaining < .r)) | .r)"
         elif $s != null and $s.remaining < $f.five_hour then "5 hour bucket under the 5 hour floor \($f.five_hour)"

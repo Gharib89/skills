@@ -26,17 +26,19 @@
 # pace, and a claude instance it picks (each judged on its design model's weekly bucket, as routing
 # does, so `week-opus` spent skips a claude instance whose `week` has headroom). A document that fails
 # the test is written as `skipped` with `route`'s own reason (such as `weekly under the weekly
-# reserve 0.05`, `5 hour bucket under the 5 hour floor 0.1`), `behind pace`, `no codex instance`,
-# `codex unavailable` or `no claude reader`, and a table line of
+# reserve 0.05`, `5 hour bucket under the 5 hour floor 0.1`), `route false`, `behind pace`,
+# `no codex instance`, `codex unavailable` or `no claude reader`, and a table line of
 # any event (a failed one too) keeps its key from being listed again. `run` refuses a --doc over
 # 100000 bytes (one argument must carry it) and, with `--routed route` (an automatic view), a key
 # the table holds. Reader A is the claude instance with the most weekly quota left, B the codex
 # instance passing the `due` test (`sv_pick`, the one test), else the grok stand-in; a failed
-# codex read is replaced once by grok. A read is its first 7 numbered lines. With one read left
-# the comment is that read alone, headed `One view only`, and not in the trial. Otherwise the
-# merge answer must hold every id exactly once, in a group the letters allow, or nothing is
-# posted. The trial runs for views of exactly the two reads A and B, never one with `--third`,
-# until 8 exist or the first is 6 weeks old; only a trial view's `take` is recorded.
+# codex read is replaced once by grok. An instance whose fleet provider has `route: false` is
+# never an automatic reader A or B, the grok stand-in included: only `--third` reads on it.
+# A read is its first 7 numbered lines. With one read left the comment is that read alone,
+# headed `One view only`, and not in the trial. Otherwise the merge answer must hold every id
+# exactly once, in a group the letters allow, or nothing is posted. The trial runs for views of
+# exactly the two reads A and B, never one with `--third`, until 8 exist or the first is 6 weeks
+# old; only a trial view's `take` is recorded.
 #
 # stdout: `due` {due: [{task, key, link, on, label}], skipped: [{task, key, reason}]}; `run` {view,
 #         key, where, one_view, points, trial}, `where` the comment's URL or the comparison file;
@@ -100,18 +102,23 @@ sv_append() {
 # sv_held <key> <table JSON array>: whether the table holds a line for that key, any event.
 sv_held() { jq -e --arg k "$1" "$sa_jq_norm"'any(.[]; (.key // "" | norm_repo) == ($k | norm_repo))' <<<"$2" >/dev/null; }
 # sv_pick <driver> <ahead: true|false>: the quota read's instance of that driver that is available,
-# signed in and that `route` would pick for the design job (its model's weekly bucket, its floors:
-# `route` is the one judge) and, with ahead, is ahead of its weekly pace; the one with the most of
-# its week left, as {id}; else {reason}, why none passes (`route`'s own skip text, else "behind
-# pace"). `due` and `run` both ask it, so a document `due` lists is one `run` can read. Fails,
-# printing nothing, when `route` or jq cannot answer.
+# signed in, not kept out of routing (`route: false`), and that `route` would pick for the design
+# job (its model's weekly bucket, its floors: `route` judges them) and, with ahead, is ahead of its
+# weekly pace; the one with the most of its week left, as {id}; else {reason}, why none passes
+# (`route`'s own skip text, `route false`, else "behind pace"). `due` and `run` both ask it, so a
+# document `due` lists is one `run` can read. Fails, printing nothing, when `route` or jq cannot answer.
 sv_pick() {
-  local info id r rows='[]'
+  local info id r off rows='[]'
+  off=$(jq -c "$sa_jq_route_off"'route_off' "$fleet") || return 1
   info=$(jq -c --arg d "$1" "$sa_quota_jq"'{all: (.providers | driver_instances($d) | length),
     ids: [.providers | driver_available($d)[] | select(.value.auth != "failed") | .key]}' "$quota") || return 1
   [ "$(jq .all <<<"$info")" -gt 0 ] || { jq -cn --arg d "$1" '{reason: "no \($d) instance"}'; return; }
   [ "$(jq '.ids | length' <<<"$info")" -gt 0 ] || { jq -cn --arg d "$1" '{reason: "\($d) unavailable"}'; return; }
   while IFS= read -r id; do
+    # `--instance` lifts route's `route: false` skip, which still holds for a reader nobody named
+    if jq -e --arg id "$id" 'index($id) != null' <<<"$off" >/dev/null; then
+      rows=$(jq -c --arg id "$id" '. + [{id: $id, rem: -1, ok: false, why: "route false"}]' <<<"$rows"); continue
+    fi
     r=$(bash "$sd/route.sh" --job design --instance "$id" --fleet "$fleet" --quota "$quota") || return 1
     rows=$(jq -c --argjson r "$r" --arg id "$id" --argjson ahead "$2" '. + [{id: $id, rem: ($r.bucket.remaining // -1),
       ok: ($r.instance_id == $id and (($ahead | not) or $r.pace == "ahead")),
@@ -123,8 +130,13 @@ sv_pick() {
 # sv_id <driver> <ahead>: sv_pick's instance id, empty when none passes; fails, printing nothing,
 # when the quota read cannot be judged.
 sv_id() { local p; p=$(sv_pick "$@") && [ -n "$p" ] && jq -r '.id // empty' <<<"$p"; }
-# sv_grok: the quota read's first grok instance, empty when it has none.
-sv_grok() { jq -r "$sa_quota_jq"'[.providers | driver_instances("grok")[].key][0] // empty' "$quota"; }
+# sv_grok: the quota read's first grok instance, one the fleet file keeps out of routing
+# (`route: false`) last, so `sv_read` refuses the stand-in only when every grok instance is off;
+# empty when it has none.
+sv_grok() {
+  jq -r --argjson off "$(jq -c "$sa_jq_route_off"'route_off' "$fleet")" "$sa_quota_jq"'
+    [.providers | driver_instances("grok")[].key] | sort_by(IN($off[])) | .[0] // empty' "$quota"
+}
 # sv_jq: the trial's own rule, over the table as an array: a trial view is a view the
 # table recorded as one (exactly two reads, no --third), and the trial has ended with 8 of them
 # or once the first is 6 weeks old.

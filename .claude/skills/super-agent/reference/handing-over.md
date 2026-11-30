@@ -21,7 +21,8 @@ design, a grill, which then gets no step-in and counts no stall; `--machine` and
 The entry is filled from the read: worktree and branch from the thread, and the
 ticket from the first message (`/ship-run <n>` is a ship, `/triage <n>` a
 triage). A first message that is neither, with no `--task` or `--number`, is
-refused. The first reconcile finds the PR by the branch. Adoption starts the
+refused. The first reconcile finds the PR by the branch
+(one that closed before `launched_at` reads as no PR). Adoption starts the
 clock (`launched_at`, `held_since`) and posts the claim for a ship thread.
 
 `adopt` is the launched thread's record step. When its answer holds `step_in` (a

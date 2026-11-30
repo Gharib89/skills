@@ -296,4 +296,33 @@ out=$(R)
 check "two failed reads report the PR unreadable" "$repo#5 pr-unreadable" "$(jq -r '.errors[0] | "\(.key) \(.kind)"' <<<"$out")"
 rm -f "$SA_FAKE/gh-fail"
 
+# --- a PR that closed before the entry launched is an earlier run's ---------------
+# Ship names a branch `<type>/<slug>-<n>`, so a ticket launched again reuses the
+# branch an older, merged PR used: that PR is no news about this launch.
+prs() { sa_route "repos/$repo/pulls?head=${repo%%/*}:feat%2Fx-5&state=all&sort=created&direction=desc&per_page=1" "$1"; }
+fixture
+prs '[{"number":3,"state":"closed","merged_at":"2020-01-01T00:00:00Z","created_at":"2020-01-01T00:00:00Z","closed_at":"2020-01-01T00:00:00Z"}]'
+R >/dev/null
+check "a PR merged before the entry launched does not move it to merged" running "$(stage 5)"
+check "the lookup reports none for it" '{"number":null,"state":"none"}' \
+  "$(jq -c --arg k "$repo#5" '.entries[$k].observed.pr' "$led")"
+prs '[{"number":8,"state":"closed","merged_at":"2099-01-01T00:00:00Z","created_at":"2099-01-01T00:00:00Z","closed_at":"2099-01-01T00:00:00Z"}]'
+R >/dev/null
+check "once this launch's PR merges, the same entry reads merged" merged "$(stage 5)"
+fixture
+jq --arg k "$repo#5" '.entries[$k].launched_at = "2026-11-20T00:00:00Z"' "$led" > "$led.new" && mv "$led.new" "$led"
+prs '[{"number":8,"state":"closed","merged_at":"2026-11-20T00:00:00Z","created_at":"2026-11-19T00:00:00Z","closed_at":"2026-11-20T00:00:00Z"}]'
+R >/dev/null
+check "a PR that closed the same second the entry launched is this launch's" merged "$(stage 5)"
+fixture
+jq --arg k "$repo#5" '.entries[$k].launched_at = "2026-11-20T00:00:00Z"' "$led" > "$led.new" && mv "$led.new" "$led"
+prs '[{"number":8,"state":"closed","merged_at":"2026-11-20T00:00:00.500Z","created_at":"2026-11-19T00:00:00Z","closed_at":"2026-11-20T00:00:00.500Z"}]'
+R >/dev/null
+check "a closed_at with fractional seconds is compared as a time, not as text" merged "$(stage 5)"
+fixture
+prs '[{"number":9,"state":"open","merged_at":null,"created_at":"2020-01-01T00:00:00Z","closed_at":null}]'
+R >/dev/null
+check "an open PR opened before the entry launched (a rethread or adopt) still reads open" open \
+  "$(jq -r --arg k "$repo#5" '.entries[$k].observed.pr.state' "$led")"
+
 finish

@@ -193,4 +193,27 @@ quotas "$(inst a claude 0.02 ok)"
 res=$(R --job triage --owner-go)
 check "the owner's go lets a reserve skip through when nothing passes" 'a true' "$(jq -r '"\(.instance_id) \(.owner_go)"' <<<"$res")"
 
+# --- a fleet file whose providers are of the wrong shape is refused by name ---------------------
+jq -n --argjson r "$sa_routes_default" '{routes: $r, providers: "x"}' > "$tmp/fleet.json"
+out=$(R --job triage 2>/dev/null); rc=$?
+check_rc "fleet providers that are not an object exit 2" 2 "$rc"
+check "and are named" "$tmp/fleet.json: providers must be an object" "$(jq -r .error <<<"$out")"
+jq -n --argjson r "$sa_routes_default" '{routes: $r, providers: {a: {route: "false"}}}' > "$tmp/fleet.json"
+out=$(R --job triage 2>/dev/null); rc=$?
+check_rc "a route key that is not a boolean exits 2" 2 "$rc"
+check "and is named" "$tmp/fleet.json: every provider's route must be true or false" "$(jq -r .error <<<"$out")"
+
+# --- a provider the owner set `route: false` in the fleet file is never route's own pick ----------
+jq -n --argjson r "$sa_routes_default" '{routes: $r, providers: {a: {driver: "claude", route: false}, b: {driver: "claude", route: true}}}' > "$tmp/fleet.json"
+quotas "$(inst b claude 0.5 ok)" "$(inst a claude 0.5 ok)"
+check "a tie whose first id is route false goes to the other seat" b "$(R --job triage | jq -r .instance_id)"
+check "so does --model" b "$(R --job triage --model claude-x | jq -r .instance_id)"
+check "and a raise" "b b" "$(R --job code --size S --raise 2 | jq -r '"\(.instance_id) \(.wanted_instance_id)"')"
+quotas "$(inst a claude 0.5 ok)"
+res=$(R --job triage)
+check "with no seat left, no instance, the reason naming the skip" "null no instance can launch: a route false" "$(jq -r '"\(.instance_id) \(.reason)"' <<<"$res")"
+check "the owner's go does not lift it" null "$(R --job triage --owner-go | jq -r .instance_id)"
+check "the owner naming the seat still launches on it" "a owner named the instance" "$(R --job triage --instance a | jq -r '"\(.instance_id) \(.reason)"')"
+routes_fleet
+
 finish

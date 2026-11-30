@@ -21,7 +21,8 @@ the fleet file's machine whose `environment_id` is the entry's, through its
 owner-run entry's thread is the owner's and is not read. Your one read by hand
 is each wake's owner read, `t3_thread_read` with the entry's `environmentId`,
 which `owner-read.sh` converts (SKILL.md). The PR is found on GitHub by branch,
-the same from any machine.
+the same from any machine; one that closed before the entry's `launched_at` is
+an earlier run's on the same branch name, and reads as no PR.
 
 ## Steps
 
