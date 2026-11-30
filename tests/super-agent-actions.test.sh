@@ -187,6 +187,12 @@ out=$(R)
 check "a failed issue read gives outcome null and an issue-unreadable error naming the key" 'null issue-unreadable '"$repo#7" \
   "$(jq -r '"\(.cleanup[0].outcome) \(.errors[0].kind) \(.errors[0].detail.key)"' <<<"$out")"
 rm -f "$SA_FAKE/gh-fail"
+# a partial read is no verdict: an open issue with no labels array, or no sub-issue count
+for part in '{"state":"open"}' '{"state":"open","labels":[]}'; do
+  sa_route "repos/$repo/issues/7" "$part"; out=$(R)
+  check "a partial issue read ($part) gives outcome null and an issue-unreadable error" 'null issue-unreadable' \
+    "$(jq -r '"\(.cleanup[0].outcome) \(.errors[0].kind)"' <<<"$out")"
+done
 rm -f "$led"
 L add --repo $repo --number 5 --thread t-5 --worktree /wt/5 --branch feat/x-5 >/dev/null
 sa_stage "$led" "$repo#5" settled

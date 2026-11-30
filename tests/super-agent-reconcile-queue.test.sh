@@ -124,6 +124,15 @@ out=$(R)
 check "a failed blocked_by read keeps the row, not ready, with an issue-unreadable error" "$repo#11 issue-unreadable false" \
   "$(jq -r '.errors[] | select(.key == "'"$repo#11"'") | "\(.key) \(.kind)"' <<<"$out") $(jq --arg k "$repo#11" '[.ready[].key] | index($k) != null' <<<"$out")"
 rm -f "$SA_FAKE/gh-fail"
+# a partial read is no verdict: an issue with no labels array, or a blocker with no state
+sa_route "repos/$repo/issues/11" '{"number":11,"state":"open"}'
+check "a waiting row whose issue lacks its labels is unreadable, not ready" "$repo#11 issue-unreadable false" \
+  "$(out=$(R); jq -r '.errors[] | select(.key == "'"$repo#11"'") | "\(.key) \(.kind)"' <<<"$out") $(jq --arg k "$repo#11" '[.ready[].key] | index($k) != null' <<<"$out")"
+sa_issue $repo 11 open ready-for-agent
+sa_route "repos/$repo/issues/11/dependencies/blocked_by?per_page=100" '[{"number":30}]'
+check "a blocker listed with no state is unreadable, not ready" "$repo#11 issue-unreadable false" \
+  "$(out=$(R); jq -r '.errors[] | select(.key == "'"$repo#11"'") | "\(.key) \(.kind)"' <<<"$out") $(jq --arg k "$repo#11" '[.ready[].key] | index($k) != null' <<<"$out")"
+sa_route "repos/$repo/issues/11/dependencies/blocked_by?per_page=100" "[]"
 
 # a fleet file with a max_ships that is no whole number is refused by name
 printf '{"repos":{"Gharib89/skills":{"max_ships":"two"}}}\n' > "$tmp/badfleet.json"

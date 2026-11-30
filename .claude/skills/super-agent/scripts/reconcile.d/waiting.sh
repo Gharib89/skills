@@ -23,7 +23,8 @@ reconcile_waiting() {
     # a task's row has no issue: it is ready on each pass with its place flags, and its relaunch places it again
     case $key in task:*) ready=$(jq -c --argjson r "$row" '. + [$r | {key, order, after, reason, since, ask, repo, skill} + ($r | {gpu, account, areas, exclude} | with_entries(select(.value != null)))]' <<<"$ready"); continue ;; esac
     issue=$(issue_read "$repo" "$(jq -r .number <<<"$row")") || issue=''
-    state=$(jq -r '.state // empty' <<<"$issue" 2>/dev/null)
+    # an issue with no labels array is a partial read: whether it is a ship is unknown
+    state=$(jq -r 'select((.labels | type) == "array") | .state // empty' <<<"$issue" 2>/dev/null)
     if [ -z "$state" ]; then unreadable "$key" "$key"; continue; fi
     if [ "$state" = closed ]; then
       doc=$(jq -c --arg k "$key" "$sa_jq_norm"'.waiting |= map(select((.key | norm_repo) != ($k | norm_repo)))' <<<"$doc")

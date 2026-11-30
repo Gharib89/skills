@@ -5,16 +5,22 @@
 
 # reconcile_outcomes: leaves $outcomes, a map from each triage entry owing cleanup to what its
 # issue shows now (`closed`, `ready`, `parent`, `needs-info` or `none`; null with an
-# `issue-unreadable` error when the read failed), so cleanup need not re-read the issue.
+# `issue-unreadable` error when the read failed or lacks a field the outcome needs: its
+# state, its labels array and, for an open one with no ready label, its sub-issue count),
+# so cleanup need not re-read the issue.
 reconcile_outcomes() {
-  local k repo n issue
+  local k repo n issue outcome
   outcomes='{}'
   while IFS=$'\t' read -r k repo n; do
-    if issue=$(issue_read "$repo" "$n") && jq -e '.state' <<<"$issue" >/dev/null 2>&1; then
-      outcomes=$(jq -c --arg k "$k" --argjson i "$issue" '.[$k] = ($i | if .state == "closed" then "closed"
-        elif any(.labels[]?.name; IN("ready-for-agent", "ready-for-human")) then "ready"
-        elif (.sub_issues_summary.total // 0) > 0 then "parent"
-        elif any(.labels[]?.name; . == "needs-info") then "needs-info" else "none" end)' <<<"$outcomes")
+    issue=$(issue_read "$repo" "$n") || issue=''
+    outcome=$(jq -r 'if (.state | type) != "string" or (.labels | type) != "array" then empty
+      elif .state == "closed" then "closed"
+      elif any(.labels[].name; IN("ready-for-agent", "ready-for-human")) then "ready"
+      elif (.sub_issues_summary.total | type) != "number" then empty
+      elif .sub_issues_summary.total > 0 then "parent"
+      elif any(.labels[].name; . == "needs-info") then "needs-info" else "none" end' <<<"$issue" 2>/dev/null)
+    if [ -n "$outcome" ]; then
+      outcomes=$(jq -c --arg k "$k" --arg o "$outcome" '.[$k] = $o' <<<"$outcomes")
     else
       outcomes=$(jq -c --arg k "$k" '.[$k] = null' <<<"$outcomes")
       unreadable "$k" "$k"
