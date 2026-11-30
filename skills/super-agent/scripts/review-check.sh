@@ -104,10 +104,10 @@ local_head=$(git rev-parse -q --verify HEAD) || local_head=""
 [ -z "$local_head" ] || [ "$head" = "$local_head" ] || unchecked "PR $pr's head ${head:0:8} is not the checkout's ${local_head:0:8}: the host may not have the push yet"
 
 # One decision, the four steps over limit_state (lib/limit.sh).
-decision=$(jq -c --arg i "$sel" --argjson lines "$stat" --argjson now "$now" "$sa_quota_jq"'
+decision=$(jq -c --arg i "$sel" --argjson lines "$stat" --argjson now "$now" "$sa_quota_jq$sa_jq_codex"'
   def pc: "\((. * 100) | round)%";
   (.floors // {}) as $fl | .providers[$i] | limit_state($fl; $now) as $s
-  | (if $lines >= 270 then "large" else "small" end) as $size
+  | ($lines | diff_size) as $size
   | (if $s.hit == "five_hour" then
        {verdict: "skip", step: "floor", reason: "5 hour bucket at \($s.five.remaining | pc) is under its 5 hour floor \($s.floors.five_hour | pc), resets \($s.five.resets // "at an unknown time")"}
      elif $s.hit == "weekly" then

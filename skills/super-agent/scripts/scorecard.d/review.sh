@@ -1,10 +1,10 @@
 # The `review` arm of `scorecard`, sourced by it: the rows of a week, or of a window of work days, against the targets,
 # as `scorecard.sh --help` says, the week's quota balance from `quota.jsonl` beside the
 # ledger and its Codex review numbers from `review-checks.jsonl` there too
-# (scorecard/README.md defines them). It reads the caller's
-# $targets, $week, $from, $work_days, $fleet, $now, $card, $dir and $doc, and exits.
+# and the host's merged PRs for the landed share (scorecard/README.md defines them). It reads the caller's
+# $targets, $week, $from, $work_days, $fleet, $now, $card, $dir, $doc and $ledger, and exits.
 
-# shellcheck disable=SC2154  # targets, week, from, work_days, fleet, now, card, dir and doc come from scorecard.sh
+# shellcheck disable=SC2154  # targets, week, from, work_days, fleet, now, card, dir, doc and ledger come from scorecard.sh
 [ -f "$targets" ] && jq -e 'type == "object" and all(.[]; type == "object" and (.max | type) == "number")' "$targets" >/dev/null 2>&1 \
   || sa_tooling "$targets: not a targets file, {<path>: {max: <number>}}"
 # The Monday of the week `$now` falls in, less 7 days: the last full week.
@@ -28,7 +28,38 @@ qreads=null
 # review-checks.jsonl, one `review-check` decision per line, read the same way.
 creads=null
 [ ! -f "$dir/review-checks.jsonl" ] || creads=$(jq -sc . "$dir/review-checks.jsonl" 2>/dev/null) || sa_tooling "$dir/review-checks.jsonl: not JSON lines"
-jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slurpfile t "$targets" --argjson q "$qreads" --argjson c "$creads" --argjson lim "$(jq -c '.review_limits // []' <<<"$doc")" "$sa_jq_norm$sa_quota_jq"'
+# The window's merged PRs, for `codex_reviews.landed`: {key, at, size, landed} per PR, from one
+# GraphQL search per repo the review's sources name (the ledger's entries, its archive rows
+# updated in or after the window, the window's review-checks lines). The search reads whole
+# dates, so it runs a day wider each side and the review keeps the PRs merged in the window.
+# No repo named, or any repo the host does not answer for, leaves it null: a failed read is no 0.
+afile=$ledger.archive.jsonl; [ -f "$afile" ] || afile=/dev/null
+repos=$(jq -r --argjson win "$win" --argjson c "$creads" --slurpfile a "$afile" "$sa_jq_norm"'
+  [((.entries // {})[] | .repo), ($a[] | select((.updated_at // "")[:10] >= $win[0]) | .repo),
+   (($c // [])[] | select((.at // "")[:10] | IN($win[])) | .repo)] | map(strings | norm_repo) | unique[]' <<<"$doc" 2>/dev/null) \
+  || sa_tooling "$afile: not JSON lines"
+merged=null
+if [ -n "$repos" ]; then
+  span=$(jq -rn --argjson win "$win" 'def d($s; $k): $s | strptime("%Y-%m-%d") | mktime + $k * 86400 | strftime("%Y-%m-%d");
+    "\(d($win[0]; -1))..\(d($win[-1]; 1))"')
+  query='query($q: String!, $endCursor: String) { search(query: $q, type: ISSUE, first: 50, after: $endCursor) {
+    pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { number mergedAt additions deletions
+    repository { nameWithOwner } reviews(first: 100) { nodes { author { login } } }
+    comments(first: 100) { nodes { author { login } body } } } } } }'
+  merged='[]'
+  while IFS= read -r repo; do
+    prs=$(gh api graphql --paginate -f q="repo:$repo is:pr is:merged merged:$span" -f query="$query" 2>/dev/null \
+      | jq -sce "$sa_jq_codex"'(codex_login | norm) as $cx
+        | if length > 0 and all(.[]; (.data.search.nodes | type) == "array") then . else error("no search answer") end
+        | [.[].data.search.nodes[] | select(.number != null)
+          | {key: "\(.repository.nameWithOwner | ascii_downcase)#\(.number)", at: .mergedAt, size: (.additions + .deletions | diff_size),
+             landed: (any(.reviews.nodes[]; (.author.login // "" | norm) == $cx)
+               or any(.comments.nodes[]; (.author.login // "" | norm) == $cx and is_clean))}]' 2>/dev/null) \
+      || { merged=null; break; }
+    merged=$(jq -c --argjson r "$prs" '. + $r' <<<"$merged")
+  done <<<"$repos"
+fi
+jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slurpfile t "$targets" --argjson q "$qreads" --argjson c "$creads" --argjson m "$merged" --argjson lim "$(jq -c '.review_limits // []' <<<"$doc")" "$sa_jq_norm$sa_quota_jq"'
   def day($d): $d | strptime("%Y-%m-%d") | mktime;
   def at($p): getpath($p | split("."));
   # A time in one of the window'"'"'s days: a work-day window skips the days between its work days.
@@ -66,6 +97,13 @@ jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slu
     | def share($z): [$d[] | select(.size == $z)] as $x
         | if ($x | length) == 0 then null else (([$x[] | select(.verdict == "request")] | length) / ($x | length) * 1000 | round) / 1000 end;
       {large: share("large"), small: share("small")};
+  # The share of the window'"'"'s merged PRs (repo#pr) Codex landed a round on, by size; null for a
+  # size with no PR.
+  def landed($m):
+    ([$m[] | select(inwin(.at | fromdate))] | unique_by(.key)) as $p
+    | def share($z): [$p[] | select(.size == $z)] as $x
+        | if ($x | length) == 0 then null else (([$x[] | select(.landed)] | length) / ($x | length) * 1000 | round) / 1000 end;
+      {large: share("large"), small: share("small")};
   # The week'"'"'s codex usage-limit notices (the ledger'"'"'s open `review_limits` rows, so a notice already
   # cleared is not seen) that came after a request the check let through in that repo in the same
   # week: an older week'"'"'s request says nothing about this notice.
@@ -90,6 +128,7 @@ jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slu
      denied: {calls: ([$days[] | .denied.calls? // 0] | add // 0)},
      quota: {imbalanced: (if $q == null then null elif $pair == null then 0 else 1 end)},
      codex_reviews: {read_share: (if $c == null then null else read_share($c) end),
+       landed: (if $m == null then null else landed($m) end),
        weekly_unused: $wu, refused_after_pass: (if $ref == null then null else $ref | length end)}, needs: (
       [[$days[] | .denied.calls? // 0] | add // 0 | select(. > 0)
         | "Context floor cut: \(.) calls named a denied tool, server or skill this week: fix the miss in a script or the fleet file."]
