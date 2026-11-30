@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.27.0 (2026-11-30)
+
+### Features
+
+- **creative-video**: Move video skills to HyperFrames 0.10.1, chapters render from hard-linked
+  folders ([#1472](https://github.com/Gharib89/skills/pull/1472),
+  [`e7ebfb3`](https://github.com/Gharib89/skills/commit/e7ebfb33d7b87f4512a4f5a1ac02f35ab626008f))
+
+
 ## v0.26.2 (2026-11-30)
 
 ### Bug Fixes
