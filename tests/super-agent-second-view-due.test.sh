@@ -93,10 +93,8 @@ check "a codex instance whose auth failed does not count: with the other behind 
 rm -f "$table"
 sv_quota 0.9 0.9
 jq '.providers.codex.route = false' "$tmp/fleet.json" > "$tmp/fleet.new" && mv "$tmp/fleet.new" "$tmp/fleet.json"
-check "a codex reader the owner set route false is never picked: the document is skipped with that reason" "[] route false" "$(D | jq -r '"\(.due) \(.skipped[0].reason)"' | sed 's/\[\]/[]/')"
+check "a codex reader the owner set route false is never picked: the document is skipped with that reason" "[] route false" "$(D | jq -r '"\(.due) \(.skipped[0].reason)"')"
 sv_fleet
-rm -f "$table"
-sv_quota 0.9 0.9
 rm -f "$table"
 quotas "$(inst claude claude 0.9 ok "$(bk "$(wk week 0.9 0.5)" "$(wk week-opus 0.02 0.5)")")" "$(inst codex codex 0.9 ok "$good")"
 out=$(D)
