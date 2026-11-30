@@ -1,7 +1,7 @@
 {
-  "hyperframes": "0.9.39",
+  "hyperframes": "0.10.1",
   "rates": {
-    "render": 0.37,
-    "audio": 0.2
+    "render": 0.41,
+    "audio": 0.21
   }
 }

@@ -3,13 +3,13 @@
   "private": true,
   "description": "The tools creative-video installs into its per-user tool cache with npm ci; never installed in the skill's own folder.",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.19.0"
   },
   "dependencies": {
     "@mozilla/readability": "0.6.0",
     "gsap": "3.14.2",
     "harfbuzzjs": "1.6.4",
-    "hyperframes": "0.9.39",
+    "hyperframes": "0.10.1",
     "jszip": "3.10.2",
     "kokoro-js": "1.2.1",
     "mammoth": "1.13.0",

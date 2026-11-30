@@ -7,6 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { authored } from "../../skills/creative-video/maintainer/real-render-lib.mjs";
 import {
@@ -189,17 +190,52 @@ test("a chapter's folder holds only its scene hosts and cues, every time counted
   assert.ok(
     Math.abs(got[0].start - (want[0].start - tl.chapters[1].start)) < 1e-3,
   );
-  const link = (...p) => fs.lstatSync(path.join(dir, ...p)).isSymbolicLink();
-  assert.ok(link("compositions", "c.html"));
-  assert.ok(link("compositions", "d.html"));
-  assert.ok(link("kit") && link("assets"));
+  // Hard links, not symlinks: HyperFrames 0.10 refuses a scene file a symlink
+  // leads outside the project, and serves nothing through a linked folder.
+  const linked = (...p) => {
+    const at = fs.lstatSync(path.join(dir, ...p));
+    return at.isFile() && at.ino === fs.statSync(project(fx, ...p)).ino;
+  };
+  for (const p of [
+    ["compositions", "c.html"],
+    ["compositions", "d.html"],
+    ["kit", "look.css"],
+    ["kit", "devices.js"],
+    ["assets", "gsap.min.js"],
+  ])
+    assert.ok(linked(...p), p.join("/"));
+  for (const d of ["kit", "assets"])
+    assert.ok(fs.lstatSync(path.join(dir, d)).isDirectory(), d);
   assert.ok(!fs.existsSync(path.join(dir, "compositions", "over.html")));
   assert.ok(!fs.existsSync(path.join(dir, "compositions", "a.html")));
-  assert.equal(
-    fs.realpathSync(path.join(dir, "compositions", "c.html")),
-    fs.realpathSync(project(fx, "compositions", "c.html")),
-  );
 });
+
+// /dev/shm is its own tmpfs on Linux, so a link from the temp folder to it
+// crosses filesystems, where a hard link cannot reach.
+const otherFs =
+  fs.existsSync("/dev/shm") &&
+  fs.statSync("/dev/shm").dev !== fs.statSync(os.tmpdir()).dev;
+test(
+  "a project file linked to another filesystem is copied into the chapter's folder, which a hard link cannot reach",
+  { skip: !otherFs && "no second filesystem at /dev/shm" },
+  () => {
+    const fx = ready();
+    const away = fs.mkdtempSync(path.join("/dev/shm", "creative-kit-"));
+    fs.writeFileSync(path.join(away, "look.css"), "body {}");
+    fs.mkdirSync(project(fx, "kit"), { recursive: true });
+    fs.symlinkSync(path.join(away, "look.css"), project(fx, "kit", "look.css"));
+    try {
+      assert.equal(runGates(fx).code, 0);
+      const r = exec(render, fx);
+      assert.equal(r.code, 0, r.out + r.err);
+      const css = path.join(rel(fx, "chapter-1"), "kit", "look.css");
+      assert.ok(fs.lstatSync(css).isFile());
+      assert.equal(read(css), "body {}");
+    } finally {
+      fs.rmSync(away, { recursive: true, force: true });
+    }
+  },
+);
 
 test("a chapter starting between milliseconds keeps its opening cue, which the timeline rounds to the millisecond", () => {
   const fx = chaptered([{ ...SCENES[0], frames: 1801 }, ...SCENES.slice(1)], {
