@@ -100,8 +100,8 @@ sv_append() {
 # sv_held <key> <table JSON array>: whether the table holds a line for that key, any event.
 sv_held() { jq -e --arg k "$1" "$sa_jq_norm"'any(.[]; (.key // "" | norm_repo) == ($k | norm_repo))' <<<"$2" >/dev/null; }
 # sv_pick <driver> <ahead: true|false>: the quota read's instance of that driver that is available,
-# signed in and that `route` would pick for the design job (its model's weekly bucket, its floors:
-# `route` is the one judge) and, with ahead, is ahead of its weekly pace; the one with the most of
+# signed in, not kept out of routing (`route: false`), and that `route` would pick for the design
+# job (its model's weekly bucket, its floors: `route` judges them) and, with ahead, is ahead of its weekly pace; the one with the most of
 # its week left, as {id}; else {reason}, why none passes (`route`'s own skip text, `route false`
 # for an instance the fleet file keeps out of routing, else "behind pace"). `due` and `run` both ask it, so a document `due` lists is one `run` can read. Fails,
 # printing nothing, when `route` or jq cannot answer.

@@ -195,9 +195,13 @@ check "the owner's go lets a reserve skip through when nothing passes" 'a true' 
 
 # --- a fleet file whose providers are of the wrong shape is refused by name ---------------------
 jq -n --argjson r "$sa_routes_default" '{routes: $r, providers: "x"}' > "$tmp/fleet.json"
-check "providers that are not an object are named" "$tmp/fleet.json: providers must be an object" "$(R --job triage 2>/dev/null | jq -r .error)"
+out=$(R --job triage 2>/dev/null); rc=$?
+check_rc "providers that are not an object exit 2" 2 "$rc"
+check "and are named" "$tmp/fleet.json: providers must be an object" "$(jq -r .error <<<"$out")"
 jq -n --argjson r "$sa_routes_default" '{routes: $r, providers: {a: {route: "false"}}}' > "$tmp/fleet.json"
-check "a route key that is not a boolean is named" "$tmp/fleet.json: every provider's route must be true or false" "$(R --job triage 2>/dev/null | jq -r .error)"
+out=$(R --job triage 2>/dev/null); rc=$?
+check_rc "a route key that is not a boolean exits 2" 2 "$rc"
+check "and is named" "$tmp/fleet.json: every provider's route must be true or false" "$(jq -r .error <<<"$out")"
 
 # --- a provider the owner set `route: false` in the fleet file is never route's own pick ----------
 jq -n --argjson r "$sa_routes_default" '{routes: $r, providers: {a: {driver: "claude", route: false}, b: {driver: "claude", route: true}}}' > "$tmp/fleet.json"

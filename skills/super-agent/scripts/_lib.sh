@@ -123,11 +123,15 @@ sa_window_flag() { case $2 in ''|0|*[!0-9]*) sa_tooling "$1" ;; esac; }
 # The filter every script shares for an entry still being followed.
 # shellcheck disable=SC2034  # read by the scripts that source this file
 sa_jq_open='def is_open: .stage != "settled" and .stage != "closed";'
+# iso_s, on an ISO time with or without fractional seconds: its epoch seconds, null when it
+# does not parse (jq's fromdateiso8601 refuses a fraction).
+# shellcheck disable=SC2034  # read by the scripts that source this file
+sa_jq_iso='def iso_s: try (sub("[.][0-9]+Z$"; "Z") | fromdateiso8601) catch null;'
 # tell_live($now), on a tell's `at`: the owner's tell lets a send through for an hour after it
 # was recorded, to the second. The call guard judges with it and `ledger tell` prunes with it,
 # so the two agree; a time that does not parse is lapsed.
 # shellcheck disable=SC2034  # read by the scripts that source this file
-sa_jq_tell='def tell_live($now): (try (sub("[.][0-9]+Z$"; "Z") | fromdateiso8601) catch null) as $s | $s != null and $now - $s <= 3600;'
+sa_jq_tell="$sa_jq_iso"'def tell_live($now): iso_s as $s | $s != null and $now - $s <= 3600;'
 # route_off, on a fleet file: the instance ids whose provider entry holds `route: false`,
 # which `route` never picks unless named and `second-view` never picks as a reader.
 # shellcheck disable=SC2034  # read by the scripts that source this file
@@ -281,8 +285,8 @@ sa_observe() {
     obs=$(jq -c '{status: .thread.status, run_count: .thread.runCount, pending: .thread.pendingRequestCount}' <<<"$line"); return 0
   fi
   sa_pr_of "$1" || return 1
-  obs=$(jq -c --argjson pr "$pr_obs" --arg wl "$sa_waiting_line" '
-    (.thread.updatedAt | if type == "string" then (sub("[.][0-9]+Z$"; "Z") | try fromdateiso8601 catch null) else null end) as $rest
+  obs=$(jq -c --argjson pr "$pr_obs" --arg wl "$sa_waiting_line" "$sa_jq_iso"'
+    (.thread.updatedAt | if type == "string" then iso_s else null end) as $rest
     | ([.messages[]? | select(.role == "assistant")] | last | (.text // "")) as $text
     | ($text | split("\n") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "")) | last // "") as $last
     | {status: .thread.status, run_count: .thread.runCount,

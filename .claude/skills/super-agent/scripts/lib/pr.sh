@@ -7,8 +7,8 @@
 # before the entry's `launched_at` reads as none too: ship names a branch
 # `<type>/<slug>-<n>`, so a ticket launched again reuses an earlier run's branch and
 # would find that run's PR. The rule reads `closed_at`, not `created_at`, because
-# `rethread` and `adopt` reset `launched_at` while the PR they continue stays open. A remote entry
-# (an `environment_id`) also carries `checks` for its head commit, `none` (no check
+# `rethread` and `adopt` reset `launched_at` while the PR they continue stays open.
+# A remote entry (an `environment_id`) also carries `checks` for its head commit, `none` (no check
 # run yet), `pending` or `done`, since `watch` wakes a remote entry whose machine it cannot read on GitHub alone.
 # On failure it returns 1 with $obs_kind `pr-unreadable` and $obs_detail.
 # shellcheck disable=SC2034  # pr_obs, obs_kind and obs_detail are read by the callers
@@ -28,8 +28,8 @@ sa_pr_of() {
   if ! jq -e 'type == "array"' <<<"$list" >/dev/null 2>&1; then
     obs_kind='pr-unreadable' obs_detail=$(jq -cn --arg r "$repo" --arg b "$branch" '{repo: $r, branch: $b}'); return 1
   fi
-  pr=$(jq -c --arg l "$(jq -r '.launched_at // ""' <<<"$1")" 'def t: try (sub("[.][0-9]+Z$"; "Z") | fromdateiso8601) catch null;
-    .[0] // null | ($l | t) as $at | (.closed_at // null | if . == null then null else t end) as $ct
+  pr=$(jq -c --arg l "$(jq -r '.launched_at // ""' <<<"$1")" "$sa_jq_iso"'
+    .[0] // null | ($l | iso_s) as $at | (.closed_at // null | if . == null then null else iso_s end) as $ct
     | if $at != null and $ct != null and $ct < $at then null else . end' <<<"$list")
   pr_obs=$(jq -cn --argjson pr "$pr" 'if $pr == null then {number: null, state: "none"}
     else {number: $pr.number, state: (if $pr.merged_at != null then "merged"
