@@ -24,7 +24,7 @@
 # `t3` (T3's own verdict, which a command that cannot tell the account apart
 # would miss) or `launch` (a thread died at launch on the account, `fleet auth-failed`)
 # and its `auth_checked` UTC time is under 24 h old. A command-sourced
-# failure, a legacy bare one (no source or date) and an expired T3 one are not
+# failure, a legacy bare one (no source or date) and an expired `t3` or `launch` one are not
 # honored: the live command alone speaks, so a signed-back-in instance routes
 # again without a hand edit. `SA_NOW` (an epoch) pins the clock for tests.
 # Quota is read once per wake: with --save <file> and --wake <id> a read whose

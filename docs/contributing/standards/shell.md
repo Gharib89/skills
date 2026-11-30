@@ -59,10 +59,11 @@ exceptions bound these rules.
   an issue create whose response was lost.
   A ninth: `super-agent`'s `watch` and `reconcile` read a supervised ticket's
   PR list and issue with `gh api` (`reconcile` also reads the issue of each
-  waiting row and of its `--after` blocker, and the issue of a merged ticket
-  with its parent issue, and the version of super-agent's own SKILL.md on
-  its source repo through `contents/`, a read `handover` makes too), and its
-  thread with the `t3` CLI,
+  waiting row and of its `--after` blocker, the `blocked_by` list of each
+  waiting row, the issue of a triage cleanup row for its outcome, and the
+  issue of a merged ticket with its parent issue, and the version of
+  super-agent's own SKILL.md on its source repo through `contents/`, a read
+  `handover` makes too), and its thread with the `t3` CLI,
   for the same reason: it composes no other skill, so no adapter is beside it;
   both only read. Its `claim` posts and deletes its own claim comment with
   `gh api`
@@ -75,7 +76,9 @@ exceptions bound these rules.
   status` and the linked environments with `t3 environment list`, the same way.
   Its `launch` reads the ticket's labels and title, the repo's default
   branch and, for a ship launch, the repo's installed ship SKILL.md, or with
-  `--skill` the named skill's SKILL.md (`contents/`), with `gh api`, and its
+  `--skill` the named skill's SKILL.md (`contents/`), and for a ship launch the
+  ticket's `blocked_by` list, as `reconcile` and `intake` read it too through
+  `lib/blockers.sh`, with `gh api`, and its
   `record` reads a thread's worktree with `t3 thread show`, the same way; both
   only read. Its `review-check` reads a PR's changed lines with `gh pr view` and
   the repo's name with `gh repo view`, for the same reason: it composes no

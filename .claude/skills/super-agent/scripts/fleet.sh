@@ -69,7 +69,11 @@ if [ "$action" = slots ]; then
     || sa_tooling "$machine keeps $(jq -r --arg m "$machine" '.machines[$m].reserve // 0' "$fleet") slot(s) in reserve: slots must be more than that"
 fi
 
-new=$(jq -c --arg a "$action" --arg r "$repo" --arg m "$machine" --argjson n "${count:-null}" --arg i "$instance" --arg why "$reason" --arg t "$(date -u -d "@$(sa_now_s)" +%Y-%m-%dT%H:%M:%SZ)" "$sa_jq_norm"'
+stamp=''
+if [ "$action" = auth-failed ]; then
+  stamp=$(date -u -d "@$(sa_now_s)" +%Y-%m-%dT%H:%M:%SZ) && [ -n "$stamp" ] || sa_tooling "cannot read the clock"
+fi
+new=$(jq -c --arg a "$action" --arg r "$repo" --arg m "$machine" --argjson n "${count:-null}" --arg i "$instance" --arg why "$reason" --arg t "$stamp" "$sa_jq_norm"'
   ((.repos // {}) | keys | map(select(norm_repo == ($r | norm_repo))) | first // $r) as $k
   | if $a == "pin" then .repos[$k].machine = $m
     elif $a == "unpin" then

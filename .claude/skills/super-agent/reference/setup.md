@@ -227,6 +227,7 @@ and carry on. A recorded `failed` carries `auth_source` and `auth_checked`:
 `quota.sh` honors only a `t3`- or `launch`-sourced one (a thread that died at
 launch, `fleet.sh auth-failed`) under 24 h old, so an instance that
 signed back in routes again without a hand edit. A provider entry keyed by an
-instance T3 no longer lists, or reports disabled, is removed from the file
-(`removed` in the answer names it). Setup runs on Linux only
-(GNU `nproc`, `free`, `timeout`).
+instance T3 no longer lists, or reports disabled, is removed from the file,
+unless it is CLI-named or no T3 row shares its driver. `removed` in the answer
+names every key setup dropped, legacy CLI keys included. Setup runs on Linux
+only (GNU `nproc`, `free`, `timeout`).

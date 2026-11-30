@@ -36,8 +36,8 @@ resulting active repos in one line. Edit the active repos through this script.
 Run `scripts/intake.sh --fleet <fleet> --ledger <ledger> --machine <key>
 --thread $T3CODE_THREAD_ID` at your first turn of each calendar day and whenever
 the owner asks what is ready. Show `offer` as a short list (key, title, the Size
-label from `labels`), name each `blocked` ticket with its open blockers, give
-the `claimed` and `stale` counts with their holders, and report each `errors`
-row. An empty `repos` means no active repos: say so and
+label from `labels`), name each `blocked` ticket with its open blocking edges,
+give the `claimed` and `stale` counts with their holders, and report each
+`errors` row. An empty `repos` means no active repos: say so and
 suggest "track <repo>". The offer launches nothing: a ticket launches when the
 owner names it, through the loop (launch, record).

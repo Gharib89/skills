@@ -249,9 +249,14 @@ check "the same run once needs-info is gone settles" settled "$(stage 9)"
 
 # a settled triage entry whose thread runs again is reopened and reported; its cleanup is
 # done, since a cleanup row reads its issue for its `outcome` (#1444)
+rm -f "$SA_FAKE/calls"
+out=$(R)
+check "a settled triage entry owing cleanup costs exactly one issue read per pass" "1 ready" \
+  "$(grep -c -x "gh api repos/$repo/issues/9" "$SA_FAKE/calls") $(jq -r '.cleanup[0].outcome' <<<"$out")"
 L set "$repo#9" cleanup_owed false >/dev/null
 rm -f "$SA_FAKE/calls"
 out=$(R)
+check "and clearing cleanup_owed costs none" 0 "$(grep -c -x "gh api repos/$repo/issues/9" "$SA_FAKE/calls")"
 check "a settled triage entry with the same run count is not reported" "[]" "$(jq -c .woke <<<"$out")"
 check "and stays settled" settled "$(stage 9)"
 check "and costs no PR or issue call" "" "$(calls | grep '^gh ' | grep -v /contents/ || true)"

@@ -10,14 +10,14 @@ reconcile_outcomes() {
   local k repo n issue
   outcomes='{}'
   while IFS=$'\t' read -r k repo n; do
-    if issue=$(gh api "repos/$repo/issues/$n" 2>/dev/null </dev/null) && jq -e '.state' <<<"$issue" >/dev/null 2>&1; then
+    if issue=$(issue_read "$repo" "$n") && jq -e '.state' <<<"$issue" >/dev/null 2>&1; then
       outcomes=$(jq -c --arg k "$k" --argjson i "$issue" '.[$k] = ($i | if .state == "closed" then "closed"
         elif any(.labels[]?.name; IN("ready-for-agent", "ready-for-human")) then "ready"
         elif (.sub_issues_summary.total // 0) > 0 then "parent"
         elif any(.labels[]?.name; . == "needs-info") then "needs-info" else "none" end)' <<<"$outcomes")
     else
       outcomes=$(jq -c --arg k "$k" '.[$k] = null' <<<"$outcomes")
-      errors=$(jq -c --arg k "$k" '. + [{key: $k, kind: "issue-unreadable", detail: {key: $k}}]' <<<"$errors")
+      unreadable "$k" "$k"
     fi
   done < <(jq -r '.entries[]? | select(.kind == "triage" and (.stage == "settled" or .stage == "closed") and .cleanup_owed == true) | [.key, .repo, .number] | @tsv' <<<"$doc")
 }

@@ -13,10 +13,11 @@
   absent for this machine and set for a remote one. When the ticket needs a CLI
   (bun, say), check that machine's `clis` in the fleet file first, and rerun
   with `--exclude <machine>` when it lacks one.
-- `waiting`: nothing fits now, or (a ship ticket) GitHub lists an open
-  `blocked_by` edge on it (`detail.blockers`, read before the claim); the
-  ledger's `waiting` list already holds the ticket; the block's `Waiting` row
-  says so.
+- `waiting`: nothing fits now, or GitHub lists an open blocking edge on a ship
+  ticket (`detail.blockers` names them; no claim was posted). Either way the
+  ledger's `waiting` list holds the ticket, and the block's `Waiting` row says
+  so. Launch reads GitHub's blocking edges itself, so `--blocked-by <n>` only
+  names a same-repo ticket for this one to wait behind.
 
 ## The rules
 

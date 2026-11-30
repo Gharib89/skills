@@ -65,8 +65,8 @@ Every launch runs where `place.sh` puts it, which `launch.sh` runs with the
 flags you pass it: `--gpu` for GPU work, `--account <login>` for the gh login
 the repo needs, one `--area <path>` per path the ticket touches (judged from
 the issue) or, for a ship ticket that spans the repo, `--whole-repo` (with
-neither it answers `no_area`), one `--blocked-by <n>` per open blocker on
-GitHub, and `--exclude <machine>`. Act on launch's answer, and pin a repo or
+neither it answers `no_area`), `--blocked-by <n>` per same-repo ticket to wait
+behind, and `--exclude <machine>`. Act on launch's answer, and pin a repo or
 set a machine's slots, as [reference/placement.md](reference/placement.md) says.
 Write to a machine only through its linked T3 environment; read it by
 [machine check](reference/remote.md#machine-checks).

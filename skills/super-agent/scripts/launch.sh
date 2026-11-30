@@ -111,7 +111,7 @@
 #       --machine that is not this machine's own fleet key (or a `hostname` that
 #       cannot be read), a claim, issue or placement the host or a script
 #       refused, an installed ship version
-#       that cannot be read as X.Y.Z, a ship launch's blocker read that failed, a launch the ledger would not record at
+#       that cannot be read as X.Y.Z, a ship launch's `blocked_by` read that failed, a launch the ledger would not record at
 #       `launching` before it answers, or a record
 #       whose reconcile failed after the entry was written (do not record again)
 set -uo pipefail

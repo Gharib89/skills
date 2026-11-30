@@ -98,15 +98,27 @@ check "a blocker closed as not planned keeps its row waiting" false "$(jq --arg 
 # GitHub's own open blocked_by edges hold a row with no --after (#1444)
 queue
 bl() { jq -cn --arg s "$2" --argjson n "$1" '{number: $n, state: $s, repository_url: "https://api.github.com/repos/Gharib89/skills"}'; }
-sa_route "repos/$repo/issues/11/dependencies/blocked_by" "[$(bl 30 open)]"
+sa_issue $repo 11 open ready-for-agent
+sa_route "repos/$repo/issues/11/dependencies/blocked_by?per_page=100" "[$(bl 30 open)]"
 out=$(R)
 check "a waiting row with an open GitHub blocker is not ready, and stays on the list" "false true" \
   "$(jq --arg k "$repo#11" '[.ready[].key] | index($k) != null' <<<"$out") $(L list | jq --arg k "$repo#11" '[.waiting[].key] | index($k) != null')"
-sa_route "repos/$repo/issues/11/dependencies/blocked_by" "[$(bl 30 closed)]"
+sa_route "repos/$repo/issues/11/dependencies/blocked_by?per_page=100" "[$(bl 30 closed)]"
 out=$(R)
 check "the same row with its blocker closed is ready" true "$(jq --arg k "$repo#11" '[.ready[].key] | index($k) != null' <<<"$out")"
-sa_route "repos/$repo/issues/11/dependencies/blocked_by" "[]"
+# `gh --paginate` prints one array per page: an open blocker on page 2 still holds the row
+sa_route "repos/$repo/issues/11/dependencies/blocked_by?per_page=100" "[$(bl 30 closed)][$(bl 31 open)]"
+out=$(R)
+check "an open blocker on a second page holds the row" false "$(jq --arg k "$repo#11" '[.ready[].key] | index($k) != null' <<<"$out")"
+# launch holds only a ship, so a triage row's blocking edges do not hold it either
+sa_issue $repo 11 open needs-triage
+sa_route "repos/$repo/issues/11/dependencies/blocked_by?per_page=100" "[$(bl 30 open)]"
+out=$(R)
+check "a triage row with an open GitHub blocker is still ready, as launch would start it" true "$(jq --arg k "$repo#11" '[.ready[].key] | index($k) != null' <<<"$out")"
+sa_issue $repo 11 open ready-for-agent
+sa_route "repos/$repo/issues/11/dependencies/blocked_by?per_page=100" "[]"
 queue
+sa_issue $repo 11 open ready-for-agent
 sa_gh_fail "issues/11/dependencies" 2
 out=$(R)
 check "a failed blocked_by read keeps the row, not ready, with an issue-unreadable error" "$repo#11 issue-unreadable false" \

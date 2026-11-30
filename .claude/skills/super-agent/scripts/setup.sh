@@ -67,8 +67,8 @@
 # carries each `weekly_weight`.
 # A `pi` instance's quota is agy's. The legacy CLI-named `claude` and `codex`
 # keys give way to instances of their drivers. A provider entry keyed by an instance that
-# T3 no longer lists, or reports disabled, is removed (`removed` names it); a CLI-named
-# entry and one whose driver no T3 row has are kept. The `agy` provider is still
+# T3 no longer lists, or reports disabled, is removed, unless it is CLI-named or no T3 row
+# shares its driver; `removed` names every key dropped, legacy CLI keys included. The `agy` provider is still
 # probed by its CLI. Without --instances the providers are the three CLIs, as
 # before.
 # The fleet file's `routes` table: setup.d/routes.sh.

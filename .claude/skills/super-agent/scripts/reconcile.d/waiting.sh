@@ -1,7 +1,8 @@
 # The waiting list's pass of `reconcile`, sourced by it: a row whose issue closed is
 # dropped, and a row is ready when: it has no `--after` blocker or the blocker merged (its
 # entry `merged` or `settled`, or, with no such entry, its issue closed and not as not
-# planned); GitHub lists no open `blocked_by` edge on its issue (`sa_open_blockers`); and
+# planned); for a ship row (its issue labelled `ready-for-agent`, as `launch` reads it),
+# GitHub lists no open `blocked_by` edge on its issue (`sa_open_blockers`); and
 # its repo is under its ship cap, `max_ships` in the fleet file's `repos`, 3 without one,
 # counting its open entries and the ready rows ahead. A task's row (`task:<slug>`) is
 # ready on every pass. It reads and writes the
@@ -10,11 +11,13 @@
 # shellcheck disable=SC2154  # doc, errors, fleet and the sa_jq_* helpers come from reconcile.sh and _lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/blockers.sh" || sa_tooling "cannot source lib/blockers.sh"
 
+# The issue read and its error row, shared by `parents.sh` and `answer.sh` too.
+issue_read() { gh api "repos/$1/issues/$2" 2>/dev/null </dev/null; } # <owner/name> <number>
+unreadable() { errors=$(jq -c --arg k "$1" --arg d "$2" '. + [{key: $k, kind: "issue-unreadable", detail: {key: $d}}]' <<<"$errors"); } # <row key> <the key that failed to read>
+
 reconcile_waiting() {
   local key repo issue state after blocker bstate blockers max used row
   ready='[]' dropped='[]'
-  issue_read() { gh api "repos/$1/issues/$2" 2>/dev/null </dev/null; } # <owner/name> <number>
-  unreadable() { errors=$(jq -c --arg k "$1" --arg d "$2" '. + [{key: $k, kind: "issue-unreadable", detail: {key: $d}}]' <<<"$errors"); } # <row key> <the key that failed to read>
   while IFS= read -r row; do
     key=$(jq -r .key <<<"$row") repo=$(jq -r .repo <<<"$row")
     # a task's row has no issue: it is ready on each pass with its place flags, and its relaunch places it again
@@ -34,9 +37,12 @@ reconcile_waiting() {
       # A closed issue means merged unless it was closed as not planned.
       [ "$bstate" = closed ] && [ "$(jq -r '.state_reason // empty' <<<"$blocker")" != not_planned ] || continue
     fi
-    # GitHub's own open blocked_by edges hold a row too, whatever `--after` says
-    blockers=$(sa_open_blockers "$repo" "$(jq -r .number <<<"$row")") || { unreadable "$key" "$key"; continue; }
-    [ "$blockers" = '[]' ] || continue
+    # GitHub's own open blocked_by edges hold a ship row too, whatever `--after` says: the
+    # issue's `ready-for-agent` label is what makes `launch` a ship, which alone they hold
+    if jq -e '[.labels[]?.name] | index("ready-for-agent")' <<<"$issue" >/dev/null 2>&1; then # read-checked: its state was read above
+      blockers=$(sa_open_blockers "$repo" "$(jq -r .number <<<"$row")") || { unreadable "$key" "$key"; continue; }
+      [ "$blockers" = '[]' ] || continue
+    fi
     max=$([ -z "$fleet" ] || jq -r --arg r "$repo" "$sa_jq_norm"'[(.repos // {}) | to_entries[] | select(.key | norm_repo == ($r | norm_repo)) | .value.max_ships] | first // empty' "$fleet")
     used=$(jq -r --arg r "$repo" --argjson ready "$ready" "$sa_jq_open$sa_jq_norm"'[.entries[] | select(is_open and ((.repo // "") | norm_repo) == ($r | norm_repo))] | length + ([$ready[] | select(.repo | norm_repo == ($r | norm_repo))] | length)' <<<"$doc")
     [ "$used" -lt "${max:-3}" ] || continue

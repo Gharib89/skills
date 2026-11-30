@@ -129,7 +129,7 @@
 #         `at_rest` one {key, thread}; `woke` one {key, thread, kind} per settled
 #         triage entry reopened now; `errors` one {key, kind, detail}, `kind`
 #         `thread-unreadable`, `thread-mismatch`, `pr-unreadable`,
-#         `issue-unreadable` (a waiting row's issue, its blocker's or its `blocked_by` list too), or
+#         `issue-unreadable` (a waiting or triage cleanup row's issue, or a waiting row's blocker or `blocked_by`), or
 #         `claim-unreadable`, `repo-unreadable` for an `unqueued` read; `checked` counts the open entries it looked at
 # exit: 0 a reconcile, errors in the answer included · 2 usage, an unreadable
 #       ledger or --quota file (refused before any write), or a write that failed
