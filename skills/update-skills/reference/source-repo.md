@@ -49,7 +49,8 @@ ship, so while ship is 0.x the title is `feat(ship-run): move <skill> to <short
 sha>`, with no `!` in the title or any commit (`bump-guard` reads commits), no
 `BREAKING CHANGE:` footer and no `major` label. A pin moved on setup-project's
 own `composes` line breaks setup-project the same way, since setup-status reads
-it and a consumer on the old ref gets `re-run audit`, on which step 5 stops:
+it and a consumer on the old ref gets `re-run audit`, on which setup-project's
+own step 5 stops:
 while setup-project is 0.x the title is `feat(setup-project): move <skill> to
 <short sha>`, again with no `!`. A pin moved on setup-skills' line or on a
 printed line alone is not breaking, since nothing refuses or stops on it, and
