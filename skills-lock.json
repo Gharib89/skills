@@ -23,14 +23,14 @@
     "creative-video": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "e8de6c2a3bed750ae6d74d889dea7c4b380c1cae699037288346fdf482f14014"
+      "computedHash": "44cea5bca10de0ad9cb84815c929a23dd968c294fb81f50d7626dfa68005de23"
     },
     "domain-modeling": {
       "source": "mattpocock/skills",
-      "ref": "d81f3a183412e71a5b1e84ca21bc1a35eea03a60",
+      "ref": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777",
       "sourceType": "github",
       "skillPath": "skills/engineering/domain-modeling/SKILL.md",
-      "computedHash": "b78689833404148c769077355e12dbe5ad996a158a1e21e58ddf169e439d9d8c"
+      "computedHash": "7d4453f798d7785c945972abe0871493caf884fa3ee82725cc71e783de6176ea"
     },
     "drive-session": {
       "source": ".",
@@ -52,7 +52,7 @@
     "grill-with-artifact": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "c1a8110ddc59a41d7461c44fdc640c1e424531be4487c1a6869e04af3bbf68d5"
+      "computedHash": "d5c7e4a7b3eb71b8cd4c9f26a8993ceb7f8270c3669fb23e8bdb60eb980efaf8"
     },
     "grill-with-docs": {
       "source": "mattpocock/skills",
@@ -70,24 +70,24 @@
     },
     "hyperframes": {
       "source": "heygen-com/hyperframes",
-      "ref": "33304cff04a601f19128111f77f6538af340f306",
+      "ref": "0cd1822d834501ec46a786611a65c6b7e6cb7659",
       "sourceType": "github",
       "skillPath": "skills/hyperframes/SKILL.md",
-      "computedHash": "373b4b19ec8564cbf23f7f3b8399ee9fb4d92609d66948d4b98c13ebe63bbcbc"
+      "computedHash": "34a98746f7e7574c02e54b96353bc4a5a082eae18804ff67c35047d0f3457d72"
     },
     "hyperframes-cli": {
       "source": "heygen-com/hyperframes",
-      "ref": "33304cff04a601f19128111f77f6538af340f306",
+      "ref": "0cd1822d834501ec46a786611a65c6b7e6cb7659",
       "sourceType": "github",
       "skillPath": "skills/hyperframes-cli/SKILL.md",
-      "computedHash": "864689d1c8b30389bb9dbc04dfd7a61ce8e62d2ba6924334e04a156e074c3029"
+      "computedHash": "6efc9093486f52f30e578a91f597d8b8a9b07bb29ec639487d811e5097c2fcc6"
     },
     "media-use": {
       "source": "heygen-com/hyperframes",
-      "ref": "33304cff04a601f19128111f77f6538af340f306",
+      "ref": "0cd1822d834501ec46a786611a65c6b7e6cb7659",
       "sourceType": "github",
       "skillPath": "skills/media-use/SKILL.md",
-      "computedHash": "e1f3a9bd0366f1ff0341bd585443f271c8e176a80f295f3cf6d901f9ca87f7fb"
+      "computedHash": "792b13481ada03ec83a2be66f6c616ce46ad3fb82cead048019e98350efc8eb0"
     },
     "prototype": {
       "source": "mattpocock/skills",
@@ -170,10 +170,10 @@
     },
     "to-tickets": {
       "source": "mattpocock/skills",
-      "ref": "49dd158d1076134a641b33efb035946536778336",
+      "ref": "255351f0a1d3a3a1b6fcf87200c1110f5e8c5777",
       "sourceType": "github",
       "skillPath": "skills/engineering/to-tickets/SKILL.md",
-      "computedHash": "17496514c92954f68eacdf2b1221e2ddb39fa231b83f03c70bc7d4422f704b2d"
+      "computedHash": "47fd8213fdeb06518742443d9acee53deeded22572a88d8528dfca523234503b"
     },
     "triage": {
       "source": "mattpocock/skills",
