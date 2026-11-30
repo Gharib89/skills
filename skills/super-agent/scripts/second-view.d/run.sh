@@ -24,6 +24,7 @@ sv_posted() {
 }
 
 # sv_read <i>: reader i's text-job, its answer in $work/<letter>.json and its exit in <letter>.rc.
+# An automatic reader (A or B) on a `route: false` instance answers {error: "<id> route false"}, rc 1.
 sv_read() {
   local L=${letters:$1:1} a
   # an automatic reader (A or B) the fleet file keeps out of routing never runs; the owner's --third does

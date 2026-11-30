@@ -26,13 +26,14 @@
 # pace, and a claude instance it picks (each judged on its design model's weekly bucket, as routing
 # does, so `week-opus` spent skips a claude instance whose `week` has headroom). A document that fails
 # the test is written as `skipped` with `route`'s own reason (such as `weekly under the weekly
-# reserve 0.05`, `5 hour bucket under the 5 hour floor 0.1`), `behind pace`, `no codex instance`,
-# `codex unavailable` or `no claude reader`, and a table line of
+# reserve 0.05`, `5 hour bucket under the 5 hour floor 0.1`), `route false`, `behind pace`,
+# `no codex instance`, `codex unavailable` or `no claude reader`, and a table line of
 # any event (a failed one too) keeps its key from being listed again. `run` refuses a --doc over
 # 100000 bytes (one argument must carry it) and, with `--routed route` (an automatic view), a key
 # the table holds. Reader A is the claude instance with the most weekly quota left, B the codex
 # instance passing the `due` test (`sv_pick`, the one test), else the grok stand-in; a failed
-# codex read is replaced once by grok. A read is its first 7 numbered lines. With one read left
+# codex read is replaced once by grok. An instance whose fleet provider has `route: false` is
+# never an automatic reader A or B, the grok stand-in included: only `--third` reads on it. A read is its first 7 numbered lines. With one read left
 # the comment is that read alone, headed `One view only`, and not in the trial. Otherwise the
 # merge answer must hold every id exactly once, in a group the letters allow, or nothing is
 # posted. The trial runs for views of exactly the two reads A and B, never one with `--third`,
