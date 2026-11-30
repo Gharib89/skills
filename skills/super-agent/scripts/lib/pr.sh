@@ -3,11 +3,11 @@
 
 # sa_pr_of <entry>: the entry's PR, found by its branch through `gh` REST, as
 # {number, state} in $pr_obs, `state` one of none, open, merged, closed. An entry
-# with no repo or no branch (a `task` entry) has no PR: state none. So is a PR that
-# closed before the entry's `launched_at`: ship names a branch `<type>/<slug>-<n>`,
-# so a ticket launched again reuses an earlier run's branch and finds its PR. The
-# rule reads `closed_at`, not `created_at`, because `rethread` and `adopt` reset
-# `launched_at` while the PR they continue stays open. A remote entry
+# with no repo or no branch (a `task` entry) has no PR: state none. A PR that closed
+# before the entry's `launched_at` reads as none too: ship names a branch
+# `<type>/<slug>-<n>`, so a ticket launched again reuses an earlier run's branch and
+# would find that run's PR. The rule reads `closed_at`, not `created_at`, because
+# `rethread` and `adopt` reset `launched_at` while the PR they continue stays open. A remote entry
 # (an `environment_id`) also carries `checks` for its head commit, `none` (no check
 # run yet), `pending` or `done`, since `watch` wakes a remote entry whose machine it cannot read on GitHub alone.
 # On failure it returns 1 with $obs_kind `pr-unreadable` and $obs_detail.
@@ -28,8 +28,9 @@ sa_pr_of() {
   if ! jq -e 'type == "array"' <<<"$list" >/dev/null 2>&1; then
     obs_kind='pr-unreadable' obs_detail=$(jq -cn --arg r "$repo" --arg b "$branch" '{repo: $r, branch: $b}'); return 1
   fi
-  pr=$(jq -c --arg l "$(jq -r '.launched_at // ""' <<<"$1")" '.[0] // null
-    | if . != null and .closed_at != null and $l != "" and .closed_at < $l then null else . end' <<<"$list")
+  pr=$(jq -c --arg l "$(jq -r '.launched_at // ""' <<<"$1")" 'def t: try (sub("[.][0-9]+Z$"; "Z") | fromdateiso8601) catch null;
+    .[0] // null | ($l | t) as $at | (.closed_at // null | if . == null then null else t end) as $ct
+    | if $at != null and $ct != null and $ct < $at then null else . end' <<<"$list")
   pr_obs=$(jq -cn --argjson pr "$pr" 'if $pr == null then {number: null, state: "none"}
     else {number: $pr.number, state: (if $pr.merged_at != null then "merged"
       elif $pr.state == "closed" then "closed" else "open" end)}

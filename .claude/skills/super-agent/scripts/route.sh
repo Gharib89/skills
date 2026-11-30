@@ -103,6 +103,9 @@ jq -e "$sa_quota_jq"'[.floors[]?, (.providers[]? | .floors[]?)] | all(is_fractio
   || sa_tooling "$quota: every floor must be a fraction 0 to 1"
 [ -f "$fleet" ] || sa_tooling "$fleet: no such file, run setup"
 jq -e . "$fleet" >/dev/null 2>&1 || sa_tooling "$fleet: not JSON"
+jq -e '(.providers // {} | type) == "object"' "$fleet" >/dev/null || sa_tooling "$fleet: providers must be an object"
+jq -e '[.providers // {} | .[] | objects | select(has("route")) | .route | type] | all(. == "boolean")' "$fleet" >/dev/null \
+  || sa_tooling "$fleet: every provider's route must be true or false"
 err=$(jq -r --arg j "$job" '
   def row_ok: type == "array" and length > 0 and all(.[]; type == "object" and (.driver | type) == "string");
   .routes as $r
@@ -115,7 +118,7 @@ err=$(jq -r --arg j "$job" '
 
 jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg named "$named" --arg model "$model" \
   --argjson go "$go" --argjson now "$(sa_now_s)" --argjson routes "$(jq -c .routes "$fleet")" \
-  --argjson off "$(jq -c '[.providers // {} | to_entries[] | select(.value.route? == false) | .key]' "$fleet")" "$sa_quota_jq"'
+  --argjson off "$(jq -c "$sa_jq_route_off"'route_off' "$fleet")" "$sa_quota_jq"'
   (.floors // {}) as $fl
   | [.providers | to_entries[] | {id: .key, driver: (.value.driver // .key), q: .value}] as $insts
   | def family($d; $m): ($m // "" | sub("^.*/"; "") | split("-")) as $t | if $d == "claude" then $t[1] else $t[0] end;

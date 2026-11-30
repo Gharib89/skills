@@ -128,6 +128,10 @@ sa_jq_open='def is_open: .stage != "settled" and .stage != "closed";'
 # so the two agree; a time that does not parse is lapsed.
 # shellcheck disable=SC2034  # read by the scripts that source this file
 sa_jq_tell='def tell_live($now): (try (sub("[.][0-9]+Z$"; "Z") | fromdateiso8601) catch null) as $s | $s != null and $now - $s <= 3600;'
+# route_off, on a fleet file: the instance ids whose provider entry holds `route: false`,
+# which `route` never picks unless named and `second-view` never picks as a reader.
+# shellcheck disable=SC2034  # read by the scripts that source this file
+sa_jq_route_off='def route_off: [.providers // {} | to_entries[] | select(.value | type == "object" and .route == false) | .key];'
 
 # The ledger a 0.45.0 super agent wrote marked a thread the owner took `paused`; 0.46.0
 # calls it `owner_run`. Every reader gets the one name: `sa_read` applies this, and the

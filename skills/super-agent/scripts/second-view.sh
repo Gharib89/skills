@@ -102,16 +102,21 @@ sv_held() { jq -e --arg k "$1" "$sa_jq_norm"'any(.[]; (.key // "" | norm_repo) =
 # sv_pick <driver> <ahead: true|false>: the quota read's instance of that driver that is available,
 # signed in and that `route` would pick for the design job (its model's weekly bucket, its floors:
 # `route` is the one judge) and, with ahead, is ahead of its weekly pace; the one with the most of
-# its week left, as {id}; else {reason}, why none passes (`route`'s own skip text, else "behind
-# pace"). `due` and `run` both ask it, so a document `due` lists is one `run` can read. Fails,
+# its week left, as {id}; else {reason}, why none passes (`route`'s own skip text, `route false`
+# for an instance the fleet file keeps out of routing, else "behind pace"). `due` and `run` both ask it, so a document `due` lists is one `run` can read. Fails,
 # printing nothing, when `route` or jq cannot answer.
 sv_pick() {
-  local info id r rows='[]'
+  local info id r off rows='[]'
+  off=$(jq -c "$sa_jq_route_off"'route_off' "$fleet") || return 1
   info=$(jq -c --arg d "$1" "$sa_quota_jq"'{all: (.providers | driver_instances($d) | length),
     ids: [.providers | driver_available($d)[] | select(.value.auth != "failed") | .key]}' "$quota") || return 1
   [ "$(jq .all <<<"$info")" -gt 0 ] || { jq -cn --arg d "$1" '{reason: "no \($d) instance"}'; return; }
   [ "$(jq '.ids | length' <<<"$info")" -gt 0 ] || { jq -cn --arg d "$1" '{reason: "\($d) unavailable"}'; return; }
   while IFS= read -r id; do
+    # `--instance` lifts route's `route: false` skip, which still holds for a reader nobody named
+    if jq -e --arg id "$id" 'index($id) != null' <<<"$off" >/dev/null; then
+      rows=$(jq -c --arg id "$id" '. + [{id: $id, rem: -1, ok: false, why: "route false"}]' <<<"$rows"); continue
+    fi
     r=$(bash "$sd/route.sh" --job design --instance "$id" --fleet "$fleet" --quota "$quota") || return 1
     rows=$(jq -c --argjson r "$r" --arg id "$id" --argjson ahead "$2" '. + [{id: $id, rem: ($r.bucket.remaining // -1),
       ok: ($r.instance_id == $id and (($ahead | not) or $r.pace == "ahead")),

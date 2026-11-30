@@ -310,6 +310,16 @@ prs '[{"number":8,"state":"closed","merged_at":"2099-01-01T00:00:00Z","created_a
 R >/dev/null
 check "once this launch's PR merges, the same entry reads merged" merged "$(stage 5)"
 fixture
+jq --arg k "$repo#5" '.entries[$k].launched_at = "2026-11-20T00:00:00Z"' "$led" > "$led.new" && mv "$led.new" "$led"
+prs '[{"number":8,"state":"closed","merged_at":"2026-11-20T00:00:00Z","created_at":"2026-11-19T00:00:00Z","closed_at":"2026-11-20T00:00:00Z"}]'
+R >/dev/null
+check "a PR that closed the same second the entry launched is this launch's" merged "$(stage 5)"
+fixture
+jq --arg k "$repo#5" '.entries[$k].launched_at = "2026-11-20T00:00:00Z"' "$led" > "$led.new" && mv "$led.new" "$led"
+prs '[{"number":8,"state":"closed","merged_at":"2026-11-20T00:00:00.500Z","created_at":"2026-11-19T00:00:00Z","closed_at":"2026-11-20T00:00:00.500Z"}]'
+R >/dev/null
+check "a closed_at with fractional seconds is compared as a time, not as text" merged "$(stage 5)"
+fixture
 prs '[{"number":9,"state":"open","merged_at":null,"created_at":"2020-01-01T00:00:00Z","closed_at":null}]'
 R >/dev/null
 check "an open PR opened before the entry launched (a rethread or adopt) still reads open" open \

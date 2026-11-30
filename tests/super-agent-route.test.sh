@@ -193,6 +193,12 @@ quotas "$(inst a claude 0.02 ok)"
 res=$(R --job triage --owner-go)
 check "the owner's go lets a reserve skip through when nothing passes" 'a true' "$(jq -r '"\(.instance_id) \(.owner_go)"' <<<"$res")"
 
+# --- a fleet file whose providers are of the wrong shape is refused by name ---------------------
+jq -n --argjson r "$sa_routes_default" '{routes: $r, providers: "x"}' > "$tmp/fleet.json"
+check "providers that are not an object are named" "$tmp/fleet.json: providers must be an object" "$(R --job triage 2>/dev/null | jq -r .error)"
+jq -n --argjson r "$sa_routes_default" '{routes: $r, providers: {a: {route: "false"}}}' > "$tmp/fleet.json"
+check "a route key that is not a boolean is named" "$tmp/fleet.json: every provider's route must be true or false" "$(R --job triage 2>/dev/null | jq -r .error)"
+
 # --- a provider the owner set `route: false` in the fleet file is never route's own pick ----------
 jq -n --argjson r "$sa_routes_default" '{routes: $r, providers: {a: {driver: "claude", route: false}, b: {driver: "claude", route: true}}}' > "$tmp/fleet.json"
 quotas "$(inst b claude 0.5 ok)" "$(inst a claude 0.5 ok)"

@@ -56,8 +56,10 @@ skill's base directory.
    keeps the owner's table, so after a model release edit `routes`. A
    provider's old `models` key stays and route does not read it: move its
    model ids into `routes`. A provider's `route: false` keeps that instance out
-   of route's own picks (the owner can still name it with `--instance`); Cursor
-   and Grok launch only when named.
+   of route's own picks; the owner can still name it with `--instance`. Route
+   ignored that key before, so a fleet file that still holds it from then now
+   has that instance skipped: show each such provider and ask the owner to keep
+   or delete the key. Cursor and Grok launch only when named with `--instance`.
    Show each machine's `ssh` string and each `ssh_refused` row. A linked
    machine's string is proposed from its own T3 host name and recorded only
    after a key-only test passes; a new machine whose test fails is not added.
