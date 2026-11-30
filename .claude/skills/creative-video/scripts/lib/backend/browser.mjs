@@ -9,11 +9,19 @@ import { quiet, win } from "./common.mjs";
 // neither is needed: esbuild's binary arrives as an optional dependency, the
 // onnxruntime CPU binding ships in its tarball. Ignoring them keeps npm 10 and
 // npm 11 alike, and stops npm 11's unapproved-script warning, which agents
-// misread as a step left to do.
+// misread as a step left to do. --engine-strict fails the install on a Node
+// the packages' engines exclude (HyperFrames 0.10.1 needs 22.19.0), which npm
+// otherwise only warns about, so setup never stamps tools that cannot run.
 export async function npmCi(dir, env) {
+  const args = [
+    "--no-audit",
+    "--no-fund",
+    "--ignore-scripts",
+    "--engine-strict",
+  ];
   // npm is npm.cmd on Windows, which spawn runs only through a shell.
   return (
-    spawnSync("npm", ["ci", "--no-audit", "--no-fund", "--ignore-scripts"], {
+    spawnSync("npm", ["ci", ...args], {
       cwd: dir,
       env,
       stdio: quiet,
