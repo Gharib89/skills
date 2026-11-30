@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.8.0 (2026-11-30)
+
+### Features
+
+- **setup-project**: Move setup-matt-pocock-skills and domain-modeling to adadb05
+  ([#1475](https://github.com/Gharib89/skills/pull/1475),
+  [`f716c0d`](https://github.com/Gharib89/skills/commit/f716c0d20d7b1ee128c01de4e38357e16f1a8a59))
+
+
 ## v0.7.2 (2026-11-30)
 
 ### Chores
