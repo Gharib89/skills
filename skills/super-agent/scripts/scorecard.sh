@@ -130,7 +130,7 @@ for day in "${days[@]}"; do
 if [ -z "$days_given" ] && [ -z "$(jq -r --arg d "$day" 'first(.[] | select(.ts // "" | startswith($d))) | 1' <<<"$slim")" ]; then
   skipped+=("$day"); continue
 fi
-row=$(jq -c --arg day "$day" --argjson v "$(printf '%s\n' "${versions[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')" \
+row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
   --arg thread "${thread:-}" --arg nc "$patterns" --argjson logs "$logs" --argjson timer "$timer" --argjson rlog "$rlog" --argjson clog "$clog" --argjson qlog "$qlog" --argjson cglog "$cglog" --argjson nlog "$nlog" --argjson cut "$cut" \
   --slurpfile led <(printf '%s\n' "$doc") --slurpfile archive <(cat "$ledger.archive.jsonl" 2>/dev/null) --slurpfile sv <(cat "$dir/second-views.jsonl" 2>/dev/null) "$sa_jq_norm$sa_jq_open$sa_jq_changing$sa_jq_floor"'
   def wsum: reduce .[] as $t ({in: 0, cw: 0, cr: 0, out: 0}; .in += $t.in | .cw += $t.cw | .cr += $t.cr | .out += $t.out);

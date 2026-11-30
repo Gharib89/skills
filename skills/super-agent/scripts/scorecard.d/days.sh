@@ -11,7 +11,7 @@ card_days() {
   [ ! -f "$card" ] || jq -s . "$card" >/dev/null 2>&1 || sa_tooling "$card: not JSON lines"
   days_given=$day
   if [ -n "$day" ]; then days=("$day"); return; fi
-  local latest
+  local latest d
   latest=$([ ! -f "$card" ] || jq -rs '[.[].day? | strings] | max // empty' "$card")
   days=()
   while IFS= read -r d; do days+=("$d"); done < <(jq -rn --argjson n "$now" --arg l "$latest" '($n - 86400 | strftime("%Y-%m-%d")) as $y
@@ -30,7 +30,7 @@ card_write() {
   trap 'rm -f "${tmp:-}"; trap - RETURN' RETURN
   tmp=$(mktemp "$dir/.scorecard.XXXXXX") || sa_tooling "cannot write in $dir"
   { [ -f "$card" ] && jq -c --argjson c "$c" 'select(.day | IN($c[]) | not)' "$card"
-    printf '%s' "$rows"; } > "$tmp" && mv "$tmp" "$card" || sa_tooling "cannot write $card"
+    printf '%s' "$rows"; } > "$tmp" && mv "$tmp" "$card" || { rm -f "$tmp"; sa_tooling "cannot write $card"; }
   if [ -n "$days_given" ]; then jq -cn --argjson r "$row" --arg f "$card" '{row: $r, file: $f}'
   else jq -cn --argjson c "$c" --argjson s "$s" --arg f "$card" '{counted: $c, skipped: [$s[] | {day: ., why: "no transcript"}], file: $f}'
   fi

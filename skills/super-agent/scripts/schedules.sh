@@ -10,8 +10,9 @@
 # The morning report runs in the super agent's own thread at `--morning`
 # (default 08:00) on the fleet file's `work_week` (weekday numbers, 0 is
 # Sunday, in week order; default Monday to Friday). Every fire first counts the
-# scorecard rows still missing (`scorecard.sh row`, whether or not a handover follows), then starts
-# the daily handover to a fresh super-agent thread; each retro-run runs weekly
+# scorecard rows still missing (`scorecard.sh row`, whether or not a handover
+# follows), then starts the daily handover to a fresh super-agent thread; each
+# retro-run runs weekly
 # on `--retro-day` (default the work week's last day) at 09:00 in that repo's
 # own T3 project. The prompts
 # carry no path or host: the thread already knows its ledger.
