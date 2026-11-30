@@ -20,6 +20,8 @@ week() { # the week of 9 to 15 Nov, with the given alerted-twice count on its We
   for d in 09 10 11 12 13 14 15; do rowfor "2026-11-$d" "$([ "$d" = 11 ] && echo "$1" || echo 0)" 10 "${2:-}"; done
 }
 V() { SA_NOW=$(jq -n '"2026-11-18T08:00:00Z" | fromdateiso8601') bash "$sc" review --ledger "$led" --targets "$tmp/targets.json" "$@"; }
+# The review against the Codex targets each test writes to $tmp/cx.json.
+CV() { SA_NOW=$(jq -n '"2026-11-18T08:00:00Z" | fromdateiso8601') bash "$sc" review --ledger "$led" --targets "$tmp/cx.json"; }
 ck() { # <at> <repo> <pr> <size> <verdict>: one line of review-checks.jsonl
   jq -cn --arg at "$1" --arg r "$2" --argjson pr "$3" --arg sz "$4" --arg v "$5" \
     '{at: $at, repo: $r, pr: $pr, lines: (if $sz == "large" then 300 else 100 end), size: $sz, instance: "cx", verdict: $v, step: "x", reason: "x"}'

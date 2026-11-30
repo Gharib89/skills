@@ -84,7 +84,10 @@ exceptions bound these rules.
   the repo's name with `gh repo view`, for the same reason: it composes no
   adapter, and it only reads. Its `second-view` reads the pull requests of a
   document's branch with `gh api` and posts its one comparison comment once,
-  never retried, the same way `claim` posts. Its `checks.sh` runs a recurring
+  never retried, the same way `claim` posts. Its `scorecard review` reads the
+  week's merged pull requests, with their reviews and comments, through one `gh
+  api graphql` search per repo, the same way; it only reads. Its `checks.sh`
+  runs a recurring
   check the owner recorded, which may be a read verb of `gh` on the
   allow-list in `scripts/lib/checks.sh` (`pr`, `issue`, `run` or `release`
   with `view` or `list`, and `pr checks`), for the same reason: it composes
@@ -262,7 +265,8 @@ exceptions bound these rules.
   `_lib.sh`.** Compare `norm_repo` and `norm_path` (jq, from `$sa_jq_norm`) or
   `sa_key` on both sides, never a hand-rolled `ascii_downcase`, `tr A-Z a-z` or
   `[ "$repo" = "$other" ]`; `tests/super-agent-normalise.test.sh` greps for
-  those (bar a quota bucket id and a branch slug, which name no repo). Each
+  those (bar a quota bucket id, a branch slug and a reviewer login, which name
+  no repo). Each
   repo comparer has a mixed-case case under `tests/`, mostly in that file, and
   `place`, `fleet` and `brief` in their own `super-agent-*.test.sh` files; the
   area path has a trailing-slash case too. A machine name is the exception: a

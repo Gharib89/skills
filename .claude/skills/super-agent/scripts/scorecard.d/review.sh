@@ -1,10 +1,10 @@
 # The `review` arm of `scorecard`, sourced by it: the rows of a week, or of a window of work days, against the targets,
 # as `scorecard.sh --help` says, the week's quota balance from `quota.jsonl` beside the
 # ledger and its Codex review numbers from `review-checks.jsonl` there too
-# (scorecard/README.md defines them). It reads the caller's
-# $targets, $week, $from, $work_days, $fleet, $now, $card, $dir and $doc, and exits.
+# and the host's merged PRs for the landed share (scorecard/README.md defines them). It reads the caller's
+# $targets, $week, $from, $work_days, $fleet, $now, $card, $dir, $doc and $ledger, and exits.
 
-# shellcheck disable=SC2154  # targets, week, from, work_days, fleet, now, card, dir and doc come from scorecard.sh
+# shellcheck disable=SC2154  # targets, week, from, work_days, fleet, now, card, dir, doc and ledger come from scorecard.sh
 [ -f "$targets" ] && jq -e 'type == "object" and all(.[]; type == "object" and (.max | type) == "number")' "$targets" >/dev/null 2>&1 \
   || sa_tooling "$targets: not a targets file, {<path>: {max: <number>}}"
 # The Monday of the week `$now` falls in, less 7 days: the last full week.
@@ -28,7 +28,46 @@ qreads=null
 # review-checks.jsonl, one `review-check` decision per line, read the same way.
 creads=null
 [ ! -f "$dir/review-checks.jsonl" ] || creads=$(jq -sc . "$dir/review-checks.jsonl" 2>/dev/null) || sa_tooling "$dir/review-checks.jsonl: not JSON lines"
-jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slurpfile t "$targets" --argjson q "$qreads" --argjson c "$creads" --argjson lim "$(jq -c '.review_limits // []' <<<"$doc")" "$sa_jq_norm$sa_quota_jq"'
+# The window's merged PRs, for `codex_reviews.landed`: {key, at, size, landed} per PR, from one
+# GraphQL search per repo the review's sources name (scorecard/README.md lists them). The search
+# reads whole dates, so it runs a day wider each side and the review keeps the PRs merged in the
+# window. A PR's first 100 reviews and comments are read: one in the window with more and no round
+# among them is no answer, and so is a search matching more PRs than it returns (GitHub's search
+# stops at 1,000 results). No repo named, or any repo the host does not answer for, leaves it null,
+# so a failed read never reads as 0; a failed read names its repo and reason on stderr.
+afile=$ledger.archive.jsonl; [ -f "$afile" ] || afile=/dev/null
+repos=$(jq -r --argjson win "$win" --argjson c "$creads" --slurpfile a "$afile" "$sa_jq_norm"'
+  [((.entries // {})[] | .repo), ($a[] | select((.updated_at // "" | tostring)[:10] >= $win[0]) | .repo),
+   (($c // [])[] | select((.at // "" | tostring)[:10] | IN($win[])) | .repo)] | map(strings | norm_repo) | unique[]' <<<"$doc" 2>/dev/null) \
+  || sa_tooling "$afile: not JSON lines"
+merged=null
+if [ -n "$repos" ]; then
+  span=$(jq -rn --argjson win "$win" 'def d($s; $k): $s | strptime("%Y-%m-%d") | mktime + $k * 86400 | strftime("%Y-%m-%d");
+    "\(d($win[0]; -1))..\(d($win[-1]; 1))"')
+  query='query($q: String!, $endCursor: String) { search(query: $q, type: ISSUE, first: 50, after: $endCursor) {
+    issueCount pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { number mergedAt additions deletions
+    repository { nameWithOwner } reviews(first: 100) { totalCount nodes { author { login } } }
+    comments(first: 100) { totalCount nodes { author { login } body } } } } } }'
+  merged='[]' rerr=$(mktemp)
+  trap 'rm -f "$rerr"' EXIT
+  while IFS= read -r repo; do
+    prs=$(gh api graphql --paginate -f q="repo:$repo is:pr is:merged merged:$span" -f query="$query" 2>"$rerr" \
+      | jq -sce --argjson win "$win" "$sa_jq_norm$sa_jq_codex"'(codex_login | norm) as $cx
+        | if length > 0 and all(.[]; (.data.search.nodes | type) == "array" and (.data.search.issueCount | type) == "number")
+          then . else error("no search answer") end
+        | (map(.data.search.issueCount) | max) as $count
+        | [.[].data.search.nodes[] | select(.number != null)
+          | {key: "\(.repository.nameWithOwner | norm_repo)#\(.number)", at: .mergedAt, size: (.additions + .deletions | diff_size),
+             landed: (any(.reviews.nodes[]; (.author.login // "" | norm) == $cx)
+               or any(.comments.nodes[]; (.author.login // "" | norm) == $cx and is_clean)),
+             more: (.reviews.totalCount > (.reviews.nodes | length) or .comments.totalCount > (.comments.nodes | length))}
+          | if .more and (.landed | not) and (.at[:10] | IN($win[])) then error("more than 100 reviews or comments") else del(.more) end]
+        | if $count > (unique_by(.key) | length) then error("search capped at 1000 results") else . end' 2>>"$rerr") \
+      || { printf 'landed: %s: %s\n' "$repo" "$(sed -n '/./{s/^jq: error (at [^)]*): //;p;q;}' "$rerr" | cut -c1-200)" >&2; merged=null; break; }
+    merged=$(jq -c --argjson r "$prs" '. + $r' <<<"$merged")
+  done <<<"$repos"
+fi
+jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slurpfile t "$targets" --argjson q "$qreads" --argjson c "$creads" --argjson m "$merged" --argjson lim "$(jq -c '.review_limits // []' <<<"$doc")" "$sa_jq_norm$sa_quota_jq"'
   def day($d): $d | strptime("%Y-%m-%d") | mktime;
   def at($p): getpath($p | split("."));
   # A time in one of the window'"'"'s days: a work-day window skips the days between its work days.
@@ -58,14 +97,20 @@ jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slu
   # Each codex window that ended in the week, the weekly quota it left unused in points.
   def weekly_unused($reads):
     [ended([samples($reads)])[] | select(.driver == "codex") | {instance: .id, unused: (.rem * 100 | round)}];
+  # {large, small}: the share (3 places) of the PRs $p of each size for which f holds; null for a size with none.
+  def shares($p; f):
+    def share($z): [$p[] | select(.size == $z)] as $x
+      | if ($x | length) == 0 then null else (([$x[] | select(f)] | length) / ($x | length) * 1000 | round) / 1000 end;
+    {large: share("large"), small: share("small")};
   # The share of the week'"'"'s distinct PRs (repo#pr, the last decision on one counting) the check let
   # through to a request, by size; null for a size with no PR.
   def read_share($c):
     ([$c[] | select(.size != null and .verdict != "unchecked" and inwin(.at | fromdate))]
       | sort_by(.at) | group_by("\(.repo // "" | norm_repo)#\(.pr)") | map(last)) as $d
-    | def share($z): [$d[] | select(.size == $z)] as $x
-        | if ($x | length) == 0 then null else (([$x[] | select(.verdict == "request")] | length) / ($x | length) * 1000 | round) / 1000 end;
-      {large: share("large"), small: share("small")};
+    | shares($d; .verdict == "request");
+  # The share of the window'"'"'s merged PRs (repo#pr) Codex landed a round on, by size; null for a
+  # size with no PR.
+  def landed($m): shares([$m[] | select(inwin(.at | fromdate))] | unique_by(.key); .landed);
   # The week'"'"'s codex usage-limit notices (the ledger'"'"'s open `review_limits` rows, so a notice already
   # cleared is not seen) that came after a request the check let through in that repo in the same
   # week: an older week'"'"'s request says nothing about this notice.
@@ -90,6 +135,7 @@ jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slu
      denied: {calls: ([$days[] | .denied.calls? // 0] | add // 0)},
      quota: {imbalanced: (if $q == null then null elif $pair == null then 0 else 1 end)},
      codex_reviews: {read_share: (if $c == null then null else read_share($c) end),
+       landed: (if $m == null then null else landed($m) end),
        weekly_unused: $wu, refused_after_pass: (if $ref == null then null else $ref | length end)}, needs: (
       [[$days[] | .denied.calls? // 0] | add // 0 | select(. > 0)
         | "Context floor cut: \(.) calls named a denied tool, server or skill this week: fix the miss in a script or the fleet file."]

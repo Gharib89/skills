@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.59.0 (2026-11-30)
+
+### Features
+
+- **super-agent**: The scorecard counts Codex reviews that landed on merged PRs
+  ([#1468](https://github.com/Gharib89/skills/pull/1468),
+  [`5a1d64c`](https://github.com/Gharib89/skills/commit/5a1d64c898b8fd6e9434ab0a2e6ceca84cd6cb6e))
+
+
 ## v0.58.0 (2026-11-30)
 
 ### Features

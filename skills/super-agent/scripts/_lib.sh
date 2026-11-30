@@ -97,6 +97,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/ledger-io.sh" || { printf '{"error":"
 source "$(dirname "${BASH_SOURCE[0]}")/lib/rulings.sh" || { printf '{"error":"cannot source lib/rulings.sh"}\n'; exit 2; }
 # A usage-limit stop's reset time.
 source "$(dirname "${BASH_SOURCE[0]}")/lib/limit.sh" || { printf '{"error":"cannot source lib/limit.sh"}\n'; exit 2; }
+# The Codex review rules: a PR's size, the login and a clean round.
+source "$(dirname "${BASH_SOURCE[0]}")/lib/codex.sh" || { printf '{"error":"cannot source lib/codex.sh"}\n'; exit 2; }
 
 # sa_uri <text>: URI-encoded, since a `/` in a branch name otherwise addresses
 # another resource.
