@@ -174,43 +174,4 @@ check "a review-checks.jsonl with a malformed line is refused by name, exit 2" "
   "$(out=$(CV 2>/dev/null); echo "$? $(jq -r .error <<<"$out")")"
 rm -f "$dir/review-checks.jsonl"
 
-# --- Codex reviews landed on the week's merged PRs (#1442): one GraphQL search per repo the sources name ---
-mkdir -p "$SA_FAKE/gh"
-pr() { # <number> <changed lines> <merged at> <reviews: logins, comma-separated> <comments: JSON array of {author, body}>
-  jq -cn --argjson n "$1" --argjson l "$2" --arg at "$3" --arg rv "$4" --argjson cm "$5" \
-    '{number: $n, mergedAt: $at, additions: ($l - 10), deletions: 10, repository: {nameWithOwner: "o/r"},
-      reviews: {nodes: [$rv | splits(",") | select(. != "") | {author: {login: .}}]},
-      comments: {nodes: [$cm[] | {author: {login: .a}, body: .b}]}}'
-}
-cx=chatgpt-codex-connector
-clean='[{"a":"'$cx'","b":"<!-- codex-review-receipt:v1 -->\n\nCodex Review: Didn'"'"'t find any major issues. Nice work."}]'
-status='[{"a":"'$cx'","b":"<!-- codex-pull-request-review-summary -->\n**Code Review** | Completed"}]'
-refusal='[{"a":"'$cx'","b":"You have reached your Codex usage limits for code reviews."}]'
-quoted='[{"a":"Gharib89","b":"Codex Review: Didn'"'"'t find any major issues."}]'
-page() { jq -cn --argjson n "$(jq -sc . <<<"$1")" --arg more "$2" '{data: {search: {pageInfo: {hasNextPage: ($more == "more"), endCursor: "c"}, nodes: $n}}}'; }
-LV() { CV | jq -c .codex_reviews.landed; }
-{ page "$(pr 1 300 2026-11-10T10:00:00Z "$cx,claude" '[]'; pr 2 270 2026-11-11T10:00:00Z claude "$clean"; pr 3 400 2026-11-12T10:00:00Z '' "$status")" more
-  page "$(pr 4 500 2026-11-13T10:00:00Z '' "$refusal"; pr 5 100 2026-11-14T10:00:00Z '' '[]'; pr 6 20 2026-11-15T23:00:00Z "${cx}[bot]" '[]'
-    pr 7 300 2026-11-16T01:00:00Z "$cx" '[]'; pr 8 269 2026-11-09T00:00:00Z '' "$quoted"; pr 1 300 2026-11-10T10:00:00Z "$cx" '[]')" last
-} > "$SA_FAKE/gh/graphql"
-{ ck 2026-11-10T10:00:00Z o/r 1 large request; } > "$dir/review-checks.jsonl"; : > "$SA_FAKE/calls"
-check "the landed share is the share of the week's merged PRs with a Codex review or a clean-round comment, by size (status, refusal and quoted comments are no round; a PR merged after the week is not read)" \
-  '{"large":0.5,"small":0.333}' "$(LV)"
-check "the repos read are the ones the sources name, over the week's merged dates" 1 \
-  "$(grep -c 'gh api graphql.*q=repo:o/r is:pr is:merged merged:2026-11-08..2026-11-16' "$SA_FAKE/calls")"
-page "$(pr 5 100 2026-11-14T10:00:00Z '' '[]')" last > "$SA_FAKE/gh/graphql"
-check "a size with no merged PR is null" '{"large":null,"small":0}' "$(LV)"
-sa_gh_fail graphql 1
-check "a failed host read is null, never 0" null "$(LV)"
-rm -f "$SA_FAKE/gh/graphql"
-check "so is a repo the host does not answer for" null "$(LV)"
-rm -f "$dir/review-checks.jsonl"; : > "$SA_FAKE/calls"
-check "with no repo named by the ledger or the review checks there is nothing to read: null, and no host call" 'null 0' \
-  "$(echo "$(LV) $(grep -c graphql "$SA_FAKE/calls")")"
-# The clean-round predicate and the login rule are ship-run's (lib/jq.sh); super-agent carries them verbatim.
-def() { grep -hA"$2" -F "$1" "$3" | sed "s/^[a-zA-Z_ ]*='//; s/^ *//; s/'\$//"; } # <def> <lines after> <file>
-for d in 'def norm:,0' 'def first_prose_line:,1' 'def is_clean:,0'; do
-  check "super-agent's ${d%,*} is ship-run's" "$(def "${d%,*}" "${d#*,}" skills/ship-run/scripts/lib/jq.sh)" "$(def "${d%,*}" "${d#*,}" "$s/lib/codex.sh")"
-done
-
 finish

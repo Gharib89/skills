@@ -29,14 +29,15 @@ qreads=null
 creads=null
 [ ! -f "$dir/review-checks.jsonl" ] || creads=$(jq -sc . "$dir/review-checks.jsonl" 2>/dev/null) || sa_tooling "$dir/review-checks.jsonl: not JSON lines"
 # The window's merged PRs, for `codex_reviews.landed`: {key, at, size, landed} per PR, from one
-# GraphQL search per repo the review's sources name (the ledger's entries, its archive rows
-# updated in or after the window, the window's review-checks lines). The search reads whole
-# dates, so it runs a day wider each side and the review keeps the PRs merged in the window.
-# No repo named, or any repo the host does not answer for, leaves it null: a failed read is no 0.
+# GraphQL search per repo the review's sources name (scorecard/README.md lists them). The search
+# reads whole dates, so it runs a day wider each side and the review keeps the PRs merged in the
+# window. A PR's first 100 reviews and comments are read: one with more and no round among them
+# is no answer. No repo named, or any repo the host does not answer for, leaves it null, so a
+# failed read never reads as 0.
 afile=$ledger.archive.jsonl; [ -f "$afile" ] || afile=/dev/null
 repos=$(jq -r --argjson win "$win" --argjson c "$creads" --slurpfile a "$afile" "$sa_jq_norm"'
-  [((.entries // {})[] | .repo), ($a[] | select((.updated_at // "")[:10] >= $win[0]) | .repo),
-   (($c // [])[] | select((.at // "")[:10] | IN($win[])) | .repo)] | map(strings | norm_repo) | unique[]' <<<"$doc" 2>/dev/null) \
+  [((.entries // {})[] | .repo), ($a[] | select((.updated_at // "" | tostring)[:10] >= $win[0]) | .repo),
+   (($c // [])[] | select((.at // "" | tostring)[:10] | IN($win[])) | .repo)] | map(strings | norm_repo) | unique[]' <<<"$doc" 2>/dev/null) \
   || sa_tooling "$afile: not JSON lines"
 merged=null
 if [ -n "$repos" ]; then
@@ -44,17 +45,19 @@ if [ -n "$repos" ]; then
     "\(d($win[0]; -1))..\(d($win[-1]; 1))"')
   query='query($q: String!, $endCursor: String) { search(query: $q, type: ISSUE, first: 50, after: $endCursor) {
     pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { number mergedAt additions deletions
-    repository { nameWithOwner } reviews(first: 100) { nodes { author { login } } }
-    comments(first: 100) { nodes { author { login } body } } } } } }'
+    repository { nameWithOwner } reviews(first: 100) { totalCount nodes { author { login } } }
+    comments(first: 100) { totalCount nodes { author { login } body } } } } } }'
   merged='[]'
   while IFS= read -r repo; do
     prs=$(gh api graphql --paginate -f q="repo:$repo is:pr is:merged merged:$span" -f query="$query" 2>/dev/null \
-      | jq -sce "$sa_jq_codex"'(codex_login | norm) as $cx
+      | jq -sce "$sa_jq_norm$sa_jq_codex"'(codex_login | norm) as $cx
         | if length > 0 and all(.[]; (.data.search.nodes | type) == "array") then . else error("no search answer") end
         | [.[].data.search.nodes[] | select(.number != null)
-          | {key: "\(.repository.nameWithOwner | ascii_downcase)#\(.number)", at: .mergedAt, size: (.additions + .deletions | diff_size),
+          | {key: "\(.repository.nameWithOwner | norm_repo)#\(.number)", at: .mergedAt, size: (.additions + .deletions | diff_size),
              landed: (any(.reviews.nodes[]; (.author.login // "" | norm) == $cx)
-               or any(.comments.nodes[]; (.author.login // "" | norm) == $cx and is_clean))}]' 2>/dev/null) \
+               or any(.comments.nodes[]; (.author.login // "" | norm) == $cx and is_clean)),
+             more: (.reviews.totalCount > (.reviews.nodes | length) or .comments.totalCount > (.comments.nodes | length))}
+          | if .more and (.landed | not) then error("more than 100 reviews or comments") else del(.more) end]' 2>/dev/null) \
       || { merged=null; break; }
     merged=$(jq -c --argjson r "$prs" '. + $r' <<<"$merged")
   done <<<"$repos"
@@ -91,19 +94,18 @@ jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slu
     [ended([samples($reads)])[] | select(.driver == "codex") | {instance: .id, unused: (.rem * 100 | round)}];
   # The share of the week'"'"'s distinct PRs (repo#pr, the last decision on one counting) the check let
   # through to a request, by size; null for a size with no PR.
+  # {large, small}: the share (3 places) of the PRs $p of each size for which f holds; null for a size with none.
+  def shares($p; f):
+    def share($z): [$p[] | select(.size == $z)] as $x
+      | if ($x | length) == 0 then null else (([$x[] | select(f)] | length) / ($x | length) * 1000 | round) / 1000 end;
+    {large: share("large"), small: share("small")};
   def read_share($c):
     ([$c[] | select(.size != null and .verdict != "unchecked" and inwin(.at | fromdate))]
       | sort_by(.at) | group_by("\(.repo // "" | norm_repo)#\(.pr)") | map(last)) as $d
-    | def share($z): [$d[] | select(.size == $z)] as $x
-        | if ($x | length) == 0 then null else (([$x[] | select(.verdict == "request")] | length) / ($x | length) * 1000 | round) / 1000 end;
-      {large: share("large"), small: share("small")};
+    | shares($d; .verdict == "request");
   # The share of the window'"'"'s merged PRs (repo#pr) Codex landed a round on, by size; null for a
   # size with no PR.
-  def landed($m):
-    ([$m[] | select(inwin(.at | fromdate))] | unique_by(.key)) as $p
-    | def share($z): [$p[] | select(.size == $z)] as $x
-        | if ($x | length) == 0 then null else (([$x[] | select(.landed)] | length) / ($x | length) * 1000 | round) / 1000 end;
-      {large: share("large"), small: share("small")};
+  def landed($m): shares([$m[] | select(inwin(.at | fromdate))] | unique_by(.key); .landed);
   # The week'"'"'s codex usage-limit notices (the ledger'"'"'s open `review_limits` rows, so a notice already
   # cleared is not seen) that came after a request the check let through in that repo in the same
   # week: an older week'"'"'s request says nothing about this notice.

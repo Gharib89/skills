@@ -134,27 +134,28 @@ spent the second first.
 `review-check` (a ship profile's `Quota-check:` for Codex) logs each decision as
 one line of `review-checks.jsonl`, beside the ledger: {at, repo, pr, lines, size
 (`large` or `small`, as `review-check` sizes it), instance, verdict (`request`,
-`skip` or `unchecked`), step, reason}. The weekly review reads it,
-`quota.jsonl`, the ledger's `review_limits` and, for `landed` alone, the host
-for the `codex_reviews` numbers. With no log yet each number is `null`; a line
-that is not JSON exits 2 naming the file.
+`skip` or `unchecked`), step, reason}. The weekly review reads the
+`codex_reviews` numbers from it, `quota.jsonl` and the ledger's `review_limits`;
+`landed` alone reads the host. With no log yet each logged number is `null`; a
+line that is not JSON exits 2 naming the file.
 
 - **`read_share`**: `{large, small}`, the share (0 to 1) of the week's distinct
   `repo#pr` decisions whose verdict was `request`, by size, the last decision on
   a PR counting and `unchecked` ones left out; `null` for a size with no PR.
-- **`landed`**: `{large, small}`, the share (0 to 1, 3 places) of the PRs merged
-  in the week on which Codex landed a round, by the size `review-check` uses. A
-  round landed when the PR holds a review by Codex's login (findings) or a
-  comment by it whose first prose line is `Codex Review: Didn't find any major
-  issues` (a clean round, which posts no review); its status and refusal
-  comments are no round. The repos read are those the ledger's entries, its
-  archive rows updated in or after the week, and the week's
-  `review-checks.jsonl` lines name, one GitHub search per repo through `gh`.
-  `null` for a size with no merged PR, and `null` whole when no repo is named or
-  any repo's read fails, so a failed read never reads as 0. It differs from
-  `read_share`: `read_share` counts the requests the check let through, per PR
-  it checked, and `landed` counts the rounds that reached a merged PR, whether
-  or not the check ran. It has no target yet.
+- **`landed`**: `{large, small}`, the share (0 to 1, rounded to 3 decimals) of
+  the PRs merged in the week on which Codex landed a round, by the size
+  `review-check` uses. A round landed when the PR holds a review by Codex's
+  login (findings) or a comment by it whose first prose line is `Codex Review:
+  Didn't find any major issues` (a clean round, which posts no review); its
+  status and refusal comments are no round. The repos read are those the
+  ledger's entries, its archive rows updated in or after the week, and the
+  week's `review-checks.jsonl` lines name, one GitHub search per repo through
+  `gh`, reading each PR's first 100 reviews and comments: a PR with more and no
+  round among them is a failed read. `null` for a size with no merged PR, and
+  `null` whole when no repo is named or any repo's read fails, so a failed read
+  never reads as 0. It differs from `read_share`: `read_share` counts the
+  requests the check let through, per PR it checked, and `landed` counts the
+  rounds that reached a merged PR, whether or not the check ran.
 - **`weekly_unused`**: for each weekly window of a codex instance that ended in
   the week (the window rule of Quota balance above), `{instance, unused}`, the
   points of its weekly quota left, `remaining` times 100, rounded. Target

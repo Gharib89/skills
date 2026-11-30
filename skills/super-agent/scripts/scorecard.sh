@@ -45,11 +45,11 @@
 #         need before them, calls naming what the context floor cut took out, whether one
 #         instance hit its quota floor while another left a weekly window unspent (1 or 0,
 #         null with no `quota.jsonl`), the Codex review numbers (the share of the week's PRs
-#         requested by size and the codex weekly quota left unused, per window ended, from
-#         the logs beside the ledger; the share of the week's merged PRs Codex landed a
-#         round on by size, read from the host, null when no repo is named or a read
-#         fails; the usage-limit notices that followed a passed request; each null with
-#         no log), one line per row to raise; `week`
+#         requested, by size; the share of the week's merged PRs Codex landed a round on,
+#         by size, read from the host and null when no repo is named or a read fails; the
+#         codex weekly quota left unused, per window ended; the usage-limit notices that
+#         followed a passed request; each of the other three from the logs beside the
+#         ledger, null with no log), one line per row to raise; `week`
 #         is the first and last work day read for a window of work days
 # exit: 0 answered · 2 usage, an unreadable ledger or fleet file, no thread id, no transcript
 #       for it, an unread version, a malformed transcript, log, trial table, quota or review-check history, targets or
