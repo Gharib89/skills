@@ -1,0 +1,34 @@
+# The days `scorecard row` counts and the card it writes them to, sourced by it.
+# `card_days` sets $days and $days_given: `--day`, else every day after the
+# latest row through yesterday (yesterday alone with no row yet), printing an
+# empty answer and exiting when none is left. `card_write` replaces each counted
+# day's row, or appends it (rows that do not parse are never dropped), and prints
+# the answer. They read the caller's $card, $day, $dir, $now, $rows, $row,
+# $counted and $skipped.
+
+# shellcheck disable=SC2154,SC2034  # card, day, dir, now, rows, row, counted and skipped come from scorecard.sh; days is read there
+card_days() {
+  [ ! -f "$card" ] || jq -s . "$card" >/dev/null 2>&1 || sa_tooling "$card: not JSON lines"
+  days_given=$day
+  if [ -n "$day" ]; then days=("$day"); return; fi
+  local latest
+  latest=$([ ! -f "$card" ] || jq -rs '[.[].day? | strings] | max // empty' "$card")
+  mapfile -t days < <(jq -rn --argjson n "$now" --arg l "$latest" '($n - 86400 | strftime("%Y-%m-%d")) as $y
+    | if $l == "" then $y else ($l | strptime("%Y-%m-%d") | mktime) as $s
+        | range(1; 400) | $s + . * 86400 | strftime("%Y-%m-%d") | select(. <= $y) end')
+  [ ${#days[@]} -gt 0 ] || { jq -cn --arg f "$card" '{counted: [], skipped: [], file: $f}'; exit 0; }
+}
+
+card_write() {
+  local c s
+  c=$(printf '%s\n' ${counted[@]+"${counted[@]}"} | jq -Rsc 'split("\n") | map(select(length > 0))')
+  s=$(printf '%s\n' ${skipped[@]+"${skipped[@]}"} | jq -Rsc 'split("\n") | map(select(length > 0))')
+  mkdir -p "$dir" || sa_tooling "cannot create $dir"
+  trap 'rm -f "${tmp:-}"' EXIT
+  tmp=$(mktemp "$dir/.scorecard.XXXXXX") || sa_tooling "cannot write in $dir"
+  { [ -f "$card" ] && jq -c --argjson c "$c" 'select(.day | IN($c[]) | not)' "$card"
+    printf '%s' "$rows"; } > "$tmp" && mv "$tmp" "$card" || sa_tooling "cannot write $card"
+  if [ -n "$days_given" ]; then jq -cn --argjson r "$row" --arg f "$card" '{row: $r, file: $f}'
+  else jq -cn --argjson c "$c" --argjson s "$s" --arg f "$card" '{counted: $c, skipped: [$s[] | {day: ., why: "no transcript"}], file: $f}'
+  fi
+}

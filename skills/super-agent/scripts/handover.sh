@@ -14,8 +14,9 @@
 # --skill super-agent --agent claude-code -g -y`; an unread version is no
 # verdict, so no refresh. The bearings file is Markdown: the predecessor thread
 # (`--from`), the ledger, the skill versions, and one line per open entry, open
-# need and waiting row. First it appends the previous day's scorecard row
-# (`scorecard row --thread <--from>`), and at the first handover of a week runs
+# need and waiting row. First it counts the scorecard rows still missing through
+# the previous day (`scorecard row --thread <--from>`, which the morning report
+# wake has usually run already, so it counts nothing twice), and at the first handover of a week runs
 # the weekly review, whose rows join the bearings' Needs you list. A scorecard
 # that fails is reported, never a reason to hold the handover. --projects is the
 # saved `t3_project_list` answer, or a bare array of the rows of all its pages: the
@@ -24,10 +25,10 @@
 # entry the folder's settings lack after the rewrite, a stale guard entry in user
 # settings, and user settings that are no JSON object (`home.stale.unreadable`).
 #
-# stdout: {bearings, skill: {loaded, source, stale}, refreshed, scorecard: {row,
+# stdout: {bearings, skill: {loaded, source, stale}, refreshed, scorecard: {rows,
 #         error, review, review_error}, home: {folder, settings, written, guard,
 #         call_guard, watch_guard, question_flag, observe, stale, project_id, needs}}: `bearings` the file written, `refreshed`
-#         true when the refresh ran and exited 0, `scorecard.row` the day counted
+#         true when the refresh ran and exited 0, `scorecard.rows` the days counted
 #         (null when it failed, `error` saying why), `review` the weekly review's
 #         rows on the first handover of a week, else null, `review_error` why the
 #         review failed (also a Needs you line), else null, `home` the super agent
@@ -80,7 +81,7 @@ mark="$(dirname "$ledger")/scorecard-reviewed" week=''
 [ -z "$review" ] || week=$(jq -r .week.from <<<"$review")
 [ -n "$week" ] && [ "$(cat "$mark" 2>/dev/null)" != "$week" ] || { review=null week=''; }
 scorecard=$(jq -cn --argjson c "${card:-null}" --argjson r "$review" --argjson re "$review_error" \
-  '{row: ($c.row.day // null), error: ($c.error // null), review: (if $r == null then null else $r.needs end),
+  '{rows: ($c.counted // null), error: ($c.error // null), review: (if $r == null then null else $r.needs end),
     review_error: $re}')
 skill=$(sa_skill_stale)
 refreshed=false rc=0

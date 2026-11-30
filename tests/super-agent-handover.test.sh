@@ -105,8 +105,8 @@ seed; rm -f "$(dirname "$led")/scorecard-reviewed"
 for d in 09 10 11 12 13 14 15; do printf '{"day":"2026-11-%s"}\n' "$d"; done > "$(dirname "$led")/scorecard.jsonl"
 now=$(jq -n '"2026-11-18T08:00:00Z" | fromdateiso8601')
 out=$(SA_NOW=$now H); rc=$?
-check "a handover counts the previous day's scorecard row for the old thread" "0 2026-11-17 th-old" \
-  "$rc $(jq -r .scorecard.row <<<"$out") $(jq -r 'select(.day == "2026-11-17") | .thread' "$(dirname "$led")/scorecard.jsonl")"
+check "a handover counts the missing scorecard rows for the old thread, a day with no transcript skipped" '0 ["2026-11-17"] th-old' \
+  "$rc $(jq -c .scorecard.rows <<<"$out") $(jq -r 'select(.day == "2026-11-17") | .thread' "$(dirname "$led")/scorecard.jsonl")"
 check "the first handover of a week runs the weekly review over the last full week" "[] 2026-11-09" \
   "$(jq -c .scorecard.review <<<"$out") $(cat "$(dirname "$led")/scorecard-reviewed")"
 check "a later handover that week runs no review" null "$(SA_NOW=$((now + 86400)) H | jq -c .scorecard.review)"
@@ -131,8 +131,17 @@ rm -f "$(dirname "$led")/scorecard.jsonl"
 printf 'not json\n' > "$led.archive.jsonl"
 out=$(SA_NOW=$now H 2>/dev/null); rc=$?
 check "a scorecard that fails is reported and holds nothing" "0 null true" \
-  "$rc $(jq -r .scorecard.row <<<"$out") $(jq -r '.scorecard.error | contains("archive")' <<<"$out")"
+  "$rc $(jq -r .scorecard.rows <<<"$out") $(jq -r '.scorecard.error | contains("archive")' <<<"$out")"
 rm -f "$led.archive.jsonl"
+# The morning report wake counts the missing rows with no handover after it (a skill
+# copy that is not stale); a handover that same morning counts no day twice.
+for d in 09 10 11 12 13 14 15; do printf '{"day":"2026-11-%s"}\n' "$d"; done > "$(dirname "$led")/scorecard.jsonl"
+out=$(SA_NOW=$now T3CODE_THREAD_ID=th-old bash "$s/scorecard.sh" row --ledger "$led")
+check "the morning wake's row call writes the missing rows with no handover" '["2026-11-17"] ["2026-11-16"]' \
+  "$(jq -c .counted <<<"$out") $(jq -c '[.skipped[].day]' <<<"$out")"
+out=$(SA_NOW=$now H 2>/dev/null)
+check "a handover the same morning counts nothing again: one row per day" '[] 1' \
+  "$(jq -c .scorecard.rows <<<"$out") $(jq -s 'map(select(.day == "2026-11-17")) | length' "$(dirname "$led")/scorecard.jsonl")"
 
 # --- the super agent folder: rewritten at every handover, the successor launched in it ---
 seed; rm -rf "$XDG_STATE_HOME/super-agent/home"

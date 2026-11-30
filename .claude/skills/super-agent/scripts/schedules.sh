@@ -9,8 +9,9 @@
 #
 # The morning report runs in the super agent's own thread at `--morning`
 # (default 08:00) on the fleet file's `work_week` (weekday numbers, 0 is
-# Sunday, in week order; default Monday to Friday), and starts with the daily
-# handover to a fresh super-agent thread; each retro-run runs weekly
+# Sunday, in week order; default Monday to Friday). Every fire first counts the
+# scorecard rows still missing (`scorecard.sh row`, whatever follows), then starts
+# the daily handover to a fresh super-agent thread; each retro-run runs weekly
 # on `--retro-day` (default the work week's last day) at 09:00 in that repo's
 # own T3 project. The prompts
 # carry no path or host: the thread already knows its ledger.
@@ -54,7 +55,7 @@ jq -cn --slurpfile f "$fleet" --argjson week "$week" --arg m "$morning" --arg d 
   (if $d == "" then $week[-1] else ($d | tonumber) end) as $d
   | {morning: {title: "Super agent morning report", bind: "this-thread",
      schedule: {type: "fixed_time", timeOfDay: $m, weekdays: $week},
-     prompt: "Morning report: start with the daily handover, the steps of SKILL.md Daily handover in order. The successor it launches posts the status.sh --digest block as printed."},
+     prompt: "Morning report: first count the missing scorecard rows, scripts/scorecard.sh row --ledger <ledger> (a failure is said in chat, never a hold), then start the daily handover, the steps of SKILL.md Daily handover in order. The successor it launches posts the status.sh --digest block as printed."},
    backstop: {title: "Super agent backstop", bind: "this-thread",
      schedule: {type: "interval", everyMs: 3600000},
      prompt: "Backstop: run scripts/pulse.sh and follow SKILL.md step 4"},

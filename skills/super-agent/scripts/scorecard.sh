@@ -4,12 +4,18 @@
 # `second-views.jsonl` and the pinned thread's transcript, so a
 # new super-agent version is judged by counts and not by a model. `row` appends
 # a day's row to `scorecard.jsonl` beside the ledger, replacing that day's row
-# if one is there; `review` reads a week of rows against the targets.
+# if one is there; `review` reads a week, or a window of work days, of rows
+# against the targets.
 #
 #   scorecard row --ledger <file> [--day <YYYY-MM-DD>] [--thread <id>] [--transcript <file>]... [--version <v>]...
-#   scorecard review --ledger <file> [--week <YYYY-MM-DD>] [--targets <file>]
+#   scorecard review --ledger <file> [--week <YYYY-MM-DD> | --from <YYYY-MM-DD> --work-days <n> [--fleet <file>]] [--targets <file>]
 #
-# A day is a UTC day, the previous one by default. The transcript is every
+# A day is a UTC day. `--day` counts that one day, replacing its row. With no
+# `--day`, `row` backfills: it counts every day from the day after the latest
+# row through yesterday (yesterday alone with no row yet), never replacing a
+# row, and skips a day no transcript entry falls on. The super agent's morning
+# report wake runs it on every fire, and the daily handover runs it again, so
+# no day goes uncounted whether or not a handover follows. The transcript is every
 # Claude Code transcript (`*.jsonl` under `$CLAUDE_CONFIG_DIR/projects` and
 # `~/.claude*/projects`, subagents aside) that names the thread id and loaded
 # the super-agent skill: a child's transcript names the id too, in its launch
@@ -21,12 +27,17 @@
 # the copy running this script.
 #
 # `review` covers the full week (Monday to Sunday, UTC) starting `--week`, by
-# default the last full week, against `../scorecard/targets.json`. What each
+# default the last full week, or with `--from` and `--work-days` the first <n>
+# work days on or after `--from`, a work day being one whose weekday is in the
+# fleet file's `work_week` (`--fleet`, default the super agent's own; Monday to
+# Friday when the field is absent), against `../scorecard/targets.json`. What each
 # number counts, the guard and timer logs' contract (a log not written yet is
 # absent, never an error) and when a review raises a row are defined once, in
 # `../scorecard/README.md`.
 #
-# stdout: `row` {row, file}: the row and the file it went to · `review` {week:
+# stdout: `row --day` {row, file}: the row and the file it went to · `row` with
+#         no --day {counted, skipped: [{day, why}], file}: the days counted and
+#         the days skipped (`no transcript`) · `review` {week:
 #         {from, to}, days, call_guard: {refused, merge_refused}, ask_first: {untold},
 #         denied: {calls}, quota: {imbalanced}, codex_reviews: {read_share, weekly_unused,
 #         refused_after_pass}, needs: [text]}: the rows read, the week's
@@ -36,24 +47,28 @@
 #         null with no `quota.jsonl`), the Codex review numbers (the share of the week's PRs
 #         requested by size and the codex weekly quota left unused, per window ended, from
 #         the logs beside the ledger; the usage-limit notices that followed a passed
-#         request; each null with no log), one line per row to raise
-# exit: 0 answered · 2 usage, an unreadable ledger, no thread id, no transcript
+#         request; each null with no log), one line per row to raise; `week`
+#         is the first and last work day read for a window of work days
+# exit: 0 answered · 2 usage, an unreadable ledger or fleet file, no thread id, no transcript
 #       for it, an unread version, a malformed transcript, log, trial table, quota or review-check history, targets or
-#       pattern file, a week missing some day's row, or a file that could not
+#       pattern file, a week or work day missing its row, or a file that could not
 #       be read or written
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: scorecard row --ledger <file> [--day <YYYY-MM-DD>] [--thread <id>] [--transcript <file>]... [--version <v>]... | scorecard review --ledger <file> [--week <YYYY-MM-DD>] [--targets <file>]'
+usage='usage: scorecard row --ledger <file> [--day <YYYY-MM-DD>] [--thread <id>] [--transcript <file>]... [--version <v>]... | scorecard review --ledger <file> [--week <YYYY-MM-DD> | --from <YYYY-MM-DD> --work-days <n> [--fleet <file>]] [--targets <file>]'
 sa_help "$usage" "$@"
 data="$(dirname "${BASH_SOURCE[0]}")/../scorecard"
 cmd=${1:-}; shift || true
-ledger='' day='' thread='' week='' targets="$data/targets.json" files=() versions=()
+ledger='' day='' thread='' week='' from='' work_days='' fleet=$sa_default_fleet targets="$data/targets.json" files=() versions=()
 while [ $# -gt 0 ]; do
   case $1 in
     --ledger) sa_flag_value "$usage" "${2:-}"; ledger=$2 ;;
     --day) sa_flag_value "$usage" "${2:-}"; day=$2 ;;
     --week) sa_flag_value "$usage" "${2:-}"; week=$2 ;;
+    --from) sa_flag_value "$usage" "${2:-}"; from=$2 ;;
+    --work-days) sa_flag_value "$usage" "${2:-}"; case $2 in [1-9]|[1-9][0-9]) work_days=$2 ;; *) sa_tooling "$usage" ;; esac ;;
+    --fleet) sa_flag_value "$usage" "${2:-}"; fleet=$2 ;;
     --thread) sa_flag_value "$usage" "${2:-}"; thread=$2 ;;
     --transcript) sa_flag_value "$usage" "${2:-}"; files+=("$2") ;;
     --version) sa_flag_value "$usage" "${2:-}"; versions+=("$2") ;;
@@ -64,7 +79,9 @@ while [ $# -gt 0 ]; do
 done
 case $cmd in row|review) ;; *) sa_tooling "$usage" ;; esac
 [ -n "$ledger" ] || sa_tooling "$usage"
-for d in "$day" "$week"; do
+# A window of work days takes both flags, and never a week too.
+[ -z "$from$work_days" ] || { [ -n "$from" ] && [ -n "$work_days" ] && [ -z "$week" ]; } || sa_tooling "$usage"
+for d in "$day" "$week" "$from"; do
   [ -z "$d" ] || [ "$(jq -rn --arg d "$d" 'try ($d | strptime("%Y-%m-%d") | mktime | strftime("%Y-%m-%d")) catch ""')" = "$d" ] \
     || sa_tooling "$d: not a calendar day, YYYY-MM-DD"
 done
@@ -77,7 +94,8 @@ if [ "$cmd" = review ]; then
 fi
 
 # --- row ---------------------------------------------------------------------
-[ -n "$day" ] || day=$(jq -rn --argjson n "$now" '$n - 86400 | strftime("%Y-%m-%d")')
+source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/days.sh" || sa_tooling "cannot source scorecard.d/days.sh"
+card_days
 if [ ${#versions[@]} -eq 0 ]; then
   v=$(jq -Rsr "$sa_jq_ver"'skill_version' "$(dirname "${BASH_SOURCE[0]}")/../SKILL.md" 2>/dev/null)
   [ -n "$v" ] || sa_tooling "the running copy's version is unread: pass --version"
@@ -104,29 +122,14 @@ patterns=$(jq -Rsr 'split("\n") | map(select(length > 0 and (startswith("#") | n
 source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/logs.sh" || sa_tooling "cannot source scorecard.d/logs.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/floor.sh" || sa_tooling "cannot source scorecard.d/floor.sh"
 
-# One slim record per transcript entry, file by file in order, so a 30 MB
-# transcript is never held whole: a user entry's text (null for a tool result),
-# an assistant entry's usage, texts and tool calls.
-slim=$(for i in ${files[@]+"${!files[@]}"}; do
-  jq -cR --argjson f "$i" 'fromjson? // empty | select(type == "object" and (.isSidechain | not))
-    | if .type == "user" then (.message.content) as $c
-      | {f: $f, ts: .timestamp, u: true, origin: (.origin.kind? // null),
-         skip: ((.isCompactSummary // false) or (.isMeta // false)), compact: (.isCompactSummary // false),
-         text: (if ($c | type) == "string" then $c
-           elif ($c | type) == "array" then (if any($c[]; .type? == "tool_result") then null
-             else [$c[] | select(.type? == "text") | .text] | join(" ") end)
-           else null end)}
-    elif .type == "assistant" and .message.model != "<synthetic>" then .message as $m
-      | {f: $f, ts: .timestamp, id: $m.id,
-         use: ($m.usage // {} | {in: (.input_tokens // 0), cw: (.cache_creation_input_tokens // 0),
-           cr: (.cache_read_input_tokens // 0), out: (.output_tokens // 0)}),
-         texts: [$m.content[]? | select(.type == "text") | .text],
-         tools: [$m.content[]? | select(.type == "tool_use")
-           | {name, id, cmd: (.input.command? // null), bg: (.input.run_in_background? // false),
-              q: (.input.query? // null), sk: (.input.skill? // null)}]}
-    else empty end' "${files[$i]}" || exit 1
-done | jq -sc .) || sa_tooling "cannot read the transcripts"
+source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/slim.sh" || sa_tooling "cannot source scorecard.d/slim.sh"
 
+rows='' counted=() skipped=()
+for day in "${days[@]}"; do
+# A backfilled day no transcript entry falls on is skipped, never an empty row.
+if [ -z "$days_given" ] && [ -z "$(jq -r --arg d "$day" 'first(.[] | select(.ts // "" | startswith($d))) | 1' <<<"$slim")" ]; then
+  skipped+=("$day"); continue
+fi
 row=$(jq -c --arg day "$day" --argjson v "$(printf '%s\n' "${versions[@]}" | jq -Rsc 'split("\n") | map(select(length > 0))')" \
   --arg thread "${thread:-}" --arg nc "$patterns" --argjson logs "$logs" --argjson timer "$timer" --argjson rlog "$rlog" --argjson clog "$clog" --argjson qlog "$qlog" --argjson cglog "$cglog" --argjson nlog "$nlog" --argjson cut "$cut" \
   --slurpfile led <(printf '%s\n' "$doc") --slurpfile archive <(cat "$ledger.archive.jsonl" 2>/dev/null) --slurpfile sv <(cat "$dir/second-views.jsonl" 2>/dev/null) "$sa_jq_norm$sa_jq_open$sa_jq_changing$sa_jq_floor"'
@@ -256,12 +259,7 @@ row=$(jq -c --arg day "$day" --argjson v "$(printf '%s\n' "${versions[@]}" | jq 
    tokens: {total: ($tok | total), weighted: ($tok | weighted | round), per_open: ($tok | weighted | per($open)),
      nothing_changed_share: (if ($tok | weighted) > 0 then (($nctok | weighted) / ($tok | weighted) * 100 | round) / 100 else null end)}}
   ' <<<"$slim") || sa_tooling "cannot count the row for $day"
+rows+="$row"$'\n' counted+=("$day")
+done
 
-# Replace the day's row, or append it; rows that do not parse are never dropped.
-[ ! -f "$card" ] || jq -s . "$card" >/dev/null 2>&1 || sa_tooling "$card: not JSON lines"
-mkdir -p "$dir" || sa_tooling "cannot create $dir"
-trap 'rm -f "${tmp:-}"' EXIT
-tmp=$(mktemp "$dir/.scorecard.XXXXXX") || sa_tooling "cannot write in $dir"
-{ [ -f "$card" ] && jq -c --arg d "$day" 'select(.day != $d)' "$card"; printf '%s\n' "$row"; } > "$tmp" && mv "$tmp" "$card" \
-  || sa_tooling "cannot write $card"
-jq -cn --argjson r "$row" --arg f "$card" '{row: $r, file: $f}'
+card_write

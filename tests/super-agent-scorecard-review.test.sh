@@ -64,6 +64,34 @@ for d in 02 03 04 05 06 07 08; do rowfor "2026-11-$d" 0 10; done > "$card"
 check "--week reviews the week given" '{"from":"2026-11-02","to":"2026-11-08"} 7' \
   "$(V --week 2026-11-02 | jq -r '"\(.week | tojson) \(.days)"')"
 
+# --- a window of work days: --from and --work-days, the work week from the fleet file -----------
+printf '{"work_week": [0,1,2,3,4]}\n' > "$tmp/fleet.json"
+W() { V --fleet "$tmp/fleet.json" "$@"; }
+# Sunday 22 to Tuesday 24 Nov; the Saturday before missed its target, which a non-work day never raises
+{ rowfor 2026-11-21 9 10; rowfor 2026-11-22 0 10; rowfor 2026-11-23 2 10; rowfor 2026-11-24 0 10; } > "$card"
+out=$(W --from 2026-11-22 --work-days 3); rc=$?
+check "three work days from a Sunday are read, and a target is judged over them alone" \
+  '0 {"from":"2026-11-22","to":"2026-11-24"} 3 ["Scorecard: needs.alerted_twice missed its target of 0 on 1 of 3 days (worst 2)."]' \
+  "$rc $(jq -c .week <<<"$out") $(jq .days <<<"$out") $(jq -c .needs <<<"$out")"
+grep -v 2026-11-21 "$card" > "$tmp/c" && mv "$tmp/c" "$card"
+check "a window starting on a non-work day with no row starts at the next work day" '0 {"from":"2026-11-22","to":"2026-11-24"} 3' \
+  "$(out=$(W --from 2026-11-21 --work-days 3); echo "$? $(jq -c .week <<<"$out") $(jq .days <<<"$out")")"
+grep -v 2026-11-23 "$card" > "$tmp/c" && mv "$tmp/c" "$card"
+check "a work day in the window with no row is refused by name, exit 2" \
+  '2 review failed: work days from 2026-11-21: no row for 2026-11-23; count it with row --day' \
+  "$(out=$(W --from 2026-11-21 --work-days 3 2>/dev/null); echo "$? $(jq -r .error <<<"$out")")"
+{ rowfor 2026-11-23 0 10; rowfor 2026-11-24 0 10; rowfor 2026-11-25 0 10; } > "$card"
+check "with no work_week in the fleet file the work week is Monday to Friday" '{"from":"2026-11-23","to":"2026-11-25"}' \
+  "$(printf '{}\n' > "$tmp/fleet0.json"; V --fleet "$tmp/fleet0.json" --from 2026-11-21 --work-days 3 | jq -c .week)"
+usage_line=$(bash "$sc" --help | sed -n 1p)
+for args in "--week 2026-11-23 --from 2026-11-23 --work-days 3" "--from 2026-11-23" "--work-days 3" "--from 2026-11-23 --work-days 0"; do
+  # shellcheck disable=SC2086  # each case is a flag list
+  check "review $args is a usage error, exit 2" "2 $usage_line" "$(out=$(W $args 2>/dev/null); echo "$? $(jq -r .error <<<"$out")")"
+done
+printf '{"work_week": [7]}\n' > "$tmp/fleet7.json"
+check "a work_week the fleet validation refuses is a usage error, exit 2" 2 \
+  "$(V --fleet "$tmp/fleet7.json" --from 2026-11-23 --work-days 3 >/dev/null 2>&1; echo $?)"
+
 # the review sums a week's refusals and raises no row for them
 week 0 | jq -c 'if .day == "2026-11-10" then .call_guard = {refused: 2, told: 0} elif .day == "2026-11-13" then .call_guard = {refused: 3, told: 1} else .call_guard = {refused: 0, told: 0} end' > "$card"
 check "the review counts the week's call guard refusals" '{"refused":5,"merge_refused":0}' "$(V | jq -c .call_guard)"

@@ -3,9 +3,20 @@
 `scripts/scorecard.sh` counts one row a day from the ledger and its archive, the
 guard, timer, recurring-check and linked-machine logs, and the super agent's
 transcripts; its header gives the usage and output. `scorecard.jsonl`, beside
-the ledger, holds the rows. The daily handover appends the previous day's row
-and, at the first handover of a week, runs the weekly review, whose rows join
-the bearings file's Needs you.
+the ledger, holds the rows. `row` with no `--day` backfills: it counts each
+day after the latest row through yesterday, and skips a day no transcript
+entry falls on. The morning report wake runs it on every fire, whether or not a
+handover follows, and the daily handover runs it again, finding nothing left to
+count; `row --day` counts one day by hand, replacing its row. At the first
+handover of a week the handover runs the weekly review, whose rows join the
+bearings file's Needs you.
+
+`review --from <day> --work-days <n>` reads a window instead of a week: the
+first `<n>` work days on or after `<day>`, a work day being a UTC day whose
+weekday is in the fleet file's `work_week` (Monday to Friday when absent). It
+ignores non-work days, refuses a work day with no row by name, and judges the
+targets and needs over the window's rows as for a week; a slice's before and
+after windows are read this way.
 
 ## What a row counts
 

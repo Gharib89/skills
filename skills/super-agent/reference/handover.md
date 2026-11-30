@@ -18,7 +18,8 @@ this order:
    super-agent copy when the loaded one is stale, rewrites the super agent
    folder's generated settings ([setup](setup.md#the-guard-hook)), and writes
    the bearings file from the ledger, each `home.needs` line under Needs
-   you. First it counts the previous day's scorecard row and, once a week,
+   you. First it counts the scorecard rows still missing (the morning report
+   wake counted them already, so this finds none left) and, once a week,
    the weekly review (`scorecard/README.md`); a failed row is printed, never
    a hold. Exit 1
    (the refresh failed) still hands over; say so in chat.

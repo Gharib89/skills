@@ -1,14 +1,25 @@
-# The `review` arm of `scorecard`, sourced by it: a week of rows against the targets,
+# The `review` arm of `scorecard`, sourced by it: a week, or a window of work days, of rows against the targets,
 # as `scorecard.sh --help` says, the week's quota balance from `quota.jsonl` beside the
 # ledger and its Codex review numbers from `review-checks.jsonl` there too
 # (scorecard/README.md defines them). It reads the caller's
-# $targets, $week, $now, $card, $dir and $doc, and exits.
+# $targets, $week, $from, $work_days, $fleet, $now, $card, $dir and $doc, and exits.
 
-# shellcheck disable=SC2154  # targets, week, now, card, dir and doc come from scorecard.sh
+# shellcheck disable=SC2154  # targets, week, from, work_days, fleet, now, card, dir and doc come from scorecard.sh
 [ -f "$targets" ] && jq -e 'type == "object" and all(.[]; type == "object" and (.max | type) == "number")' "$targets" >/dev/null 2>&1 \
   || sa_tooling "$targets: not a targets file, {<path>: {max: <number>}}"
 # The Monday of the week `$now` falls in, less 7 days: the last full week.
-[ -n "$week" ] || week=$(jq -rn --argjson n "$now" '($n - ($n | strftime("%u") | tonumber) * 86400 - 6 * 86400) | strftime("%Y-%m-%d")')
+# The days read: the seven of a week, where a week with no row at all is no review yet,
+# or the first $work_days days from $from whose weekday is in the fleet's work week.
+if [ -n "$from" ]; then
+  ww=$(sa_work_week "$fleet") || { printf '%s\n' "$ww"; exit 2; }
+  win=$(jq -cn --arg f "$from" --argjson n "$work_days" --argjson ww "$ww" '($f | strptime("%Y-%m-%d") | mktime) as $s
+    | [limit($n; range(0; 7 * $n) | $s + . * 86400 | select(strftime("%w") | tonumber | IN($ww[])) | strftime("%Y-%m-%d"))]')
+  label="work days from $from" strict=true
+else
+  [ -n "$week" ] || week=$(jq -rn --argjson n "$now" '($n - ($n | strftime("%u") | tonumber) * 86400 - 6 * 86400) | strftime("%Y-%m-%d")')
+  win=$(jq -cn --arg w "$week" '($w | strptime("%Y-%m-%d") | mktime) as $s | [range(7) | $s + . * 86400 | strftime("%Y-%m-%d")]')
+  label="week $week" strict=false
+fi
 rows='[]'
 [ -f "$card" ] && { rows=$(jq -sc . "$card" 2>/dev/null) || sa_tooling "$card: not JSON lines"; }
 # quota.jsonl, one read per line: absent is null (no history yet), malformed is refused by name.
@@ -17,7 +28,7 @@ qreads=null
 # review-checks.jsonl, one `review-check` decision per line, read the same way.
 creads=null
 [ ! -f "$dir/review-checks.jsonl" ] || creads=$(jq -sc . "$dir/review-checks.jsonl" 2>/dev/null) || sa_tooling "$dir/review-checks.jsonl: not JSON lines"
-jq -c --arg w "$week" --slurpfile t "$targets" --argjson q "$qreads" --argjson c "$creads" --argjson lim "$(jq -c '.review_limits // []' <<<"$doc")" "$sa_jq_norm$sa_quota_jq"'
+jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slurpfile t "$targets" --argjson q "$qreads" --argjson c "$creads" --argjson lim "$(jq -c '.review_limits // []' <<<"$doc")" "$sa_jq_norm$sa_quota_jq"'
   def day($d): $d | strptime("%Y-%m-%d") | mktime;
   def at($p): getpath($p | split("."));
   # What each instance read in the week: {id, driver, rem, rs, hit} per available instance of a driver
@@ -61,22 +72,22 @@ jq -c --arg w "$week" --slurpfile t "$targets" --argjson q "$qreads" --argjson c
       | . as $l | select(any($c[]; (.repo // "" | norm_repo) == ($l.repo | norm_repo) and .verdict == "request"
           and (.at | fromdate) >= $from and (.at | fromdate) <= ($l.since | fromdate)))
       | .repo];
-  . as $rows | (day($w)) as $from | ($from + 6 * 86400 | strftime("%Y-%m-%d")) as $to
-  | (if $q == null then null else imbalance($q; $from; $from + 7 * 86400) end) as $pair
-  | (if $q == null then null else weekly_unused($q; $from; $from + 7 * 86400) end) as $wu
-  | (if $c == null then null else refused_after_pass($c; $lim; $from; $from + 7 * 86400) end) as $ref
+  . as $rows | $win[0] as $w | $win[-1] as $to | day($w) as $from | (day($to) + 86400) as $end
+  | (if $q == null then null else imbalance($q; $from; $end) end) as $pair
+  | (if $q == null then null else weekly_unused($q; $from; $end) end) as $wu
+  | (if $c == null then null else refused_after_pass($c; $lim; $from; $end) end) as $ref
   | ($from - 21 * 86400 | strftime("%Y-%m-%d")) as $four
-  | (map(select(.day >= $w and .day <= $to)) | unique_by(.day)) as $days
-  | ([range(7) | $from + . * 86400 | strftime("%Y-%m-%d")] - [$days[].day]) as $missing
+  | (map(select(.day | IN($win[]))) | unique_by(.day)) as $days
+  | ($win - [$days[].day]) as $missing
   # A week with no row at all predates the scorecard: nothing to review.
-  | if $missing != [] and $days != [] then error("week \($w): no row for \($missing | join(", ")); count it with row --day") else . end
+  | if $missing != [] and ($strict or $days != []) then error("\($label): no row for \($missing | join(", ")); count it with row --day") else . end
   | {week: {from: $w, to: $to}, days: ($days | length),
      call_guard: {refused: ([$days[] | .call_guard.refused? // 0] | add // 0),
        merge_refused: ([$days[] | .call_guard.merge_refused? // 0] | add // 0)},
      ask_first: {untold: ([$days[] | .ask_first.untold? // 0] | add // 0)},
      denied: {calls: ([$days[] | .denied.calls? // 0] | add // 0)},
      quota: {imbalanced: (if $q == null then null elif $pair == null then 0 else 1 end)},
-     codex_reviews: {read_share: (if $c == null then null else read_share($c; $from; $from + 7 * 86400) end),
+     codex_reviews: {read_share: (if $c == null then null else read_share($c; $from; $end) end),
        weekly_unused: $wu, refused_after_pass: (if $ref == null then null else $ref | length end)}, needs: (
       [[$days[] | .denied.calls? // 0] | add // 0 | select(. > 0)
         | "Context floor cut: \(.) calls named a denied tool, server or skill this week: fix the miss in a script or the fleet file."]
