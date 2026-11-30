@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.15.1 (2026-11-30)
+
+### Bug Fixes
+
+- **update-skills**: Grade a moved setup-project pin as breaking
+  ([#1477](https://github.com/Gharib89/skills/pull/1477),
+  [`6ddd39d`](https://github.com/Gharib89/skills/commit/6ddd39d1df4d4adbe74295d55fad1c84efc022b7))
+
+
 ## v0.15.0 (2026-11-28)
 
 ### Features

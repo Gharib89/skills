@@ -185,7 +185,7 @@
     "update-skills": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "0ed17ed09a592c2a9b7034096274deeaa7af781586672a8c6e33bd2428015c0d"
+      "computedHash": "54480a2b30a1374e88d162e59ec9228a6b68cd4310ffda0d075b6b990392a229"
     },
     "wayfinder": {
       "source": "mattpocock/skills",
