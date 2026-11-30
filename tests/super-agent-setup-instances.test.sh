@@ -199,6 +199,13 @@ stale_reset
 sa_instances "$tmp/inst-codex.json" codex:codex
 out=$(S --write --name laptop --instances "$tmp/inst-codex.json")
 check "an entry whose driver no T3 row has is kept" 'true []' "$(jq -c '.providers | has("claudeAgent_b")' "$fleet") $(jq -c .removed <<<"$out")"
+# an instance whose id is its driver kind (codex:codex) is T3's, not CLI-named: disabled, it goes
+inst_reset
+sa_instances "$tmp/inst-cx.json" claudeAgent:claudeAgent codex:codex
+S --write --name laptop --instances "$tmp/inst-cx.json" >/dev/null
+sa_instances "$tmp/inst-cx.json" claudeAgent:claudeAgent codex:codex:disabled
+out=$(S --write --name laptop --instances "$tmp/inst-cx.json")
+check "a disabled instance keyed by its own driver kind is removed and named" 'false ["codex"]' "$(jq -c '.providers | has("codex")' "$fleet") $(jq -c .removed <<<"$out")"
 
 # the instance list is refused by name when it is not one
 inst_reset

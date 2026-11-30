@@ -66,9 +66,10 @@
 # provider floor outside 0 to 1 is refused by name. The instances answer
 # carries each `weekly_weight`.
 # A `pi` instance's quota is agy's. The legacy CLI-named `claude` and `codex`
-# keys give way to instances of their drivers. A provider entry keyed by an instance that
-# T3 no longer lists, or reports disabled, is removed, unless it is CLI-named or no T3 row
-# shares its driver; `removed` names every key dropped, legacy CLI keys included. The `agy` provider is still
+# keys give way to instances of their drivers, and are not proposed for a driver T3 lists
+# only disabled. A provider entry keyed by an instance T3 reports disabled is removed; one
+# T3 no longer lists is too, unless it is CLI-named or no T3 row shares its driver;
+# `removed` names every key dropped, legacy CLI keys included. The `agy` provider is still
 # probed by its CLI. Without --instances the providers are the three CLIs, as
 # before.
 # The fleet file's `routes` table: setup.d/routes.sh.
@@ -235,10 +236,11 @@ claude_cmd='claude -p "/usage" --output-format json' claude_test='(.result | typ
 codex_test='.id == 2 and (.result.rateLimits | type) == "object"' agy_cmd='agy -p /usage --output-format json' agy_test='.status == "SUCCESS"'
 
 while IFS= read -r row; do [ -z "$row" ] || probe_instance "$row"; done < <(jq -c '.[]' <<<"$rows")
-# the CLI-named providers, for each driver no instance covers
-covered() { jq -e --arg d "$1" "$driver_jq"' any(.[]; driver == $d)' <<<"$rows" >/dev/null; }
-covered claude || probe_provider claude "$claude_cmd" "$claude_test"
-covered codex || probe_provider codex "$codex_cmd" "$codex_test"
+# the CLI-named providers, for each driver no T3 row lists, enabled or not: one T3
+# lists only disabled is the owner's off switch, so its CLI key is not proposed either
+covered() { jq -e --arg d "$1" "$driver_jq"' any(.[]; driver == $d)' <<<"${2:-$rows}" >/dev/null; } # <driver> [<rows>]
+covered claude "$all_rows" || probe_provider claude "$claude_cmd" "$claude_test"
+covered codex "$all_rows" || probe_provider codex "$codex_cmd" "$codex_test"
 probe_provider agy "$agy_cmd" "$agy_test"
 
 # A legacy CLI-named claude or codex key gives way to the instances of its driver: route
