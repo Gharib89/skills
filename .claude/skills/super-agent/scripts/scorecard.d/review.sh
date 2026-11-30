@@ -32,7 +32,8 @@ creads=null
 # GraphQL search per repo the review's sources name (scorecard/README.md lists them). The search
 # reads whole dates, so it runs a day wider each side and the review keeps the PRs merged in the
 # window. A PR's first 100 reviews and comments are read: one with more and no round among them
-# is no answer. No repo named, or any repo the host does not answer for, leaves it null, so a
+# is no answer, and so is a search matching more PRs than it returns (GitHub's search stops at
+# 1,000 results). No repo named, or any repo the host does not answer for, leaves it null, so a
 # failed read never reads as 0.
 afile=$ledger.archive.jsonl; [ -f "$afile" ] || afile=/dev/null
 repos=$(jq -r --argjson win "$win" --argjson c "$creads" --slurpfile a "$afile" "$sa_jq_norm"'
@@ -44,20 +45,23 @@ if [ -n "$repos" ]; then
   span=$(jq -rn --argjson win "$win" 'def d($s; $k): $s | strptime("%Y-%m-%d") | mktime + $k * 86400 | strftime("%Y-%m-%d");
     "\(d($win[0]; -1))..\(d($win[-1]; 1))"')
   query='query($q: String!, $endCursor: String) { search(query: $q, type: ISSUE, first: 50, after: $endCursor) {
-    pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { number mergedAt additions deletions
+    issueCount pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { number mergedAt additions deletions
     repository { nameWithOwner } reviews(first: 100) { totalCount nodes { author { login } } }
     comments(first: 100) { totalCount nodes { author { login } body } } } } } }'
   merged='[]'
   while IFS= read -r repo; do
     prs=$(gh api graphql --paginate -f q="repo:$repo is:pr is:merged merged:$span" -f query="$query" 2>/dev/null \
       | jq -sce "$sa_jq_norm$sa_jq_codex"'(codex_login | norm) as $cx
-        | if length > 0 and all(.[]; (.data.search.nodes | type) == "array") then . else error("no search answer") end
+        | if length > 0 and all(.[]; (.data.search.nodes | type) == "array" and (.data.search.issueCount | type) == "number")
+          then . else error("no search answer") end
+        | (map(.data.search.issueCount) | max) as $count
         | [.[].data.search.nodes[] | select(.number != null)
           | {key: "\(.repository.nameWithOwner | norm_repo)#\(.number)", at: .mergedAt, size: (.additions + .deletions | diff_size),
              landed: (any(.reviews.nodes[]; (.author.login // "" | norm) == $cx)
                or any(.comments.nodes[]; (.author.login // "" | norm) == $cx and is_clean)),
              more: (.reviews.totalCount > (.reviews.nodes | length) or .comments.totalCount > (.comments.nodes | length))}
-          | if .more and (.landed | not) then error("more than 100 reviews or comments") else del(.more) end]' 2>/dev/null) \
+          | if .more and (.landed | not) then error("more than 100 reviews or comments") else del(.more) end]
+        | if $count > (unique_by(.key) | length) then error("search capped at 1000 results") else . end' 2>/dev/null) \
       || { merged=null; break; }
     merged=$(jq -c --argjson r "$prs" '. + $r' <<<"$merged")
   done <<<"$repos"

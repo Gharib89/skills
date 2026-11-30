@@ -27,11 +27,14 @@ clean='[{"a":"'$cx'","b":"<!-- codex-review-receipt:v1 -->\n\nCodex Review: Didn
 status='[{"a":"'$cx'","b":"<!-- codex-pull-request-review-summary -->\n**Code Review** | Completed"}]'
 refusal='[{"a":"'$cx'","b":"You have reached your Codex usage limits for code reviews."}]'
 quoted='[{"a":"Gharib89","b":"Codex Review: Didn'"'"'t find any major issues."}]'
-page() { jq -cn --argjson n "$(jq -sc . <<<"$1")" --arg more "$2" '{data: {search: {pageInfo: {hasNextPage: ($more == "more"), endCursor: "c"}, nodes: $n}}}'; }
+page() { # <nodes> <more|last> [matches in all, default the page's nodes]
+  jq -cn --argjson n "$(jq -sc . <<<"$1")" --arg more "$2" --argjson all "${3:-null}" \
+    '{data: {search: {issueCount: ($all // ($n | length)), pageInfo: {hasNextPage: ($more == "more"), endCursor: "c"}, nodes: $n}}}'
+}
 LV() { CV | jq -c .codex_reviews.landed; }
-{ page "$(pr 1 300 2026-11-10T10:00:00Z "$cx,claude" '[]'; pr 2 270 2026-11-11T10:00:00Z claude "$clean"; pr 3 400 2026-11-12T10:00:00Z '' "$status")" more
+{ page "$(pr 1 300 2026-11-10T10:00:00Z "$cx,claude" '[]'; pr 2 270 2026-11-11T10:00:00Z claude "$clean"; pr 3 400 2026-11-12T10:00:00Z '' "$status")" more 8
   page "$(pr 4 500 2026-11-13T10:00:00Z '' "$refusal"; pr 5 100 2026-11-14T10:00:00Z '' '[]'; pr 6 20 2026-11-15T23:00:00Z "${cx}[bot]" '[]'
-    pr 7 300 2026-11-16T01:00:00Z "$cx" '[]'; pr 8 269 2026-11-09T00:00:00Z '' "$quoted"; pr 1 300 2026-11-10T10:00:00Z "$cx" '[]')" last
+    pr 7 300 2026-11-16T01:00:00Z "$cx" '[]'; pr 8 269 2026-11-09T00:00:00Z '' "$quoted"; pr 1 300 2026-11-10T10:00:00Z "$cx" '[]')" last 8
 } > "$SA_FAKE/gh/graphql"
 { ck 2026-11-10T10:00:00Z o/r 1 large request; } > "$dir/review-checks.jsonl"; : > "$SA_FAKE/calls"
 check "the landed share is the share of the week's merged PRs with a Codex review or a clean-round comment, by size (status, refusal and quoted comments are no round; a PR merged after the week is not read)" \
@@ -40,6 +43,8 @@ check "the repos read are the ones the sources name, over the week's merged date
   "$(grep -c 'gh api graphql.*q=repo:o/r is:pr is:merged merged:2026-11-08..2026-11-16' "$SA_FAKE/calls")"
 page "$(pr 5 100 2026-11-14T10:00:00Z '' '[]')" last > "$SA_FAKE/gh/graphql"
 check "a size with no merged PR is null" '{"large":null,"small":0}' "$(LV)"
+page "$(pr 9 300 2026-11-10T10:00:00Z "$cx" '[]')" last 1001 > "$SA_FAKE/gh/graphql"
+check "a search matching more PRs than it returns (GitHub stops at 1,000) is a failed read" null "$(LV)"
 sa_gh_fail graphql 1
 check "a failed host read is null, never 0" null "$(LV)"
 rm -f "$SA_FAKE/gh/graphql"
