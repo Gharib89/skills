@@ -66,13 +66,18 @@
 # provider floor outside 0 to 1 is refused by name. The instances answer
 # carries each `weekly_weight`.
 # A `pi` instance's quota is agy's. The legacy CLI-named `claude` and `codex`
-# keys give way to instances of their drivers. The `agy` provider is still
+# keys give way to T3 rows of their drivers, enabled or disabled, so a driver
+# T3 lists only disabled keeps no CLI-named entry. A provider entry keyed by an
+# instance T3 reports disabled is removed; one T3 no longer lists is too, unless
+# it is CLI-named or no T3 row shares its driver; `removed` names every key
+# dropped, legacy CLI keys included. The `agy` provider is still
 # probed by its CLI. Without --instances the providers are the three CLIs, as
 # before.
 # The fleet file's `routes` table: setup.d/routes.sh.
 #
-# stdout: {fleet_file, written, fleet, warnings, ssh_refused, instances, home}: `fleet` the merged
-#         file as it is or would be written, `warnings` one string per probe
+# stdout: {fleet_file, written, fleet, warnings, ssh_refused, removed, instances, home}: `fleet` the merged
+#         file as it is or would be written, `removed` the provider keys dropped from the
+#         file's own (`[]` for none), `warnings` one string per probe
 #         that failed (T3 environments, GitHub accounts, a linked machine's probe
 #         over ssh); `ssh_refused` one {machine, ssh, reason}
 #         per machine whose ssh test failed; a provider whose quota command
@@ -119,11 +124,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$mode" ] || sa_tooling "$usage"
-rows='[]'
+rows='[]' all_rows='[]'
 if [ -n "$instances_file" ]; then
   [ -f "$instances_file" ] || sa_tooling "$instances_file: no such file"
   jq -e . "$instances_file" >/dev/null 2>&1 || sa_tooling "$instances_file: not JSON"
-  rows=$(jq -c '(.providers // .) | if type == "array" then . else null end' "$instances_file")
+  rows=$(jq -c 'if type == "array" then . else .providers end | if type == "array" then . else null end' "$instances_file")
   jq -e 'type == "array" and all(.[]; type == "object" and (.providerInstanceId | type) == "string" and (.driverKind | type) == "string")' <<<"$rows" >/dev/null 2>&1 \
     || sa_tooling "$instances_file: every row needs a providerInstanceId and a driverKind"
   # a row carries no home path: T3's settings file holds it, at providerInstances.<id>.config.homePath
@@ -134,6 +139,7 @@ if [ -n "$instances_file" ]; then
       | if $r.homePath == null and ($h | type) == "string" then . + {homePath: $h} else . end]' <<<"$rows")
   fi
   # enabled: T3 reports a disabled instance in `constraints`, there is no flag
+  all_rows=$rows
   rows=$(jq -c '[.[] | select([.constraints[]? | strings | test("disabled"; "i")] | any | not)]' <<<"$rows")
 fi
 host=$(hostname 2>/dev/null) || sa_tooling "cannot read this machine's name"
@@ -231,18 +237,22 @@ claude_cmd='claude -p "/usage" --output-format json' claude_test='(.result | typ
 codex_test='.id == 2 and (.result.rateLimits | type) == "object"' agy_cmd='agy -p /usage --output-format json' agy_test='.status == "SUCCESS"'
 
 while IFS= read -r row; do [ -z "$row" ] || probe_instance "$row"; done < <(jq -c '.[]' <<<"$rows")
-# the CLI-named providers, for each driver no instance covers
-covered() { jq -e --arg d "$1" "$driver_jq"' any(.[]; driver == $d)' <<<"$rows" >/dev/null; }
+# the CLI-named providers, for each driver no T3 row lists, enabled or not: one T3
+# lists only disabled is the owner's off switch, so its CLI key is not proposed either
+covered() { jq -e --arg d "$1" "$driver_jq"' any(.[]; driver == $d)' <<<"$all_rows" >/dev/null; } # <driver>
 covered claude || probe_provider claude "$claude_cmd" "$claude_test"
 covered codex || probe_provider codex "$codex_cmd" "$codex_test"
 probe_provider agy "$agy_cmd" "$agy_test"
 
-# A legacy CLI-named claude or codex key gives way to the instances of its driver: route
-# would otherwise launch on an instance T3 does not have.
+# A legacy CLI-named claude or codex key gives way to the T3 rows of its driver, enabled
+# or disabled: route would otherwise launch on an instance T3 lacks or switched off.
+keys_before=$(jq -c '(.providers // {}) | keys' <<<"$existing")
 for d in claude codex; do
   covered "$d" && ! jq -e --arg d "$d" 'any(.[]; .providerInstanceId == $d)' <<<"$rows" >/dev/null \
     && existing=$(jq -c --arg d "$d" 'del(.providers[$d])' <<<"$existing")
 done
+[ -z "$instances_file" ] || drop_stale_instances
+removed=$(jq -cn --argjson b "$keys_before" --argjson e "$existing" '$b - ($e.providers // {} | keys)')
 
 # proposal < the file's own values < the probed facts
 merged=$(jq -cn --argjson p "$proposed" --argjson e "$existing" --argjson f "$facts" '$p * $e * $f')
@@ -252,8 +262,8 @@ merge_routes
 
 if $write; then sa_write "$fleet_file" "$merged"; fi
 sa_home "$write"
-jq -cn --arg f "$fleet_file" --argjson w "$write" --argjson m "$merged" --argjson warn "$warnings" --argjson sr "$ssh_refused" --argjson rows "$rows" --argjson home "$home" \
-  '{fleet_file: $f, written: $w, fleet: $m, warnings: $warn, ssh_refused: $sr, home: $home,
+jq -cn --arg f "$fleet_file" --argjson w "$write" --argjson m "$merged" --argjson warn "$warnings" --argjson sr "$ssh_refused" --argjson rows "$rows" --argjson home "$home" --argjson rm "$removed" \
+  '{fleet_file: $f, written: $w, fleet: $m, warnings: $warn, ssh_refused: $sr, removed: $rm, home: $home,
     instances: [$rows[] | .providerInstanceId as $k | $m.providers[$k] as $v
       | {instance_id: $k, driver: $v.driver,
          weekly_weight: ($v.weekly_weight // 1),

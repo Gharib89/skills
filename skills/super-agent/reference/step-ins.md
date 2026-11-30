@@ -38,7 +38,8 @@ never `delegate_task`: it runs only in your own project and refuses another repo
 rerun launch with `--exclude <record.machine>` and every earlier flag; ending at
 `waiting`, that is the no-project escalation: `ledger.sh --ledger <ledger>
 unwait <key>` and escalate. Never link, unlink or clone a project on any
-machine.
+machine. A thread that fails at once on its account:
+[wake-actions](wake-actions.md#a-thread-that-dies-at-launch).
 
 ## The step-ins
 

@@ -144,6 +144,11 @@ sa_instances "$tmp/inst.json" claudeAgent:claudeAgent claudeAgent_b:claudeAgent:
 printf '{"providers":{"claude":{"driver":"claude","quota_command":"claude -p /usage"},"codex":{"driver":"codex","quota_command":"x"}}}\n' > "$fleet"
 S --write --name laptop --instances "$tmp/inst.json" >/dev/null
 check "the legacy claude key is replaced, so route never launches on an instance T3 lacks" 'agy claudeAgent claudeAgent_b codex pi' "$(jq -r '.providers | keys | join(" ")' "$fleet")"
+# a legacy claude key whose driver T3 lists only disabled goes too, named in removed
+printf '{"providers":{"claude":{"driver":"claude","quota_command":"claude -p /usage"}}}\n' > "$fleet"
+sa_instances "$tmp/inst.json" claudeAgent:claudeAgent:disabled pi:pi
+out=$(S --write --name laptop --instances "$tmp/inst.json")
+check "a legacy claude key over a driver T3 lists only disabled is removed" 'false ["claude"]' "$(jq -c '.providers | has("claude")' "$fleet") $(jq -c .removed <<<"$out")"
 
 # a codex instance is proposed its own quota floors, a claude one the file's alone (#1392); a re-run keeps the owner's
 inst_reset
@@ -160,6 +165,52 @@ jq '.providers.codex.weekly_reserve = 2' "$fleet" > "$tmp/edit.json" && mv "$tmp
 out=$(S --write --name laptop --instances "$tmp/inst.json" 2>/dev/null); rc=$?
 check_rc "a provider floor outside 0 to 1 in the file is refused" 2 "$rc"
 check "by name" "$fleet: codex: five_hour_floor and weekly_reserve must be fractions 0 to 1" "$(jq -r .error <<<"$out")"
+
+# a bare array of rows is an instance list too (#1444): the saved answer's `providers` array alone
+inst_reset
+sa_instances "$tmp/inst-full.json" claudeAgent:claudeAgent pi:pi
+jq -c .providers "$tmp/inst-full.json" > "$tmp/inst-bare.json"
+out=$(P --name laptop --instances "$tmp/inst-bare.json"); rc=$?
+check "a bare array of rows exits 0 with its instances listed" '0 claudeAgent pi' "$rc $(jq -r '[.instances[].instance_id] | join(" ")' <<<"$out")"
+
+# a provider entry keyed by an instance T3 no longer lists, or reports disabled, is removed (#1444)
+stale_reset() { # the file holds claudeAgent and claudeAgent_b, both Claude instances
+  inst_reset
+  sa_provider claude 0 "$claude_b"
+  sa_instances "$tmp/inst.json" claudeAgent:claudeAgent claudeAgent_b:claudeAgent:home=/acct/b
+  S --write --name laptop --instances "$tmp/inst.json" >/dev/null
+}
+stale_reset
+sa_instances "$tmp/inst-dis.json" claudeAgent:claudeAgent claudeAgent_b:claudeAgent:disabled
+out=$(P --name laptop --instances "$tmp/inst-dis.json")
+check "--propose shows the removal and writes nothing" 'false ["claudeAgent_b"] true' \
+  "$(jq -c '.fleet.providers | has("claudeAgent_b")' <<<"$out") $(jq -c .removed <<<"$out") $(jq 'has("claudeAgent_b")' <<<"$(jq .providers "$fleet")")"
+out=$(S --write --name laptop --instances "$tmp/inst-dis.json")
+check "an entry whose T3 row is disabled is removed, the CLI-named agy kept, and removed names it" 'false true ["claudeAgent_b"]' \
+  "$(jq -c '.fleet.providers | has("claudeAgent_b")' <<<"$out") $(jq -c '.fleet.providers | has("agy")' <<<"$out") $(jq -c .removed <<<"$out")"
+check "and the written file lacks it" false "$(jq '.providers | has("claudeAgent_b")' "$fleet")"
+# route never picks the removed instance: quota over the written fleet, then the route
+bash "$s/quota.sh" --fleet "$fleet" > "$tmp/q-written.json"
+check "quota reads no entry for it, and route picks the enabled instance" 'false claudeAgent' \
+  "$(jq -c '.providers | has("claudeAgent_b")' "$tmp/q-written.json") $(bash "$s/route.sh" --job triage --fleet "$fleet" --quota "$tmp/q-written.json" | jq -r .instance_id)"
+stale_reset
+sa_instances "$tmp/inst-gone.json" claudeAgent:claudeAgent
+out=$(S --write --name laptop --instances "$tmp/inst-gone.json")
+check "an entry whose instance T3 no longer lists is removed too" 'false ["claudeAgent_b"]' \
+  "$(jq -c '.providers | has("claudeAgent_b")' "$fleet") $(jq -c .removed <<<"$out")"
+stale_reset
+check "a run that removes nothing names nothing" '[]' "$(S --write --name laptop --instances "$tmp/inst.json" | jq -c .removed)"
+stale_reset
+sa_instances "$tmp/inst-codex.json" codex:codex
+out=$(S --write --name laptop --instances "$tmp/inst-codex.json")
+check "an entry whose driver no T3 row has is kept" 'true []' "$(jq -c '.providers | has("claudeAgent_b")' "$fleet") $(jq -c .removed <<<"$out")"
+# an instance whose id is its driver kind (codex:codex) is T3's, not CLI-named: disabled, it goes
+inst_reset
+sa_instances "$tmp/inst-cx.json" claudeAgent:claudeAgent codex:codex
+S --write --name laptop --instances "$tmp/inst-cx.json" >/dev/null
+sa_instances "$tmp/inst-cx.json" claudeAgent:claudeAgent codex:codex:disabled
+out=$(S --write --name laptop --instances "$tmp/inst-cx.json")
+check "a disabled instance keyed by its own driver kind is removed and named" 'false ["codex"]' "$(jq -c '.providers | has("codex")' "$fleet") $(jq -c .removed <<<"$out")"
 
 # the instance list is refused by name when it is not one
 inst_reset

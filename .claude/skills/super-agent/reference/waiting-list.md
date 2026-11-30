@@ -18,7 +18,7 @@ in the way) and the ones the owner queued, and one-off tasks nothing fit.
   ones.
 - "Put N first": `ledger.sh --ledger <ledger> wait <key> --reason queued --order
   <n>`, lowest first, 0 allowed, up to 9 digits. A repeat `wait` keeps the order
-  and blocker it is not given.
+  and `--after` blocker it is not given.
 - "Take N off the queue": `ledger.sh --ledger <ledger> unwait <key>`.
 - "Ship M after N": `ledger.sh --ledger <ledger> wait <M> --after <N> --reason
   "after <N>"`. N is any ticket's key, in this repo or another, and must merge
@@ -34,10 +34,12 @@ Reconcile reads every waiting row. Read `list`'s `waiting` only after a
 reconcile, since a row whose issue closed stays on it until then.
 
 - `ready`: the rows that could launch now, in the list's order. A row is ready
-  when it has no blocker or its blocker merged (its entry `merged` or
-  `settled`, or, with no such entry, its issue closed and not as not planned),
-  and its repo is under its ship cap, `max_ships` in the fleet file (3 when
-  unset), counting the repo's open entries and the ready rows ahead of it.
+  when it has no `--after` blocker or that blocker merged (its entry `merged`
+  or `settled`, or, with no such entry, its issue closed and not as not
+  planned), GitHub lists no open blocking edge on its issue when it is a
+  ship (labelled `ready-for-agent`, the only launch those edges hold), and its
+  repo is under its ship cap, `max_ships` in the fleet file (3 when unset),
+  counting the repo's open entries and the ready rows ahead of it.
   Launch each through the loop's launch step, which still places it: a row
   that comes back `waiting` stays on the list. A ship row passes each of its
   `areas` as `--area`, or `--whole-repo` when it has none. A row placement
@@ -47,6 +49,7 @@ reconcile, since a row whose issue closed stays on it until then.
   `skill` (`--no-skill` for a row with none) and place flags
   ([tasks](tasks.md#launching-a-task)).
 - `dropped`: a row whose issue closed, already removed from the ledger.
-- A row whose issue or blocker cannot be read stays, is not ready and is in
-  `errors` as `issue-unreadable`, its `detail.key` the issue that failed. Run
+- A row whose issue, `--after` blocker or `blocked_by` list cannot be read
+  stays, is not ready and is in `errors` as `issue-unreadable`, its
+  `detail.key` the issue that failed. Run
   reconcile with `--fleet`, or every repo gets the default cap of 3.

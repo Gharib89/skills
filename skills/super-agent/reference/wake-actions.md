@@ -8,6 +8,7 @@
 - [Merge-gate holds](#merge-gate-holds)
 - [parents_done](#parents_done)
 - [launching](#launching)
+- [A thread that dies at launch](#a-thread-that-dies-at-launch)
 
 `scripts/` is under this skill's base directory. Reconcile marks an entry
 `cleanup_owed` when it settles or closes and a ship entry `verify_owed` when it
@@ -22,9 +23,12 @@ An entry ended and its thread and worktree are yours to close. Per row:
 1. Settle the thread with `t3_thread_organize` action `settle` on its `thread`
    (and `environment_id`), skipping that call when its status is already
    `settled`. Of kind `task`, its `Finished` row already said its outcome. Of
-   kind `triage`, first confirm the issue
-   now carries a ready label or the owner skill's other outcome; with none,
-   record a need naming the gap, with `--reason triage`, and go on.
+   kind `triage`, the row's `outcome` (`ready`, `parent`, `closed`,
+   `needs-info` or `none`) is read from GitHub: only `none` records a need
+   naming the gap, with `--reason triage`; `null` means the read failed (an
+   `issue-unreadable` row in the answer's `errors` names the key), so read the
+   issue with `gh api repos/<owner/name>/issues/<n>` and apply the same test.
+   Go on either way.
 2. Settle the threads the entry's thread started (its helper and review
    threads): `t3_thread_list` with `includeSubagents` and the entry's
    `environment_id`, each row whose `parentThreadId` is the entry's thread.
@@ -153,3 +157,13 @@ and `record`, or `t3_thread_launch` failed. Find its thread with
 --launch <launch file> --thread <id> --ledger <ledger>`. With none, launch the
 ticket again: the new launch replaces the entry. The entry still takes its
 machine's slot until one of these settles it.
+
+## A thread that dies at launch
+
+A launched thread that fails at once with the organisation-disabled message
+(`Your organization has disabled Claude subscription access`) or T3's
+`Provider is not authenticated.` is recorded with `scripts/fleet.sh --fleet
+<fleet> auth-failed <instance id> "<the message>"`, so route skips that instance
+for 24 hours. The `<instance id>` is the launch answer's `record.instance_id`,
+or the ledger entry's `instance_id`. Then launch the ticket again: route picks
+another instance.

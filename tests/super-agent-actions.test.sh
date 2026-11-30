@@ -145,6 +145,7 @@ sa_thread t-5 idle 2 0 /wt/5 feat/x-5
 out=$(R)
 check "a merged ship entry has a cleanup row naming its thread and worktree" "$repo#5 t-5 /wt/5 ship settled" "$(cleanup "$out")"
 check "the row carries the environment (null for a local thread)" null "$(jq -c '.cleanup[0].environment_id' <<<"$out")"
+check "a ship row carries no outcome" false "$(jq '.cleanup[0] | has("outcome")' <<<"$out")"
 check "the ledger marks the cleanup owed" true "$(jq -r --arg k "$repo#5" '.entries[$k].cleanup_owed' "$led")"
 check "only the ended entry has a row" "$repo#5" "$(jq -r '[.cleanup[].key] | join(",")' <<<"$out")"
 check "the row stays until the super agent clears it" "$repo#5 t-5 /wt/5 ship settled" "$(cleanup "$(R)")"
@@ -165,6 +166,33 @@ rm -f "$led"
 L add --repo $repo --number 7 --thread t-7 --worktree /wt/7 --branch triage/x-7 --kind triage >/dev/null
 sa_thread t-7 idle 1 0 /wt/7 triage/x-7; sa_pr $repo triage/x-7 none; sa_issue $repo 7 open ready-for-agent
 check "a settled triage entry has a cleanup row of its kind" "$repo#7 t-7 /wt/7 triage settled" "$(cleanup "$(R)")"
+# a triage row also carries the outcome GitHub shows (#1444): ready, parent, closed, needs-info or none
+t7() { # <state> <sub-issue total> [<label>...]: the issue 7 route
+  local st=$1 tot=$2; shift 2
+  sa_route "repos/$repo/issues/7" "$(jq -cn --arg s "$st" --argjson t "$tot" '{number: 7, state: $s, labels: ($ARGS.positional | map({name: .})), sub_issues_summary: {total: $t}}' --args "$@")"
+}
+outcome() { jq -c '.cleanup[0].outcome' <<<"$(R)"; }
+check "a triage cleanup row whose issue carries a ready label has outcome ready" '"ready"' "$(outcome)"
+t7 open 1
+check "an open issue with sub-issues and no ready label is a parent" '"parent"' "$(outcome)"
+t7 open 0
+check "an open issue with no labels and no sub-issues has outcome none" '"none"' "$(outcome)"
+t7 open 0 needs-info
+check "an open issue labelled needs-info has outcome needs-info" '"needs-info"' "$(outcome)"
+t7 closed 0
+check "a closed issue has outcome closed" '"closed"' "$(outcome)"
+t7 open 0
+sa_gh_fail "issues/7" 1
+out=$(R)
+check "a failed issue read gives outcome null and an issue-unreadable error naming the key" 'null issue-unreadable '"$repo#7" \
+  "$(jq -r '"\(.cleanup[0].outcome) \(.errors[0].kind) \(.errors[0].detail.key)"' <<<"$out")"
+rm -f "$SA_FAKE/gh-fail"
+# a partial read is no verdict: an open issue with no labels array, or no sub-issue count
+for part in '{"state":"open"}' '{"state":"open","labels":[]}'; do
+  sa_route "repos/$repo/issues/7" "$part"; out=$(R)
+  check "a partial issue read ($part) gives outcome null and an issue-unreadable error" 'null issue-unreadable' \
+    "$(jq -r '"\(.cleanup[0].outcome) \(.errors[0].kind)"' <<<"$out")"
+done
 rm -f "$led"
 L add --repo $repo --number 5 --thread t-5 --worktree /wt/5 --branch feat/x-5 >/dev/null
 sa_stage "$led" "$repo#5" settled

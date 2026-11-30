@@ -64,6 +64,20 @@ check_rc "a count that leaves no slot past the machine's reserve exits 2" 2 "$(F
 check "and leaves the count as it was" 3 "$(jq .machines.home.slots "$fleet")"
 check_rc "a machine the file lacks exits 2" 2 "$(F slots nowhere 2 >/dev/null 2>&1; echo $?)"
 
+# --- auth-failed: a thread that died at launch records its instance as failed (#1444) ------
+seed; jq '.providers = {claudeAgent_b: {driver: "claude", quota_command: "q"}}' "$fleet" > "$tmp/r.json"; cp "$tmp/r.json" "$fleet"
+out=$(SA_NOW=1800000000 F auth-failed claudeAgent_b "Provider is not authenticated."); rc=$?
+check "auth-failed exits 0 and answers the instance and that it changed" '0 {"action":"auth-failed","instance":"claudeAgent_b","changed":true}' \
+  "$rc $(jq -c '{action, instance, changed}' <<<"$out")"
+check "it writes the four auth fields, the launch source and the pinned UTC time" '{"driver":"claude","quota_command":"q","auth":"failed","auth_reason":"Provider is not authenticated.","auth_source":"launch","auth_checked":"2027-01-15T08:00:00Z"}' \
+  "$(jq -c '.providers.claudeAgent_b' "$fleet")"
+check "every other key is as it was" '{"machines":{"home":{"slots":3,"reserve":1},"box":{"slots":2,"environment_id":"e1"}},"waivers":[{"id":"w"}],"repos":{"acme/widgets":{"max_ships":2,"note":"x"}}}' \
+  "$(jq -c 'del(.providers)' "$fleet")"
+out=$(F auth-failed nowhere "x" 2>/dev/null); rc=$?
+check "an instance that is not in providers exits 2, naming it" "2 1" "$rc $(jq -r .error <<<"$out" | grep -c 'nowhere is not in providers')"
+check_rc "a reason holding a newline exits 2" 2 "$(F auth-failed claudeAgent_b "$(printf 'a\nb')" >/dev/null 2>&1; echo $?)"
+check "and leaves the reason as it was" "Provider is not authenticated." "$(jq -r .providers.claudeAgent_b.auth_reason "$fleet")"
+
 # --- a file the script refuses ---------------------------------------------------------
 check_rc "a missing file exits 2" 2 "$(bash "$s/fleet.sh" --fleet "$tmp/none.json" slots box 2 >/dev/null 2>&1; echo $?)"
 echo '[]' > "$fleet"

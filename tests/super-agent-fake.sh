@@ -17,7 +17,9 @@
 # with a `timer-unreadable` file prints nothing and exits 1, as with no user bus. `gh api
 # <endpoint>` answers from `gh/<endpoint with every character outside
 # [A-Za-z0-9._-] turned into _>`; no file is a 404, exit 1 with the JSON body
-# on stdout like the real CLI (measured 2026-11-06). A POST to an endpoint
+# on stdout like the real CLI (measured 2026-11-06), except an endpoint ending
+# `/dependencies/blocked_by?per_page=100`, whose missing file answers `[]` (no blocker); a test that
+# wants a blocker writes the route with sa_route, a failing read uses sa_gh_fail. A POST to an endpoint
 # ending `/comments` appends the `body=` field to that route's array, as
 # `{id, body, html_url, created_at, user}` (the `now` file sets the time, the `user` route's login the author;
 # a `body=@<file>` field, gh's `-F` form, posts the file's text), and
@@ -117,6 +119,7 @@ case $method in
     done
     echo '{}' ;;
   *)
+    case $ep in */dependencies/blocked_by\?per_page=100) [ -f "$f" ] || { echo '[]'; exit 0; } ;; esac
     [ -f "$f" ] || { printf '%s' '{"message":"Not Found","status":"404"}'; echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     cat "$f" ;;
 esac

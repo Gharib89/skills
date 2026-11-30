@@ -97,7 +97,10 @@
 #         `sa_min_ship`; read before the claim, so none is taken),
 #         `claimed` or `stale` (the claim), `ask` (route's wanted, wanted_instance_id,
 #         tier, bucket, reason), `no_instance` (route's reason) or `waiting` (place's reason and
-#         considered, and the ledger now holds the waiting row, a task's carrying its ask).
+#         considered, and the ledger now holds the waiting row, a task's carrying its ask; a
+#         ship launch also waits, detail {reason, blockers, considered: []}, when GitHub lists an
+#         open `blocked_by` edge on the ticket, whatever --blocked-by said: read before the
+#         claim, so none is taken, and a triage or other --skill launch is never held by it).
 #         record: {key, entry, reconcile: {checked, errors}, status}, `status`
 #         the baseline reconcile's status answer, its block to post; or the
 #         ledger's {error} when it refused the entry, or {error: "unrecorded
@@ -108,7 +111,7 @@
 #       --machine that is not this machine's own fleet key (or a `hostname` that
 #       cannot be read), a claim, issue or placement the host or a script
 #       refused, an installed ship version
-#       that cannot be read as X.Y.Z, a launch the ledger would not record at
+#       that cannot be read as X.Y.Z, a ship launch's `blocked_by` read that failed, a launch the ledger would not record at
 #       `launching` before it answers, or a record
 #       whose reconcile failed after the entry was written (do not record again)
 set -uo pipefail
@@ -172,7 +175,7 @@ if [ -n "$skill" ]; then
   fi
   case $skill in ship-run) kind=ship ;; triage) kind=triage ;; *) kind=task ;; esac
 else
-  kind=$(jq -r 'if index("ready-for-agent") then "ship" elif index("needs-triage") then "triage" else "" end' <<<"$labels")
+  kind=$(jq -r "$sa_jq_kind"'label_kind' <<<"$labels")
   [ -n "$kind" ] || answer no_owner_skill "$labels"
   skill=$kind; [ "$kind" != ship ] || skill=ship-run
 fi
@@ -205,6 +208,9 @@ if [ "$kind" = ship ]; then
   jq -en --arg i "$installed" --arg m "$sa_min_ship" "$sa_jq_ver"'($i | ver) >= ($m | ver)' >/dev/null \
     || answer stale_ship "$(jq -cn --arg i "$installed" --arg m "$sa_min_ship" '{installed: $i, minimum: $m}')"
 fi
+
+# 1c. GitHub's open `blocked_by` edges hold a ship launch, read before the claim.
+[ "$kind" != ship ] || blocked_hold
 
 # 2. The claim: a comment, never an assignment.
 rc=0; sub claim --repo "$repo" --number "$number" --machine "$machine" --thread "$thread"

@@ -11,14 +11,18 @@
 # another machine's claim holds it (`claimed`), or when that claim is past the
 # stale window (`stale`, offered back to the owner rather than taken). A claim
 # of this machine does not hold it back. --machine, --thread, --stale-after and
-# --now are `claim`'s and are passed to its --check, which decides each ticket.
+# --now are `claim`'s and are passed to its --check, which decides each ticket. A
+# ticket the claim check leaves free is also left out of `offer` when GitHub lists an
+# open `blocked_by` edge on it (`blocked`, so the owner sees why), or when that list cannot be read.
 #
-# stdout: {repos, offer, held, claimed, stale, errors}: `repos` the active
+# stdout: {repos, offer, blocked, held, claimed, stale, errors}: `repos` the active
 #         repos scanned; `offer` one {key, title, labels} per ticket, repos in
-#         the file's order and tickets by number; `held` the keys the ledger
+#         the file's order and tickets by number; `blocked` one {key, title,
+#         blockers} per ticket with an open blocker, `blockers` their `owner/name#n`
+#         keys; `held` the keys the ledger
 #         holds; `claimed` and `stale` one {key, machine, age_s} each; `errors`
 #         one {repo, error} for a repo whose issues could not be read, or
-#         {key, error} for a ticket whose claim could not be
+#         {key, error} for a ticket whose claim or blockers could not be
 # exit: 0 an answer, errors included · 2 usage, or an unreadable fleet file or
 #       ledger
 set -uo pipefail
@@ -45,9 +49,10 @@ jq -e '((.active_repos // []) | type == "array" and all(type == "string"))' "$fl
   || sa_tooling "$fleet: not JSON, or active_repos is not an array of strings"
 sa_read "$ledger"
 here=$(dirname "${BASH_SOURCE[0]}")
+source "$here/lib/blockers.sh" || sa_tooling "cannot source lib/blockers.sh"
 
 repos=$(jq -c '.active_repos // []' "$fleet")
-offer='[]' held='[]' claimed='[]' stale='[]' errors='[]'
+offer='[]' blocked='[]' held='[]' claimed='[]' stale='[]' errors='[]'
 while IFS= read -r repo; do
   [ -n "$repo" ] || continue
   raw=$(gh api --paginate "repos/$repo/issues?state=open&labels=ready-for-agent&per_page=100" 2>/dev/null </dev/null) \
@@ -62,7 +67,14 @@ while IFS= read -r repo; do
     fi
     out=$(bash "$here/claim.sh" --check --repo "$repo" --number "$n" --machine "$machine" --thread "$thread" ${claim_args[@]+"${claim_args[@]}"} 2>/dev/null </dev/null)
     case $(jq -r '.status // empty' <<<"$out" 2>/dev/null) in
-      free|own) offer=$(jq -c --arg k "$key" --argjson i "$issue" '. + [{key: $k, title: $i.title, labels: [$i.labels[].name]}]' <<<"$offer") ;;
+      free|own)
+        if ! blockers=$(sa_open_blockers "$repo" "$n"); then
+          errors=$(jq -c --arg k "$key" '. + [{key: $k, error: "cannot read its blockers"}]' <<<"$errors")
+        elif [ "$blockers" != '[]' ]; then
+          blocked=$(jq -c --arg k "$key" --argjson i "$issue" --argjson b "$blockers" '. + [{key: $k, title: $i.title, blockers: $b}]' <<<"$blocked")
+        else
+          offer=$(jq -c --arg k "$key" --argjson i "$issue" '. + [{key: $k, title: $i.title, labels: [$i.labels[].name]}]' <<<"$offer")
+        fi ;;
       claimed) claimed=$(jq -c --arg k "$key" --argjson o "$out" '. + [{key: $k, machine: $o.claim.machine, age_s: $o.claim.age_s}]' <<<"$claimed") ;;
       stale) stale=$(jq -c --arg k "$key" --argjson o "$out" '. + [{key: $k, machine: $o.claim.machine, age_s: $o.claim.age_s}]' <<<"$stale") ;;
       *) errors=$(jq -c --arg k "$key" '. + [{key: $k, error: "cannot read its claim"}]' <<<"$errors") ;;
@@ -70,5 +82,5 @@ while IFS= read -r repo; do
   done < <(jq -c '.[]' <<<"$list")
 done < <(jq -r '.[]' <<<"$repos")
 
-jq -cn --argjson repos "$repos" --argjson o "$offer" --argjson h "$held" --argjson c "$claimed" --argjson s "$stale" --argjson e "$errors" \
-  '{repos: $repos, offer: $o, held: $h, claimed: $c, stale: $s, errors: $e}'
+jq -cn --argjson repos "$repos" --argjson o "$offer" --argjson b "$blocked" --argjson h "$held" --argjson c "$claimed" --argjson s "$stale" --argjson e "$errors" \
+  '{repos: $repos, offer: $o, blocked: $b, held: $h, claimed: $c, stale: $s, errors: $e}'

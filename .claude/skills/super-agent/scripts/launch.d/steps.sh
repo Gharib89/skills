@@ -4,6 +4,7 @@
 # the caller's $here, $usage and flag variables.
 
 # shellcheck disable=SC2154,SC2034  # here, usage and the flag variables come from launch.sh; route, use, selection, routed, why, host, fields and base are read there
+source "$here/lib/blockers.sh" || sa_tooling "cannot source lib/blockers.sh"
 
 # sub <script> <args>...: one script's answer in $out and its exit in $rc. Its exit 2
 # is this script's own, carrying its message.
@@ -73,6 +74,19 @@ route_pick() {
   selection=$(jq -c --arg u "$use" '(if $u == "wanted" then {instanceId: .wanted_instance_id, model: .wanted_model, options: .wanted_options}
     else {instanceId: .instance_id, model, options} end
        | with_entries(select(.value != null)))' <<<"$route")
+}
+# blocked_hold: answer `waiting` when GitHub lists an open `blocked_by` edge on the ticket,
+# whatever --blocked-by said, after recording its waiting row; the claim is not yet taken, so
+# none is posted. Only a ship launch calls it: a triage launch is not held, since triage is
+# often what sets the edges.
+blocked_hold() {
+  local blockers reason
+  blockers=$(sa_open_blockers "$repo" "$number") || sa_tooling "cannot read $repo#$number's blockers on GitHub"
+  [ "$blockers" != '[]' ] || return 0
+  reason="blocked on GitHub by $(jq -r 'join(", ")' <<<"$blockers")"
+  bash "$here/ledger.sh" --ledger "$ledger" wait "$key" --reason "$reason" >/dev/null 2>&1 \
+    || sa_tooling "cannot record $key as waiting"
+  answer waiting "$(jq -cn --arg r "$reason" --argjson b "$blockers" '{reason: $r, blockers: $b, considered: []}')"
 }
 # base_of <owner/name>: the repo's default branch into $base, the base a worktree starts from.
 base_of() {

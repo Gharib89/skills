@@ -51,4 +51,28 @@ out=$(bash "$s/launch.sh" "$repo#7" --fleet "$tmp/named.json" --ledger "$led" --
 check_rc "a key whose entry records another hostname exits 2, even when the key is this hostname" 2 "$rc"
 reset
 
+# --- GitHub's open blocked_by edges hold a ship launch before its claim (#1444) -------
+bl() { jq -cn --arg s "$2" --argjson n "$1" '{number: $n, state: $s, repository_url: "https://api.github.com/repos/acme/widgets"}'; }
+reset; issue 7 "widgets: add a frobnicator" ready-for-agent S
+sa_route "repos/$repo/issues/7/dependencies/blocked_by?per_page=100" "[$(bl 5 open),$(bl 4 closed)]"
+out=$(L 7 --area x); rc=$?
+check "a ticket with an open GitHub blocker exits 1 as waiting, naming only the open blocker" "1 waiting [\"acme/widgets#5\"]" \
+  "$rc $(jq -r .reason <<<"$out") $(jq -c .detail.blockers <<<"$out")"
+check "and it posts no claim, and the ledger holds the waiting row" "0 acme/widgets#7" \
+  "$(grep -c -- '-X POST' "$SA_FAKE/calls") $(bash "$s/ledger.sh" --ledger "$led" list | jq -r '[.waiting[].key] | join(",")')"
+check "even with --blocked-by flags passed, the GitHub edge still holds it" "waiting" \
+  "$(L 7 --area x --blocked-by 3 | jq -r .reason)"
+reset; issue 7 "widgets: add a frobnicator" ready-for-agent S
+sa_route "repos/$repo/issues/7/dependencies/blocked_by?per_page=100" "[$(bl 4 closed)]"
+check "a ticket whose only blocker is closed launches" true "$(L 7 --area x | jq .launch)"
+reset; issue 7 "widgets: add a frobnicator" ready-for-agent S
+sa_route "repos/$repo/issues/7/dependencies/blocked_by?per_page=100" "[]"
+sa_gh_fail dependencies/blocked_by 1
+out=$(L 7 --area x 2>/dev/null); rc=$?
+check "a failed blocked_by read exits 2 naming the blockers, never launching, with no claim posted" "2 false 1 0" \
+  "$rc $(jq -r 'has("args")' <<<"$out") $(jq -r .error <<<"$out" | grep -c "cannot read acme/widgets#7's blockers") $(grep -c -- '-X POST' "$SA_FAKE/calls")"
+rm -f "$SA_FAKE/gh-fail"
+sa_route "repos/$repo/issues/7/dependencies/blocked_by?per_page=100" "[]"
+reset
+
 finish

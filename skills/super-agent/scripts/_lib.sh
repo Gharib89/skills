@@ -143,6 +143,12 @@ sa_jq_migrate='.entries |= map_values(if .paused == true then .owner_run = true 
 # shellcheck disable=SC2034  # read by the scripts that source this file
 sa_jq_norm='def norm_repo: ascii_downcase; def norm_path: sub("^(\\./)+"; "") | sub("/+$"; "");'
 
+# The job a ticket's labels make it, `launch`'s own reading: `ready-for-agent` a ship,
+# else `needs-triage` a triage, else "". Reconcile holds a ship row on its GitHub
+# blockers with it, so the two agree on which tickets those edges hold.
+# shellcheck disable=SC2034  # read by launch.sh and reconcile.d/waiting.sh
+sa_jq_kind='def label_kind: if index("ready-for-agent") then "ship" elif index("needs-triage") then "triage" else "" end;'
+
 # The waiting list in the owner's order: rows with an `order` first, lowest
 # first, then the rest by `since`. `sort_by` is stable, so rows that tie keep the
 # order they were written in. Applied to the ledger: `waiting_list`.

@@ -224,6 +224,12 @@ unreachable machine keeps its previous facts and is probed on the next setup
 that finds it reachable. An `unavailable` provider, or an instance whose
 `auth` is `failed`, is a fact to report, not an error: name it with its reason
 and carry on. A recorded `failed` carries `auth_source` and `auth_checked`:
-`quota.sh` honors only a T3-sourced one under 24 h old, so an instance that
-signed back in routes again without a hand edit. Setup runs on Linux only
-(GNU `nproc`, `free`, `timeout`).
+`quota.sh` honors only a `t3`- or `launch`-sourced one (a thread that died at
+launch, recorded by `fleet.sh --fleet <fleet> auth-failed`) under 24 h old, so
+an instance that signed back in routes again without a hand edit. A provider
+entry keyed by an instance T3 reports disabled is removed from the file,
+whatever its key; one keyed by an instance T3 no longer lists is removed
+unless it is CLI-named or no T3 row shares its driver. A driver T3 lists only
+disabled gets no CLI-named entry either. `removed` in the answer names every
+key setup dropped, legacy CLI keys included. Setup
+runs on Linux only (GNU `nproc`, `free`, `timeout`).
