@@ -33,11 +33,12 @@
 # the table holds. Reader A is the claude instance with the most weekly quota left, B the codex
 # instance passing the `due` test (`sv_pick`, the one test), else the grok stand-in; a failed
 # codex read is replaced once by grok. An instance whose fleet provider has `route: false` is
-# never an automatic reader A or B, the grok stand-in included: only `--third` reads on it. A read is its first 7 numbered lines. With one read left
-# the comment is that read alone, headed `One view only`, and not in the trial. Otherwise the
-# merge answer must hold every id exactly once, in a group the letters allow, or nothing is
-# posted. The trial runs for views of exactly the two reads A and B, never one with `--third`,
-# until 8 exist or the first is 6 weeks old; only a trial view's `take` is recorded.
+# never an automatic reader A or B, the grok stand-in included: only `--third` reads on it.
+# A read is its first 7 numbered lines. With one read left the comment is that read alone,
+# headed `One view only`, and not in the trial. Otherwise the merge answer must hold every id
+# exactly once, in a group the letters allow, or nothing is posted. The trial runs for views of
+# exactly the two reads A and B, never one with `--third`, until 8 exist or the first is 6 weeks
+# old; only a trial view's `take` is recorded.
 #
 # stdout: `due` {due: [{task, key, link, on, label}], skipped: [{task, key, reason}]}; `run` {view,
 #         key, where, one_view, points, trial}, `where` the comment's URL or the comparison file;

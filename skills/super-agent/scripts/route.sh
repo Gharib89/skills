@@ -63,7 +63,7 @@
 # exit: 0 a route, no candidate included · 2 usage, a --quota file that is missing,
 #       not JSON or of the wrong shape (providers an object, every bucket's
 #       remaining a number), or a --fleet file that is missing, not JSON, of the
-#       wrong shape (providers an object, every provider's route true or false),
+#       wrong shape (providers an object, every provider's route, where set, true or false),
 #       or has no routes table, a stale one, or no row for the job
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }

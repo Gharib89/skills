@@ -27,7 +27,6 @@ sv_posted() {
 # An automatic reader (A or B) on a `route: false` instance answers {error: "<id> route false"}, rc 1.
 sv_read() {
   local L=${letters:$1:1} a
-  # an automatic reader (A or B) the fleet file keeps out of routing never runs; the owner's --third does
   if [ "$1" -lt 2 ] && [ -n "${rinst[$1]}" ] \
     && jq -e --arg i "${rinst[$1]}" "$sa_jq_route_off"'route_off | index($i) != null' "$fleet" >/dev/null 2>&1; then
     jq -cn --arg i "${rinst[$1]}" '{error: "\($i) route false"}' > "$work/$L.json"; echo 1 > "$work/$L.rc"; return
