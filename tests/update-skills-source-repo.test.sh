@@ -26,5 +26,11 @@ for p in 'Read what moved' 'held back: <skill>' 'red-after-retry: heads'; do
   check "SKILL.md no longer carries '$p'" 0 "$(grep -cF "$p" "$skill")"
   check "the reference carries '$p'" 1 "$(grep -cF "$p" "$ref" 2>/dev/null)"
 done
+# setup-status reads setup-project's own pin and step 5 stops on `re-run
+# audit`, so a move there is graded breaking in both the title rule and
+# release.md's composes bullet (#1476).
+check "the title rule grades setup-project's pin breaking" 1 "$(grep -cF 'feat(setup-project): move' "$ref")"
+check "release.md grades setup-project's pin breaking" 1 \
+  "$(grep -cF "Moving setup-project's own pin" docs/contributing/standards/release.md)"
 
 finish
