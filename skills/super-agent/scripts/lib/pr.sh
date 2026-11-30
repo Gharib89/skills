@@ -28,6 +28,7 @@ sa_pr_of() {
   if ! jq -e 'type == "array"' <<<"$list" >/dev/null 2>&1; then
     obs_kind='pr-unreadable' obs_detail=$(jq -cn --arg r "$repo" --arg b "$branch" '{repo: $r, branch: $b}'); return 1
   fi
+  # shellcheck disable=SC2154  # sa_jq_iso is set in _lib.sh, which sources this file
   pr=$(jq -c --arg l "$(jq -r '.launched_at // ""' <<<"$1")" "$sa_jq_iso"'
     .[0] // null | ($l | iso_s) as $at | (.closed_at // null | if . == null then null else iso_s end) as $ct
     | if $at != null and $ct != null and $ct < $at then null else . end' <<<"$list")
