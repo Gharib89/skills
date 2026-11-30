@@ -7,9 +7,12 @@ edit the table, never the script, after a model release.
 
 ## How a pick is made
 
-- An entry's candidates are the instances of its driver; floors, the weekly
-  reserve and a failed auth skip one, and two instances of one driver go to
-  the one with more weekly headroom.
+- An entry's candidates are the instances of its driver; a fleet-file
+  provider set `route: false`, floors, the weekly reserve and a failed auth
+  skip one, and two instances of one driver go to the one with more weekly
+  headroom. `route: false` holds for every job kind, `--model` and `--raise`,
+  and `--owner-go` does not lift it; only `--instance` naming that seat
+  launches on it.
 - **Pace** is read on the bucket the entry's model draws from. An instance is
   behind pace when its weekly remaining is below the share of the week still
   to run, ahead of pace otherwise; a bucket with no readable reset is on pace.

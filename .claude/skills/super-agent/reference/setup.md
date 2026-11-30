@@ -54,8 +54,10 @@ skill's base directory.
    ([routing](routing.md)). A `warnings` line names an entry whose model no
    instance of its driver lists; ask the owner for the current id. A re-run
    keeps the owner's table, so after a model release edit `routes`. A
-   provider's old `models` and `route` keys stay, and route reads neither: move
-   their model ids into `routes`; Cursor and Grok launch only when named.
+   provider's old `models` key stays and route does not read it: move its
+   model ids into `routes`. A provider's `route: false` keeps that instance out
+   of route's own picks (the owner can still name it with `--instance`); Cursor
+   and Grok launch only when named.
    Show each machine's `ssh` string and each `ssh_refused` row. A linked
    machine's string is proposed from its own T3 host name and recorded only
    after a key-only test passes; a new machine whose test fails is not added.

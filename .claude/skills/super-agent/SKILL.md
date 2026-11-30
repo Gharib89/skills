@@ -120,8 +120,10 @@ watch that you did not launch is adopted in place of steps 1 and 2
    running watcher picks the entry up from there. Post its `status` as step 5
    does. A triaged ticket now shipping takes a new launch and record, never
    `rethread`, which is rung 3's. On the first wake, compare `.thread.branch`
-   from `t3 thread show` with the entry's branch: the PR is found by branch, so
-   when they differ, `ledger.sh --ledger <ledger> set <key> branch <json>`.
+   from `t3 thread show` with the entry's branch: the PR is found by branch
+   (a PR that closed before the entry's `launched_at` is an earlier run's on the
+   same branch name, and reads as no PR), so when they differ,
+   `ledger.sh --ledger <ledger> set <key> branch <json>`.
 3. **Watch.** Start `scripts/watch.sh --ledger <ledger> --fleet <fleet>
    --timeout 7000` (seconds) with Bash `run_in_background: true` and
    `timeout: 7200000` (ms), then end your turn. On exit 1 `running`, one

@@ -9,7 +9,8 @@
 # replaced by the defaults and named in a warning. With --instances, a table model
 # that no instance of its driver lists is named in a warning (a stale id after a
 # model release). Setup writes no provider `models` or `route` key; a file that
-# holds them keeps them, and `route` reads neither.
+# holds them keeps them. `route` does not read `models`, and skips an instance whose
+# provider holds `route: false`.
 
 # merge_routes: the table into $merged, with its warnings.
 merge_routes() {
