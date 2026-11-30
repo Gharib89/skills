@@ -196,7 +196,7 @@ check "the owner's go lets a reserve skip through when nothing passes" 'a true' 
 # --- a fleet file whose providers are of the wrong shape is refused by name ---------------------
 jq -n --argjson r "$sa_routes_default" '{routes: $r, providers: "x"}' > "$tmp/fleet.json"
 out=$(R --job triage 2>/dev/null); rc=$?
-check_rc "providers that are not an object exit 2" 2 "$rc"
+check_rc "fleet providers that are not an object exit 2" 2 "$rc"
 check "and are named" "$tmp/fleet.json: providers must be an object" "$(jq -r .error <<<"$out")"
 jq -n --argjson r "$sa_routes_default" '{routes: $r, providers: {a: {route: "false"}}}' > "$tmp/fleet.json"
 out=$(R --job triage 2>/dev/null); rc=$?
