@@ -49,6 +49,7 @@ if [ -n "$repos" ]; then
     repository { nameWithOwner } reviews(first: 100) { totalCount nodes { author { login } } }
     comments(first: 100) { totalCount nodes { author { login } body } } } } } }'
   merged='[]' rerr=$(mktemp)
+  trap 'rm -f "$rerr"' EXIT
   while IFS= read -r repo; do
     prs=$(gh api graphql --paginate -f q="repo:$repo is:pr is:merged merged:$span" -f query="$query" 2>"$rerr" \
       | jq -sce --argjson win "$win" "$sa_jq_norm$sa_jq_codex"'(codex_login | norm) as $cx
@@ -65,7 +66,6 @@ if [ -n "$repos" ]; then
       || { printf 'landed: %s: %s\n' "$repo" "$(sed -n '/./{s/^jq: error (at [^)]*): //;p;q;}' "$rerr" | cut -c1-200)" >&2; merged=null; break; }
     merged=$(jq -c --argjson r "$prs" '. + $r' <<<"$merged")
   done <<<"$repos"
-  rm -f "$rerr"
 fi
 jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slurpfile t "$targets" --argjson q "$qreads" --argjson c "$creads" --argjson m "$merged" --argjson lim "$(jq -c '.review_limits // []' <<<"$doc")" "$sa_jq_norm$sa_quota_jq"'
   def day($d): $d | strptime("%Y-%m-%d") | mktime;
