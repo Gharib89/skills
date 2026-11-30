@@ -13,18 +13,21 @@ card_days() {
   if [ -n "$day" ]; then days=("$day"); return; fi
   local latest
   latest=$([ ! -f "$card" ] || jq -rs '[.[].day? | strings] | max // empty' "$card")
-  mapfile -t days < <(jq -rn --argjson n "$now" --arg l "$latest" '($n - 86400 | strftime("%Y-%m-%d")) as $y
+  days=()
+  while IFS= read -r d; do days+=("$d"); done < <(jq -rn --argjson n "$now" --arg l "$latest" '($n - 86400 | strftime("%Y-%m-%d")) as $y
     | if $l == "" then $y else ($l | strptime("%Y-%m-%d") | mktime) as $s
         | range(1; 400) | $s + . * 86400 | strftime("%Y-%m-%d") | select(. <= $y) end')
   [ ${#days[@]} -gt 0 ] || { jq -cn --arg f "$card" '{counted: [], skipped: [], file: $f}'; exit 0; }
 }
 
+json_list() { printf '%s\n' "$@" | jq -Rsc 'split("\n") | map(select(length > 0))'; }
+
 card_write() {
-  local c s
-  c=$(printf '%s\n' ${counted[@]+"${counted[@]}"} | jq -Rsc 'split("\n") | map(select(length > 0))')
-  s=$(printf '%s\n' ${skipped[@]+"${skipped[@]}"} | jq -Rsc 'split("\n") | map(select(length > 0))')
+  local c s tmp
+  c=$(json_list ${counted[@]+"${counted[@]}"})
+  s=$(json_list ${skipped[@]+"${skipped[@]}"})
   mkdir -p "$dir" || sa_tooling "cannot create $dir"
-  trap 'rm -f "${tmp:-}"' EXIT
+  trap 'rm -f "${tmp:-}"; trap - RETURN' RETURN
   tmp=$(mktemp "$dir/.scorecard.XXXXXX") || sa_tooling "cannot write in $dir"
   { [ -f "$card" ] && jq -c --argjson c "$c" 'select(.day | IN($c[]) | not)' "$card"
     printf '%s' "$rows"; } > "$tmp" && mv "$tmp" "$card" || sa_tooling "cannot write $card"

@@ -6,8 +6,8 @@ transcripts; its header gives the usage and output. `scorecard.jsonl`, beside
 the ledger, holds the rows. `row` with no `--day` backfills: it counts each
 day after the latest row through yesterday, and skips a day no transcript
 entry falls on. The morning report wake runs it on every fire, whether or not a
-handover follows, and the daily handover runs it again, finding nothing left to
-count; `row --day` counts one day by hand, replacing its row. At the first
+handover follows, and the daily handover runs it again, which counts no day
+twice; `row --day` counts one day by hand, replacing its row. At the first
 handover of a week the handover runs the weekly review, whose rows join the
 bearings file's Needs you.
 

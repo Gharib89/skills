@@ -18,10 +18,10 @@ this order:
    super-agent copy when the loaded one is stale, rewrites the super agent
    folder's generated settings ([setup](setup.md#the-guard-hook)), and writes
    the bearings file from the ledger, each `home.needs` line under Needs
-   you. First it counts the scorecard rows still missing (the morning report
-   wake counted them already, so this finds none left) and, once a week,
-   the weekly review (`scorecard/README.md`); a failed row is printed, never
-   a hold. Exit 1
+   you. First it counts the scorecard rows still missing (the morning
+   report wake has usually counted them already, and no day is counted
+   twice) and, once a week, the weekly review (`scorecard/README.md`); a
+   failed row is printed, never a hold. Exit 1
    (the refresh failed) still hands over; say so in chat.
 2. Stop the watcher, so two super agents never run on one ledger: TaskStop
    its background shell when its id is in hand, else `kill` the pid held in

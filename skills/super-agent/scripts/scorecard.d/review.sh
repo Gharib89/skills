@@ -1,4 +1,4 @@
-# The `review` arm of `scorecard`, sourced by it: a week, or a window of work days, of rows against the targets,
+# The `review` arm of `scorecard`, sourced by it: the rows of a week, or of a window of work days, against the targets,
 # as `scorecard.sh --help` says, the week's quota balance from `quota.jsonl` beside the
 # ledger and its Codex review numbers from `review-checks.jsonl` there too
 # (scorecard/README.md defines them). It reads the caller's

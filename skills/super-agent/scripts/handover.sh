@@ -15,8 +15,9 @@
 # verdict, so no refresh. The bearings file is Markdown: the predecessor thread
 # (`--from`), the ledger, the skill versions, and one line per open entry, open
 # need and waiting row. First it counts the scorecard rows still missing through
-# the previous day (`scorecard row --thread <--from>`, which the morning report
-# wake has usually run already, so it counts nothing twice), and at the first handover of a week runs
+# the previous day (`scorecard row --thread <--from>`; the morning report wake
+# has usually counted them already, and no day is counted twice), and at the
+# first handover of a week runs
 # the weekly review, whose rows join the bearings' Needs you list. A scorecard
 # that fails is reported, never a reason to hold the handover. --projects is the
 # saved `t3_project_list` answer, or a bare array of the rows of all its pages: the

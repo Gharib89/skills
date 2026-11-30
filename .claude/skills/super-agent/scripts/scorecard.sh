@@ -4,8 +4,8 @@
 # `second-views.jsonl` and the pinned thread's transcript, so a
 # new super-agent version is judged by counts and not by a model. `row` appends
 # a day's row to `scorecard.jsonl` beside the ledger, replacing that day's row
-# if one is there; `review` reads a week, or a window of work days, of rows
-# against the targets.
+# if one is there; `review` reads the rows of a week, or of a window of work
+# days, against the targets.
 #
 #   scorecard row --ledger <file> [--day <YYYY-MM-DD>] [--thread <id>] [--transcript <file>]... [--version <v>]...
 #   scorecard review --ledger <file> [--week <YYYY-MM-DD> | --from <YYYY-MM-DD> --work-days <n> [--fleet <file>]] [--targets <file>]
@@ -14,8 +14,8 @@
 # `--day`, `row` backfills: it counts every day from the day after the latest
 # row through yesterday (yesterday alone with no row yet), never replacing a
 # row, and skips a day no transcript entry falls on. The super agent's morning
-# report wake runs it on every fire, and the daily handover runs it again, so
-# no day goes uncounted whether or not a handover follows. The transcript is every
+# report wake runs it on every fire, whether or not a handover follows, and the
+# daily handover runs it again. The transcript is every
 # Claude Code transcript (`*.jsonl` under `$CLAUDE_CONFIG_DIR/projects` and
 # `~/.claude*/projects`, subagents aside) that names the thread id and loaded
 # the super-agent skill: a child's transcript names the id too, in its launch
