@@ -31,35 +31,37 @@ creads=null
 jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slurpfile t "$targets" --argjson q "$qreads" --argjson c "$creads" --argjson lim "$(jq -c '.review_limits // []' <<<"$doc")" "$sa_jq_norm$sa_quota_jq"'
   def day($d): $d | strptime("%Y-%m-%d") | mktime;
   def at($p): getpath($p | split("."));
+  # A time in one of the window'"'"'s days: a work-day window skips the days between its work days.
+  def inwin($t): $t | strftime("%Y-%m-%d") | IN($win[]);
   # What each instance read in the week: {id, driver, rem, rs, hit} per available instance of a driver
   # `quota` reads that has a weekly bucket; `hit` is that instance under a quota floor in that read,
   # as `limit_state` judges it (the read'"'"'s own time is the clock for the last-hour reserve).
-  def samples($reads; $from; $end):
-    ($reads | map(select((.read_at | fromdate) as $t | $t >= $from and $t < $end)) | sort_by(.read_at))[]
+  def samples($reads):
+    ($reads | map(select(inwin(.read_at | fromdate))) | sort_by(.read_at))[]
     | (.read_at | fromdate) as $at | (.floors // {}) as $f | (.providers // {} | to_entries[])
     | select(.value.status == "available" and (.value.driver | quota_read))
     | (.value | limit_state($f; $at)) as $s | select($s.weekly != null)
     | {id: .key, driver: .value.driver, rem: $s.weekly.remaining, rs: $s.weekly.resets_at, hit: ($s.hit != null)};
   # The weekly windows that ended in the week, {id, driver, rem}: a window ends at an instance'"'"'s last
   # read before a read with another weekly reset, or at its last read when that reset falls inside the week.
-  def ended($s; $from; $end):
+  def ended($s):
     [$s | map(select(.rs != null)) | group_by(.id)[] | . as $r | range(0; length) as $i | $r[$i]
-      | select(if $i + 1 < ($r | length) then $r[$i + 1].rs != .rs else .rs >= $from and .rs < $end end)
+      | select(if $i + 1 < ($r | length) then $r[$i + 1].rs != .rs else inwin(.rs) end)
       | {id, driver, rem}];
   # The first pair of instances in the week where one hit its quota floor and another ended a
   # weekly window with over 30% left.
-  def imbalance($reads; $from; $end):
-    [samples($reads; $from; $end)] as $s
+  def imbalance($reads):
+    [samples($reads)] as $s
     | ($s | map(select(.hit) | .id) | unique) as $hit
-    | [ended($s; $from; $end)[] | select(.rem > 0.3) | {id, rem}] as $spare
+    | [ended($s)[] | select(.rem > 0.3) | {id, rem}] as $spare
     | [$hit[] as $a | $spare[] | select(.id != $a) | {hit: $a, spare: .id, remaining: .rem}] | first;
   # Each codex window that ended in the week, the weekly quota it left unused in points.
-  def weekly_unused($reads; $from; $end):
-    [ended([samples($reads; $from; $end)]; $from; $end)[] | select(.driver == "codex") | {instance: .id, unused: (.rem * 100 | round)}];
+  def weekly_unused($reads):
+    [ended([samples($reads)])[] | select(.driver == "codex") | {instance: .id, unused: (.rem * 100 | round)}];
   # The share of the week'"'"'s distinct PRs (repo#pr, the last decision on one counting) the check let
   # through to a request, by size; null for a size with no PR.
-  def read_share($c; $from; $end):
-    ([$c[] | select(.size != null and .verdict != "unchecked" and ((.at | fromdate) as $t | $t >= $from and $t < $end))]
+  def read_share($c):
+    ([$c[] | select(.size != null and .verdict != "unchecked" and inwin(.at | fromdate))]
       | sort_by(.at) | group_by("\(.repo // "" | norm_repo)#\(.pr)") | map(last)) as $d
     | def share($z): [$d[] | select(.size == $z)] as $x
         | if ($x | length) == 0 then null else (([$x[] | select(.verdict == "request")] | length) / ($x | length) * 1000 | round) / 1000 end;
@@ -67,15 +69,15 @@ jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slu
   # The week'"'"'s codex usage-limit notices (the ledger'"'"'s open `review_limits` rows, so a notice already
   # cleared is not seen) that came after a request the check let through in that repo in the same
   # week: an older week'"'"'s request says nothing about this notice.
-  def refused_after_pass($c; $lim; $from; $end):
-    [$lim[] | select(.reviewer == "codex" and ((.since | fromdate) as $t | $t >= $from and $t < $end))
+  def refused_after_pass($c; $lim):
+    [$lim[] | select(.reviewer == "codex" and inwin(.since | fromdate))
       | . as $l | select(any($c[]; (.repo // "" | norm_repo) == ($l.repo | norm_repo) and .verdict == "request"
-          and (.at | fromdate) >= $from and (.at | fromdate) <= ($l.since | fromdate)))
+          and inwin(.at | fromdate) and (.at | fromdate) <= ($l.since | fromdate)))
       | .repo];
-  . as $rows | $win[0] as $w | $win[-1] as $to | day($w) as $from | (day($to) + 86400) as $end
-  | (if $q == null then null else imbalance($q; $from; $end) end) as $pair
-  | (if $q == null then null else weekly_unused($q; $from; $end) end) as $wu
-  | (if $c == null then null else refused_after_pass($c; $lim; $from; $end) end) as $ref
+  . as $rows | $win[0] as $w | $win[-1] as $to | day($w) as $from
+  | (if $q == null then null else imbalance($q) end) as $pair
+  | (if $q == null then null else weekly_unused($q) end) as $wu
+  | (if $c == null then null else refused_after_pass($c; $lim) end) as $ref
   | ($from - 21 * 86400 | strftime("%Y-%m-%d")) as $four
   | (map(select(.day | IN($win[]))) | unique_by(.day)) as $days
   | ($win - [$days[].day]) as $missing
@@ -87,7 +89,7 @@ jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slu
      ask_first: {untold: ([$days[] | .ask_first.untold? // 0] | add // 0)},
      denied: {calls: ([$days[] | .denied.calls? // 0] | add // 0)},
      quota: {imbalanced: (if $q == null then null elif $pair == null then 0 else 1 end)},
-     codex_reviews: {read_share: (if $c == null then null else read_share($c; $from; $end) end),
+     codex_reviews: {read_share: (if $c == null then null else read_share($c) end),
        weekly_unused: $wu, refused_after_pass: (if $ref == null then null else $ref | length end)}, needs: (
       [[$days[] | .denied.calls? // 0] | add // 0 | select(. > 0)
         | "Context floor cut: \(.) calls named a denied tool, server or skill this week: fix the miss in a script or the fleet file."]

@@ -3,32 +3,15 @@
 # from a hand-built ledger, archive, guard, timer and alert logs and transcript;
 # and the transcript found by thread id. The weekly review over a week of rows:
 # super-agent-scorecard-review.test.sh; the recurring checks' counts:
-# super-agent-scorecard-checks.test.sh.
+# super-agent-scorecard-checks.test.sh; the backfill with no --day:
+# super-agent-scorecard-backfill.test.sh.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
 source tests/super-agent-fake.sh
 source tests/super-agent-launch-lib.sh
 
-export HOME=$tmp/home CLAUDE_CONFIG_DIR='' T3CODE_THREAD_ID=''
-sc=$s/scorecard.sh
-day=2026-11-19
-dir=$(dirname "$led")
-card=$dir/scorecard.jsonl
-R() { bash "$sc" row --ledger "$led" "$@"; }
-
-# --- transcript fixture: one JSON line per entry, built by hand --------------
-u() { jq -cn --arg ts "$1" --arg t "$2" '{type: "user", timestamp: $ts, message: {role: "user", content: $t}}'; }
-result() { jq -cn --arg ts "$1" '{type: "user", timestamp: $ts, message: {role: "user", content: [{type: "tool_result", content: "ok"}]}}'; }
-# a <ts> <message id> <usage json> <content json>
-a() { jq -cn --arg ts "$1" --arg id "$2" --argjson us "$3" --argjson c "$4" \
-  '{type: "assistant", timestamp: $ts, message: {id: $id, model: "claude-x", usage: $us, content: $c}}'; }
-txt() { jq -cn --arg t "$1" '{type: "text", text: $t}'; }
-bash_call() { jq -cn --arg c "$1" --arg id "${2:-x}" --argjson bg "${3:-false}" \
-  '{type: "tool_use", name: "Bash", id: $id, input: {command: $c, run_in_background: $bg}}'; }
-use() { jq -cn --argjson i "$1" --argjson cr "$2" --argjson o "$3" \
-  '{input_tokens: $i, cache_creation_input_tokens: 0, cache_read_input_tokens: $cr, output_tokens: $o}'; }
-long=$(printf "%01600d" 0)
+source tests/super-agent-scorecard-lib.sh
 
 transcript() { # the day's three wakes, a wake the day before, and noise that is no wake
   u "2026-11-18T23:50:00Z" "an owner message the day before?"
@@ -236,23 +219,5 @@ check "the row is stamped with the running copy's version by default" \
   a "${day}T15:00:05Z" m9 "$(use 1 0 1)" "[$(bash_call "bash skills/super-agent/scripts/owner-read.sh r.json --dir d")]"; } > "$tmp/t4.jsonl"
 check "an owner read writes the file reconcile reads, so its wake changed something" 0 \
   "$(R --day "$day" --transcript "$tmp/t4.jsonl" --version 9.9.9 | jq .row.wakes.changed_nothing)"
-
-# --- no --day: every day after the latest row through yesterday ------------------
-on() { # <day> <id>: a wake with one message on that day
-  u "${1}T10:00:00Z" "why is #7 still open?"; a "${1}T10:00:05Z" "$2" "$(use 1 0 1)" "[$(txt "On $1.")]"; }
-{ on 2026-11-20 b1; on 2026-11-22 b2; } > "$tmp/t5.jsonl"
-printf '{"day":"2026-11-19","kept":true}\n' > "$card"
-B() { SA_NOW=$(jq -n "\"$1T08:00:00Z\" | fromdateiso8601") R --transcript "$tmp/t5.jsonl" --version 9.9.9; }
-out=$(B 2026-11-23); rc=$?
-check "the days after the latest row are counted, a day with no transcript skipped, exit 0" \
-  '0 ["2026-11-20","2026-11-22"] [{"day":"2026-11-21","why":"no transcript"}]' \
-  "$rc $(jq -c .counted <<<"$out") $(jq -c .skipped <<<"$out")"
-check "the card holds the old row and one row per counted day, each with its own messages" \
-  '[["2026-11-19",true],["2026-11-20",1],["2026-11-22",1]]' "$(jq -sc 'map([.day, (.kept // .messages.count)])' "$card")"
-check "a second run the same day counts nothing and leaves the card" '[] [] 3' \
-  "$(out=$(B 2026-11-23); echo "$(jq -c .counted <<<"$out") $(jq -c .skipped <<<"$out") $(wc -l < "$card" | tr -d ' ')")"
-rm -f "$card"
-check "with no scorecard.jsonl yet only yesterday is counted, never history" '["2026-11-22"] []' \
-  "$(out=$(B 2026-11-23); echo "$(jq -c .counted <<<"$out") $(jq -c .skipped <<<"$out")")"
 
 finish

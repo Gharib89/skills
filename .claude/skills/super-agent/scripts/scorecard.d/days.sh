@@ -15,8 +15,8 @@ card_days() {
   latest=$([ ! -f "$card" ] || jq -rs '[.[].day? | strings] | max // empty' "$card")
   days=()
   while IFS= read -r d; do days+=("$d"); done < <(jq -rn --argjson n "$now" --arg l "$latest" '($n - 86400 | strftime("%Y-%m-%d")) as $y
-    | if $l == "" then $y else ($l | strptime("%Y-%m-%d") | mktime) as $s
-        | range(1; 400) | $s + . * 86400 | strftime("%Y-%m-%d") | select(. <= $y) end')
+    | if $l == "" then $y else range(($l | strptime("%Y-%m-%d") | mktime) + 86400; ($y | strptime("%Y-%m-%d") | mktime) + 1; 86400)
+        | strftime("%Y-%m-%d") end')
   [ ${#days[@]} -gt 0 ] || { jq -cn --arg f "$card" '{counted: [], skipped: [], file: $f}'; exit 0; }
 }
 
