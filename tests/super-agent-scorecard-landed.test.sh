@@ -12,7 +12,6 @@ source tests/super-agent-scorecard-review-lib.sh
 dir=$(dirname "$led")
 week 0 > "$card"
 jq -n '{}' > "$tmp/cx.json"
-CV() { SA_NOW=$(jq -n '"2026-11-18T08:00:00Z" | fromdateiso8601') bash "$sc" review --ledger "$led" --targets "$tmp/cx.json"; }
 
 # --- Codex reviews landed on the week's merged PRs (#1442): one GraphQL search per repo the sources name ---
 mkdir -p "$SA_FAKE/gh"

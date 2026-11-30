@@ -92,13 +92,13 @@ jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slu
   # Each codex window that ended in the week, the weekly quota it left unused in points.
   def weekly_unused($reads):
     [ended([samples($reads)])[] | select(.driver == "codex") | {instance: .id, unused: (.rem * 100 | round)}];
-  # The share of the week'"'"'s distinct PRs (repo#pr, the last decision on one counting) the check let
-  # through to a request, by size; null for a size with no PR.
   # {large, small}: the share (3 places) of the PRs $p of each size for which f holds; null for a size with none.
   def shares($p; f):
     def share($z): [$p[] | select(.size == $z)] as $x
       | if ($x | length) == 0 then null else (([$x[] | select(f)] | length) / ($x | length) * 1000 | round) / 1000 end;
     {large: share("large"), small: share("small")};
+  # The share of the week'"'"'s distinct PRs (repo#pr, the last decision on one counting) the check let
+  # through to a request, by size; null for a size with no PR.
   def read_share($c):
     ([$c[] | select(.size != null and .verdict != "unchecked" and inwin(.at | fromdate))]
       | sort_by(.at) | group_by("\(.repo // "" | norm_repo)#\(.pr)") | map(last)) as $d
