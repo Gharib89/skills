@@ -133,7 +133,6 @@ rm -f "$dir/quota.jsonl"
 # a codex instance whose weekly window ended in the week with 50% left, the check's log of the week's decisions,
 # and the ledger's open usage-limit rows
 jq -n '{"codex_reviews.weekly_unused": {max: 30}, "codex_reviews.refused_after_pass": {max: 0}}' > "$tmp/cx.json"
-CV() { SA_NOW=$(jq -n '"2026-11-18T08:00:00Z" | fromdateiso8601') bash "$sc" review --ledger "$led" --targets "$tmp/cx.json"; }
 rm -f "$dir/quota.jsonl" "$dir/review-checks.jsonl"
 check "with no logs the codex numbers are null, never an error, and raise no row" 'null null null []' \
   "$(out=$(CV); echo "$(jq -c .codex_reviews.read_share <<<"$out") $(jq -c .codex_reviews.weekly_unused <<<"$out") $(jq -c .codex_reviews.refused_after_pass <<<"$out") $(jq -c .needs <<<"$out")")"

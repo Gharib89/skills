@@ -126,10 +126,10 @@ check "reconcile: an unqueued issue offered under another case is not offered ag
 
 # --- the guard: no script compares a repo or path by hand ----------------------------------
 # A hand-rolled lowercase or a raw `[ "$repo" = ... ]` is the class #1154 and #1180 closed. The
-# two lowercase uses left name no repo: a quota bucket id and a branch slug.
+# lowercase uses left name no repo: a quota bucket id, a branch slug and a reviewer login.
 hand_scan() { # <dir>
   grep -rnE 'ascii_downcase|tr .?(A-Z|\[:upper:\]).? .?(a-z|\[:lower:\]).?|\[\[? "?\$\{?(repo|key|after|pkey|path|area|areas)\}?"? +(=|==|!=) ' "$1" \
-    | grep -v "$1/_lib.sh:" | grep -v "$1/quota.sh:.*week-" | grep -v "$1/launch.sh:.*slug=" | grep -vF "[ \"\$areas\" = '[]' ]" || true
+    | grep -v "$1/_lib.sh:" | grep -v "$1/quota.sh:.*week-" | grep -v "$1/launch.sh:.*slug=" | grep -v "$1/lib/codex.sh:.*def norm:" | grep -vF "[ \"\$areas\" = '[]' ]" || true
 }
 check "no script lowercases or compares a repo, key or path by hand (use norm_repo, norm_path, sa_key)" '' "$(hand_scan "$s")"
 mkdir -p "$tmp/planted"
