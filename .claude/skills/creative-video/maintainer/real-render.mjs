@@ -3,9 +3,9 @@
 // cannot: the delivered MP4 has exactly the frame grid's frames, three renders
 // match frame for frame, two chapters rendered apart and joined by the chapter
 // join have the sum of their frames and a chapter mark each, a plan of chapters
-// rendered by the render stage from its chapter folders has the grid's
-// frames, and eight hard
-// gates (determinism, layout, caption band, anchors, script errors, must and
+// rendered by the render stage from its chapter folders has the grid's frames,
+// and eight hard gates (determinism, layout, caption band, anchors, script
+// errors, must and
 // avoid, sounds, joins) each fail a fixture built to fail them and pass the
 // same fixture without the defect: layout also on a clip held at the key or
 // the out sample only, script errors beside a timeline no element carries,

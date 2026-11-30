@@ -49,11 +49,17 @@ export function writeChapter(run, { timeline, voice }, n) {
 
   // Hard links, never symlinks: HyperFrames 0.10 refuses a scene file a
   // symlink leads outside the project and serves no file through a linked
-  // folder. A link is made to the file a project symlink points at.
+  // folder. A link is made to the file a project symlink points at, and a file
+  // on another filesystem, where no hard link reaches, is copied.
   const link = (f) => {
     const to = path.join(dir, path.relative(proj, f));
     fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.linkSync(fs.realpathSync(f), to);
+    try {
+      fs.linkSync(fs.realpathSync(f), to);
+    } catch (e) {
+      if (e.code !== "EXDEV") throw e;
+      fs.copyFileSync(f, to);
+    }
   };
   for (const s of scenes) link(path.join(proj, "compositions", `${s.id}.html`));
   for (const folder of ["assets", "kit"])
