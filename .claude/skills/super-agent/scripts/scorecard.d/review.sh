@@ -31,10 +31,10 @@ creads=null
 # The window's merged PRs, for `codex_reviews.landed`: {key, at, size, landed} per PR, from one
 # GraphQL search per repo the review's sources name (scorecard/README.md lists them). The search
 # reads whole dates, so it runs a day wider each side and the review keeps the PRs merged in the
-# window. A PR's first 100 reviews and comments are read: one with more and no round among them
-# is no answer, and so is a search matching more PRs than it returns (GitHub's search stops at
-# 1,000 results). No repo named, or any repo the host does not answer for, leaves it null, so a
-# failed read never reads as 0.
+# window. A PR's first 100 reviews and comments are read: one in the window with more and no round
+# among them is no answer, and so is a search matching more PRs than it returns (GitHub's search
+# stops at 1,000 results). No repo named, or any repo the host does not answer for, leaves it null,
+# so a failed read never reads as 0; a failed read names its repo and reason on stderr.
 afile=$ledger.archive.jsonl; [ -f "$afile" ] || afile=/dev/null
 repos=$(jq -r --argjson win "$win" --argjson c "$creads" --slurpfile a "$afile" "$sa_jq_norm"'
   [((.entries // {})[] | .repo), ($a[] | select((.updated_at // "" | tostring)[:10] >= $win[0]) | .repo),
@@ -48,10 +48,10 @@ if [ -n "$repos" ]; then
     issueCount pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { number mergedAt additions deletions
     repository { nameWithOwner } reviews(first: 100) { totalCount nodes { author { login } } }
     comments(first: 100) { totalCount nodes { author { login } body } } } } } }'
-  merged='[]'
+  merged='[]' rerr=$(mktemp)
   while IFS= read -r repo; do
-    prs=$(gh api graphql --paginate -f q="repo:$repo is:pr is:merged merged:$span" -f query="$query" 2>/dev/null \
-      | jq -sce "$sa_jq_norm$sa_jq_codex"'(codex_login | norm) as $cx
+    prs=$(gh api graphql --paginate -f q="repo:$repo is:pr is:merged merged:$span" -f query="$query" 2>"$rerr" \
+      | jq -sce --argjson win "$win" "$sa_jq_norm$sa_jq_codex"'(codex_login | norm) as $cx
         | if length > 0 and all(.[]; (.data.search.nodes | type) == "array" and (.data.search.issueCount | type) == "number")
           then . else error("no search answer") end
         | (map(.data.search.issueCount) | max) as $count
@@ -60,11 +60,12 @@ if [ -n "$repos" ]; then
              landed: (any(.reviews.nodes[]; (.author.login // "" | norm) == $cx)
                or any(.comments.nodes[]; (.author.login // "" | norm) == $cx and is_clean)),
              more: (.reviews.totalCount > (.reviews.nodes | length) or .comments.totalCount > (.comments.nodes | length))}
-          | if .more and (.landed | not) then error("more than 100 reviews or comments") else del(.more) end]
-        | if $count > (unique_by(.key) | length) then error("search capped at 1000 results") else . end' 2>/dev/null) \
-      || { merged=null; break; }
+          | if .more and (.landed | not) and (.at[:10] | IN($win[])) then error("more than 100 reviews or comments") else del(.more) end]
+        | if $count > (unique_by(.key) | length) then error("search capped at 1000 results") else . end' 2>>"$rerr") \
+      || { printf 'landed: %s: %s\n' "$repo" "$(sed -n '/./{s/^jq: error (at [^)]*): //;p;q;}' "$rerr" | cut -c1-200)" >&2; merged=null; break; }
     merged=$(jq -c --argjson r "$prs" '. + $r' <<<"$merged")
   done <<<"$repos"
+  rm -f "$rerr"
 fi
 jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slurpfile t "$targets" --argjson q "$qreads" --argjson c "$creads" --argjson m "$merged" --argjson lim "$(jq -c '.review_limits // []' <<<"$doc")" "$sa_jq_norm$sa_quota_jq"'
   def day($d): $d | strptime("%Y-%m-%d") | mktime;

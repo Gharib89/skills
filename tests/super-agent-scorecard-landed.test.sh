@@ -31,7 +31,7 @@ page() { # <nodes> <more|last> [matches in all, default the page's nodes]
   jq -cn --argjson n "$(jq -sc . <<<"$1")" --arg more "$2" --argjson all "${3:-null}" \
     '{data: {search: {issueCount: ($all // ($n | length)), pageInfo: {hasNextPage: ($more == "more"), endCursor: "c"}, nodes: $n}}}'
 }
-LV() { CV | jq -c .codex_reviews.landed; }
+LV() { CV 2>/dev/null | jq -c .codex_reviews.landed; }
 { page "$(pr 1 300 2026-11-10T10:00:00Z "$cx,claude" '[]'; pr 2 270 2026-11-11T10:00:00Z claude "$clean"; pr 3 400 2026-11-12T10:00:00Z '' "$status")" more 8
   page "$(pr 4 500 2026-11-13T10:00:00Z '' "$refusal"; pr 5 100 2026-11-14T10:00:00Z '' '[]'; pr 6 20 2026-11-15T23:00:00Z "${cx}[bot]" '[]'
     pr 7 300 2026-11-16T01:00:00Z "$cx" '[]'; pr 8 269 2026-11-09T00:00:00Z '' "$quoted"; pr 1 300 2026-11-10T10:00:00Z "$cx" '[]')" last 8
@@ -53,6 +53,13 @@ page "$(pr 9 300 2026-11-10T10:00:00Z '' '[]' 150)" last > "$SA_FAKE/gh/graphql"
 check "a PR with more than 100 comments and no round among the first 100 is a failed read" null "$(LV)"
 page "$(pr 9 300 2026-11-10T10:00:00Z "$cx" '[]' 150)" last > "$SA_FAKE/gh/graphql"
 check "but one with a round among them is read" '{"large":1,"small":null}' "$(LV)"
+page "$(pr 9 300 2026-11-10T10:00:00Z "$cx" '[]'; pr 10 300 2026-11-16T01:00:00Z '' '[]' 150)" last > "$SA_FAKE/gh/graphql"
+check "a PR merged outside the week is not read, so its comments past 100 cost nothing" '{"large":1,"small":null}' "$(LV)"
+page "$(pr 9 300 2026-11-10T10:00:00Z "$cx" '[]')" last 1001 > "$SA_FAKE/gh/graphql"
+check "a failed read names its repo and reason on stderr" 'landed: o/r: search capped at 1000 results' "$(CV 2>&1 >/dev/null)"
+rm -f "$SA_FAKE/gh/graphql"
+check "a repo the host does not answer for names the host's error" 1 "$(CV 2>&1 >/dev/null | grep -c '^landed: o/r: .')"
+page "$(pr 9 300 2026-11-10T10:00:00Z "$cx" '[]')" last > "$SA_FAKE/gh/graphql"
 # The other sources: the ledger's entries and its archive rows updated in or after the week, in any case.
 rm -f "$dir/review-checks.jsonl"; cp "$led" "$tmp/led.bak"
 jq '.entries["A/B#3"] = (.entries["A/B#3"] // {}) + {repo: "A/B", number: 3}' "$tmp/led.bak" > "$led"

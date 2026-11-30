@@ -150,13 +150,14 @@ line that is not JSON exits 2 naming the file.
   status and refusal comments are no round. The repos read are those the
   ledger's entries, its archive rows updated in or after the week, and the
   week's `review-checks.jsonl` lines name, one GitHub search per repo through
-  `gh`, reading each PR's first 100 reviews and comments: a PR with more and no
-  round among them is a failed read, and so is a search matching more PRs than
-  it returns (GitHub's search stops at 1,000). `null` for a size with no merged
-  PR, and `null` whole when no repo is named or any repo's read fails, so a
-  failed read never reads as 0. It differs from `read_share`: `read_share`
-  counts the requests the check let through, per PR it checked, and `landed`
-  counts the rounds that reached a merged PR, whether or not the check ran.
+  `gh`, reading each PR's first 100 reviews and comments: a PR merged in the
+  week with more and no round among them is a failed read, and so is a search
+  matching more PRs than it returns (GitHub's search stops at 1,000). `null` for
+  a size with no merged PR, and `null` whole when no repo is named or any repo's
+  read fails, so a failed read never reads as 0; a failed read names its repo
+  and reason on stderr. It differs from `read_share`: `read_share` counts the
+  requests the check let through, per PR it checked, and `landed` counts the
+  rounds that reached a merged PR, whether or not the check ran.
 - **`weekly_unused`**: for each weekly window of a codex instance that ended in
   the week (the window rule of Quota balance above), `{instance, unused}`, the
   points of its weekly quota left, `remaining` times 100, rounded. Target
