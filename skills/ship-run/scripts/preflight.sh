@@ -153,16 +153,14 @@ else
          reasons+=("profile invalid: schema $schema, ship $shipv reads $reads; refresh ship")
        fi ;;
   esac
-  declared=$(awk '/^## Host/{f=1;next} /^## /{f=0} f && /^Host:/{sub(/^Host: */,""); print; exit}' "$profile" | tr -d ' `')
+  declared=$(ship_profile_line Host Host "$profile" | tr -d ' `')
   [ "$declared" = "$SHIP_HOST" ] || reasons+=("profile invalid: Host mismatch (profile says '${declared:-nothing}', remote is $SHIP_HOST)")
 
   # The phase-4 loop's bound, optional so a profile without the line keeps
   # running. A value that is not a count is refused rather than read as the
   # default: a typo there would silently change how many rounds a run spends.
-  line=$(awk "$SHIP_AWK_FENCE"'{ fenced = ship_fence($0) } fenced { next }
-    /^## / { s = $0; sub(/[ \t\r]+$/, "", s); sec = (s == "## Reviewers"); next }
-    /^### / { sec = 0; next }
-    sec && /^Self-review cap:/ { v = $0; sub(/^Self-review cap:[ \t]*/, "", v); sub(/[ \t\r]+$/, "", v); print "=" v; exit }' "$profile")
+  line=$(ship_section Reviewers "$profile" | awk '/^### / { done = 1 }
+    !done && /^Self-review cap:/ { v = $0; sub(/^Self-review cap:[ \t]*/, "", v); sub(/[ \t\r]+$/, "", v); print "=" v; done = 1 }')
   if [ -z "$line" ]; then
     self_review_cap=3
   elif [[ ${line#=} =~ ^[1-9][0-9]*$ ]]; then

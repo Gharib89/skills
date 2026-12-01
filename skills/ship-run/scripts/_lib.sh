@@ -21,6 +21,7 @@
 #   lib/body.sh     issue and PR body text, fence-aware rewrites, body checks
 #   lib/outline.sh  the Change outline check: changed paths the body names
 #   lib/jq.sh       the id list and the jq programs the review mechanics embed
+#   lib/section.sh  the one reader of a profile or Run-file `## ` section
 #   lib/profile.sh  the ship profile's path and lines
 #   lib/poll.sh     a poll loop's host read, cursor, stale head, reviewer rows
 #   lib/review.sh   derived reviewer rules, stale-base and PR-state reasons, brief
@@ -52,6 +53,8 @@ source "$SHIP_SCRIPTS/lib/body.sh"
 source "$SHIP_SCRIPTS/lib/outline.sh"
 # shellcheck source=lib/jq.sh
 source "$SHIP_SCRIPTS/lib/jq.sh"
+# shellcheck source=lib/section.sh
+source "$SHIP_SCRIPTS/lib/section.sh"
 # shellcheck source=lib/profile.sh
 source "$SHIP_SCRIPTS/lib/profile.sh"
 # shellcheck source=lib/poll.sh

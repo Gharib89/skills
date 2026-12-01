@@ -57,7 +57,7 @@ step tooling ran
 
 bootstrap=""
 root=$(git rev-parse --show-toplevel 2>/dev/null) && profile=$(ship_profile_path) && [ -f "$profile" ] \
-  && bootstrap=$(awk '/^## /{f = ($0 ~ /^## Cloud lane[ \t\r]*$/)} f && /^Bootstrap:/{sub(/^Bootstrap:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); gsub(/`/, ""); print; exit}' "$profile")
+  && bootstrap=$(ship_profile_line "Cloud lane" Bootstrap "$profile" | tr -d '`')
 case $bootstrap in
   ""|None.) step bootstrap skipped; emit ;;
 esac

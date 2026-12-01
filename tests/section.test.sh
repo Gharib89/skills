@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# ship_section and ship_profile_line (skills/ship-run/scripts/lib/section.sh):
+# the one reader every profile and Run-file section goes through. A heading
+# matches with trailing whitespace ignored, and a `## ` line inside a fenced
+# block is example text that neither opens nor ends a section.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+source tests/lib.sh
+source skills/ship-run/scripts/_lib.sh
+
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+doc=$work/doc.md
+printf '%s\n' '# Profile' '' '## PR  ' 'Template: real' '' '```md' '## CI' 'Template: fenced' '```' 'Body-check:   scripts/b.sh  ' \
+  '## CI' 'Legs: check-full: the suite' '~~~' 'Legs: fenced' '~~~' '## PRs' 'Template: other' > "$doc"
+
+check "a heading with trailing spaces opens its section, and a fenced heading neither opens nor ends one" \
+  "$(printf '%s\n' 'Template: real' '' 'Body-check:   scripts/b.sh  ')" "$(ship_section PR "$doc")"
+check "fenced lines are left out of a section" 'Legs: check-full: the suite' "$(ship_section CI "$doc")"
+check "stdin reads the same as a file" "$(ship_section CI "$doc")" "$(ship_section CI < "$doc")"
+check "a heading is matched whole, not as a prefix" 'Template: other' "$(ship_section PRs "$doc")"
+check "an absent section prints nothing" '' "$(ship_section Host "$doc")"
+check "a label line's value, whitespace trimmed" 'scripts/b.sh' "$(ship_profile_line PR Body-check "$doc")"
+check "the first label line in the section, never a fenced one" 'real' "$(ship_profile_line PR Template "$doc")"
+check "an absent label prints nothing" '' "$(ship_profile_line CI Template "$doc")"
+ship_section PR "$work/missing" 2>/dev/null; check_rc "an unreadable file fails" 2 "$?"
+
+finish

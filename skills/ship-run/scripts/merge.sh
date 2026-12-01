@@ -152,8 +152,8 @@ else
   [ "$run_id" != none ] || ship_tooling "merge none needs --run <slug>, the Run file holding the admission record"
   root=$(cd "${wt:-.}" && ship_record_root) || ship_tooling "cannot locate the Run file root"
   # A fenced example in the Run file is not a record, so fenced lines come out first.
-  record=$(ship_unfenced "$(cat "$root/ship-$run_id/run.md" 2>/dev/null)" | awk -v h="$gated" '/^## /{f = ($0 ~ /^## Merge admission[ \t\r]*$/)}
-    f && (/^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ (clean|human)[ \t\r]*$/ || /^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ waiver [^ \t\r]/) { s = $3; if (index(s, h) == 1 || index(h, s) == 1) hit = $4 }
+  record=$(ship_section "Merge admission" "$root/ship-$run_id/run.md" 2>/dev/null | awk -v h="$gated" '
+    (/^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ (clean|human)[ \t\r]*$/ || /^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ waiver [^ \t\r]/) { s = $3; if (index(s, h) == 1 || index(h, s) == 1) hit = $4 }
     END { print hit }')
   [ -n "$record" ] || ship_fail "no-gate-record: no clean gate verdict, merge word or waiver recorded for $gated in $root/ship-$run_id/run.md"
   if [ "$record" = clean ]; then

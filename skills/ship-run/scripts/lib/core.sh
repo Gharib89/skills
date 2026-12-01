@@ -83,8 +83,7 @@ ship_recorded_grade() { # <issue>
   root=$(ship_record_root) || return 2
   file=$root/ship-$1/run.md
   [ -f "$file" ] || return 0
-  awk '/^## /{ f = ($0 ~ /^## Grade[ \t\r]*$/) }
-    f && /^(- )?Grade: (patch|minor|breaking)[ \t\r]*$/ { sub(/^(- )?Grade: /, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$file"
+  ship_section Grade "$file" | awk '!done && /^(- )?Grade: (patch|minor|breaking)[ \t\r]*$/ { sub(/^(- )?Grade: /, ""); sub(/[ \t\r]+$/, ""); print; done = 1 }'
 }
 
 # ship_title_grade <title>: the grade a Conventional-Commit title implies, the
