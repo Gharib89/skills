@@ -119,7 +119,7 @@ if [ "$(cat "$new")" != "$body" ]; then
   answer=$(host_pr_set_body "$pr" "$new") || ship_fail "PR body update failed" "$answer"
 fi
 sections=$(ship_body_headings "$(cat "$new")")
-jq -n --argjson pr "$pr" --arg s "$section" --argjson p "$preamble" \
+jq -cn --argjson pr "$pr" --arg s "$section" --argjson p "$preamble" \
   --argjson r "$replaced" --argjson c "$created" --arg h "$sections" \
   '{pr: $pr}
    + (if $p then {section: null, preamble: true} else {section: $s} end)

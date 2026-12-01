@@ -29,8 +29,8 @@ ship_body_check_path() {
   local profile text
   profile=$(ship_profile_path) && [ -f "$profile" ] || return 0
   text=$(cat "$profile") || return 1
-  ship_unfenced "$text" | awk '/^## /{f = ($0 ~ /^## PR[ \t\r]*$/)}
-    f && /^Body-check:/ { sub(/^Body-check:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); if ($0 != "None.") print; exit }'
+  text=$(ship_profile_line PR Body-check <<<"$text")
+  [ -z "$text" ] || [ "$text" = None. ] || printf '%s\n' "$text"
 }
 
 # ship_no_checks_expected <profile-body>: true when the profile's `## CI` block
@@ -49,7 +49,7 @@ ship_body_check_path() {
 # a second spelling starts.
 ship_no_checks_expected() { # <profile-body>
   local ci
-  ci=$(awk '/^## /{f = ($0 ~ /^## CI[ \t\r]*$/)} f' <<<"$1")
+  ci=$(ship_section CI <<<"$1")
   grep -Eq '^Legs:[[:space:]]*None\.[[:space:]]*$' <<<"$ci" || return 1
   ship_no_checks_legal "$1"
 }
@@ -57,7 +57,7 @@ ship_no_checks_expected() { # <profile-body>
 # `No-checks legal: yes`, read in that section only like every profile fact.
 ship_no_checks_legal() { # <profile-body>
   local ci
-  ci=$(awk '/^## /{f = ($0 ~ /^## CI[ \t\r]*$/)} f' <<<"$1")
+  ci=$(ship_section CI <<<"$1")
   grep -Eq '^No-checks legal:[[:space:]]*yes([^[:alnum:]]|$)' <<<"$ci"
 }
 
@@ -70,14 +70,12 @@ ship_no_checks_legal() { # <profile-body>
 # the same way: printed as nothing it would read as `Legs: None.`, and a red
 # check no leg names would then pass as no-checks.
 ship_profile_legs() { # <profile-body>
-  awk 'function emit(  n) { sub(/^[ \t]+/, ""); n = index($0, ":"); if (n > 1) print substr($0, 1, n - 1); else bad = 1 }
-    /^## / { f = ($0 ~ /^## CI[ \t\r]*$/); on = 0; next }
-    !f { next }
+  ship_section CI <<<"$1" | awk 'function emit(  n) { sub(/^[ \t]+/, ""); n = index($0, ":"); if (n > 1) print substr($0, 1, n - 1); else bad = 1 }
     /^Legs:/ { seen = 1; on = 1; sub(/^Legs:[ \t]*/, ""); sub(/[ \t\r]+$/, "")
                if ($0 != "" && $0 != "None.") emit(); next }
     on && (/^[ \t\r]*$/ || /^(No-checks legal|Push policy):/) { on = 0; next }
     on { sub(/[ \t\r]+$/, ""); emit() }
-    END { exit (!seen || bad) }' <<<"$1"
+    END { exit (!seen || bad) }'
 }
 
 # ship_sandbox_merge <profile-body>: the `Sandbox merge:` value under `## Cloud
@@ -85,8 +83,7 @@ ship_profile_legs() { # <profile-body>
 # line. `merge` reads `yes` as the profile saying a cloud sandbox may merge;
 # absent or any other word is no.
 ship_sandbox_merge() { # <profile-body>
-  ship_unfenced "$1" | awk '/^## /{f = ($0 ~ /^## Cloud lane[ \t\r]*$/)}
-    f && /^Sandbox merge:/ { sub(/^Sandbox merge:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }'
+  ship_profile_line "Cloud lane" "Sandbox merge" <<<"$1"
 }
 
 # ship_unsettled_checks <checks-json> <profile-body>: why the head's checks do

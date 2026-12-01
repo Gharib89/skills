@@ -98,7 +98,7 @@ merged=false; issue_closed=false; remote_deleted=false; base_updated=false; rele
 # the exit test below reads only the steps that ran, and `finish` drops them.
 [ "$issue" != none ] || { issue_closed=true; released=true; rfa_removed=true; }
 finish() {
-  jq -n --argjson m "$merged" --argjson i "$issue_closed" --argjson r "$remote_deleted" \
+  jq -cn --argjson m "$merged" --argjson i "$issue_closed" --argjson r "$remote_deleted" \
     --argjson b "$base_updated" --argjson c "$released" --argjson l "$rfa_removed" --arg n "$issue" \
     '{merged: $m, issue_closed: $i, remote_branch_deleted: $r, base_updated: $b, claim_released: $c, ready_for_agent_removed: $l}
      | if $n == "none" then del(.issue_closed, .claim_released, .ready_for_agent_removed) else . end'
@@ -152,8 +152,8 @@ else
   [ "$run_id" != none ] || ship_tooling "merge none needs --run <slug>, the Run file holding the admission record"
   root=$(cd "${wt:-.}" && ship_record_root) || ship_tooling "cannot locate the Run file root"
   # A fenced example in the Run file is not a record, so fenced lines come out first.
-  record=$(ship_unfenced "$(cat "$root/ship-$run_id/run.md" 2>/dev/null)" | awk -v h="$gated" '/^## /{f = ($0 ~ /^## Merge admission[ \t\r]*$/)}
-    f && (/^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ (clean|human)[ \t\r]*$/ || /^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ waiver [^ \t\r]/) { s = $3; if (index(s, h) == 1 || index(h, s) == 1) hit = $4 }
+  record=$(ship_section "Merge admission" "$root/ship-$run_id/run.md" 2>/dev/null | awk -v h="$gated" '
+    (/^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ (clean|human)[ \t\r]*$/ || /^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ waiver [^ \t\r]/) { s = $3; if (index(s, h) == 1 || index(h, s) == 1) hit = $4 }
     END { print hit }')
   [ -n "$record" ] || ship_fail "no-gate-record: no clean gate verdict, merge word or waiver recorded for $gated in $root/ship-$run_id/run.md"
   if [ "$record" = clean ]; then

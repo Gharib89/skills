@@ -47,8 +47,7 @@ init)
     [ -n "$profile_path" ] || profile_path=$(ship_profile_path) || ship_tooling "not inside a git checkout: pass --from-profile <path>"
     [ -f "$profile_path" ] && [ -r "$profile_path" ] || ship_tooling "no readable ship profile at $profile_path"
     profile=$(cat "$profile_path")
-    pf=$(awk '/^## / { f = ($0 ~ /^## Local gate[ \t\r]*$/); next }
-              f && /^Tripwires:/ { sub(/^Tripwires:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' <<<"$profile")
+    pf=$(ship_profile_line "Local gate" Tripwires <<<"$profile")
     case " $given " in *" tripwires "*) ;; *) [ -z "$pf" ] || tripwires=$pf ;; esac
     pn=$(profile_headings Verification "$profile")
     case " $given " in
@@ -146,7 +145,7 @@ EOSTATES
   done <<EOAPPLY
 $states
 EOAPPLY
-  printf '%s\n' "$items" | jq -Rs --arg f "$file" --arg i "$id" --arg s "$scratch" --argjson auto "$auto" \
+  printf '%s\n' "$items" | jq -cRs --arg f "$file" --arg i "$id" --arg s "$scratch" --argjson auto "$auto" \
     --arg src "$criteria_src" --arg crit "$criteria" \
     '{run_file: $f, id: $i, scratch: $s, items: (split("\n") | map(select(. != "")))}
      + if $auto then {opened: 0, mirror: "in_progress"} else {} end
@@ -184,7 +183,7 @@ next)
       [ -n "$gap" ] && refuse_gap open "$gap" "$n"
       opened=$(render open "$(item "$next_line")" "$(date -u +%H:%M)")
       write_line "$next_lineno" "$opened"
-      jq -n --arg f "$file" --argjson n "$n" --arg ol "$opened" \
+      jq -cn --arg f "$file" --argjson n "$n" --arg ol "$opened" \
         '{run_file: $f, closed: null, opened: {phase: $n, line: $ol, mirror: "in_progress"}}'
       exit 0
       ;;
@@ -201,7 +200,7 @@ next)
   opened=$(render open "$(item "$next_line")" "$(date -u +%H:%M)")
   write_line "$lineno" "$closed"
   write_line "$next_lineno" "$opened"
-  jq -n --arg f "$file" --argjson c "$c" --arg cl "$closed" --argjson n "$n" --arg ol "$opened" \
+  jq -cn --arg f "$file" --argjson c "$c" --arg cl "$closed" --argjson n "$n" --arg ol "$opened" \
     '{run_file: $f, closed: {phase: $c, line: $cl, mirror: "completed"}, opened: {phase: $n, line: $ol, mirror: "in_progress"}}'
   ;;
 close)
@@ -224,7 +223,7 @@ close)
   # restamp a finished phase (#626).
   if [ "$n" = 3 ] && [ -n "$results" ] && [[ $line == "- [x] "* ]]; then
     record_results
-    jq -n --arg f "$file" --arg l "$line" '{run_file: $f, phase: 3, state: "recorded", line: $l}'
+    jq -cn --arg f "$file" --arg l "$line" '{run_file: $f, phase: 3, state: "recorded", line: $l}'
     exit 0
   fi
   if ! is_open "$line"; then
@@ -285,15 +284,15 @@ grade)
   # `Grade:` line in another section is not this one. The heading and line shapes
   # are the ones `ship_recorded_grade` reads: blanks after the heading, an optional
   # `- ` before the line.
-  if awk '/^## / { f = ($0 ~ /^## Grade[ \t\r]*$/) } f && /^(- )?Grade: / { found = 1 } END { exit !found }' "$file"; then
-    if ! { repl="Grade: $word" awk '/^## / { f = ($0 ~ /^## Grade[ \t\r]*$/) }
-        f && /^(- )?Grade: / { if (!done) print ENVIRON["repl"]; done = 1; next } { print }' "$file" > "$file.t.$$" \
+  if [ -n "$(ship_section Grade "$file" | grep -E '^(- )?Grade: ')" ]; then
+    if ! { repl="Grade: $word" awk "$SHIP_AWK_FENCE$SHIP_AWK_HEADING"'{ t = ship_heading($0) } !_inert && /^## / { f = (t == "Grade") }
+        f && !_inert && /^(- )?Grade: / { if (!done) print ENVIRON["repl"]; done = 1; next } { print }' "$file" > "$file.t.$$" \
         && mv "$file.t.$$" "$file"; }; then
       rm -f "$file.t.$$"; ship_tooling "cannot write $file"
     fi
   else
     append_to_section "## Grade" "Grade: $word"
   fi
-  jq -n --arg f "$file" --arg g "$word" '{run_file: $f, grade: $g}'
+  jq -cn --arg f "$file" --arg g "$word" '{run_file: $f, grade: $g}'
   ;;
 esac

@@ -149,5 +149,5 @@ host_pr_create_body "$file" "$issue_arg" | jq -jer '.body + "\n"' > "$out" \
   || ship_tooling "cannot write the create body to $out"
 cmd=$(host_pr_create_cmd "$branch" "$base" "$title" "$out" "$issue_arg" | jq -er '.command | select(. != "")') \
   || ship_tooling "the host built no create command"
-jq -n --arg c "$cmd" --arg f "$out" --arg b "$branch" --arg base "$base" \
+jq -cn --arg c "$cmd" --arg f "$out" --arg b "$branch" --arg base "$base" \
   '{create: $c, body_file: $f, branch: $b, base: $base}'

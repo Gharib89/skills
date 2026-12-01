@@ -16,11 +16,13 @@
 #   lib/core.sh     exit shapes, grades, argument handling, labels
 #   lib/repo.sh     branch convention, checkout, worktree and base-ref reads
 #   lib/host.sh     the host adapter interface
+#   lib/host-pr.sh  the host adapter interface, the pull request entries
 #   lib/target.sh   --repo targeting
 #   lib/skills.sh   skill frontmatter and the composed-skill pin check
 #   lib/body.sh     issue and PR body text, fence-aware rewrites, body checks
 #   lib/outline.sh  the Change outline check: changed paths the body names
 #   lib/jq.sh       the id list and the jq programs the review mechanics embed
+#   lib/section.sh  the one reader of a profile or Run-file `## ` section
 #   lib/profile.sh  the ship profile's path and lines
 #   lib/poll.sh     a poll loop's host read, cursor, stale head, reviewer rows
 #   lib/review.sh   derived reviewer rules, stale-base and PR-state reasons, brief
@@ -42,6 +44,8 @@ source "$SHIP_SCRIPTS/lib/core.sh"
 source "$SHIP_SCRIPTS/lib/repo.sh"
 # shellcheck source=lib/host.sh
 source "$SHIP_SCRIPTS/lib/host.sh"
+# shellcheck source=lib/host-pr.sh
+source "$SHIP_SCRIPTS/lib/host-pr.sh"
 # shellcheck source=lib/target.sh
 source "$SHIP_SCRIPTS/lib/target.sh"
 # shellcheck source=lib/skills.sh
@@ -52,6 +56,8 @@ source "$SHIP_SCRIPTS/lib/body.sh"
 source "$SHIP_SCRIPTS/lib/outline.sh"
 # shellcheck source=lib/jq.sh
 source "$SHIP_SCRIPTS/lib/jq.sh"
+# shellcheck source=lib/section.sh
+source "$SHIP_SCRIPTS/lib/section.sh"
 # shellcheck source=lib/profile.sh
 source "$SHIP_SCRIPTS/lib/profile.sh"
 # shellcheck source=lib/poll.sh

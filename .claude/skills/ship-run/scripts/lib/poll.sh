@@ -56,7 +56,7 @@ ship_poll_read() {
 }
 
 # ship_checks_valid <checks-json>: true when a `host_pr_checks` answer holds the
-# rows its contract in lib/host.sh names, each a string name and a status of
+# rows its contract in lib/host-pr.sh names, each a string name and a status of
 # pending, success or failure. A row outside it is no verdict, and a grade that counts only the
 # `failure` and `pending` rows would read it as green (#1343).
 ship_checks_valid() {
@@ -108,14 +108,10 @@ ship_head_stale() { # <pr-json> [<sha>]
 # that, not the name, or a repeated `### <name>` would suppress its own fields and
 # come back as a row of nulls that no refusal can see. Tabs are the record
 # delimiter into jq, so a value carrying one is flattened rather than truncated at
-# it. Fenced blocks come out by SHIP_AWK_FENCE, so a `### ` inside a template
+# it. Fenced blocks come out by ship_section, so a `### ` inside a template
 # example is not a reviewer, the way it is not a heading to `ship_body_headings`.
 ship_reviewers() {
-  awk "$SHIP_AWK_FENCE"'
-    { fenced = ship_fence($0) }
-    fenced { next }
-    /^## / { s = $0; sub(/[ \t\r]+$/, "", s); sec = (s == "## Reviewers"); name = ""; next }
-    !sec { next }
+  ship_section Reviewers <<<"$1" | awk '
     /^### / {
       name = $0; sub(/^### /, "", name); gsub(/\t/, " ", name); sub(/[ \t\r]+$/, "", name)
       blk++; print "n\t" name; next
@@ -127,7 +123,7 @@ ship_reviewers() {
       v = substr($0, index($0, ":") + 2)
       gsub(/\t/, " ", v); sub(/[ \t\r]+$/, "", v)
       print "f\t" k "\t" v
-    }' <<<"$1" | jq -Rs '
+    }' | jq -Rs '
     def norm($k; $v):
       if $v == "None." or $v == "" then null
       elif $k == "cap" then ($v | tonumber? // $v)

@@ -53,7 +53,7 @@ for f in "$@"; do
 done
 ok=true
 [ "$differs$missing" = '[][]' ] || ok=false
-jq -n --argjson ok "$ok" --argjson match "$match" --argjson differs "$differs" --argjson missing "$missing" \
+jq -cn --argjson ok "$ok" --argjson match "$match" --argjson differs "$differs" --argjson missing "$missing" \
   '{ok: $ok, match: $match, differs: $differs, missing: $missing}'
 $ok || jq -rn --argjson d "$differs" --argjson m "$missing" \
   '"carried files differ or are missing: " + (($d + $m) | join(", "))' >&2
