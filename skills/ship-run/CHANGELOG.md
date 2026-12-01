@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.78.0 (2026-12-01)
+
+### Features
+
+- **ship-run**: Read every section through one helper, refuse a git without merge-tree --write-tree
+  ([#1491](https://github.com/Gharib89/skills/pull/1491),
+  [`d327517`](https://github.com/Gharib89/skills/commit/d32751707bbb301877f43d3390fe1a81300e4d90))
+
+
 ## v0.77.0 (2026-11-29)
 
 ### Features
