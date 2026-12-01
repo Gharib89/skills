@@ -18,9 +18,7 @@ gate_summary() { # gate_summary <pr>, with file already parsed
   rc=$?
   [ "$rc" -le 1 ] || ship_tooling "$(jq -r '.error // "cannot evaluate clean gate evidence"' <<<"$answer")"
   # The same unfenced Run file text the gate read: a fenced example is no entry.
-  lines=$(awk "$SHIP_AWK_FENCE"'
-    { was = _fenced; if (!ship_fence($0) && !was) print }
-    END { if (_fenced) exit 1 }' "$file") || ship_tooling "cannot read Run file evidence at $file"
+  lines=$(ship_unfenced_lines "$file") || ship_tooling "cannot read Run file evidence at $file"
   # With no `## Criteria` the gate read none, so "none" would be a claim it never
   # checked: the line says so (a numbered issue's criteria also hold the gate).
   criteria_recorded "$lines" && recorded=true

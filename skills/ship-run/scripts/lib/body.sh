@@ -3,13 +3,22 @@
 # rewrites, title candidates, and the body-section checks. Sourced by ../_lib.sh,
 # never run.
 
-# ship_unfenced <text>: <text> with every fenced block taken out, opener and
-# closer included, by SHIP_AWK_FENCE. What is left is the text a closing test
-# reads: a "Closes #n" inside a fence is example text, not a claim.
-ship_unfenced() { # ship_unfenced <text>
+# ship_unfenced_lines [<file>]: <file>, or stdin without one, with every fenced
+# block taken out, opener and closer included, by SHIP_AWK_FENCE. Fails when
+# <file> cannot be read or a fence is left open, since the text after an
+# unclosed opener is all example and a gate reading what is left would read
+# too little.
+# shellcheck disable=SC2120 # the gates in ../run-file.sh's libraries pass <file>
+ship_unfenced_lines() { # ship_unfenced_lines [<file>]
   awk "$SHIP_AWK_FENCE"'
-    { was = fenced; fenced = ship_fence($0); if (!was && !fenced) print }' <<<"$1"
+    { was = _fenced; if (!ship_fence($0) && !was) print }
+    END { if (_fenced) exit 1 }' ${1+"$1"}
 }
+
+# ship_unfenced <text>: <text> through ship_unfenced_lines, an open fence
+# admitted. What is left is the text a closing test reads: a "Closes #n" inside
+# a fence is example text, not a claim.
+ship_unfenced() { ship_unfenced_lines <<<"$1" || :; } # ship_unfenced <text>
 
 # Closing-keyword test, the same on both hosts: does <body> claim to close
 # <issue>? Fenced blocks and inline code come out first (a PR quoting

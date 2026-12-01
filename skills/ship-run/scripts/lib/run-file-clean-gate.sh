@@ -7,9 +7,7 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
   local stamps s cover='{}' scope='{}' vname vpaths sr_stamp sr c descends='{}'
   [ -r "$file" ] || ship_tooling "cannot read Run file at $file"
   # Fenced examples cannot authorize a merge.
-  lines=$(awk "$SHIP_AWK_FENCE"'
-    { was = _fenced; if (!ship_fence($0) && !was) print }
-    END { if (_fenced) exit 1 }' "$file") || ship_tooling "cannot read Run file evidence at $file"
+  lines=$(ship_unfenced_lines "$file") || ship_tooling "cannot read Run file evidence at $file"
   if [ "$1" = - ]; then ci=$(cat) || ship_tooling "cannot read CI answer"
   else
     [ -f "$1" ] && [ -r "$1" ] || ship_tooling "cannot read CI answer at $1"
@@ -33,9 +31,7 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
   profile_change "$profile_path" || ship_tooling "cannot compare the ship profile"
   if [ -n "$profile_blob" ]; then profile_text=$(git cat-file blob "$profile_blob")
   else profile_text=$(cat "$profile_path"); fi || ship_tooling "cannot read ship profile at $profile_path"
-  profile=$(awk "$SHIP_AWK_FENCE"'
-    { was = _fenced; if (!ship_fence($0) && !was) print }
-    END { if (_fenced) exit 1 }' <<<"$profile_text") || ship_tooling "cannot read profile evidence at $profile_path"
+  profile=$(ship_unfenced_lines <<<"$profile_text") || ship_tooling "cannot read profile evidence at $profile_path"
   # A legal empty list also admits a path-filtered leg with no check on head (#589).
   local names legs no_checks=false
   ship_no_checks_legal "$profile"

@@ -40,4 +40,13 @@ printf '%s\n' '## A' 'one' '```' '## B' 'inside' > "$run"
 check "an unclosed fence hides every later heading" 'one' "$(ship_section A "$run")"
 check "a heading inside an unclosed fence is never found" '' "$(ship_section B "$run")"
 
+# ship_unfenced_lines, the gates' pre-read: a fence goes out whole, closer
+# included, so the section after it still reads; an open fence fails the read.
+printf '%s\n' '## A' '~~~' '## B' '~~~' '## C' 'kept' > "$run"
+check "a fence goes out whole, closer included" "$(printf '%s\n' '## A' '## C' kept)" "$(ship_unfenced_lines "$run")"
+check "and the section after it still reads" kept "$(ship_unfenced_lines < "$run" | ship_section C)"
+printf '%s\n' '## A' '```' 'open' > "$run"
+ship_unfenced_lines "$run" >/dev/null; check_rc "an open fence fails the read" 1 "$?"
+check "ship_unfenced admits an open fence" '## A' "$(ship_unfenced "$(cat "$run")")"
+
 finish

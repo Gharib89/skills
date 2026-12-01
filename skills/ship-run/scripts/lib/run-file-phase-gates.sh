@@ -238,9 +238,7 @@ placeholder_reason() { # placeholder_reason <reason>: 0 when it names no step
 gate_phase5() {
   local n r lines
   # The unfenced text gate clean reads: a fenced example is neither a line nor an entry.
-  lines=$(awk "$SHIP_AWK_FENCE"'
-    { was = _fenced; if (!ship_fence($0) && !was) print }
-    END { if (_fenced) exit 1 }' "$file") || ship_tooling "cannot read Run file evidence at $file"
+  lines=$(ship_unfenced_lines "$file") || ship_tooling "cannot read Run file evidence at $file"
   while IFS= read -r n; do
     [ -n "$n" ] || continue
     r=$(trim_end "$(rests "Criterion $n: " "$lines" | tail -n 1)")
