@@ -123,7 +123,7 @@ records=$(printf '%s\n' "$stream" | awk -v min="$DROPPED_MIN" '
     flush()
   }') || ship_tooling "cannot read the diff"
 
-printf '%s\n' "$records" | jq -Rn --arg base "$base" '
+printf '%s\n' "$records" | jq -cRn --arg base "$base" '
   reduce (inputs | select(length > 0)) as $l ({blocks: []};
     if $l[0:2] == "B\t" then
       ($l[2:] | split("\t")) as $f

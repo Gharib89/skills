@@ -254,7 +254,7 @@ gate_phase5() {
       *) gap "criterion $n has a line gate clean cannot read: $r" ;;
     esac
   done <<EOCRIT
-$(awk '{ t = $0; sub(/[ \t\r]+$/, "", t) } t ~ /^## / { f = (t == "## Criteria") } f && /^- [1-9][0-9]*: / { v = substr($0, 3); sub(/:.*/, "", v); print v }' <<<"$lines")
+$(ship_section Criteria <<<"$lines" | awk '/^- [1-9][0-9]*: / { v = substr($0, 3); sub(/:.*/, "", v); print v }')
 EOCRIT
   refuse_gaps 5
 }

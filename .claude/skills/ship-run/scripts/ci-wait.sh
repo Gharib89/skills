@@ -122,7 +122,7 @@ view() {
        leg_n: ($lc | length), leg_pending: ([$lc[] | select(.status == "pending")] | length)}')
 }
 emit() { # <status> [<cursor>]
-  jq -n --arg s "$1" --arg sha "$sha" --argjson v "$view" --argjson w "$waited" --arg cur "${2:-}" --arg rr "$rerun_json" '
+  jq -cn --arg s "$1" --arg sha "$sha" --argjson v "$view" --argjson w "$waited" --arg cur "${2:-}" --arg rr "$rerun_json" '
     {status: $s, head_sha: $sha} + ($v | del(.leg_n, .leg_pending)) + {waited_s: $w}
     + (if $cur != "" then {cursor: $cur} else {} end)
     + (if $rr != "" then {rerun: ($rr | fromjson)} else {} end)'

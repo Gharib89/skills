@@ -259,7 +259,7 @@ ship_body_headings() {
 ship_template_missing() { # <body>
   local profile template top tbody
   profile=$(ship_profile_path) && [ -f "$profile" ] || { echo '[]'; return 0; }
-  template=$(awk '/^## /{f = ($0 ~ /^## PR[ \t\r]*$/)} f && /^Template:/{sub(/^Template:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit}' "$profile" 2>/dev/null) \
+  template=$(ship_profile_line PR Template "$profile" 2>/dev/null) \
     || { printf '%s\n' "$profile"; return 1; }
   case $template in ''|None|None.) echo '[]'; return 0 ;; esac
   if ! top=$(git rev-parse --show-toplevel) || ! tbody=$(cat "$top/$template" 2>/dev/null); then

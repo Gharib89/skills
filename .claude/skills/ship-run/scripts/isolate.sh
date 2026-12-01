@@ -105,7 +105,7 @@ else
     esac
     git merge -q --ff-only "$base" >"$log" 2>&1 || { ship_tail40 "$log"; ship_tooling "git merge --ff-only failed"; }
     carry_into "$here"
-    jq -n --arg w "$here" --arg b "$launched" --arg base "$base" --argjson ip "$in_place" --argjson c "$carried" --argjson m "$missing" \
+    jq -cn --arg w "$here" --arg b "$launched" --arg base "$base" --argjson ip "$in_place" --argjson c "$carried" --argjson m "$missing" \
       '{worktree: $w, branch: $b, base: $base, in_place: $ip, reused: true, carried: $c, missing: $m}'
     exit 0
   fi
@@ -118,7 +118,7 @@ if $in_place; then
   here=$(git rev-parse --show-toplevel) || ship_tooling "not inside a git checkout"
   [ -z "$(git -C "$here" status --porcelain)" ] || ship_fail "working tree dirty: in-place isolation needs a clean clone"
   git -C "$here" switch -c "$branch" "$base" >"$log" 2>&1 || { ship_tail40 "$log"; ship_tooling "git switch -c failed"; }
-  jq -n --arg w "$here" --arg b "$branch" --arg base "$base" \
+  jq -cn --arg w "$here" --arg b "$branch" --arg base "$base" \
     '{worktree: $w, branch: $b, base: $base, in_place: true, reused: false, carried: [], missing: []}'
   exit 0
 fi
@@ -129,7 +129,7 @@ for existing in "$container"/*-"$n"/; do
   [ -d "$existing" ] || continue
   existing=${existing%/}
   if $rework && ship_worktree_at "$existing" "$branch" "$base"; then
-    jq -n --arg w "$existing" --arg b "$branch" --arg base "$base" \
+    jq -cn --arg w "$existing" --arg b "$branch" --arg base "$base" \
       '{worktree: $w, branch: $b, base: $base, in_place: false, reused: true, carried: [], missing: []}'
     exit 0
   fi
@@ -164,5 +164,5 @@ fi
 git -C "$root" worktree add "$wt" "${add[@]}" >"$log" 2>&1 || { ship_tail40 "$log"; ship_tooling "git worktree add failed"; }
 
 carry_into "$wt"
-jq -n --arg w "$wt" --arg b "$branch" --arg base "$base" --argjson c "$carried" --argjson m "$missing" \
+jq -cn --arg w "$wt" --arg b "$branch" --arg base "$base" --argjson c "$carried" --argjson m "$missing" \
   '{worktree: $w, branch: $b, base: $base, in_place: false, reused: false, carried: $c, missing: $m}'

@@ -30,7 +30,7 @@ gate_summary() { # gate_summary <pr>, with file already parsed
       if ($l | startswith("## ")) then .in = ($l == "## Criteria")
       elif .in and ($l | test("^- [1-9][0-9]*: ")) then .m[$l | sub("^- "; "") | sub(":.*"; "")] = ($l | sub("^- [1-9][0-9]*: "; ""))
       else . end) | .m' <<<"$lines") || ship_tooling "cannot read the criteria entries"
-  jq --arg head "$head" --argjson recorded "$recorded" --argjson entries "$entries" '
+  jq -c --arg head "$head" --argjson recorded "$recorded" --argjson entries "$entries" '
     ([.held_by[] | select(startswith("criterion "))
       | capture("^criterion (?<n>[0-9]+): (?<rest>.*)$") | "criterion " + .n + " (" + ($entries[.n] // "?") + "): " + .rest]) as $unmet
     | {clean, head: $head, held_by,

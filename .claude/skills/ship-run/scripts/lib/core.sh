@@ -41,7 +41,7 @@ ship_mark_file() {
 # cannot load, so a broken install still emits the contract, not "command not found".
 # The message is also written to stderr, as ship_fail does: a caller piping stdout
 # through `jq -r .field` reads a malformed call as `null` and exit 0.
-ship_tooling() { jq -n --arg e "$1" '{error: $e}'; printf '%s\n' "$1" >&2; exit 2; }
+ship_tooling() { jq -cn --arg e "$1" '{error: $e}'; printf '%s\n' "$1" >&2; exit 2; }
 # ship_fail <msg> [<adapter-answer>]: the exit-1 shape. SHIP_BY_HAND, set by
 # ship_reach_repo, rides every exit-1 answer as `command`. The message is also
 # written to stderr: a caller piping stdout through `jq -r .field` reads a
@@ -63,7 +63,7 @@ ship_fail() {
     s=$(jq -r 'if (.status | type) == "number" then .status else "null" end' <<<"$2" 2>/dev/null) || s=null
     [ -n "$s" ] || s=null
   fi
-  jq -n --arg e "$1" --arg s "$s" --arg c "${SHIP_BY_HAND:-}" \
+  jq -cn --arg e "$1" --arg s "$s" --arg c "${SHIP_BY_HAND:-}" \
     '{error: $e} + (if $s == "" then {} else {status: ($s | fromjson)} end)
      + if $c == "" then {} else {command: $c} end'
   printf '%s\n' "$1" >&2
@@ -83,8 +83,7 @@ ship_recorded_grade() { # <issue>
   root=$(ship_record_root) || return 2
   file=$root/ship-$1/run.md
   [ -f "$file" ] || return 0
-  awk '/^## /{ f = ($0 ~ /^## Grade[ \t\r]*$/) }
-    f && /^(- )?Grade: (patch|minor|breaking)[ \t\r]*$/ { sub(/^(- )?Grade: /, ""); sub(/[ \t\r]+$/, ""); print; exit }' "$file"
+  ship_section Grade "$file" | awk '!done && /^(- )?Grade: (patch|minor|breaking)[ \t\r]*$/ { sub(/^(- )?Grade: /, ""); sub(/[ \t\r]+$/, ""); print; done = 1 }'
 }
 
 # ship_title_grade <title>: the grade a Conventional-Commit title implies, the

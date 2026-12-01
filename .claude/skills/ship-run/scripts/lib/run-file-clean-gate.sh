@@ -44,12 +44,11 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
   legs=$(jq -Rn '[inputs | select(. != "")]' <<<"$names") || ship_tooling "cannot read profile CI legs"
   reviewers=$(ship_reviewers "$profile") || ship_tooling "cannot read profile reviewers"
   # Keep the association beside its heading, with the profile's exact field.
-  verifications=$(awk '
-    /^## / { f = ($0 ~ /^## Verification[ \t\r]*$/); next }
-    f && /^### / { sub(/^### /, ""); sub(/[ \t\r]+$/, ""); print "name\t" $0; next }
-    f && /^Also proven by CI: / { sub(/^Also proven by CI: /, ""); sub(/[ \t\r]+$/, ""); print "leg\t" $0 }
-    f && /^Paths: / { sub(/^Paths: /, ""); sub(/[ \t\r]+$/, ""); gsub(/\t/, " "); print "paths\t" $0 }
-    ' <<<"$profile" | jq -Rs 'reduce (split("\n")[] | select(. != "") | split("\t") | [.[0], (.[1:] | join("\t"))]) as $r ([];
+  verifications=$(ship_section Verification <<<"$profile" | awk '
+    /^### / { sub(/^### /, ""); sub(/[ \t\r]+$/, ""); print "name\t" $0; next }
+    /^Also proven by CI: / { sub(/^Also proven by CI: /, ""); sub(/[ \t\r]+$/, ""); print "leg\t" $0 }
+    /^Paths: / { sub(/^Paths: /, ""); sub(/[ \t\r]+$/, ""); gsub(/\t/, " "); print "paths\t" $0 }
+    ' | jq -Rs 'reduce (split("\n")[] | select(. != "") | split("\t") | [.[0], (.[1:] | join("\t"))]) as $r ([];
       if $r[0] == "name" then . + [{name: $r[1], leg: null, paths: null}]
       elif length > 0 then .[-1][$r[0]] = $r[1] else . end)') || ship_tooling "cannot read profile verifications"
   # Every head a stop, a `Past-cap:` or `Docs-only:` line or a result was stamped at: whether it covers the PR head,
@@ -86,8 +85,7 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
       esac
     done <<<"$stamps"
   fi
-  rec=$(awk '/^## / { f = ($0 ~ /^## Local gate[ \t\r]*$/) }
-    f && /^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ [^ ]+( .*)?$/' <<<"$lines" | tail -n 1) \
+  rec=$(ship_section "Local gate" <<<"$lines" | awk '/^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ [^ ]+( .*)?$/' | tail -n 1) \
     || ship_tooling "cannot read local gate record"
   if [ -n "$rec" ]; then
     rec=${rec#- ??:?? }; rhead=${rec%% *}; rec=${rec#"$rhead"}; rec=${rec# }
@@ -105,7 +103,8 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
     case $p in *.base.md) continue ;; esac
     drafts=$(jq -c --arg p "${p##*/}" '. + [$p]' <<<"$drafts") || ship_tooling "cannot read draft paths"
   done
-  answer=$(jq -n --arg text "$lines" --arg head "$head" --arg rhead "$rhead" --arg verdict "$rverdict" \
+  answer=$(jq -cn --arg text "$lines" --arg crit "$(ship_section Criteria <<<"$lines")" \
+    --arg results "$(ship_section "Verification results" <<<"$lines")" --arg head "$head" --arg rhead "$rhead" --arg verdict "$rverdict" \
     --argjson gates "$rgates" --argjson ci "$ci" --argjson legs "$legs" --argjson reviewers "$reviewers" \
     --argjson verifications "$verifications" --argjson drafts "$drafts" --argjson no_checks "$no_checks" --argjson cover "$cover" --argjson scope "$scope" --argjson descends "$descends" \
     --argjson profile_held "$profile_held" --argjson criteria_held "$criteria_held" --arg round_re "$round_re" --arg words "$result_re" '
@@ -131,10 +130,7 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
       # The `## Criteria` entries, `- <n>: <text>`, each owed a `Criterion <n>:` line,
       # and every number a `Criterion <n>:` line names without an entry, which an
       # init that recorded none leaves as the only record of a criterion (#958).
-      def criteria: ([$lines[] | sub("[ \\t\\r]+$"; "")] | reduce .[] as $l ({in: false, ids: []};
-          if ($l | startswith("## ")) then .in = ($l == "## Criteria")
-          elif .in and ($l | test("^- [1-9][0-9]*: ")) then .ids += [$l | capture("^- (?<n>[1-9][0-9]*): ").n]
-          else . end) | .ids) as $ids
+      def criteria: [$crit | split("\n")[] | capture("^- (?<n>[1-9][0-9]*): ").n] as $ids
         | $ids + ([rests("Criterion ")[] | capture("^(?<n>[1-9][0-9]*): ").n] | unique_by(tonumber) | map(select(IN($ids[]) | not)));
       def criterion($n): rests("Criterion " + $n + ": ") | last // "";
       # Capped with findings: Cap: spent on a tree-changing last round, which a
@@ -167,12 +163,8 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
       # and the rest must open on `pending` or a result word, as `entry_of`
       # reads it, so `lint` never reads `- lint: strict: pass`.
       def result($name):
-        (reduce ($lines[] | sub("[ \\t\\r]+$"; "")) as $line ({inside: false, rows: []};
-          if $line | startswith("## ") then .inside = ($line | test("^## Verification results[ \\t\\r]*$"))
-          elif .inside and ($line | startswith("- " + $name + ": "))
-            and ($line | ltrimstr("- " + $name + ": ") | test("^(pending|" + $words + ")(: |$)"))
-          then .rows += [$line | ltrimstr("- " + $name + ": ")]
-          else . end) | .rows | last // "missing") | split(": ")[0];
+        ([$results | split("\n")[] | sub("[ \\t\\r]+$"; "") | select(startswith("- " + $name + ": "))
+          | ltrimstr("- " + $name + ": ") | select(test("^(pending|" + $words + ")(: |$)"))] | last // "missing") | split(": ")[0];
       [$profile_held[],
        if $rhead == "" then "local gate: no record"
        elif samehead($rhead; $head) | not then "local gate: recorded head differs" else empty end,

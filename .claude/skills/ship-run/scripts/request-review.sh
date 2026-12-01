@@ -98,7 +98,7 @@ if [ -n "$phrase" ]; then
   # Read before the post, so the fallback can only be earlier than the comment.
   now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   c=$(host_pr_comment "$pr" "$f") || ship_fail "comment transport: the request comment did not post" "$c"
-  jq --argjson pr "$pr" --arg n "$name" --arg l "$login" --arg now "$now" --argjson check "$check" \
+  jq -c --argjson pr "$pr" --arg n "$name" --arg l "$login" --arg now "$now" --argjson check "$check" \
     '{pr: $pr, name: $n, login: $l, requested: true, readback: [.url],
       requested_at: (.created_at // $now)} | '"$addcheck" <<<"$c"
   exit 0
@@ -117,5 +117,5 @@ if [ "$(jq -r .requested <<<"$out")" != true ]; then
   out=$(jq --arg f "$first_at" '.requested_at = (
           [.requested_at, (if $f == "" then empty else $f end)] | min)' <<<"$out")
 fi
-jq --argjson pr "$pr" --arg n "$name" --arg l "$login" --argjson check "$check" '({pr: $pr, name: $n, login: $l} + .) | '"$addcheck" <<<"$out"
+jq -c --argjson pr "$pr" --arg n "$name" --arg l "$login" --argjson check "$check" '({pr: $pr, name: $n, login: $l} + .) | '"$addcheck" <<<"$out"
 [ "$(jq -r .requested <<<"$out")" = true ]
