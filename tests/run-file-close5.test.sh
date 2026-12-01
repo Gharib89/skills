@@ -98,6 +98,10 @@ fresh; add 'Criterion 1: met: ok' '```' 'Criterion 2: met: a pasted example' '``
 refused "a Criterion line inside a fence" 'criterion 2 has no line'
 fresh; add 'Criterion 1: met: ok' 'Criterion 2: met: ok' '```' '## Criteria' '- 3: a pasted example' '```'; call close 5 --file "$rf"
 check_rc "a fenced Criteria entry is no entry" 0 "$status"
+# A fenced note before a later `## Criteria` hides nothing after its closer.
+fresh; add 'Criterion 1: met: ok' 'Criterion 2: met: ok' '```' 'a fenced note' '```' '## Criteria' '- 3: added after the note'
+held=$(cat "$rf"); call close 5 --file "$rf"
+refused "a Criteria entry after a fenced note" 'criterion 3 has no line'
 
 # `next 5` closes phase 5 through the same gate.
 fresh; held=$(cat "$rf"); call next 6 --file "$rf"
@@ -174,6 +178,10 @@ check "and the line says unverified, not none" yes "$(has 'unverified: the Run f
 printf '%s\n' '```' '## Criteria' '- 1: an example' '```' >> "$rf"
 call gate summary 7 --file "$rf"
 check "a fenced Criteria heading is no section" false "$(jq -r .criteria_recorded <<<"$out")"
+printf '%s\n' '## Criteria' '- 1: recorded after a fenced note' >> "$rf"
+call gate summary 7 --file "$rf"
+check "a Criteria section after a fenced note is read" true "$(jq -r .criteria_recorded <<<"$out")"
+check "and its entry text reaches the unmet line" yes "$(has 'recorded after a fenced note' "$(jq -r .unmet_criteria_line <<<"$out")")"
 
 # --- no Criteria beside an issue with checkboxes (#933) --------------------------
 

@@ -2,11 +2,11 @@
 # Ship library: how a `## ` section of the ship profile or a Run file is read.
 # Sourced by ../_lib.sh, never run. Every section reader of either file goes
 # through ship_section or ship_profile_line, and every in-place rewrite of a
-# Run-file section through SHIP_AWK_HEADING, so a heading one of them finds is
-# a heading all of them find: trailing whitespace is ignored, and a `## ` line
-# inside a fence is example text, not a heading. A `<details>` line is plain
-# text here: that record rule belongs to PR bodies, and a Run-file note may
-# quote one.
+# Run-file section, or test for one, through SHIP_AWK_HEADING, so a heading one
+# of them finds is a heading all of them find: trailing whitespace is ignored,
+# and a `## ` line inside a fence is example text, not a heading. A `<details>`
+# line is plain text here: that record rule belongs to PR bodies, and a
+# Run-file note may quote one.
 
 # SHIP_AWK_HEADING: `ship_heading(line)`, prepended after SHIP_AWK_FENCE and
 # called once per line before any other test, returns the text of a `## `

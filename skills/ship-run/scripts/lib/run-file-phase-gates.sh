@@ -239,7 +239,7 @@ gate_phase5() {
   local n r lines
   # The unfenced text gate clean reads: a fenced example is neither a line nor an entry.
   lines=$(awk "$SHIP_AWK_FENCE"'
-    { if (!ship_fence($0)) print }
+    { was = _fenced; if (!ship_fence($0) && !was) print }
     END { if (_fenced) exit 1 }' "$file") || ship_tooling "cannot read Run file evidence at $file"
   while IFS= read -r n; do
     [ -n "$n" ] || continue

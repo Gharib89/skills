@@ -8,7 +8,7 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
   [ -r "$file" ] || ship_tooling "cannot read Run file at $file"
   # Fenced examples cannot authorize a merge.
   lines=$(awk "$SHIP_AWK_FENCE"'
-    { if (!ship_fence($0)) print }
+    { was = _fenced; if (!ship_fence($0) && !was) print }
     END { if (_fenced) exit 1 }' "$file") || ship_tooling "cannot read Run file evidence at $file"
   if [ "$1" = - ]; then ci=$(cat) || ship_tooling "cannot read CI answer"
   else
@@ -34,7 +34,7 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
   if [ -n "$profile_blob" ]; then profile_text=$(git cat-file blob "$profile_blob")
   else profile_text=$(cat "$profile_path"); fi || ship_tooling "cannot read ship profile at $profile_path"
   profile=$(awk "$SHIP_AWK_FENCE"'
-    { if (!ship_fence($0)) print }
+    { was = _fenced; if (!ship_fence($0) && !was) print }
     END { if (_fenced) exit 1 }' <<<"$profile_text") || ship_tooling "cannot read profile evidence at $profile_path"
   # A legal empty list also admits a path-filtered leg with no check on head (#589).
   local names legs no_checks=false
