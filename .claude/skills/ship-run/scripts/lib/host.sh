@@ -6,7 +6,7 @@
 
 # Host adapter interface. Each mechanic sources exactly one of host/github.sh or
 # host/ado.sh, chosen from the origin remote rather than from a flag. An adapter
-# defines every function below, in that read vocabulary. An entry marked
+# defines every function below and in lib/host-pr.sh, in that read vocabulary. An entry marked
 # `(fails with {status})` prints {status} on failure where the adapter reports
 # one, and the mechanic carries it into its verdict's `status`; `az` reports
 # none, so on Azure DevOps that verdict reads `status: null`.

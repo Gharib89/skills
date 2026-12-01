@@ -24,4 +24,20 @@ check "the first label line in the section, never a fenced one" 'real' "$(ship_p
 check "an absent label prints nothing" '' "$(ship_profile_line CI Template "$doc")"
 ship_section PR "$work/missing" 2>/dev/null; check_rc "an unreadable file fails" 2 "$?"
 
+# A Run-file note may quote a `<details>` line: it is plain text, never a record
+# that hides the sections after it.
+run=$work/run.md
+printf '%s\n' '## Notes' 'Noted: <details><summary>log' '<details>' 'kept' '## Local gate' 'Verdict: pass' > "$run"
+check "a <details> line is plain text in a section" "$(printf '%s\n' 'Noted: <details><summary>log' '<details>' 'kept')" \
+  "$(ship_section Notes "$run")"
+check "a heading after an unclosed <details> still opens its section" 'Verdict: pass' "$(ship_section "Local gate" "$run")"
+printf '## CR\r\nLine: a\r\n## Tab\t\nLine: b\n' > "$run"
+check "a heading ending in CR matches" 'a' "$(ship_profile_line CR Line "$run")"
+check "a heading ending in a tab matches" 'b' "$(ship_profile_line Tab Line "$run")"
+printf '%s\n' '## A' 'one' '##B' '### Sub' 'two' '## B' 'three' > "$run"
+check "##x and ### lines stay inside a section" "$(printf '%s\n' one '##B' '### Sub' two)" "$(ship_section A "$run")"
+printf '%s\n' '## A' 'one' '```' '## B' 'inside' > "$run"
+check "an unclosed fence hides every later heading" 'one' "$(ship_section A "$run")"
+check "a heading inside an unclosed fence is never found" '' "$(ship_section B "$run")"
+
 finish

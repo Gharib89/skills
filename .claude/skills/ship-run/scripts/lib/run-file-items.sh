@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run-file mechanic: the checklist, the item and line helpers, and the recorded results. Sourced by ../run-file.sh, never run.
+# Run-file mechanic: the checklist and the item and line helpers. Sourced by ../run-file.sh, never run.
 # shellcheck disable=SC2154,SC2034 # shares the globals of run-file.sh (file, head, verb, usage)
 
 # The recovery both refusals of a missing record carry, rather than prose a

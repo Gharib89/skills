@@ -58,7 +58,8 @@ else
   # phase 7 because a run that reaches phase 7 has already spent itself, and
   # because a fallback naming nobody would sit there unfired: the loop would
   # read as healthy while no second reviewer ever ran. A read loop, not
-  # mapfile, for the Bash 3.2 reason the composed-skills loop below gives.
+  # mapfile, for the Bash 3.2 reason the composed-skills loop in ../preflight.sh
+  # gives.
   rows=$(ship_reviewers "$(cat "$profile")")
   while IFS= read -r reason; do
     [ -z "$reason" ] || reasons+=("$reason")

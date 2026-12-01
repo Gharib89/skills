@@ -26,10 +26,9 @@ gate_summary() { # gate_summary <pr>, with file already parsed
   criteria_recorded "$lines" && recorded=true
   # Each entry's text, so an unmet criterion reads as the requirement a human is
   # asked to waive and not only its number.
-  entries=$(jq -Rn '[inputs | sub("[ \\t\\r]+$"; "")] | reduce .[] as $l ({in: false, m: {}};
-      if ($l | startswith("## ")) then .in = ($l == "## Criteria")
-      elif .in and ($l | test("^- [1-9][0-9]*: ")) then .m[$l | sub("^- "; "") | sub(":.*"; "")] = ($l | sub("^- [1-9][0-9]*: "; ""))
-      else . end) | .m' <<<"$lines") || ship_tooling "cannot read the criteria entries"
+  entries=$(ship_section Criteria <<<"$lines" | jq -Rn '[inputs | sub("[ \\t\\r]+$"; "") | select(test("^- [1-9][0-9]*: "))
+      | {key: (sub("^- "; "") | sub(":.*"; "")), value: sub("^- [1-9][0-9]*: "; "")}] | from_entries') \
+    || ship_tooling "cannot read the criteria entries"
   jq -c --arg head "$head" --argjson recorded "$recorded" --argjson entries "$entries" '
     ([.held_by[] | select(startswith("criterion "))
       | capture("^criterion (?<n>[0-9]+): (?<rest>.*)$") | "criterion " + .n + " (" + ($entries[.n] // "?") + "): " + .rest]) as $unmet

@@ -1,30 +1,32 @@
 #!/usr/bin/env bash
 # Ship library: how a `## ` section of the ship profile or a Run file is read.
-# Sourced by ../_lib.sh, never run. Every reader of either file goes through
-# ship_section or ship_profile_line, and every in-place rewrite of a Run-file
-# section through SHIP_AWK_HEADING, so a heading one of them finds is a heading
-# all of them find: trailing whitespace is ignored, and a `## ` line inside a
-# fence or a `<details>` record is example text, not a heading.
+# Sourced by ../_lib.sh, never run. Every section reader of either file goes
+# through ship_section or ship_profile_line, and every in-place rewrite of a
+# Run-file section through SHIP_AWK_HEADING, so a heading one of them finds is
+# a heading all of them find: trailing whitespace is ignored, and a `## ` line
+# inside a fence is example text, not a heading. A `<details>` line is plain
+# text here: that record rule belongs to PR bodies, and a Run-file note may
+# quote one.
 
 # SHIP_AWK_HEADING: `ship_heading(line)`, prepended after SHIP_AWK_FENCE and
 # called once per line before any other test, returns the text of a `## `
 # heading with its trailing whitespace dropped, and "" for any other line. It
-# sets `_inert` for the line: nonzero for a fence line (opener and closer
-# included) or a `<details>` record line, which is never a heading and which a
-# reader skips. Test `/^## /` alongside a nonzero-free `_inert` to know a line
-# is a heading; an empty heading reads as "".
+# sets `_inert` for the line: 1 for a fence line (opener and closer included),
+# which is never a heading and which a reader skips, else 0. A line is a
+# heading when `_inert` is 0 and it matches `/^## /`; an empty heading reads
+# as "".
 # shellcheck disable=SC2016 # awk source, expanded by awk
 readonly SHIP_AWK_HEADING='function ship_heading(line,   was, t) {
-    was = _fenced; _inert = ship_inert(line) || was
+    was = _fenced; _inert = ship_fence(line) || was
     if (_inert || line !~ /^## /) return ""
     t = substr(line, 4); sub(/[ \t\r]+$/, "", t); return t
   }
 '
 
 # ship_section <heading> [<file>]: the lines under `## <heading>` in <file>, or
-# stdin without one, up to the next `## ` heading, with fenced and `<details>`
-# lines left out, since a fenced example is not the setting. Prints nothing for
-# an absent section; returns nonzero only when <file> cannot be read.
+# stdin without one, up to the next `## ` heading, with fenced lines left out,
+# since a fenced example is not part of the section. Prints nothing for an
+# absent section; returns nonzero only when <file> cannot be read.
 ship_section() { # <heading> [<file>]
   awk -v h="$1" "$SHIP_AWK_FENCE$SHIP_AWK_HEADING"'
     { t = ship_heading($0) } _inert { next } /^## / { on = (t == h); next } on' ${2+"$2"}
