@@ -72,10 +72,10 @@ case $op in
     if assigned; then
       if $fresh; then
         e="held: another run of this identity holds it"
-        jq -n --argjson n "$n" --arg m "$me" --arg e "$e" '{issue: $n, identity: $m, claim: "held", error: $e}'
+        jq -cn --argjson n "$n" --arg m "$me" --arg e "$e" '{issue: $n, identity: $m, claim: "held", error: $e}'
         echo "$e; this run yields, leaving the claim to it" >&2; exit 1
       fi
-      jq -n --argjson n "$n" --arg m "$me" '{issue: $n, identity: $m, claim: "held"}'; exit 0
+      jq -cn --argjson n "$n" --arg m "$me" '{issue: $n, identity: $m, claim: "held"}'; exit 0
     fi
     others=$(jq -r '.assignees | join(", ")' <<<"$issue")
     [ -z "$others" ] || ship_fail "already claimed: $others"
@@ -90,21 +90,21 @@ case $op in
         host_issue_unassign "$n" "$me" || ship_fail "contested, and the unassign call failed: this run may still hold the issue beside $others"
       fi
       e="contested: $(jq -r 'join(", ")' <<<"$others")"
-      jq -n --argjson n "$n" --arg m "$me" --argjson o "$others" --arg e "$e" '{issue: $n, identity: $m, claim: "contested", others: $o, error: $e}'
+      jq -cn --argjson n "$n" --arg m "$me" --argjson o "$others" --arg e "$e" '{issue: $n, identity: $m, claim: "contested", others: $o, error: $e}'
       echo "$e; this run gave its own assignment back" >&2; exit 1
     fi
     assigned || ship_fail "assignment did not land"
     host_issue_comment "$n" "$(ship_mark '🤖 Claimed by a ship run: implementation in progress.')" >/dev/null || echo "claim comment did not post; the assignee still holds the claim" >&2
-    jq -n --argjson n "$n" --arg m "$me" '{issue: $n, identity: $m, claim: "taken"}' ;;
+    jq -cn --argjson n "$n" --arg m "$me" '{issue: $n, identity: $m, claim: "taken"}' ;;
 
   close)
     if [ "$(state)" = closed ]; then
-      jq -n --argjson n "$n" --arg m "$me" '{issue: $n, identity: $m, closed: true, already: true}'; exit 0
+      jq -cn --argjson n "$n" --arg m "$me" '{issue: $n, identity: $m, closed: true, already: true}'; exit 0
     fi
     host_issue_close "$n" || ship_fail "close call failed"
     issue=$(host_issue_get "$n") || ship_fail "cannot re-read issue #$n after closing"
     [ "$(state)" = closed ] || ship_fail "close did not land"
-    jq -n --argjson n "$n" --arg m "$me" '{issue: $n, identity: $m, closed: true, already: false}' ;;
+    jq -cn --argjson n "$n" --arg m "$me" '{issue: $n, identity: $m, closed: true, already: false}' ;;
 
   release|handback)
     if [ "$op" = handback ]; then
@@ -112,7 +112,7 @@ case $op in
       if ! { host_issue_remove_label "$n" "$rfa" && ship_issue_lacks_label "$n" "$rfa"; }; then
         c=released; e="could not remove $rfa and confirm it is gone: nothing was unassigned"
         if assigned; then c=held; e="could not remove $rfa and confirm it is gone: the claim was kept"; fi
-        jq -n --argjson n "$n" --arg m "$me" --arg c "$c" --arg e "$e" '{issue: $n, identity: $m, claim: $c, error: $e}'
+        jq -cn --argjson n "$n" --arg m "$me" --arg c "$c" --arg e "$e" '{issue: $n, identity: $m, claim: $c, error: $e}'
         echo "$e; re-read the issue before reporting it" >&2; exit 1
       fi
     fi
@@ -124,13 +124,13 @@ case $op in
       ! assigned || ship_fail "unassign did not land: the claim is still held"
     fi
     if [ "$op" = release ]; then
-      jq -n --argjson n "$n" --arg m "$me" --argjson a "$already" '{issue: $n, identity: $m, claim: "released", already: $a}'; exit 0
+      jq -cn --argjson n "$n" --arg m "$me" --argjson a "$already" '{issue: $n, identity: $m, claim: "released", already: $a}'; exit 0
     fi
     removed=true; added=false; commented=false
     host_issue_add_label "$n" "$rfh" && ship_issue_has_label "$n" "$rfh" && added=true
     host_issue_comment "$n" "$(ship_mark "🤖 Handed back by a ship run: $reason")" >/dev/null && commented=true
     handed=false; [ "$removed" = true ] && [ "$added" = true ] && handed=true
-    jq -n --argjson n "$n" --arg m "$me" --argjson a "$already" --argjson h "$handed" \
+    jq -cn --argjson n "$n" --arg m "$me" --argjson a "$already" --argjson h "$handed" \
       --argjson rm "$removed" --argjson ad "$added" --argjson c "$commented" --arg rfa "$rfa" --arg rfh "$rfh" \
       '{issue: $n, identity: $m, claim: "released", already: $a, handed_back: $h,
         labels: {removed: (if $rm then $rfa else null end), added: (if $ad then $rfh else null end)}, commented: $c}'

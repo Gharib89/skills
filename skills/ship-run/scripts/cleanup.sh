@@ -105,7 +105,7 @@ if [ "$branch" != null ]; then
     git -C "$root" branch -D "$branch" >/dev/null 2>&1 || br_deleted=false
   fi
 fi
-jq -n --arg w "$wt" --arg b "$branch" --argjson wr "$wt_removed" --argjson bd "$br_deleted" --arg rec "$record" \
+jq -cn --arg w "$wt" --arg b "$branch" --argjson wr "$wt_removed" --argjson bd "$br_deleted" --arg rec "$record" \
   '{worktree: (if $w == "null" then null else $w end), branch: (if $b == "null" then null else $b end),
     worktree_removed: $wr, branch_deleted: $bd, record: $rec}'
 [ "$wt_removed" != false ] && [ "$br_deleted" = true ] && [ "$record" != failed ]

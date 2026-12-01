@@ -61,7 +61,7 @@ gate)
       [ "$rc" -eq 0 ] || { printf '%s\n' "$answer"; exit "$rc"; }
     fi
     append_to_section "## Merge admission" "- $(date -u +%H:%M) $head $kind${ruling:+ $ruling}"
-    jq -n --arg f "$file" --arg h "$head" --arg k "$kind" --argjson c "$answer" --arg r "$ruling" \
+    jq -cn --arg f "$file" --arg h "$head" --arg k "$kind" --argjson c "$answer" --arg r "$ruling" \
       '{run_file: $f, head: $h, admitted: $k, clean: $c} | if $k == "waiver" then .ruling = $r else . end'
   elif [ "$sub" = clean ]; then
     [ -n "$head" ] || ship_tooling "$usage"
@@ -86,7 +86,7 @@ gate)
     case $rhead in "$head"*) current=true ;; esac
     case $head in "$rhead"*) current=true ;; esac
     behind=$(git rev-list --count "$rhead..$head" 2>/dev/null) || behind=null
-    jq -n --arg f "$file" --arg v "$rverdict" --arg h "$rhead" --argjson g "${rgates:-null}" --argjson c "$current" --argjson b "${behind:-null}" \
+    jq -cn --arg f "$file" --arg v "$rverdict" --arg h "$rhead" --argjson g "${rgates:-null}" --argjson c "$current" --argjson b "${behind:-null}" \
       '{run_file: $f, verdict: $v, head: $h, gates: $g, current: $c, behind: $b}'
   else
     if [ "$src" = - ]; then body=$(cat)
@@ -102,7 +102,7 @@ gate)
     [ -n "$head" ] || head=$(git rev-parse HEAD 2>/dev/null) || ship_tooling "no --head given and not inside a git checkout"
     [[ $head =~ ^[0-9a-f]{7,64}$ ]] || ship_tooling "--head takes a full or abbreviated commit sha"
     append_to_section "## Local gate" "- $(date -u +%H:%M) $head $verdict${gates:+ $gates}"
-    jq -n --arg f "$file" --arg h "$head" --arg v "$verdict" '{run_file: $f, head: $h, verdict: $v}'
+    jq -cn --arg f "$file" --arg h "$head" --arg v "$verdict" '{run_file: $f, head: $h, verdict: $v}'
   fi
   ;;
 timing)
@@ -148,7 +148,7 @@ timing)
       printf "agg\tstart_to_pr\t%s\n", stp
       printf "agg\tpr_to_gate\t%s\n", ptg
     }
-  ' "$file" | jq -Rs --arg f "$file" '
+  ' "$file" | jq -cRs --arg f "$file" '
     def num: if . == "unverified" or . == "skipped" then . else tonumber end;
     def m: if . == "unverified" or . == "skipped" then . else tostring + "m" end;
     [split("\n")[] | select(. != "") | split("\t")] as $rows
@@ -195,7 +195,7 @@ prove)
   out=$(jq -c --arg f "$file" --arg h "$head" '. + {run_file: $f, head: $h}' <<<"$answer" 2>/dev/null) \
     || ship_tooling "revert-red did not print a JSON verdict"
   append_to_section "## Evidence" "Reverted-fix: ${recorded[0]}: red at $head reverting ${recorded[*]:1}"
-  jq . <<<"$out"
+  jq -c . <<<"$out"
   ;;
 ran)
   names=()
@@ -210,7 +210,7 @@ ran)
   for nm in "${names[@]}"; do parse_result "$nm=pass"; done
   head=$(git rev-parse HEAD 2>/dev/null) || ship_tooling "ran records the head the verification ran at: not inside a git checkout with a commit"
   for nm in "${names[@]}"; do append_to_section "## Evidence" "Ran: $nm at $head"; done
-  printf '%s\n' "${names[@]}" | jq -Rn --arg f "$file" --arg h "$head" '{run_file: $f, ran: [inputs | {name: ., head: $h}]}'
+  printf '%s\n' "${names[@]}" | jq -cRn --arg f "$file" --arg h "$head" '{run_file: $f, ran: [inputs | {name: ., head: $h}]}'
   ;;
 probe)
   ref=${1:-}
@@ -241,7 +241,7 @@ probe)
   cmd=$(printf '%q ' "$@")
   cmd=${cmd% }
   append_to_section "## Evidence" "Probe: $ref: $cmd => exit $rc at $head: $last"
-  jq -n --arg f "$file" --arg r "$ref" --arg c "$cmd" --argjson x "$rc" --arg h "$head" --arg l "$last" \
+  jq -cn --arg f "$file" --arg r "$ref" --arg c "$cmd" --argjson x "$rc" --arg h "$head" --arg l "$last" \
     '{run_file: $f, ref: $r, command: $c, exit: $x, head: $h, last: $l}'
   ;;
 call)
@@ -301,7 +301,7 @@ call)
   fi
   [ "$rest" = true ] || ship_fail "a direct call goes through the host's REST form, \`gh api <REST path>\` or \`az rest\`; the cloud sandbox's proxy refuses GitHub GraphQL, which \`gh\` porcelain runs on, with a 403: $cmd"
   append_to_section "## Direct calls" "- $cmd · $why"
-  jq -n --arg f "$file" --arg c "$cmd" --arg w "$why" '{run_file: $f, command: $c, why: $w}'
+  jq -cn --arg f "$file" --arg c "$cmd" --arg w "$why" '{run_file: $f, command: $c, why: $w}'
   ;;
 note)
   sect=${1:-}; text=${2:-}
@@ -329,7 +329,7 @@ note)
     local_review_ok "$text" || ship_fail "a $kind line is \`$kind: <reviewer>: tree unchanged at <sha>: local review <report file>: <result>\`, its Report file non-empty, the form close 7 and gate clean read: $text" ;;
   esac
   append_to_section "## $sect" "$text"
-  jq -n --arg f "$file" --arg s "$sect" --arg l "$text" '{run_file: $f, section: $s, line: $l}'
+  jq -cn --arg f "$file" --arg s "$sect" --arg l "$text" '{run_file: $f, section: $s, line: $l}'
   ;;
 *)
   ship_tooling "$usage"

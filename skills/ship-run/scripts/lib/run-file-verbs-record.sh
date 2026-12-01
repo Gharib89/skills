@@ -145,7 +145,7 @@ EOSTATES
   done <<EOAPPLY
 $states
 EOAPPLY
-  printf '%s\n' "$items" | jq -Rs --arg f "$file" --arg i "$id" --arg s "$scratch" --argjson auto "$auto" \
+  printf '%s\n' "$items" | jq -cRs --arg f "$file" --arg i "$id" --arg s "$scratch" --argjson auto "$auto" \
     --arg src "$criteria_src" --arg crit "$criteria" \
     '{run_file: $f, id: $i, scratch: $s, items: (split("\n") | map(select(. != "")))}
      + if $auto then {opened: 0, mirror: "in_progress"} else {} end
@@ -183,7 +183,7 @@ next)
       [ -n "$gap" ] && refuse_gap open "$gap" "$n"
       opened=$(render open "$(item "$next_line")" "$(date -u +%H:%M)")
       write_line "$next_lineno" "$opened"
-      jq -n --arg f "$file" --argjson n "$n" --arg ol "$opened" \
+      jq -cn --arg f "$file" --argjson n "$n" --arg ol "$opened" \
         '{run_file: $f, closed: null, opened: {phase: $n, line: $ol, mirror: "in_progress"}}'
       exit 0
       ;;
@@ -200,7 +200,7 @@ next)
   opened=$(render open "$(item "$next_line")" "$(date -u +%H:%M)")
   write_line "$lineno" "$closed"
   write_line "$next_lineno" "$opened"
-  jq -n --arg f "$file" --argjson c "$c" --arg cl "$closed" --argjson n "$n" --arg ol "$opened" \
+  jq -cn --arg f "$file" --argjson c "$c" --arg cl "$closed" --argjson n "$n" --arg ol "$opened" \
     '{run_file: $f, closed: {phase: $c, line: $cl, mirror: "completed"}, opened: {phase: $n, line: $ol, mirror: "in_progress"}}'
   ;;
 close)
@@ -223,7 +223,7 @@ close)
   # restamp a finished phase (#626).
   if [ "$n" = 3 ] && [ -n "$results" ] && [[ $line == "- [x] "* ]]; then
     record_results
-    jq -n --arg f "$file" --arg l "$line" '{run_file: $f, phase: 3, state: "recorded", line: $l}'
+    jq -cn --arg f "$file" --arg l "$line" '{run_file: $f, phase: 3, state: "recorded", line: $l}'
     exit 0
   fi
   if ! is_open "$line"; then
@@ -293,6 +293,6 @@ grade)
   else
     append_to_section "## Grade" "Grade: $word"
   fi
-  jq -n --arg f "$file" --arg g "$word" '{run_file: $f, grade: $g}'
+  jq -cn --arg f "$file" --arg g "$word" '{run_file: $f, grade: $g}'
   ;;
 esac

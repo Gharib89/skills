@@ -103,7 +103,7 @@ fi
 ship_load_host
 identity=null
 unreachable() { # <detail>
-  jq -n --arg h "$SHIP_HOST" --arg r "$SHIP_REPO_SLUG" --argjson id "$identity" --arg d "$1" \
+  jq -cn --arg h "$SHIP_HOST" --arg r "$SHIP_REPO_SLUG" --argjson id "$identity" --arg d "$1" \
     '{host: $h, repo: $r, identity: $id, ok: false, reasons: ["host-unreachable: " + $d],
       mentions: [], mentioned_by: [], reviewers: []}'
   printf 'host-unreachable: %s\n' "$1" >&2
@@ -271,7 +271,7 @@ for wt in "$container"/*-"$n"/; do
 done
 
 ok=true; [ "${#reasons[@]}" -eq 0 ] || ok=false
-printf '%s\n' "${reasons[@]+"${reasons[@]}"}" | jq -Rs --arg h "$SHIP_HOST" --arg r "$SHIP_REPO_SLUG" \
+printf '%s\n' "${reasons[@]+"${reasons[@]}"}" | jq -cRs --arg h "$SHIP_HOST" --arg r "$SHIP_REPO_SLUG" \
   --argjson id "$identity" --arg p "$profile" --argjson ok "$ok" --argjson m "$mentions" \
   --argjson mb "$mentioned_by" --argjson rv "$reviewers" \
   --argjson sc "$self_review_cap" --argjson rw "$rework_json" \

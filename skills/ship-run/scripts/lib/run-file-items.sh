@@ -168,7 +168,7 @@ take_row() { # take_row <n>: sets line and lineno
   line=${row#*:}
 }
 flip_json() { # flip_json <state> <line> <mirror> [<reason>]
-  jq -n --arg f "$file" --argjson n "$n" --arg s "$1" --arg l "$2" --arg m "$3" --arg r "${4:-}" \
+  jq -cn --arg f "$file" --argjson n "$n" --arg s "$1" --arg l "$2" --arg m "$3" --arg r "${4:-}" \
     '{run_file: $f, phase: $n, state: $s, line: $l, mirror: $m}
      | if $r == "" then . else .reason = $r end'
 }

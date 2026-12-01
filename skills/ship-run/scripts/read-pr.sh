@@ -48,5 +48,5 @@ if [ -n "$head_ref" ] && [ "$(git symbolic-ref -q --short HEAD 2>/dev/null)" = "
    && base=$(ship_base_ref --local) && paths=$(git -c core.quotepath=off diff --name-only "$base...HEAD" 2>/dev/null); then
   outline=$(ship_outline_missing "$(jq -r '.body // ""' <<<"$pull")" "$paths" | jq -R . | jq -sc .) || outline=null
 fi
-jq --argjson h "$headings" --argjson m "$missing" --argjson o "$outline" \
+jq -c --argjson h "$headings" --argjson m "$missing" --argjson o "$outline" \
   '. + {headings: $h, missing: $m, outline_missing: $o}' <<<"$pull"

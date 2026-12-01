@@ -35,7 +35,7 @@ sandbox=false; [ "${CLAUDE_CODE_REMOTE:-}" = true ] && sandbox=true
 steps='[]'; missing='[]'; failed=null
 
 emit() {
-  jq -n --argjson sb "$sandbox" --argjson st "$steps" --argjson m "$missing" --argjson f "$failed" \
+  jq -cn --argjson sb "$sandbox" --argjson st "$steps" --argjson m "$missing" --argjson f "$failed" \
     '{sandbox: $sb, steps: $st, missing: $m, failed: $f, ok: ($f == null)}'
   [ "$failed" = null ] || exit 1
   exit 0

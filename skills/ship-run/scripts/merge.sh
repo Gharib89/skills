@@ -98,7 +98,7 @@ merged=false; issue_closed=false; remote_deleted=false; base_updated=false; rele
 # the exit test below reads only the steps that ran, and `finish` drops them.
 [ "$issue" != none ] || { issue_closed=true; released=true; rfa_removed=true; }
 finish() {
-  jq -n --argjson m "$merged" --argjson i "$issue_closed" --argjson r "$remote_deleted" \
+  jq -cn --argjson m "$merged" --argjson i "$issue_closed" --argjson r "$remote_deleted" \
     --argjson b "$base_updated" --argjson c "$released" --argjson l "$rfa_removed" --arg n "$issue" \
     '{merged: $m, issue_closed: $i, remote_branch_deleted: $r, base_updated: $b, claim_released: $c, ready_for_agent_removed: $l}
      | if $n == "none" then del(.issue_closed, .claim_released, .ready_for_agent_removed) else . end'

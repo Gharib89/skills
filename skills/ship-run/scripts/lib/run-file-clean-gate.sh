@@ -103,7 +103,7 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
     case $p in *.base.md) continue ;; esac
     drafts=$(jq -c --arg p "${p##*/}" '. + [$p]' <<<"$drafts") || ship_tooling "cannot read draft paths"
   done
-  answer=$(jq -n --arg text "$lines" --arg crit "$(ship_section Criteria <<<"$lines")" \
+  answer=$(jq -cn --arg text "$lines" --arg crit "$(ship_section Criteria <<<"$lines")" \
     --arg results "$(ship_section "Verification results" <<<"$lines")" --arg head "$head" --arg rhead "$rhead" --arg verdict "$rverdict" \
     --argjson gates "$rgates" --argjson ci "$ci" --argjson legs "$legs" --argjson reviewers "$reviewers" \
     --argjson verifications "$verifications" --argjson drafts "$drafts" --argjson no_checks "$no_checks" --argjson cover "$cover" --argjson scope "$scope" --argjson descends "$descends" \
