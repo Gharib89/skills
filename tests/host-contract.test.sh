@@ -14,7 +14,9 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
 
 lib=skills/ship-run/scripts/_lib.sh
-doc=skills/ship-run/scripts/lib/host.sh
+# The contract comment spans two files; read them as one.
+doc=$(mktemp); trap 'rm -f "$doc"' EXIT
+cat skills/ship-run/scripts/lib/host.sh skills/ship-run/scripts/lib/host-pr.sh > "$doc"
 defaults=tests/host-fake/defaults
 
 # <adapter>: the host_* functions it defines, one per line, sorted. The

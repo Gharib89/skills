@@ -47,8 +47,7 @@ init)
     [ -n "$profile_path" ] || profile_path=$(ship_profile_path) || ship_tooling "not inside a git checkout: pass --from-profile <path>"
     [ -f "$profile_path" ] && [ -r "$profile_path" ] || ship_tooling "no readable ship profile at $profile_path"
     profile=$(cat "$profile_path")
-    pf=$(awk '/^## / { f = ($0 ~ /^## Local gate[ \t\r]*$/); next }
-              f && /^Tripwires:/ { sub(/^Tripwires:[ \t]*/, ""); sub(/[ \t\r]+$/, ""); print; exit }' <<<"$profile")
+    pf=$(ship_profile_line "Local gate" Tripwires <<<"$profile")
     case " $given " in *" tripwires "*) ;; *) [ -z "$pf" ] || tripwires=$pf ;; esac
     pn=$(profile_headings Verification "$profile")
     case " $given " in
@@ -285,9 +284,9 @@ grade)
   # `Grade:` line in another section is not this one. The heading and line shapes
   # are the ones `ship_recorded_grade` reads: blanks after the heading, an optional
   # `- ` before the line.
-  if awk '/^## / { f = ($0 ~ /^## Grade[ \t\r]*$/) } f && /^(- )?Grade: / { found = 1 } END { exit !found }' "$file"; then
-    if ! { repl="Grade: $word" awk '/^## / { f = ($0 ~ /^## Grade[ \t\r]*$/) }
-        f && /^(- )?Grade: / { if (!done) print ENVIRON["repl"]; done = 1; next } { print }' "$file" > "$file.t.$$" \
+  if [ -n "$(ship_section Grade "$file" | grep -E '^(- )?Grade: ')" ]; then
+    if ! { repl="Grade: $word" awk "$SHIP_AWK_FENCE$SHIP_AWK_HEADING"'{ t = ship_heading($0) } !_inert && /^## / { f = (t == "Grade") }
+        f && !_inert && /^(- )?Grade: / { if (!done) print ENVIRON["repl"]; done = 1; next } { print }' "$file" > "$file.t.$$" \
         && mv "$file.t.$$" "$file"; }; then
       rm -f "$file.t.$$"; ship_tooling "cannot write $file"
     fi

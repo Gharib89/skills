@@ -71,7 +71,7 @@ gate)
   elif [ "$sub" = read ]; then
     [ -n "$head" ] || ship_tooling "$usage"
     [[ $head =~ ^[0-9a-f]{7,64}$ ]] || ship_tooling "--head takes a full or abbreviated commit sha"
-    rec=$(awk '/^## /{ f = ($0 ~ /^## Local gate[ \t\r]*$/) } f && /^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ [^ ]+( .*)?$/' "$file" | tail -n 1)
+    rec=$(ship_section "Local gate" "$file" | awk '/^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ [^ ]+( .*)?$/' | tail -n 1)
     [ -n "$rec" ] || ship_fail "no gate record in $file"
     # The line is `- HH:MM <sha> <verdict>[ <gates JSON>]`, and the JSON may hold
     # spaces, so it is cut by position rather than split into words.
@@ -317,7 +317,7 @@ note)
   # text may itself open on the word `Criterion`.
   attest='^Criterion [1-9][0-9]*: '
   if [ "$sect" = Criteria ] && ! [[ $text =~ $attest ]]; then
-    n=$(awk '{ t = $0; sub(/[ \t\r]+$/, "", t) } t ~ /^## / { f = (t == "## Criteria") } f && /^- [1-9][0-9]*: / { v = substr($0, 3) + 0; if (v > m) m = v } END { print m + 1 }' "$file")
+    n=$(ship_section Criteria "$file" | awk '/^- [1-9][0-9]*: / { v = substr($0, 3) + 0; if (v > m) m = v } END { print m + 1 }')
     text="- $n: $text"
   fi
   case $text in Criterion*) [[ $text =~ $crit ]] || ship_fail "a Criterion line is \`Criterion <n>: met: <proof>\` or \`Criterion <n>: not met: <reason>\`, the form gate clean reads: $text" ;; esac

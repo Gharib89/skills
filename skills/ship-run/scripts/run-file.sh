@@ -257,6 +257,8 @@ verb=$1; shift
 # their pieces depend on each other: helpers, then the gates, then the verbs.
 # shellcheck source=lib/run-file-items.sh
 source "$SHIP_SCRIPTS/lib/run-file-items.sh"
+# shellcheck source=lib/run-file-verifs.sh
+source "$SHIP_SCRIPTS/lib/run-file-verifs.sh"
 # shellcheck source=lib/run-file-criteria.sh
 source "$SHIP_SCRIPTS/lib/run-file-criteria.sh"
 # shellcheck source=lib/run-file-phase-gates.sh
