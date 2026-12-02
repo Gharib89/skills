@@ -156,8 +156,9 @@ take_row() { # take_row <n>: sets line and lineno
   line=${row#*:}
 }
 # The reference a run re-reads for phase <n> after a context summary, relative to
-# the skill directory: a flip that opens a phase prints it as `read`, since a
-# summarized run keeps the Run file but not which file the open phase's step cites.
+# the skill directory: a flip that opens a phase prints it as `read`, so the
+# file to re-read is in the flip's own output. Each is the file SKILL.md's step
+# for that phase cites, which tests/run-file-read.test.sh holds it to.
 phase_read() { # phase_read <n>
   case $1 in
     0) echo reference/isolate.md ;;

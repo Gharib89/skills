@@ -134,10 +134,9 @@ evidence lines, and docs-sync landed or is skipped in one line.
 
 **5 · Local gate.** `base-fresh`, `carry-check`, then the gate, per
 [phase-steps.md](reference/phase-steps.md#phase-5-local-gate).
-**Done when:** `base-fresh` answered `fresh: true` with `fetched: true` (`false`
-is a failed fetch, judged against the last-known base: re-run), `carry-check`
-`ok: true`, and the recorded verdict reads `verdict: pass` with `gates.secrets`
-present.
+**Done when:** `base-fresh` answered `fresh: true` and `fetched: true` (`false`:
+the fetch failed), `carry-check` `ok: true`, and the recorded verdict reads
+`verdict: pass` with `gates.secrets` present.
 
 **6 · Open PR.** `open-pr`, then `reflect`, per
 [pr-body.md](reference/pr-body.md#opening-it).
@@ -194,7 +193,7 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 | The branch fell behind its base before the merge | `stale-base: behind <n> on <base>` | attended: holds while you merge the base in; unattended: hand back |
 | The PR is closed at the merge gate | `pr-closed: <state>` | attended: ask; unattended: hand back |
 | The PR's head moved after the merge gate read it | `head-moved: <current> != <gated>` | attended: holds while the gate re-reads the new head; unattended: not reached, the lane runs no merge |
-| `merge` refused before the host call | `no-gate-record: ...`, `checks-unsettled: ...`, `cloud-sandbox: ...`, `base-retargeted: ...` | attended: holds while the admit step or `ci-wait` is re-run, or for "merge" on a `base-retargeted`, a `cloud-sandbox` ends with the summary for a human to merge; unattended: not reached, the lane runs no merge |
+| `merge` refused before the host call | `no-gate-record: ...`, `checks-unsettled: ...`, `cloud-sandbox: ...`, `base-retargeted: ...` | attended: holds while the admit step or `ci-wait` is re-run (`base-retargeted`: until the human's "merge"); `cloud-sandbox` ends with the summary for a human to merge; unattended: not reached, the lane runs no merge |
 | `--inline` with `--unattended` or free text | `inline refused` | no claim |
 | `prepare` failed its Cloud lane `Bootstrap:` | `bootstrap-failed` | no claim |
 | Open PRs at or above the profile's `PR cap:` | `pr-queue-full` | no claim |

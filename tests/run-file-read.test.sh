@@ -33,4 +33,18 @@ for p in 1 2 3 4 5 6 7 8 9; do
   check "next $p names a file that exists ($r)" true "$([ -n "$r" ] && [ -f "skills/ship-run/$r" ] && echo true || echo false)"
   states+=(--state "$((p - 1))=done")
 done
+
+# Each `read` is the file SKILL.md's own step for that phase cites, so the map in
+# lib/run-file-items.sh cannot drift from the pipeline it points back into.
+r=$(out init cite-0 --scratchpad "$tmp" | jq -r .read)
+states=(--state "0=done")
+for p in 0 1 2 3 4 5 6 7 8 9; do
+  if [ "$p" != 0 ]; then
+    f=$(out init "cite-$p" --scratchpad "$tmp" "${states[@]}" | jq -r .run_file)
+    r=$(out open "$p" --file "$f" | jq -r .read)
+    states+=(--state "$p=done")
+  fi
+  step=$(awk -v h="**$p · " 'index($0, h) == 1 { on = 1 } on && /^$/ { exit } on' skills/ship-run/SKILL.md)
+  check "SKILL.md's phase $p step cites $r" true "$([ -n "$step" ] && grep -qF "]($r" <<<"$step" && echo true || echo false)"
+done
 finish

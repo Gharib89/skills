@@ -12,7 +12,8 @@
 touches the host: `run-file` writes only the run's own record, and reaches a
 host only to read the issue (`init --from-profile`, the clean gate), to fetch
 the base (the clean gate), and through the command `run-file probe` runs.
-`SKILL.md` names each phase's mechanics; this file says how every one answers.
+`SKILL.md` and each phase's reference name its mechanics; this file says how
+every one answers.
 
 ## Which calls need a mechanic
 
