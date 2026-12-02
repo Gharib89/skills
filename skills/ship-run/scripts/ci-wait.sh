@@ -16,11 +16,13 @@
 #   ci-wait <pr> [--sha <sha>] [--timeout <s>, at least the no-checks grace the
 #           profile leaves standing] [--interval <s>] [--rerun-failed]
 #           [--cursor <c>, not with --timeout] [--save <issue|slug>]
+#           [--scratchpad <dir>]
 #
 # --save writes each settled answer (any but `pending`) as `ci-wait.json` beside
-# the run's Run file, `<record root>/ship-<issue|slug>/run.md`, the file
-# `run-file gate summary` reads; a pending answer's cursor carries the save, so
-# the resumed call saves without the flag. No Run file there is refused before
+# the run's Run file, `<record root>/ship-<issue|slug>/run.md`, the root the
+# `--scratchpad` names as `run-file` takes it, the file `run-file gate summary`
+# reads; a pending answer's cursor carries the save and its root, so the
+# resumed call saves without the flags. No Run file there is refused before
 # any host read: a save with nowhere to land would leave the gate reading an
 # older answer.
 #
@@ -55,11 +57,11 @@ source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot so
 # SHIP_CI_WAIT_GRACE replaces the constant for the test suite, which proves the
 # grace's start in seconds rather than minutes; no run sets it.
 grace=${SHIP_CI_WAIT_GRACE:-120}
-usage="usage: ci-wait <pr> [--sha <sha>, the head to wait for, default the local HEAD when on the PR head branch, else none; a window closing first is timeout] [--timeout <s>, at least the no-checks grace (${grace}s, 0 where the profile has Legs: None. and No-checks legal: yes)] [--interval <s>] [--rerun-failed, re-run each failing leg check once] [--cursor <c>, the cursor a pending answer carried, to resume that window; not with --timeout] [--save <issue|slug>, write each settled answer as ci-wait.json beside the Run file of that issue or slug]"
+usage="usage: ci-wait <pr> [--sha <sha>, the head to wait for, default the local HEAD when on the PR head branch, else none; a window closing first is timeout] [--timeout <s>, at least the no-checks grace (${grace}s, 0 where the profile has Legs: None. and No-checks legal: yes)] [--interval <s>] [--rerun-failed, re-run each failing leg check once] [--cursor <c>, the cursor a pending answer carried, to resume that window; not with --timeout] [--save <issue|slug>, write each settled answer as ci-wait.json beside the Run file of that issue or slug] [--scratchpad <dir>, the record root run-file init took, with --save]"
 ship_help "$usage" "$@"
 ship_args "$usage" pr "$@"
 pr=$1; shift
-timeout=1800; interval=30; want=""; cursor=""; rerun=0; timeout_set=0; save_id=""
+timeout=1800; interval=30; want=""; cursor=""; rerun=0; timeout_set=0; save_id=""; save_root=""
 while [ $# -gt 0 ]; do
   case $1 in
     --timeout) ship_flag_value "$usage" "${2:-}"; timeout=$2; timeout_set=1; shift 2 ;;
@@ -68,6 +70,7 @@ while [ $# -gt 0 ]; do
     --cursor) ship_flag_value "$usage" "${2:-}"; cursor=$2; shift 2 ;;
     --rerun-failed) rerun=1; shift ;;
     --save) ship_flag_value "$usage" "${2:-}"; save_id=$2; shift 2 ;;
+    --scratchpad) ship_flag_value "$usage" "${2:-}"; save_root=$2; shift 2 ;;
     *) ship_tooling "unknown flag: $1" ;;
   esac
 done
@@ -101,6 +104,7 @@ if [ -n "$cursor" ]; then
   head_at=$(jq -r '.head_at // ""' <<<"$cur"); head_seen=$(jq -r '.head_sha // ""' <<<"$cur")
   [ -n "$want" ] || want=$(jq -r '.want // ""' <<<"$cur")
   [ -n "$save_id" ] || save_id=$(jq -r '.save // ""' <<<"$cur")
+  [ -n "$save_root" ] || save_root=$(jq -r '.save_root // ""' <<<"$cur")
 else
   [ "$timeout" -ge "$grace" ] || ship_tooling \
     "--timeout below the ${grace}s no-checks grace: a shorter window reports timeout where this mechanic answers no-checks"
@@ -109,10 +113,12 @@ fi
 save_to=""
 if [ -n "$save_id" ]; then
   case $save_id in .*|*[!A-Za-z0-9._-]*) ship_tooling "--save takes the run's issue number or slug, not $save_id" ;; esac
-  root=$(ship_record_root) || ship_tooling "--save: cannot resolve the record root"
+  ship_run_root "$save_root"
   [ -f "$root/ship-$save_id/run.md" ] \
     || ship_tooling "--save: no Run file at $root/ship-$save_id/run.md: run \`run-file init $save_id\` first"
   save_to=$root/ship-$save_id/ci-wait.json
+elif [ -n "$save_root" ]; then
+  ship_tooling "--scratchpad names the record root of a --save"
 fi
 ship_load_host
 
@@ -165,8 +171,8 @@ window_closed() {
 pend() {
   view
   emit pending "$(ship_cursor_make "$(jq -cn --argjson d "$deadline" --argjson s "$start" --arg h "$head_at" --arg hs "$head_seen" --arg w "$want" \
-    --arg sv "$save_id" \
-    '{deadline: $d, start: $s, head_at: (if $h == "" then null else ($h | tonumber) end), head_sha: $hs, want: $w, save: $sv}')")"
+    --arg sv "$save_id" --arg sr "$save_root" \
+    '{deadline: $d, start: $s, head_at: (if $h == "" then null else ($h | tonumber) end), head_sha: $hs, want: $w, save: $sv, save_root: $sr}')")"
   exit 1
 }
 # The window is open and nothing is final. Sleep, unless the sleep would pass

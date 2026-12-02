@@ -51,6 +51,17 @@ out=$(ci --timeout 5 --save 5); rc=$?
 check_rc "a red leg with --save exits 1" 1 "$rc"
 check "a red answer is settled too, and replaces the green one" checks-failed "$(jq -r .status "$saved")"
 
+# --- a --scratchpad root, as run-file init took it ---------------------------------
+
+pad=$work/pad
+padrf=$(cd "$repo" && bash "$runfile" init 6 --scratchpad "$pad" | jq -r .run_file)
+reset; ans 1 "$(rows "$(row test success)")"
+out=$(ci --timeout 5 --save 6 --scratchpad "$pad"); rc=$?
+check_rc "a save under a --scratchpad root exits 0" 0 "$rc"
+check "and lands beside that root's Run file" "$out" "$(cat "$(dirname "$padrf")/ci-wait.json" 2>/dev/null)"
+out=$(ci --timeout 5 --scratchpad "$pad"); rc=$?
+check_rc "--scratchpad with no --save: exits 2" 2 "$rc"
+
 # --- pending is not saved; its cursor carries the save ------------------------------
 
 reset; rm -f "$saved"; ans 1 "$(rows "$(row test pending)")"; ans 2 "$(rows "$(row test success)")"

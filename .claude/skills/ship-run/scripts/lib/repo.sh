@@ -44,6 +44,21 @@ ship_record_root() {
   printf '%s/ship/%s' "$state" "$key"
 }
 
+# ship_run_root [<dir>]: sets `root`, the record root a run's `--scratchpad`
+# names, else `ship_record_root`, refusing through ship_tooling when neither
+# resolves. It sets the variable in this shell, because a refusal inside a `$( )`
+# would exit only the substitution. `run-file` and `ci-wait --save` share it, so
+# both find one run's record under the same root.
+ship_run_root() {
+  if [ -n "${1:-}" ]; then root=${1%/}; return; fi
+  root=$(ship_record_root)
+  case $? in
+    0) ;;
+    2) ship_tooling "cksum failed: pass --scratchpad <dir>" ;;
+    *) ship_tooling "not inside a git checkout: pass --scratchpad <dir>" ;;
+  esac
+}
+
 # Container inside the main checkout: <main>/.claude/worktrees. `EnterWorktree`
 # enters a worktree there with no permission prompt and prompts everywhere else,
 # whatever `permissions.allow` says (measured, Claude Code 2.1.296).

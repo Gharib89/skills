@@ -70,4 +70,8 @@ case_rf 'Criterion 2: met: ok' "${reviewed[@]}"; printf 'not json\n' > "$(dirnam
 check_rc "an unreadable CI answer: exits 2" 2 "$status"
 check "and closes on the unavailable line" 'Not ready: the gate could not read its evidence (the error above); a run re-reads it before anyone merges.' "$(jq -r .closing_line <<<"$out")"
 
+out=$(cd "$repo" && bash "$bin/run-file.sh" gate summary 7 --file "$tmp/none/run.md" 2>/dev/null); status=$?
+check_rc "no Run file at the path: exits 2" 2 "$status"
+check "and closes on the unavailable line" 'Not ready: the gate could not read its evidence (the error above); a run re-reads it before anyone merges.' "$(jq -r .closing_line <<<"$out")"
+
 finish

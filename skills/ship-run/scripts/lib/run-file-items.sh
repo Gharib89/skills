@@ -118,18 +118,6 @@ phase_arg() { # phase_arg <value>: the phase number; a flag here is a usage erro
   case ${1:-} in -*) ship_tooling "$usage" ;; esac
   case ${1:-} in '' | *[!0-9]*) ship_tooling "$usage" ;; esac
 }
-# The record root: the --scratchpad named, else `ship_record_root`. Sets `root`
-# in this shell, because a refusal inside a `$( )` would exit only the
-# substitution.
-resolve_root() {
-  if [ -n "$scratchpad" ]; then root=${scratchpad%/}; return; fi
-  root=$(ship_record_root)
-  case $? in
-    0) ;;
-    2) ship_tooling "cksum failed: pass --scratchpad <dir>" ;;
-    *) ship_tooling "not inside a git checkout: pass --scratchpad <dir>" ;;
-  esac
-}
 parse_file() { # parse_file "$@": where every flip and timing reads the record
   file="" issue="" scratchpad="" results="" head=""
   while [ $# -gt 0 ]; do
@@ -143,7 +131,7 @@ parse_file() { # parse_file "$@": where every flip and timing reads the record
     esac
   done
   [ -n "$file" ] || [ -n "$issue" ] || ship_tooling "$usage"
-  [ -n "$file" ] || { resolve_root; file="$root/ship-$issue/run.md"; }
+  [ -n "$file" ] || { ship_run_root "$scratchpad"; file="$root/ship-$issue/run.md"; }
   # The resolved path, not the flags it came from: a run that brought the wrong
   # scratchpad reads which record the mechanic went looking for, and one whose
   # record a subagent removed reads the same recovery as an overwritten one.
