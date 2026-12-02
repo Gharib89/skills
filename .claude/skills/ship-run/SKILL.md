@@ -135,8 +135,8 @@ evidence lines, and docs-sync landed or is skipped in one line.
 **5 · Local gate.** `base-fresh`, `carry-check`, then the gate, per
 [phase-steps.md](reference/phase-steps.md#phase-5-local-gate).
 **Done when:** `base-fresh` answered `fresh: true` and `fetched: true` (`false`:
-the fetch failed), `carry-check` `ok: true`, and the recorded verdict reads
-`verdict: pass` with `gates.secrets` present.
+the fetch failed; re-run), `carry-check` `ok: true`, and the recorded verdict
+reads `verdict: pass` with `gates.secrets` present.
 
 **6 · Open PR.** `open-pr`, then `reflect`, per
 [pr-body.md](reference/pr-body.md#opening-it).
