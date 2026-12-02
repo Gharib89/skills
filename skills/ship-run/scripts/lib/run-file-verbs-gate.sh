@@ -40,13 +40,19 @@ gate)
     case $src in '' | -?*) ship_tooling "$usage" ;; esac
     shift
   fi
+  if [ "$sub" = summary ]; then
+    # shellcheck source=run-file-gate-summary.sh
+    source "$SHIP_SCRIPTS/lib/run-file-gate-summary.sh"
+    # Every refusal of the summary, the Run file's own resolution included, is
+    # no verdict, so each exits 2 on the unavailable closing line (#1483).
+    ship_tooling() { summary_unavailable "$1"; }
+    ship_fail() { summary_unavailable "$1"; }
+  fi
   parse_file "$@"
   [ -z "$results" ] || ship_tooling "$usage"
   if [ "$sub" = summary ]; then
     [ -z "$head" ] || ship_tooling "$usage"
     [[ $src =~ ^[1-9][0-9]*$ ]] || ship_tooling "$usage"
-    # shellcheck source=run-file-gate-summary.sh
-    source "$SHIP_SCRIPTS/lib/run-file-gate-summary.sh"
     gate_summary "$src"
     exit $?
   elif [ "$sub" = admit ]; then

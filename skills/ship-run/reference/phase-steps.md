@@ -17,8 +17,9 @@ unavailable`, the PR unopened.
 
 ## Phase 8 CI
 
-CI runs from PR-open and overlaps phase 7; `ci-wait <pr>` covers it, reading the
-profile's `Legs:`. On `conflict`, its stderr carries the recovery. `no-checks`
+CI runs from PR-open and overlaps phase 7; `ci-wait <pr> --save <issue|slug>`
+covers it, reading the profile's `Legs:`. On `conflict`, its stderr carries the
+recovery. `no-checks`
 is fine only where `No-checks legal:` says so. A red leg named on a
 verification's `Also proven by CI:` line is that verification failing: back to
 phase 2. Red after the reviewers exited: fix, push, proceed on green. Honour

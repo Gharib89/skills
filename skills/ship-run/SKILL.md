@@ -151,7 +151,7 @@ or not-landed round earned is dispositioned (its `Past-cap:` or `Docs-only:`
 line recorded where one applies), `close 7` took each reviewer's
 `Round:` and `Stop:` lines, and `read-pr` shows a `## Review` line per reviewer.
 
-**8 · CI.** `ci-wait <pr>`, overlapping phase 7, per
+**8 · CI.** `ci-wait <pr> --save <issue|slug>`, overlapping phase 7, per
 [phase-steps.md](reference/phase-steps.md#phase-8-ci).
 **Done when:** `ci-wait` answered `green`, each `missing_legs` entry one
 `No-checks legal:` admits, or `no-checks` where it admits that.
