@@ -66,7 +66,7 @@ host_pr_resolve_thread() { # <pr> <thread-id>
 # writes send. A title or description handed to `az repos pr update` as an
 # argument is read from a file where it starts with `@`, so those travel in the
 # request body, as the thread writes do.
-_pr_patch() {
+_pr_patch() { # its own RETURN trap clears a caller's, so callers remove their file themselves
   local run=$1 h auth=(--resource 499b84ac-1321-427f-aa17-267ca6975798)
   h=$(mktemp); trap 'rm -f "$h"; trap - RETURN' RETURN
   jq -n '{"Content-Type": "application/json"} + (env.AZURE_DEVOPS_EXT_PAT // "" |
@@ -77,10 +77,10 @@ _pr_patch() {
     '"\($o)/\($p | @uri)/_apis/git/repositories/\($r | @uri)/pullRequests/\($n)?api-version=7.1"')"
 }
 host_pr_merge() { # <pr> <subject> <head>
-  local f; f=$(mktemp); trap 'rm -f "$f"; trap - RETURN' RETURN
+  local f rc; f=$(mktemp)
   jq -n --arg m "$2" --arg h "$3" '{status: "completed", lastMergeSourceCommit: {commitId: $h},
     completionOptions: {mergeStrategy: "squash", deleteSourceBranch: true, transitionWorkItems: true, mergeCommitMessage: $m}}' > "$f"
-  _pr_patch azx "$1" "$f"
+  _pr_patch azx "$1" "$f"; rc=$?; rm -f "$f"; return "$rc"
 }
 host_prs_open() {
   azx repos pr list "${PRJ[@]}" --repository "$SHIP_REPO" --status active --top 100 \

@@ -158,14 +158,14 @@ host_pr_comment() { # <pr> <body-file>
       created_at: ((.comments[0].publishedDate // .publishedDate) | if . then '"$_utc"' else null end)}' <<<"$out"
 }
 host_pr_set_body() { # <pr> <body-file>
-  local f; f=$(mktemp); trap 'rm -f "$f"; trap - RETURN' RETURN
+  local f rc; f=$(mktemp)
   jq -n --rawfile d "$2" '{description: $d}' > "$f"
-  _pr_patch azw "$1" "$f"
+  _pr_patch azw "$1" "$f"; rc=$?; rm -f "$f"; return "$rc"
 }
 host_pr_set_title() { # <pr> <title>
-  local f; f=$(mktemp); trap 'rm -f "$f"; trap - RETURN' RETURN
+  local f rc; f=$(mktemp)
   jq -n --arg t "$2" '{title: $t}' > "$f"
-  _pr_patch azw "$1" "$f"
+  _pr_patch azw "$1" "$f"; rc=$?; rm -f "$f"; return "$rc"
 }
 
 # What Azure DevOps branch policy enforces on <branch>, read-only. An empty
