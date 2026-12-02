@@ -3,7 +3,7 @@ name: update-skills
 description: "Refresh this repo's skills in one PR: Gharib89/skills skills, their composed skills at pinned refs, and other repo-scoped skills the owner picks; report upstream drift to the source repo and summarise the changes. In the source repo, move drifted pins instead. Attended only."
 disable-model-invocation: true
 metadata:
-  version: 0.15.1
+  version: 0.16.0
 ---
 
 # update-skills
@@ -38,9 +38,9 @@ replaces it.
 From the main checkout, `$S/isolate.sh none chore update-skills-<YYYYMMDD>`,
 the run's date as `date +%Y%m%d` prints it, then work from the path it prints.
 Isolation refuses when this date's branch already exists, and refuses
-`worktree exists` while any worktree folder ending `-none` stands beside the one
-isolate would make, an earlier day's included. Either refusal: hand the owner
-what it names and stop, deleting nothing. Note `git rev-parse HEAD` there as
+`worktree exists` when a worktree already stands at the exact path it would
+make. Either refusal: hand the owner what it names and stop, deleting
+nothing. Note `git rev-parse HEAD` there as
 `<old>`: the tree before the refresh, which the plan reads as the old side. Note
 isolate's `worktree` and `branch` too, for step 8's cleanup line: the ship copy
 present after the merge may keep its worktrees elsewhere than this one did.

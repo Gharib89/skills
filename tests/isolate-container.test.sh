@@ -45,6 +45,14 @@ check "a longer path is not the entry, and the unterminated line stays whole" \
   ".claude/worktrees/keep|*.log|.claude/worktrees/" "$(paste -sd'|' "$edge_exclude")"
 
 clone=$tmp/clone
+out=$(cd "$repo" && bash "$m" none feat first-task 2>/dev/null); rc=$?
+check_rc "first no-issue run isolates" 0 "$rc"
+out=$(cd "$repo" && bash "$m" none fix other-task 2>/dev/null); rc=$?
+check_rc "different no-issue slugs isolate side by side" 0 "$rc"
+check "both no-issue worktrees exist" yes "$([ -d "$repo/.claude/worktrees/first-task-none" ] && [ -d "$repo/.claude/worktrees/other-task-none" ] && echo yes || echo no)"
+out=$(cd "$repo" && bash "$m" none feat first-task 2>/dev/null); rc=$?
+check_rc "the same no-issue run still refuses" 1 "$rc"
+
 out=$(cd "$clone" && bash "$m" 7 feat x --in-place 2>/dev/null); rc=$?
 check_rc "isolate --in-place exits ok" 0 "$rc"
 check "--in-place creates no container" no "$([ -e "$clone/.claude/worktrees" ] && echo yes || echo no)"

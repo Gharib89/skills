@@ -178,6 +178,10 @@ else
   done
 fi
 [ "$merged" = true ] || { echo "PR $pr did not reach merged; stopping before any cleanup" >&2; finish 1; }
+# Remote deletion removes its tracking ref too. Keep the host-confirmed head so
+# cleanup can still distinguish merged commits from later local-only work.
+git -C "$main" update-ref "refs/ship/merged/$branch" "$head" \
+  || { echo "cannot retain merged head for cleanup; remote branch kept" >&2; finish 1; }
 
 # 2. The linked issue: give the host's automation a beat, then close explicitly.
 if [ "$issue" != none ]; then

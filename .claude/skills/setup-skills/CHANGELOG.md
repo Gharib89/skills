@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.35.0 (2026-12-02)
+
+### Features
+
+- **ship-run**: Preserve unsaved work during cleanup
+  ([#1501](https://github.com/Gharib89/skills/pull/1501),
+  [`e205fa6`](https://github.com/Gharib89/skills/commit/e205fa638a836944a4b2f352ffa4a176bccfa2eb))
+
+
 ## v0.34.0 (2026-11-29)
 
 ### Features

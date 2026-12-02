@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # `cleanup` also removes the run's record: ship-<issue> and scratch-<issue> under
-# the record root, before the worktree goes. Driven over a fixture repo with
+# the record root, after the worktree goes. Driven over a fixture repo with
 # a worktree in the `<repo>/.claude/worktrees/<type>-<slug>-<issue>` layout the mechanic
 # globs, under a throwaway XDG_STATE_HOME; cleanup loads no host adapter, so
 # nothing reaches one.
@@ -17,6 +17,7 @@ repo=$tmp/repo
 git init -q -b main "$repo"
 g() { git -C "$repo" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }
 g commit -q --allow-empty -m one
+g update-ref refs/remotes/origin/main HEAD
 export XDG_STATE_HOME=$tmp/state
 
 mk() { # mk <issue>: a worktree, a branch and a record for the issue
