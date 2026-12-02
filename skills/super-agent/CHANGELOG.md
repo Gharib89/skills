@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.61.1 (2026-12-02)
+
+### Performance Improvements
+
+- **super-agent**: Cut the waits in the setup and watch test files
+  ([#1500](https://github.com/Gharib89/skills/pull/1500),
+  [`7a0ceca`](https://github.com/Gharib89/skills/commit/7a0cecacfdc643dfdfbf58936ec854c0a0553f59))
+
+
 ## v0.61.0 (2026-11-30)
 
 ### Features
