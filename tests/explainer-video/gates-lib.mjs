@@ -2,7 +2,6 @@
 // runners and the red and green assertions.
 import { after } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -14,6 +13,7 @@ import {
 } from "../../skills/explainer-video/scripts/lib/tools.mjs";
 import { judged } from "./critic.mjs";
 import { SCRIPT } from "./scene-file.mjs";
+import { stage } from "./render-lib.mjs";
 
 export const here = path.dirname(fileURLToPath(import.meta.url));
 export const skill = path.join(here, "..", "..", "skills", "explainer-video");
@@ -56,14 +56,8 @@ export function fixture(text = SCRIPT) {
   return { tmp, dir, env, dirs, log: env.EXPLAINER_VIDEO_FAKE_LOG };
 }
 
-export function stage(fx, script, extra = {}) {
-  const r = spawnSync(
-    process.execPath,
-    [path.join(skill, "scripts", script), fx.dir],
-    { env: { ...fx.env, ...extra }, encoding: "utf8" },
-  );
-  return { code: r.status, out: r.stdout, err: r.stderr };
-}
+// One runner for both libs: render-lib's, which shares a file's scores.
+export { stage };
 
 // The script written, compiled and voiced, then rendered, a clean critic round
 // taken when the critic alone holds the render.

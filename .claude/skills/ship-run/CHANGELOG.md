@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.78.2 (2026-12-02)
+
+### Bug Fixes
+
+- **ship-run**: Azure DevOps PR writes go through a file and report their HTTP status
+  ([#1498](https://github.com/Gharib89/skills/pull/1498),
+  [`e64765b`](https://github.com/Gharib89/skills/commit/e64765ba7a0c2dfae250327641d3587bbc7c83cb))
+
+
 ## v0.78.1 (2026-12-02)
 
 ### Documentation

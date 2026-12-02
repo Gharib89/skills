@@ -19,6 +19,7 @@ azx() { # work-item show answers the fixture; update records its --description
     "boards work-item update") while [ $# -gt 0 ]; do [ "$1" = --description ] && printf '%s' "$2" > "$work/written"; shift; done ;;
   esac
 }
+azw() { azx "$@"; } # the write path, stubbed the same way
 desc() { printf '%s' "$1" > "$work/desc"; }
 
 nb=$'\xc2\xa0'

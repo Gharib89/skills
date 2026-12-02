@@ -10,8 +10,8 @@
 # 2, 4 and 5 spawn each mechanic in the directory up to six times, which is
 # nearly all of what a full-tree run costs, and on a fixture it is spent
 # re-asserting what the first case asserts once against the real tree. The
-# guards a fixture does share are the real ones, copied in. Together the two
-# take this file from 64 s to 2.5 s.
+# guards a fixture does share are the real ones, copied in. Keep both: a case
+# that runs against a full copy of the mechanics pays that cost again.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
