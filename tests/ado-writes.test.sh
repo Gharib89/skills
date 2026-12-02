@@ -56,13 +56,13 @@ check "set_body: no argument carries the description" "" "$(grep -F -- "@$work/s
 # (`bash -T`), where a callee's RETURN trap replaces its caller's.
 mkdir "$work/tmp"; set -T
 TMPDIR=$work/tmp host_pr_set_title 7 t
-export FAKE_AZ_FAIL=500; TMPDIR=$work/tmp host_pr_set_body 7 "$work/body.md" >/dev/null; unset FAKE_AZ_FAIL
+export FAKE_AZ_FAIL=500; TMPDIR=$work/tmp host_pr_set_body 7 "$work/body.md" >/dev/null 2>&1; unset FAKE_AZ_FAIL
 set +T
 check "no temp file is left behind" "" "$(ls -A "$work/tmp")"
 reset
 
 failing() { # <fn> <args...>: the fn's stdout and exit code under a rejected write
-  reset; export FAKE_AZ_FAIL=$FAIL; out=$("$@"); rc=$?
+  reset; export FAKE_AZ_FAIL=$FAIL; out=$("$@" 2>/dev/null); rc=$?
 }
 for fn in "host_pr_set_title 7 t" "host_pr_set_body 7 $work/body.md" "host_issue_comment 7 hi" \
           "host_issue_set_body 7 $work/body.md" "host_pr_comment 7 $work/body.md"; do
@@ -73,10 +73,21 @@ for fn in "host_pr_set_title 7 t" "host_pr_set_body 7 $work/body.md" "host_issue
   check "${fn%% *}: no response, no status" "null" "$(jq -r '.status' <<<"$out")"
 done
 
+# az's own error line reaches stderr, and a POST that adds a comment is sent once.
+reset; export FAKE_AZ_FAIL=409
+check "a rejected write: az's error line is on stderr" "ERROR: rejected" "$(host_pr_set_title 7 t 2>&1 >/dev/null)"
+reset; export FAKE_AZ_FAIL=500; host_pr_comment 7 "$work/body.md" >/dev/null 2>&1
+check "a PR comment is posted once" "1" "$(grep -c '^invoke$' "$ARGV_LOG")"
+reset; export FAKE_AZ_FAIL=500; host_issue_comment 7 hi >/dev/null 2>&1
+check "an issue comment is posted once" "1" "$(grep -c '^--discussion$' "$ARGV_LOG")"
+reset; export FAKE_AZ_FAIL=500; host_pr_set_title 7 t >/dev/null 2>&1
+check "a title write is retried once" "2" "$(grep -c '^patch$' "$ARGV_LOG")"
+reset
+
 # A reply never retries: a slow success read as a failure would post it twice.
 host_identity() { echo me; }
 _thread_raw() { echo '{"comments": [{"id": 3}]}'; }
-reset; export FAKE_AZ_FAIL=401; out=$(host_pr_reply_thread 7 9 "$work/body.md"); rc=$?
+reset; export FAKE_AZ_FAIL=401; out=$(host_pr_reply_thread 7 9 "$work/body.md" 2>/dev/null); rc=$?
 check_rc "reply_thread: a rejected write fails" 1 $rc
 check "reply_thread: reports the HTTP status" "401" "$(jq -r .status <<<"$out")"
 

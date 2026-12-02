@@ -32,7 +32,9 @@ _pr_url() { printf '%s/%s/_git/%s/pullrequest/%s' "$SHIP_ORG_URL" "$(jq -rn --ar
 
 # Reads retry once after 2 s; az is slow, so creates re-read rather than retry blindly.
 azx() { az "$@" -o json 2>/dev/null || { sleep 2; az "$@" -o json; }; }
-# A write: the same retry as azx (AZW_TRIES=1 for a POST that must not repeat),
+# A write: the same retry as azx, which a create must not have, so a POST that
+# adds a comment runs with AZW_TRIES=1 (a 5xx can be a response lost on the way
+# back from a POST that landed),
 # and on failure `{status}` on stdout, the HTTP status of the last attempt. az
 # prints none, but its --debug log carries urllib3's response line, so that
 # line is read and the rest of the log, which holds request headers, is dropped.
@@ -49,6 +51,7 @@ azw() {
       err=$(az "$@" -o json --debug 2>&1 >&3) && return 0
     done
   } 3>&1
+  grep -E '^(ERROR|WARNING):' <<<"$err" | tail -40 >&2
   s=$(sed -nE 's/.*HTTP\/1\.[01]" ([0-9]{3}) .*/\1/p' <<<"$err" | tail -1)
   jq -cn --arg s "$s" '{status: (try ($s | tonumber) catch null)}'
   return 1
@@ -186,7 +189,7 @@ host_issue_remove_label() {
     | [{method: "PATCH", uri: $u, headers: {"Content-Type": "application/json-patch+json"}, body: .}]' <<<"$cur" > "$f"
   invoke POST wit batch 7.1 --in-file "$f" | jq -e '.value[0].code | . >= 200 and . < 300' >/dev/null
 }
-host_issue_comment() { _quiet azw boards work-item update "${ORG[@]}" --id "$1" --discussion "$2"; }
+host_issue_comment() { AZW_TRIES=1 _quiet azw boards work-item update "${ORG[@]}" --id "$1" --discussion "$2"; }
 host_issue_close()   { azx boards work-item update "${ORG[@]}" --id "$1" --state "$ADO_CLOSED" >/dev/null; }
 # Markdown body goes in as preformatted HTML: the description field is HTML.
 _html_pre() { jq -Rs '"<pre>" + (. | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")) + "</pre>"' -r "$1"; }

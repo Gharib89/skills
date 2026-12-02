@@ -149,7 +149,7 @@ host_pr_requested_at() { return 1; }
 host_pr_comment() { # <pr> <body-file>
   local f out; f=$(mktemp); trap 'rm -f "$f"; trap - RETURN' RETURN
   jq -n --rawfile b "$2" '{comments: [{parentCommentId: 0, content: $b, commentType: 1}], status: "closed"}' > "$f"
-  out=$(invokew POST git pullRequestThreads 7.1 --route-parameters project="$SHIP_PROJECT" repositoryId="$SHIP_REPO" pullRequestId="$1" --in-file "$f")
+  out=$(AZW_TRIES=1 invokew POST git pullRequestThreads 7.1 --route-parameters project="$SHIP_PROJECT" repositoryId="$SHIP_REPO" pullRequestId="$1" --in-file "$f")
   local rc=$?; rm -f "$f"; [ $rc -eq 0 ] || { printf '%s\n' "$out"; return 1; }
   # The comment's time comes off the POST response, so the window `poll-pr
   # --since` opens is bounded by the host's clock: a local clock running ahead
