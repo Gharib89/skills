@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Read [CLAUDE.md](CLAUDE.md) for the repo instructions.
+
 ## Code Review Rules
 
 Review a pull request adversarially: try to show it does not do what it claims.
