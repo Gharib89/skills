@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.79.0 (2026-12-02)
+
+### Features
+
+- **ship-run**: Ci-wait saves its answer, the unattended hand-back carries the gate summary, and
+  writers refuse stray trigger phrases ([#1502](https://github.com/Gharib89/skills/pull/1502),
+  [`fbdd78c`](https://github.com/Gharib89/skills/commit/fbdd78cc37bf1b29022829decb68c78e831f86bc))
+
+
 ## v0.78.2 (2026-12-02)
 
 ### Bug Fixes
