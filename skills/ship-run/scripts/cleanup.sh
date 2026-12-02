@@ -14,7 +14,7 @@
 # nothing: which one is the run's is not this mechanic's to guess. A worktree on
 # a branch without that shape is not found and stays; isolate adopts none.
 # A registered worktree path containing a tab or newline refuses cleanup for
-# the whole checkout with an error naming the paths, removing nothing.
+# the whole checkout with an error naming the lines, removing nothing.
 #
 # `none` is the task-spec run, which has no issue and whose branch need not carry
 # its slug (two such runs can coexist, and an adopted host worktree keeps the
@@ -31,13 +31,15 @@
 # `${XDG_STATE_HOME:-~/.local/state}/ship/<repo key>` that `run-file init`
 # made; it goes only after the worktree and branch were removed.
 #
-# stdout: {worktree, branch, worktree_removed, branch_deleted, record}
+# stdout: {worktree, branch, worktree_removed, branch_deleted, record, kept}
 #   worktree_removed: true when a worktree was found and removed, false when it
-#     would not come off or was kept on purpose (unsaved paths, unpublished
-#     commits or a failed safety probe: branch_deleted is false too, record
-#     "none", exit 1, the paths on stderr; running it again gives the same
-#     answer), null when the run had no worktree to remove (an in-place run, or
+#     would not come off or was kept on purpose (see `kept`; branch_deleted is
+#     false too, record "none", exit 1), null when the run had no worktree to remove (an in-place run, or
 #     one already gone): never true for a worktree not touched
+#   kept: "unsaved" when unsaved paths or unpublished commits kept the work (named
+#     on stderr; running it again gives the same answer, so report it, never
+#     re-run), "probe_failed" when a safety probe failed or no published ref
+#     was found (re-run after fixing the cause), else null
 #   record: "removed" when the run's record and scratch directory came off,
 #     "none" when no record was removed (including retained work),
 #     "failed" when an rm failed or the record root could not be
@@ -60,17 +62,19 @@ fi
 n=$1
 root=$(ship_main_checkout) || ship_tooling "not inside a git checkout"
 
-wt=null; branch=null; wt_removed=null; br_deleted=true
+wt=null; branch=null; wt_removed=null; br_deleted=true; unsaved=false
 # Prune first: a registered worktree whose folder is already gone would fail
 # `worktree remove`, and the branch it held is then found as a bare branch.
 git -C "$root" worktree prune >/dev/null 2>&1
-# The line/tab candidate representation cannot identify these paths safely.
-# Read them with Git's NUL format before any record or branch is removed.
-odd_paths=$(git -C "$root" worktree list --porcelain -z | jq -Rsc \
-  '[split("\u0000")[] | select(startswith("worktree ")) | ltrimstr("worktree ") | select(test("[\t\n]"))]') \
+# The line/tab candidate representation cannot identify a path holding a tab or
+# newline, so refuse before any record or branch is removed. Git prints such a
+# path raw, and `-z` needs Git 2.36, so name a tab line, or a line that is no
+# porcelain field (a newline's second half), from the plain list.
+list=$(git -C "$root" worktree list --porcelain) || ship_tooling "git worktree list failed"
+odd_paths=$(jq -Rsc '[split("\n")[] | select(length > 0)
+  | select((startswith("worktree ") and test("\t")) or (test("^(worktree |HEAD |branch |bare$|detached$|locked|prunable)") | not))]' <<<"$list") \
   || ship_tooling "cannot read worktree paths"
 [ "$odd_paths" = '[]' ] || ship_fail "worktree paths need manual cleanup; keeping all work and records: $odd_paths"
-list=$(git -C "$root" worktree list --porcelain) || ship_tooling "git worktree list failed"
 # Every candidate as `<worktree path>\t<branch>`, the path empty for a bare
 # branch. The main checkout is never a worktree candidate; the branch it holds
 # is a bare one. Worktrees are read with awk off the porcelain list, since the
@@ -120,7 +124,7 @@ if [ -n "$found" ]; then
   elif ! commits=$(git -C "$root" rev-list "refs/heads/$branch" --not "${excluded[@]}"); then
     safe=false; echo "cannot read unpublished commits; keeping $branch" >&2
   elif [ -n "$commits" ]; then
-    safe=false
+    safe=false; unsaved=true
     echo "unpublished commits keep $branch:" >&2
     git -C "$root" log --format='%H' --name-only "refs/heads/$branch" --not "${excluded[@]}" >"$probe" 2>&1
     ship_tail40 "$probe"
@@ -171,7 +175,7 @@ if [ -n "$found" ]; then
           [ "$path" != "$file" ] || disposable=true
         done
         if ! $disposable; then
-          safe=false; printf 'unsaved path keeps worktree: %q\n' "$path" >&2
+          safe=false; unsaved=true; printf 'unsaved path keeps worktree: %q\n' "$path" >&2
         fi
       done <"$probe"
     else
@@ -211,7 +215,11 @@ if [ "$n" != none ] && [ "$wt_removed" != false ] && [ "$br_deleted" = true ]; t
     done
   fi
 fi
-jq -cn --arg w "$wt" --arg b "$branch" --argjson wr "$wt_removed" --argjson bd "$br_deleted" --arg rec "$record" \
+kept=null
+if [ -n "$found" ] && ! $safe; then
+  $unsaved && kept='"unsaved"' || kept='"probe_failed"'
+fi
+jq -cn --arg w "$wt" --arg b "$branch" --argjson wr "$wt_removed" --argjson bd "$br_deleted" --arg rec "$record" --argjson kept "$kept" \
   '{worktree: (if $w == "null" then null else $w end), branch: (if $b == "null" then null else $b end),
-    worktree_removed: $wr, branch_deleted: $bd, record: $rec}'
+    worktree_removed: $wr, branch_deleted: $bd, record: $rec, kept: $kept}'
 [ "$wt_removed" != false ] && [ "$br_deleted" = true ] && [ "$record" != failed ]

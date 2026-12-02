@@ -24,6 +24,7 @@ kept() {
   out=$(cd "$repo" && bash "$c" "$1" 2>"$tmp/err"); rc=$?
   check_rc "$2 exits 1" 1 "$rc"
   check "$2 reports retained worktree and branch" 'false false' "$(jq -r '[.worktree_removed,.branch_deleted] | join(" ")' <<<"$out")"
+  check "$2 says kept unsaved" unsaved "$(jq -r .kept <<<"$out")"
   check "$2 keeps all state" yes "$([ -d "$wt" ] && [ -f "$rec/ship-$1/run.md" ] && g show-ref --verify --quiet "refs/heads/fix/task-$1" && echo yes || echo no)"
   check "$2 names its path" yes "$(grep -qF "$(printf '%q' "$3")" "$tmp/err" && echo yes || echo no)"
 }
@@ -63,6 +64,7 @@ kept 106 post-merge later
 mk 107
 out=$(cd "$repo" && bash "$c" 107 2>/dev/null); rc=$?
 check_rc "a clean worktree is removed" 0 "$rc"
+check "a removed worktree has no kept reason" null "$(jq -r .kept <<<"$out")"
 check "clean cleanup removes worktree and record" no "$([ -e "$wt" ] || [ -e "$rec/ship-107" ] && echo yes || echo no)"
 
 # Probe failures cannot be interpreted as empty output.
@@ -73,6 +75,7 @@ printf '#!/bin/sh\n[ "$3" = ls-files ] && exit 1\nexec %s "$@"\n' "$realgit" > "
 chmod +x "$tmp/bin/git"
 out=$(cd "$repo" && PATH="$tmp/bin:$PATH" bash "$c" 108 2>"$tmp/err"); rc=$?
 check_rc "an unreadable file probe keeps the worktree" 1 "$rc"
+check "a failed probe says probe_failed" probe_failed "$(jq -r .kept <<<"$out")"
 check "a failed probe keeps state and names the failure" yes "$([ -d "$wt" ] && [ -f "$rec/ship-108/run.md" ] && grep -q 'cannot read worktree files' "$tmp/err" && echo yes || echo no)"
 mk 113
 printf '#!/bin/sh\n[ "$3" = worktree ] && [ "$4" = remove ] && exit 1\nexec %s "$@"\n' "$realgit" > "$tmp/bin/git"

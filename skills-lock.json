@@ -140,7 +140,7 @@
     "ship-run": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "441e18f0d1dfa3d26553b74473d21a7e4db871ba82a8f262b06d582a1ba9bca2"
+      "computedHash": "ebc32f998e43273a610fb586ddf9fa33767414d51bcb33fb62996f7dca09e9a3"
     },
     "show-me": {
       "source": "humanlayer/skills",
@@ -185,7 +185,7 @@
     "update-skills": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "54480a2b30a1374e88d162e59ec9228a6b68cd4310ffda0d075b6b990392a229"
+      "computedHash": "1b13be8505c532d677d3d9aa2f13636e51e1992bc1cc69efc8c9982040423afe"
     },
     "wayfinder": {
       "source": "mattpocock/skills",

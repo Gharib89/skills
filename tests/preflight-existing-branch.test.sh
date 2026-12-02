@@ -27,7 +27,7 @@ mkdir -p "$SHIP_FAKE" "$work/bin"
   cp "$root/docs/agents/ship.md" docs/agents/
   cp "$root/skills-lock.json" .
   cp "$root/.github/workflows/claude-review.yml" .github/workflows/
-  cp -r "$root/.claude" .
+  mkdir -p .claude; cp -r "$root/.claude/skills" .claude/
   printf '.claude/worktrees/\n' > .gitignore
   g add -A
   g commit -q --allow-empty -m init && g push -q origin main
