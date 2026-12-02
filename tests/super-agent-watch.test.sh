@@ -240,7 +240,7 @@ check "and reports the one running, the pid the lock holds" "$(cat "$led.watch")
 watcher=$(cat "$led.watch")
 kill "$first" "$watcher" 2>/dev/null; wait "$first" 2>/dev/null
 for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$watcher" 2>/dev/null || break; /usr/bin/sleep 0.2; done
-check "stopping the first watcher leaves no watch.sh of this ledger running" gone "$(kill -0 "$watcher" 2>/dev/null && echo alive || echo gone)"
+check "the watcher the lock names is gone once the first watcher is stopped" gone "$(kill -0 "$watcher" 2>/dev/null && echo alive || echo gone)"
 rm -f "$led.watch"
 /usr/bin/sleep 30 &
 other=$!
