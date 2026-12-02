@@ -27,22 +27,23 @@ says what each one protects against:
 - `head-moved`: the earlier approval covered the old head only. Re-run
   `read-pr`, read the new commits, cite or re-run the gate for the new
   `head_sha` per [merge-gate.md](merge-gate.md#attended-post-then-wait)'s
-  **The gate's verdict is cited**, wait for `ci-wait` on it, save
-  its settled answer to `ci-wait.json`, re-run `run-file gate summary <pr>`,
-  rewrite the summary from that answer and ask again, or decide on it when
-  opted in.
+  **The gate's verdict is cited**, wait for
+  `ci-wait <pr> --sha <head_sha> --save <issue|slug>`, re-run `run-file gate
+  summary <pr>`, rewrite the summary from that answer and ask again, or decide
+  on it when opted in.
 - `no-gate-record`: no admit record covers that head. Admit it, merge again.
 - `checks-unsettled: <check>: <state>`: the merge call's own read of the head
   holds a `pending`, `failure` or `missing` check within `Legs:` and
-  `No-checks legal:`. Re-run `ci-wait <pr> --sha <head>`, merge again; a red
-  check is the fix loop's, not a waiver's.
+  `No-checks legal:`. Re-run `ci-wait <pr> --sha <head> --save <issue|slug>`,
+  merge again; a red check is the fix loop's, not a waiver's.
 - `cloud-sandbox`: `CLAUDE_CODE_REMOTE=true`, no `Sandbox merge: yes` in the
   profile. Post the summary and stop: a human merges.
 - `base-retargeted`: a clean admission on a PR whose base is no longer the
   default branch, which the clean gate compared the ship profile against. Post
   the summary with the reply line and wait for "merge".
-- `stale-base`: merge the base in, re-run the local gate, save the new head's
-  settled `ci-wait` answer and come back to the merge gate for `gate summary`. A
+- `stale-base`: merge the base in, re-run the local gate, re-run
+  `ci-wait <pr> --save <issue|slug>` on the new head and come back to the merge
+  gate for `gate summary`. A
   merge with no conflict to resolve leaves the reviewer stops and Verification
   passes covering the new head; one that resolved a conflict breaks that
   coverage.
@@ -50,8 +51,9 @@ says what each one protects against:
 ## Changes asked at the gate
 
 **If the human says no or wants changes**, treat the note as the next round of
-work: apply it on the same branch, re-run the local gate, save the new head's
-settled `ci-wait` answer, come back to the merge gate and re-run
+work: apply it on the same branch, re-run the local gate, re-run
+`ci-wait <pr> --save <issue|slug>` on the new head, come back to the merge gate
+and re-run
 `gate summary`. Do not re-open the whole pipeline. Under
 `Merge: on-clean-gate` the change breaks coverage, so `gate clean` holds,
 naming each piece of evidence

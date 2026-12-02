@@ -168,14 +168,16 @@ fi
 floor_gb=4
 warnings='[]'
 warn() { warnings=$(jq -c --arg w "$1" '. + [$w]' <<<"$warnings"); }
+# rewrite_default <jq path> <old> <new>: the merge keeps the file's value over
+# the proposal, so a value in $existing still holding an old default is
+# rewritten to the new one; an owner's own value is left alone.
+rewrite_default() { existing=$(jq -c --arg o "$2" --arg n "$3" "($1 | select(. == \$o)) |= \$n" <<<"$existing"); }
 
-# The last-fix waiver never covered ship's local review (#1248). The merge keeps
-# the file's value over the proposal, so a file holding the old default text is
-# rewritten to the new one here; an owner's own text is kept and named.
+# The last-fix waiver never covered ship's local review (#1248): the old default
+# text is rewritten; an owner's own text is kept and named.
 last_fix_old='The last fix after the review cap is reached may merge without another review round: record it in the PR body.'
 last_fix_new='The last fix after the review cap is reached may merge without another host review round; this does not skip ship'"'"'s local review of that fix, which still runs: record both in the PR body.'
-existing=$(jq -c --arg o "$last_fix_old" --arg n "$last_fix_new" \
-  'if (.waivers | type) == "array" then .waivers |= map(if .id == "last-fix-after-cap" and .condition == $o then .condition = $n else . end) else . end' <<<"$existing")
+rewrite_default '.waivers[]? | select(.id == "last-fix-after-cap") | .condition' "$last_fix_old" "$last_fix_new"
 own=$(jq -r --arg n "$last_fix_new" 'first(.waivers[]? | select(.id == "last-fix-after-cap" and .condition != $n)) | .condition // empty' <<<"$existing")
 [ -z "$own" ] || warn "last-fix-after-cap: the file's condition is not the default, so it was kept; check it does not skip ship's local review: $own"
 
@@ -218,9 +220,8 @@ fi
 # back, and the provider is `unavailable` with the reason when it does not print
 # a quota: the router skips it, and the owner can fix the command in the file
 # and re-run, which probes the command the file holds.
-# The server exits on end of input before it answers request 2 (measured, codex
-# 0.166.0), so the requests are followed by a `sleep` that holds stdin open.
-codex_cmd="{ printf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"super-agent\",\"version\":\"0\"}}}' '{\"jsonrpc\":\"2.0\",\"method\":\"initialized\"}' '{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"account/rateLimits/read\"}' ; sleep 4; } | timeout 15 codex app-server"
+# The codex quota command, and the rewrite of the old default: setup.d/codex-quota.sh.
+source "$(dirname "${BASH_SOURCE[0]}")/setup.d/codex-quota.sh" || { printf '{"error":"cannot source setup.d/codex-quota.sh"}\n'; exit 2; }
 # run_quota and probe_instance (a T3 instance as a provider) live apart: the
 # functions read this script's variables and write $facts, $proposed and $warnings.
 source "$(dirname "${BASH_SOURCE[0]}")/setup.d/instances.sh" || { printf '{"error":"cannot source setup.d/instances.sh"}\n'; exit 2; }

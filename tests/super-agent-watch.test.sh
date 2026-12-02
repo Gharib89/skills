@@ -24,9 +24,11 @@ out=$(bash "$s/watch.sh" --interval 0 2>/dev/null); rc=$?
 check "a malformed call answers its usage line" "$(sed -n 1p <<<"$(bash "$s/watch.sh" --help)")" "$(jq -r .error <<<"$out")"
 check_rc "a malformed call exits 2" 2 "$rc"
 
-# --- nothing changes: it keeps polling until its timeout ----------------------
+# --- nothing changes: it runs to its timeout ----------------------------------
+# `--timeout 0` is one full poll, then the timeout: a case that expects no event
+# needs no second poll, since nothing in the fakes changes between polls.
 fixture
-out=$(W --timeout 2); rc=$?
+out=$(W --timeout 0); rc=$?
 check_rc "with no change it runs to its timeout and exits 0" 0 "$rc"
 check "and says it saw nothing" "null timeout" "$(event "$out")"
 check "naming what it watched" "$repo#5 $repo#6" "$(jq -r '.watching | join(" ")' <<<"$out")"
@@ -53,7 +55,7 @@ check "watch writes nothing: the finished run is reported again" "$repo#5 run-fi
 
 fixture
 sa_thread t-5 running 2 0 /wt/5 feat/x-5
-check "a new run is no event: a run starting is not worth a wake" "null timeout" "$(event "$(W --timeout 2)")"
+check "a new run is no event: a run starting is not worth a wake" "null timeout" "$(event "$(W --timeout 0)")"
 sa_thread t-5 idle 2 0 /wt/5 feat/x-5
 check "a new run that already ended is run-finished" "$repo#5 run-finished" "$(event "$(W --timeout 5)")"
 
@@ -74,7 +76,7 @@ check "a PR closed unmerged is pr-closed" "$repo#5 pr-closed" "$(event "$(W --ti
 
 fixture
 sa_pr $repo feat/x-5 open
-check "a PR opened is no event" "null timeout" "$(event "$(W --timeout 2)")"
+check "a PR opened is no event" "null timeout" "$(event "$(W --timeout 0)")"
 
 fixture
 sa_thread t-6 idle 1 0 /wt/6 feat/x-6
@@ -84,7 +86,7 @@ check "with two changes, the ledger's order decides" "$repo#5 run-finished" "$(e
 
 # --- a thread is found by id and worktree path, never by process name ----------
 fixture
-W --timeout 2 >/dev/null
+W --timeout 0 >/dev/null
 check "watch asked t3 for each thread by the id the ledger holds" \
   "t3 thread show t-5 --json --messages 1" "$(calls | grep -m1 '^t3 thread show t-5 ')"
 check "and asked nothing about processes" "" "$(cat "$SA_FAKE/proc-calls" 2>/dev/null)"
@@ -128,12 +130,12 @@ sa_thread t-5 idle 1 0 /wt/5 feat/x-5
 bash "$s/ledger.sh" --ledger "$led" set "$repo#5" observed '{"status":"idle","run_count":1,"pending":0,"pr":{"number":null,"state":"none"},"gate":false}' >/dev/null
 bash "$s/ledger.sh" --ledger "$led" set "$repo#5" rest_since "\"$old\"" >/dev/null
 check "a thread at rest past the window is stall-window" "$repo#5 stall-window" "$(event "$(W --timeout 5 --stall-window 60)")"
-check "not before it" "null timeout" "$(event "$(W --timeout 2 --stall-window 999999999)")"
+check "not before it" "null timeout" "$(event "$(W --timeout 0 --stall-window 999999999)")"
 bash "$s/ledger.sh" --ledger "$led" set "$repo#5" stalls 3 >/dev/null
-check "an entry already at 3 stalls is escalated, so its window is quiet" "null timeout" "$(event "$(W --timeout 2 --stall-window 60)")"
+check "an entry already at 3 stalls is escalated, so its window is quiet" "null timeout" "$(event "$(W --timeout 0 --stall-window 60)")"
 bash "$s/ledger.sh" --ledger "$led" set "$repo#5" stalls 1 >/dev/null
 sa_thread t-5 running 2 0 /wt/5 feat/x-5
-check "a thread that started again is no stall" "null timeout" "$(event "$(W --timeout 2 --stall-window 60)")"
+check "a thread that started again is no stall" "null timeout" "$(event "$(W --timeout 0 --stall-window 60)")"
 sa_thread t-5 idle 1 1 /wt/5 feat/x-5
 check "a thread holding a permission request is pending-approval, not a stall" "$repo#5 pending-approval" "$(event "$(W --timeout 5 --stall-window 60)")"
 check "--stall-window takes a positive integer" 2 "$(bash "$s/watch.sh" --ledger "$led" --stall-window 0 >/dev/null 2>&1; echo $?)"
@@ -156,14 +158,14 @@ check "a PR list GitHub will not answer is pr-unreadable" "$repo#5 pr-unreadable
 # --- which entries it watches --------------------------------------------------
 fixture settled
 rm "$SA_FAKE/threads/t-6.json"
-out=$(W --timeout 2)
+out=$(W --timeout 0)
 check "a settled entry is not watched, so its missing thread is no event" "null timeout" "$(event "$out")"
 check "and is not in what it names" "$repo#5" "$(jq -r '.watching | join(" ")' <<<"$out")"
 check "t3 was never asked about it" "" "$(calls | grep '^t3 thread show t-6 ')"
 
 fixture
 bash "$s/ledger.sh" --ledger "$led" add --repo $repo --number 9 --thread t-9 --worktree /wt/9 --branch feat/x-9 >/dev/null
-out=$(W --timeout 2 2>/dev/null); rc=$?
+out=$(W --timeout 0 2>/dev/null); rc=$?
 check_rc "one entry nothing has observed yet does not stop the others" 0 "$rc"
 check "the others are still watched" "$repo#5 $repo#6" "$(jq -r '.watching | join(" ")' <<<"$out")"
 check "and it is named, not dropped silently" "$repo#9" "$(jq -r '.unobserved | join(" ")' <<<"$out")"
@@ -182,7 +184,7 @@ fixture
 rm "$SA_FAKE/threads/t-5.json"
 check "a thread fault is reported once by the watcher" "$repo#5 thread-unreadable" "$(event "$(W --timeout 5)")"
 bash "$s/ledger.sh" --ledger "$led" set "$repo#5" error '"thread-unreadable"' >/dev/null
-out=$(W --timeout 3)
+out=$(W --timeout 0)
 check "and not again once reconcile recorded it" "null timeout" "$(event "$out")"
 sa_thread t-6 idle 1 0 /wt/6 feat/x-6
 check "while the entry after it is still polled" "$repo#6 run-finished" "$(event "$(W --timeout 5)")"
@@ -208,7 +210,7 @@ fixture
 sa_stage "$led" "$repo#5" merged
 bash "$s/ledger.sh" --ledger "$led" set "$repo#5" observed '{"status":"running","run_count":1,"pending":0,"pr":{"number":7,"state":"merged"}}' >/dev/null
 sa_pr $repo feat/x-5 merged
-out=$(W --timeout 2)
+out=$(W --timeout 0)
 check "a merged entry whose thread still runs wakes nothing" "null timeout" "$(event "$out")"
 check "and is still watched" "$repo#5 $repo#6" "$(jq -r '.watching | join(" ")' <<<"$out")"
 sa_thread t-5 idle 1 0 /wt/5 feat/x-5

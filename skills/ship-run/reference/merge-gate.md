@@ -144,16 +144,14 @@ value holds for the human as a profile error. An inline-lane run reads it as
 `on-clean-gate` for its own PR. The unattended branch never evaluates this
 option.
 
-**Every attended run, opted in or not, takes the summary's `Unmet criteria` and
+**Every run, attended or unattended, takes the summary's `Unmet criteria` and
 `Clean gate held by` lines from `run-file gate summary <pr> --issue <issue>`**
 (`--file <run.md>` for a record addressed by path), never from its own account
-of the run. Save the final settled `ci-wait` answer (not `pending`) to
-`ci-wait.json` beside the Run file after phase 8; the verb reads that file and
-the head `read-pr <pr>` returns, takes no ci-wait or head from the caller, and
-exits 2 naming the step to run where either is absent. It answers `gate
-clean`'s `{clean, held_by}` for that head (exit 0 clean, 1 held) plus
-`unmet_criteria_line` and `clean_gate_held_by_line`, the two lines to paste.
-The unattended lane keeps its own path and does not use it.
+of the run. It reads the `ci-wait.json` that `ci-wait --save` wrote and the
+head `read-pr <pr>` returns, and exits 2 naming the step to run where either is
+absent. It answers `gate clean`'s `{clean, held_by}` for that head (exit 0
+clean, 1 held) plus `unmet_criteria_line` and `clean_gate_held_by_line`, the
+two lines to paste.
 
 For an opted-in attended run that answer is the decision; `run-file gate clean
 <ci-file> --head <head_sha> --issue <issue>` answers the same for a ci-wait file
@@ -184,9 +182,9 @@ for the human to add to `Legs:` or remove.
 **On explicit approval or a clean opted-in gate**: any `update-pr-body` or
 `update-pr-title` after the settled `ci-wait` re-fires every workflow that
 triggers on `edited` against the same head, so first re-run `ci-wait <pr> --sha
-<head>` and save its answer. Then record what admits the merge: `run-file gate
+<head> --save <issue|slug>`. Then record what admits the merge: `run-file gate
 admit clean <ci-file> --head <head> --issue <issue|slug>` on a clean gate
-(`<ci-file>`: the saved `ci-wait.json`'s full path; it records only where `gate
+(`<ci-file>`: that `ci-wait.json`'s full path; it records only where `gate
 clean` is clean); on a held gate, `human` in place of `clean <ci-file>` on the
 human's "merge", or `waiver --ruling '<quote>'` quoting a supervisor's waiver or
 ruling, never `human`. Both cover unmet criteria, not a red leg

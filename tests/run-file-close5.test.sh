@@ -132,7 +132,7 @@ add 'Round: primary 1: clean' "Stop: primary: tree unchanged at $head" '## Local
 dir=$(dirname "$rf")
 call gate summary 7 --file "$rf"
 check_rc "no saved ci-wait: exits 2, no verdict" 2 "$status"
-check "and names the step to run" yes "$(has "run \`ci-wait 7\`" "$err")"
+check "and names the step to run" yes "$(has "run \`ci-wait 7 --save" "$err")"
 
 cp "$tmp/ci.json" "$dir/ci-wait.json"
 rm "$tmp/pr-head"

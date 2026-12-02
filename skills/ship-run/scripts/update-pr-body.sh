@@ -94,6 +94,7 @@ else
 fi
 [ -n "$file" ] || ship_tooling "$usage"
 content=$(cat "$file") || ship_tooling "cannot read $file"
+ship_require_no_trigger "$file"
 unclosed=$(ship_fence_unclosed "$content")
 [ -z "$unclosed" ] || ship_tooling "body file ends inside an unclosed fence or <details> record ($unclosed)"
 # Counted, not read: `ship_body_headings` prints the heading TEXT, and a bare
