@@ -12,8 +12,6 @@ codex_cmd=$(cat <<'CMD'
 d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && mkfifo "$d/in" && { timeout 15 codex app-server <"$d/in" | { exec 3<>"$d/in"; printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"super-agent","version":"0"}}}' '{"jsonrpc":"2.0","method":"initialized"}' '{"jsonrpc":"2.0","id":2,"method":"account/rateLimits/read"}' >&3; while IFS= read -r l; do printf '%s\n' "$l"; jq -e '.id == 2' <<<"$l" >/dev/null 2>&1 && break; done; exec 3>&-; cat; }; exit "${PIPESTATUS[0]}"; }
 CMD
 )
-# A fleet file an earlier setup wrote holds the old default, which the merge
-# would keep as the owner's value, so it is rewritten to the new one.
+# A fleet file an earlier setup wrote may hold the old default: rewritten.
 codex_cmd_old="{ printf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"super-agent\",\"version\":\"0\"}}}' '{\"jsonrpc\":\"2.0\",\"method\":\"initialized\"}' '{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"account/rateLimits/read\"}' ; sleep 4; } | timeout 15 codex app-server"
-existing=$(jq -c --arg o "$codex_cmd_old" --arg n "$codex_cmd" \
-  'if (.providers | type) == "object" then .providers |= map_values(if type == "object" and .quota_command == $o then .quota_command = $n else . end) else . end' <<<"$existing")
+rewrite_default '.providers | objects | .[] | objects | .quota_command' "$codex_cmd_old" "$codex_cmd"

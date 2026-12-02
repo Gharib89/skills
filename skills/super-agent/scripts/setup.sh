@@ -168,14 +168,16 @@ fi
 floor_gb=4
 warnings='[]'
 warn() { warnings=$(jq -c --arg w "$1" '. + [$w]' <<<"$warnings"); }
+# rewrite_default <jq path> <old> <new>: the merge keeps the file's value over
+# the proposal, so a value in $existing still holding an old default is
+# rewritten to the new one; an owner's own value is left alone.
+rewrite_default() { existing=$(jq -c --arg o "$2" --arg n "$3" "($1 | select(. == \$o)) |= \$n" <<<"$existing"); }
 
-# The last-fix waiver never covered ship's local review (#1248). The merge keeps
-# the file's value over the proposal, so a file holding the old default text is
-# rewritten to the new one here; an owner's own text is kept and named.
+# The last-fix waiver never covered ship's local review (#1248): the old default
+# text is rewritten; an owner's own text is kept and named.
 last_fix_old='The last fix after the review cap is reached may merge without another review round: record it in the PR body.'
 last_fix_new='The last fix after the review cap is reached may merge without another host review round; this does not skip ship'"'"'s local review of that fix, which still runs: record both in the PR body.'
-existing=$(jq -c --arg o "$last_fix_old" --arg n "$last_fix_new" \
-  'if (.waivers | type) == "array" then .waivers |= map(if .id == "last-fix-after-cap" and .condition == $o then .condition = $n else . end) else . end' <<<"$existing")
+rewrite_default '.waivers[]? | select(.id == "last-fix-after-cap") | .condition' "$last_fix_old" "$last_fix_new"
 own=$(jq -r --arg n "$last_fix_new" 'first(.waivers[]? | select(.id == "last-fix-after-cap" and .condition != $n)) | .condition // empty' <<<"$existing")
 [ -z "$own" ] || warn "last-fix-after-cap: the file's condition is not the default, so it was kept; check it does not skip ship's local review: $own"
 
