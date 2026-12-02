@@ -127,6 +127,13 @@ the PR body's `## Special things to note`.
 and `In-PR requirement:` land in the same change, or a later phase goes red
 unexplained.
 
+**A failing full run names its file; never re-run the run to find it.** A
+repo's full check usually costs minutes and prints the failing test file's name
+on its last lines (the failing check's tail, and the runner's own list after its
+count). Read the name from the output of the run you already made, fix, and
+re-run only that file through the repo's test runner, as the profile's `Small
+node:` names it. A second full run is for the local gate, once the file passes.
+
 ## Phase 2: verify the spec's external-system claims before building on them
 
 When the issue asserts a *causal mechanism* about something outside this
