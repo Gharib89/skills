@@ -14,6 +14,7 @@ import {
   dest,
 } from "../../skills/explainer-video/scripts/lib/tools.mjs";
 import { SCRIPT } from "./scene-file.mjs";
+import { withScores } from "./score-store.mjs";
 
 export const here = path.dirname(fileURLToPath(import.meta.url));
 export const skill = path.join(here, "..", "..", "skills", "explainer-video");
@@ -70,11 +71,13 @@ export function fixture(text = SCRIPT) {
 }
 
 export function stage(fx, script, extra = {}) {
-  const r = spawnSync(
-    process.execPath,
-    [path.join(skill, "scripts", script), fx.dir],
-    { env: { ...fx.env, ...extra }, encoding: "utf8" },
-  );
+  const spawn = () =>
+    spawnSync(process.execPath, [path.join(skill, "scripts", script), fx.dir], {
+      env: { ...fx.env, ...extra },
+      encoding: "utf8",
+    });
+  const r =
+    script === "render/render.mjs" ? withScores(fx.dir, spawn) : spawn();
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 
