@@ -53,6 +53,25 @@ ship_reviewer_derive() {
                  else null end)}' <<<"$1"
 }
 
+# ship_require_no_trigger <file>: refuse, exit 1, a PR body, comment or thread
+# reply carrying a comment-transport reviewer's request phrase (`Request: comment
+# <phrase>` under the profile's `## Reviewers`): the host delivers every mention,
+# so a stray phrase starts a round, or a Codex task, no poll is waiting for. The
+# match is a case-insensitive substring, as the review workflow's `contains()`
+# matches it, so a code span does not shield the phrase. `request-review` posts
+# the phrase through the host directly and never calls this. No profile is no
+# check; reviewers that cannot be read are tooling, never a silent pass.
+ship_require_no_trigger() {
+  local profile hit
+  profile=$(ship_profile_path) && [ -f "$profile" ] || return 0
+  hit=$(ship_reviewers "$(cat "$profile")" | jq -r --rawfile t "$1" '
+    [.[] | select((.request // "") | startswith("comment ")) | {name, p: (.request | ltrimstr("comment "))}
+     | select(.p as $p | $t | ascii_downcase | contains($p | ascii_downcase))][0] // empty
+    | "\(.p), the request phrase of \(.name)"') \
+    || ship_tooling "cannot read the profile's reviewers to check $1 for a request phrase"
+  [ -z "$hit" ] || ship_fail "the text carries $hit, which starts a review round: write it without the @; only request-review posts it"
+}
+
 # ship_copilot_trigger_reason <name> <trigger> <review_on_push>: the one
 # `profile invalid:` line for a Copilot block whose `Trigger:` contradicts the
 # repository ruleset that actually drives it, or nothing.

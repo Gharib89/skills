@@ -104,6 +104,7 @@ if [ "$mode" = create ]; then
   [ "$n" = none ] || ship_require_grade "$n" "$title"
   lacks=$(ship_template_missing "$(cat "$file")") || ship_tooling "cannot read $lacks"
   [ "$lacks" = '[]' ] || ship_fail "body lacks the template headings: $(jq -r 'join(", ")' <<<"$lacks")"
+  ship_require_no_trigger "$file"
   ship_require_body_check "$file"
 fi
 

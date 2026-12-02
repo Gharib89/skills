@@ -27,14 +27,14 @@ says what each one protects against:
 - `head-moved`: the earlier approval covered the old head only. Re-run
   `read-pr`, read the new commits, cite or re-run the gate for the new
   `head_sha` per [merge-gate.md](merge-gate.md#attended-post-then-wait)'s
-  **The gate's verdict is cited**, wait for `ci-wait` on it, save
-  its settled answer to `ci-wait.json`, re-run `run-file gate summary <pr>`,
+  **The gate's verdict is cited**, wait for `ci-wait --save` on it,
+  re-run `run-file gate summary <pr>`,
   rewrite the summary from that answer and ask again, or decide on it when
   opted in.
 - `no-gate-record`: no admit record covers that head. Admit it, merge again.
 - `checks-unsettled: <check>: <state>`: the merge call's own read of the head
   holds a `pending`, `failure` or `missing` check within `Legs:` and
-  `No-checks legal:`. Re-run `ci-wait <pr> --sha <head>`, merge again; a red
+  `No-checks legal:`. Re-run `ci-wait <pr> --sha <head> --save <issue|slug>`, merge again; a red
   check is the fix loop's, not a waiver's.
 - `cloud-sandbox`: `CLAUDE_CODE_REMOTE=true`, no `Sandbox merge: yes` in the
   profile. Post the summary and stop: a human merges.

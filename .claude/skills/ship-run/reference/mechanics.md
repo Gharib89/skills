@@ -157,5 +157,5 @@ branch, so a read straight after a push never grades the previous head: a
 null, whose `head_sha` is not that head means the host never showed the push, so
 confirm it landed, then re-run. Run either wait in the Bash tool's
 background mode when the run has other work meanwhile, its completion
-notification resuming the run, and start `ci-wait <pr>` that way at PR open,
+notification resuming the run, and start `ci-wait <pr> --save <issue|slug>` that way at PR open,
 alongside the first reviewer poll, since CI runs from there.
