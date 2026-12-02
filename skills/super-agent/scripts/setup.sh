@@ -218,8 +218,8 @@ fi
 # back, and the provider is `unavailable` with the reason when it does not print
 # a quota: the router skips it, and the owner can fix the command in the file
 # and re-run, which probes the command the file holds.
-# The codex quota command, and the rewrite of the old default: setup.d/codex.sh.
-source "$(dirname "${BASH_SOURCE[0]}")/setup.d/codex.sh" || { printf '{"error":"cannot source setup.d/codex.sh"}\n'; exit 2; }
+# The codex quota command, and the rewrite of the old default: setup.d/codex-quota.sh.
+source "$(dirname "${BASH_SOURCE[0]}")/setup.d/codex-quota.sh" || { printf '{"error":"cannot source setup.d/codex-quota.sh"}\n'; exit 2; }
 # run_quota and probe_instance (a T3 instance as a provider) live apart: the
 # functions read this script's variables and write $facts, $proposed and $warnings.
 source "$(dirname "${BASH_SOURCE[0]}")/setup.d/instances.sh" || { printf '{"error":"cannot source setup.d/instances.sh"}\n'; exit 2; }

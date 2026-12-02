@@ -24,7 +24,7 @@ out=$(bash "$s/watch.sh" --interval 0 2>/dev/null); rc=$?
 check "a malformed call answers its usage line" "$(sed -n 1p <<<"$(bash "$s/watch.sh" --help)")" "$(jq -r .error <<<"$out")"
 check_rc "a malformed call exits 2" 2 "$rc"
 
-# --- nothing changes: it keeps polling until its timeout ----------------------
+# --- nothing changes: it runs to its timeout ----------------------------------
 # `--timeout 0` is one full poll, then the timeout: a case that expects no event
 # needs no second poll, since nothing in the fakes changes between polls.
 fixture

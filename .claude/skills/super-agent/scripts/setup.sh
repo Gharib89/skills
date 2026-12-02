@@ -218,9 +218,8 @@ fi
 # back, and the provider is `unavailable` with the reason when it does not print
 # a quota: the router skips it, and the owner can fix the command in the file
 # and re-run, which probes the command the file holds.
-# The server exits on end of input before it answers request 2 (measured, codex
-# 0.166.0), so the requests are followed by a `sleep` that holds stdin open.
-codex_cmd="{ printf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"super-agent\",\"version\":\"0\"}}}' '{\"jsonrpc\":\"2.0\",\"method\":\"initialized\"}' '{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"account/rateLimits/read\"}' ; sleep 4; } | timeout 15 codex app-server"
+# The codex quota command, and the rewrite of the old default: setup.d/codex-quota.sh.
+source "$(dirname "${BASH_SOURCE[0]}")/setup.d/codex-quota.sh" || { printf '{"error":"cannot source setup.d/codex-quota.sh"}\n'; exit 2; }
 # run_quota and probe_instance (a T3 instance as a provider) live apart: the
 # functions read this script's variables and write $facts, $proposed and $warnings.
 source "$(dirname "${BASH_SOURCE[0]}")/setup.d/instances.sh" || { printf '{"error":"cannot source setup.d/instances.sh"}\n'; exit 2; }
