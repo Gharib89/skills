@@ -34,6 +34,8 @@ when none applies, whatever the class.
     disposition.
   - `blocked`: cannot be verified anywhere without the prerequisite. Stop
     `blocked-verification`.
+- **A scratch issue** a verification created is closed with `manage-issue
+  <issue> close` before the phase closes.
 - **Every applicable verification gets a result** here, by running it or by
   taking its `Without it:` line: `close 3` refuses one pending, listing the
   result words.

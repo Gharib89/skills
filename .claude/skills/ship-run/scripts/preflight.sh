@@ -42,7 +42,7 @@
 # `isolate` refuses the exact path instead.
 #
 # stdout: {host, repo, identity, profile, ok, reasons[], mentions[], mentioned_by[],
-#          reviewers[], self_review_cap, rework, warnings[]}
+#          reviewers[], self_review_cap, rework, warnings[], version}
 #   reasons use the stop names verbatim, detail after a colon:
 #   issue #<n> not found or unreadable · closed · is a pull request · already claimed · existing PR · existing branch
 #   · worktree exists · not triaged: run /triage first · ready-for-human:
@@ -278,10 +278,10 @@ ok=true; [ "${#reasons[@]}" -eq 0 ] || ok=false
 printf '%s\n' "${reasons[@]+"${reasons[@]}"}" | jq -cRs --arg h "$SHIP_HOST" --arg r "$SHIP_REPO_SLUG" \
   --argjson id "$identity" --arg p "$profile" --argjson ok "$ok" --argjson m "$mentions" \
   --argjson mb "$mentioned_by" --argjson rv "$reviewers" \
-  --argjson sc "$self_review_cap" --argjson rw "$rework_json" \
+  --argjson sc "$self_review_cap" --argjson rw "$rework_json" --arg v "$shipv" \
   --arg w "$(printf '%s\n' "${warnings[@]+"${warnings[@]}"}")" \
   '{host: $h, repo: $r, identity: $id, profile: $p, ok: $ok,
     reasons: (split("\n") | map(select(. != ""))), mentions: $m, mentioned_by: $mb,
     reviewers: $rv, self_review_cap: $sc, rework: $rw,
-    warnings: ($w | split("\n") | map(select(. != "")))}'
+    warnings: ($w | split("\n") | map(select(. != ""))), version: $v}'
 $ok

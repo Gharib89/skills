@@ -8,6 +8,7 @@
 here=$(git rev-parse --show-toplevel)
 profile=$(ship_profile_path)
 ship_skill="$SHIP_SCRIPTS/../SKILL.md"
+shipv=$(ship_frontmatter "$ship_skill" version)
 if [ ! -f "$profile" ]; then
   reasons+=("profile missing: $profile; run /setup-skills")
 else
@@ -18,7 +19,6 @@ else
     reasons+=("profile invalid: headings; $detail")
   fi
   reads=$(ship_frontmatter "$ship_skill" profile-schema)
-  shipv=$(ship_frontmatter "$ship_skill" version)
   schema=$(awk '/^## /{exit} /^Schema: /{print $2; exit}' "$profile")
   case $schema in
     '') reasons+=("profile invalid: no Schema line; run /setup-skills") ;;

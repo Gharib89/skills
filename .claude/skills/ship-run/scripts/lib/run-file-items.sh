@@ -155,9 +155,25 @@ take_row() { # take_row <n>: sets line and lineno
   lineno=${row%%:*}
   line=${row#*:}
 }
+# The reference a run re-reads for phase <n> after a context summary, relative to
+# the skill directory: a flip that opens a phase prints it as `read`, since a
+# summarized run keeps the Run file but not which file the open phase's step cites.
+phase_read() { # phase_read <n>
+  case $1 in
+    0) echo reference/isolate.md ;;
+    1 | 2 | 4) echo reference/implement.md ;;
+    3) echo reference/verify.md ;;
+    5 | 8) echo reference/phase-steps.md ;;
+    6) echo reference/pr-body.md ;;
+    7) echo reference/review-loop.md ;;
+    9) echo reference/merge-gate.md ;;
+  esac
+}
 flip_json() { # flip_json <state> <line> <mirror> [<reason>]
   jq -cn --arg f "$file" --argjson n "$n" --arg s "$1" --arg l "$2" --arg m "$3" --arg r "${4:-}" \
+    --arg rd "$(phase_read "$n")" \
     '{run_file: $f, phase: $n, state: $s, line: $l, mirror: $m}
+     | if $s == "open" then .read = $rd else . end
      | if $r == "" then . else .reason = $r end'
 }
 
