@@ -238,8 +238,9 @@ check "and reports the one running, the pid the lock holds" "$(cat "$led.watch")
 # so killing it leaves the watcher polling past the file's end, where the fake gh
 # in $tmp is gone and it reaches the host stub.
 watcher=$(cat "$led.watch")
-kill "$first" "$watcher" 2>/dev/null; wait "$first" 2>/dev/null
-for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$watcher" 2>/dev/null || break; /usr/bin/sleep 0.2; done
+# Only the watcher is signalled: $first, its parent, reaps it on exit, so no zombie
+# outlives it where PID 1 does not reap orphans.
+kill "$watcher" 2>/dev/null; wait "$first" 2>/dev/null
 check "the watcher the lock names is gone once the first watcher is stopped" gone "$(kill -0 "$watcher" 2>/dev/null && echo alive || echo gone)"
 rm -f "$led.watch"
 /usr/bin/sleep 30 &
