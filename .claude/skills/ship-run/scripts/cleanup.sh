@@ -34,8 +34,9 @@
 # stdout: {worktree, branch, worktree_removed, branch_deleted, record, kept}
 #   worktree_removed: true when a worktree was found and removed, false when it
 #     would not come off or was kept on purpose (see `kept`; branch_deleted is
-#     false too, record "none", exit 1), null when the run had no worktree to remove (an in-place run, or
-#     one already gone): never true for a worktree not touched
+#     false too, record "none", exit 1), null when the run had no worktree to
+#     remove (an in-place run, or one already gone): never true for a worktree
+#     not touched
 #   kept: "unsaved" when unsaved paths or unpublished commits kept the work (named
 #     on stderr; running it again gives the same answer, so report it, never
 #     re-run), "probe_failed" when a safety probe failed or no published ref
@@ -67,13 +68,17 @@ wt=null; branch=null; wt_removed=null; br_deleted=true; unsaved=false
 # `worktree remove`, and the branch it held is then found as a bare branch.
 git -C "$root" worktree prune >/dev/null 2>&1
 # The line/tab candidate representation cannot identify a path holding a tab or
-# newline, so refuse before any record or branch is removed. Git prints such a
-# path raw, and `-z` needs Git 2.36, so name a tab line, or a line that is no
-# porcelain field (a newline's second half), from the plain list.
+# newline, so refuse before any record or branch is removed. `-z` (Git 2.36)
+# names the paths exactly; older Git prints them raw, so a tab line, or a line
+# that is no porcelain field, is named instead (a newline continuation that
+# imitates a field, such as `HEAD x`, is missed there).
 list=$(git -C "$root" worktree list --porcelain) || ship_tooling "git worktree list failed"
-odd_paths=$(jq -Rsc '[split("\n")[] | select(length > 0)
-  | select((startswith("worktree ") and test("\t")) or (test("^(worktree |HEAD |branch |bare$|detached$|locked|prunable)") | not))]' <<<"$list") \
-  || ship_tooling "cannot read worktree paths"
+if git -C "$root" worktree list --porcelain -z >/dev/null 2>&1; then
+  odd_paths=$(git -C "$root" worktree list --porcelain -z | jq -Rsc '[split("\u0000")[] | select(startswith("worktree ")) | ltrimstr("worktree ") | select(test("[\t\n]"))]')
+else
+  odd_paths=$(jq -Rsc '[split("\n")[] | select(length > 0)
+    | select((startswith("worktree ") and test("\t")) or (test("^(worktree |HEAD |branch |bare$|detached$|locked|prunable)") | not))]' <<<"$list")
+fi || ship_tooling "cannot read worktree paths"
 [ "$odd_paths" = '[]' ] || ship_fail "worktree paths need manual cleanup; keeping all work and records: $odd_paths"
 # Every candidate as `<worktree path>\t<branch>`, the path empty for a bare
 # branch. The main checkout is never a worktree candidate; the branch it holds
