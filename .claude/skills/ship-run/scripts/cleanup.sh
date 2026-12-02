@@ -68,7 +68,7 @@ fi
 n=$1
 root=$(ship_main_checkout) || ship_tooling "not inside a git checkout"
 
-wt=null; branch=null; wt_removed=null; br_deleted=true; unsaved=false
+wt=null; branch=null; wt_removed=null; br_deleted=true; unsaved=false; badpat=false
 # Prune first: a registered worktree whose folder is already gone would fail
 # `worktree remove`, and the branch it held is then found as a bare branch.
 git -C "$root" worktree prune >/dev/null 2>&1
@@ -148,11 +148,11 @@ if [ -n "$found" ]; then
         [ "$line" = None. ] || IFS=',' read -r -a carry <<<"$line"
         line=$(ship_profile_line Worktree Disposable <<<"$body")
         [ "$line" = None. ] || IFS=',' read -r -a disp <<<"$line"
-        for i in "${!disp[@]}"; do
+        for i in $(seq 0 $((${#disp[@]} - 1))); do
           p=${disp[$i]}; p="${p#"${p%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"
           disp[$i]=$p
           case ${p%/} in
-            ''|'!'*|*/*) safe=false; echo "cannot parse Disposable pattern '$p'; keeping $wt" >&2 ;;
+            ''|'!'*|*/*) safe=false; badpat=true; echo "cannot parse Disposable pattern '$p'; keeping $wt" >&2 ;;
           esac
         done
       else
@@ -247,7 +247,7 @@ if [ "$n" != none ] && [ "$wt_removed" != false ] && [ "$br_deleted" = true ]; t
 fi
 kept=null
 if [ -n "$found" ] && ! $safe; then
-  $unsaved && kept='"unsaved"' || kept='"probe_failed"'
+  if $unsaved && ! $badpat; then kept='"unsaved"'; else kept='"probe_failed"'; fi
 fi
 jq -cn --arg w "$wt" --arg b "$branch" --argjson wr "$wt_removed" --argjson bd "$br_deleted" --arg rec "$record" --argjson kept "$kept" \
   '{worktree: (if $w == "null" then null else $w end), branch: (if $b == "null" then null else $b end),

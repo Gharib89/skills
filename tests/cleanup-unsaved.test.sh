@@ -162,6 +162,22 @@ mk 134
 out=$(cd "$repo" && bash "$c" 134 2>"$tmp/err"); rc=$?
 check_rc "an unparseable Disposable pattern keeps the worktree" 1 "$rc"
 check "an unparseable pattern says probe_failed" probe_failed "$(jq -r .kept <<<"$out")"
+for bad in 'node_modules/,,gen/' 'a/b/'; do
+  printf '## Worktree\n\nCarry: None.\nDisposable: %s\n' "$bad" > "$repo/docs/agents/ship.md"
+  g add docs; g commit -qm badpat2; g update-ref refs/remotes/origin/main HEAD
+  mk 140; out=$(cd "$repo" && bash "$c" 140 2>"$tmp/err"); rc=$?
+  check_rc "Disposable '$bad' is unparseable and keeps the worktree" 1 "$rc"
+  check "Disposable '$bad' says probe_failed" probe_failed "$(jq -r .kept <<<"$out")"
+  git -C "$repo" worktree remove --force "$wt"; g branch -qD fix/task-140; rm -rf "$rec/ship-140" "$rec/scratch-140"
+done
+printf '## Worktree\n\nCarry: None.\nDisposable: !node_modules/\n' > "$repo/docs/agents/ship.md"
+g add docs; g commit -qm badpat3; g update-ref refs/remotes/origin/main HEAD
+mk 141; cache; out=$(cd "$repo" && bash "$c" 141 2>"$tmp/err"); rc=$?
+check_rc "a bad pattern beside unsaved paths keeps the worktree" 1 "$rc"
+check "a bad pattern beside unsaved paths says probe_failed" probe_failed "$(jq -r .kept <<<"$out")"
+printf '## Worktree\n\nCarry: None.\nDisposable: n*/\n' > "$repo/docs/agents/ship.md"
+g add docs; g commit -qm globdir; g update-ref refs/remotes/origin/main HEAD
+mk 142; cache; kept 142 name-slash-is-literal node_modules/lodash/index.js
 printf '## Worktree\n\nCarry: None.\n' > "$repo/docs/agents/ship.md"
 g add docs; g commit -qm nodisp; g update-ref refs/remotes/origin/main HEAD
 mk 135; cache; kept 135 no-disposable-line node_modules/lodash/index.js
