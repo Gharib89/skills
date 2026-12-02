@@ -141,5 +141,6 @@ g worktree move "$wt" "$odd"; wt=$odd
 printf 'draft\n' > "$wt/draft"
 out=$(cd "$repo" && bash "$c" 124 2>"$tmp/err"); rc=$?
 check_rc "a field-imitating newline path is refused" 1 "$rc"
+check "field-imitating path is refused for its path" yes "$(grep -q 'manual cleanup' <<<"$(jq -r .error <<<"$out")" && echo yes || echo no)"
 check "field-imitating path keeps state" yes "$([ -d "$wt" ] && [ -f "$rec/ship-124/run.md" ] && g show-ref --verify --quiet refs/heads/fix/task-124 && echo yes || echo no)"
 finish
