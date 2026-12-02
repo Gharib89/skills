@@ -31,6 +31,9 @@ mk 101; printf 'draft\n' > "$wt/untracked draft"; kept 101 untracked 'untracked 
 mk 102; printf 'changed\n' > "$wt/tracked"; kept 102 modified tracked
 mk 103; printf 'draft\n' > "$wt/ignored-draft"; kept 103 ignored ignored-draft
 mk 104; printf 'staged\n' > "$wt/tracked"; git -C "$wt" add tracked; kept 104 staged tracked
+mk 119; printf 'draft\n' > "$wt/intent"; git -C "$wt" add -N intent; kept 119 intent-to-add intent
+mk 122; git -C "$wt" update-index --skip-worktree tracked
+rm "$wt/tracked"; kept 122 manually-hidden-deletion tracked
 mk 114; git -C "$wt" update-index --assume-unchanged tracked
 printf 'hidden\n' > "$wt/tracked"; kept 114 assume-unchanged tracked
 mk 115; git -C "$wt" update-index --skip-worktree tracked
@@ -101,4 +104,31 @@ mk 112; g update-ref -d refs/remotes/origin/main
 out=$(cd "$repo" && bash "$c" 112 2>"$tmp/err"); rc=$?
 check_rc "no publication proof keeps a clean worktree" 1 "$rc"
 check "an unknown publication keeps state" yes "$([ -d "$wt" ] && [ -f "$rec/ship-112/run.md" ] && echo yes || echo no)"
+
+g update-ref refs/remotes/origin/main HEAD
+mkdir -p "$repo/a" "$repo/b"
+printf 'a\n' > "$repo/a/x"; printf 'b\n' > "$repo/b/y"
+g add a b; g commit -qm sparse; g update-ref refs/remotes/origin/main HEAD
+mk 120
+git -C "$wt" sparse-checkout set a
+out=$(cd "$repo" && bash "$c" 120 2>"$tmp/err"); rc=$?
+check_rc "a clean sparse worktree is removed" 0 "$rc"
+check "the clean sparse worktree is gone" no "$([ -d "$wt" ] && echo yes || echo no)"
+
+mk 121
+odd=$tmp/$'wt\tplace'
+g worktree move "$wt" "$odd"; wt=$odd
+printf 'draft\n' > "$wt/draft"
+out=$(cd "$repo" && bash "$c" 121 2>"$tmp/err"); rc=$?
+check_rc "a tab worktree path cannot lose its record" 1 "$rc"
+check "tab path keeps state" yes "$([ -d "$wt" ] && [ -f "$rec/ship-121/run.md" ] && g show-ref --verify --quiet refs/heads/fix/task-121 && echo yes || echo no)"
+check "tab path refusal names its path" yes "$(grep -qF 'wt\tplace' <<<"$(jq -r .error <<<"$out")" && echo yes || echo no)"
+g worktree move "$wt" "$tmp/normal-121"
+mk 123
+odd=$tmp/$'wt\nplace'
+g worktree move "$wt" "$odd"; wt=$odd
+printf 'draft\n' > "$wt/draft"
+out=$(cd "$repo" && bash "$c" 123 2>"$tmp/err"); rc=$?
+check_rc "a newline worktree path is refused" 1 "$rc"
+check "newline path keeps state" yes "$([ -d "$wt" ] && [ -f "$rec/ship-123/run.md" ] && g show-ref --verify --quiet refs/heads/fix/task-123 && echo yes || echo no)"
 finish

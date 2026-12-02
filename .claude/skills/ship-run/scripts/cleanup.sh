@@ -13,6 +13,8 @@
 # worktree or bare branch of that shape is a refusal naming each, removing
 # nothing: which one is the run's is not this mechanic's to guess. A worktree on
 # a branch without that shape is not found and stays; isolate adopts none.
+# A registered worktree path containing a tab or newline refuses cleanup for
+# the whole checkout with an error naming the paths, removing nothing.
 #
 # `none` is the task-spec run, which has no issue and whose branch need not carry
 # its slug (two such runs can coexist, and an adopted host worktree keeps the
@@ -59,6 +61,12 @@ wt=null; branch=null; wt_removed=null; br_deleted=true
 # Prune first: a registered worktree whose folder is already gone would fail
 # `worktree remove`, and the branch it held is then found as a bare branch.
 git -C "$root" worktree prune >/dev/null 2>&1
+# The line/tab candidate representation cannot identify these paths safely.
+# Read them with Git's NUL format before any record or branch is removed.
+odd_paths=$(git -C "$root" worktree list --porcelain -z | jq -Rsc \
+  '[split("\u0000")[] | select(startswith("worktree ")) | ltrimstr("worktree ") | select(test("[\t\n]"))]') \
+  || ship_tooling "cannot read worktree paths"
+[ "$odd_paths" = '[]' ] || ship_fail "worktree paths need manual cleanup; keeping all work and records: $odd_paths"
 list=$(git -C "$root" worktree list --porcelain) || ship_tooling "git worktree list failed"
 # Every candidate as `<worktree path>\t<branch>`, the path empty for a bare
 # branch. The main checkout is never a worktree candidate; the branch it holds
@@ -94,7 +102,8 @@ if [ -n "$found" ]; then
   safe=true
   probe=$(mktemp) || ship_tooling "cannot create cleanup probe file"
   index=$probe.index
-  trap 'rm -f "$probe" "$index" "$index.lock" "${evidence:-}"' EXIT
+  flags=$probe.flags
+  trap 'rm -f "$probe" "$index" "$index.lock" "$flags" "${evidence:-}"' EXIT
   evidence=$(mktemp) || ship_tooling "cannot create cleanup evidence file"
   {
   refs=$(git -C "$root" for-each-ref --format='%(refname)' refs/remotes/origin/ "refs/ship/merged/$branch") \
@@ -126,9 +135,29 @@ if [ -n "$found" ]; then
     fi
     # A fresh index sees files hidden by assume-unchanged or skip-worktree,
     # without changing the user's index. Read staged changes separately.
+    sparse=$(git -C "$wt" config --bool --get core.sparseCheckout); sparse_rc=$?
+    case $sparse_rc in
+      0) ;;
+      1) sparse=false ;;
+      *) safe=false; echo "cannot read sparse configuration; keeping $wt" >&2 ;;
+    esac
     if GIT_INDEX_FILE="$index" git -C "$wt" read-tree HEAD \
+      && git -C "$wt" ls-files -t -z >"$flags"; then
+      # Sparse exclusions are intentionally absent. Present hidden files still
+      # need the unflagged probe so their unsaved content cannot disappear.
+      while IFS= read -r -d '' entry; do
+        path=${entry#??}
+        if [ "$sparse" = true ] && [[ $entry == S\ * ]] && [ ! -e "$wt/$path" ] && [ ! -L "$wt/$path" ]; then
+          GIT_INDEX_FILE="$index" git -C "$wt" update-index --skip-worktree -- "$path" \
+            || { safe=false; echo "cannot preserve sparse exclusion; keeping $wt" >&2; }
+        fi
+      done <"$flags"
+    else
+      safe=false; echo "cannot read tracked index flags; keeping $wt" >&2
+    fi
+    if [ -f "$index" ] \
       && GIT_INDEX_FILE="$index" git -C "$wt" diff --no-ext-diff --ignore-submodules=none --name-only -z HEAD >"$probe" \
-      && git -C "$wt" diff --cached --no-ext-diff --ignore-submodules=none --name-only -z HEAD >>"$probe" \
+      && git -C "$wt" diff --cached --ita-visible-in-index --no-ext-diff --ignore-submodules=none --name-only -z HEAD >>"$probe" \
       && git -C "$wt" ls-files --others --exclude-standard -z >>"$probe" \
       && git -C "$wt" ls-files --others --ignored --exclude-standard -z >>"$probe"; then
       while IFS= read -r -d '' path; do
