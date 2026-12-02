@@ -73,6 +73,16 @@ for fn in "host_pr_set_title 7 t" "host_pr_set_body 7 $work/body.md" "host_issue
   check "${fn%% *}: no response, no status" "null" "$(jq -r '.status' <<<"$out")"
 done
 
+# A failed call whose last response line is a 2xx came from an earlier request.
+cat > "$work/az2" <<'FAKE'
+#!/usr/bin/env bash
+printf 'DEBUG: urllib3.connectionpool: https://dev.azure.com:443 "GET /index.json HTTP/1.1" 200 9\n' >&2
+exit 1
+FAKE
+chmod +x "$work/az2"; mkdir "$work/bin2"; cp "$work/az2" "$work/bin2/az"
+check "an earlier request's 200 is no answer to the write" "null" \
+  "$(PATH=$work/bin2:$PATH AZW_TRIES=1 host_pr_set_title 7 t 2>/dev/null | jq -r .status)"
+
 # az's own error line reaches stderr, and a POST that adds a comment is sent once.
 reset; export FAKE_AZ_FAIL=409
 check "a rejected write: az's error line is on stderr" "ERROR: rejected" "$(host_pr_set_title 7 t 2>&1 >/dev/null)"

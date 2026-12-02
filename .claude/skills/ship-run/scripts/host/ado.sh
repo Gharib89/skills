@@ -53,7 +53,9 @@ azw() {
   } 3>&1
   grep -E '^(ERROR|WARNING):' <<<"$err" | tail -40 >&2
   s=$(sed -nE 's/.*HTTP\/1\.[01]" ([0-9]{3}) .*/\1/p' <<<"$err" | tail -1)
-  jq -cn --arg s "$s" '{status: (try ($s | tonumber) catch null)}'
+  # A 2xx or 3xx last line is an earlier request of the same az call (an index or
+  # resource lookup), so the write's own request got no answer.
+  jq -cn --arg s "$s" '{status: (try ($s | tonumber | if . >= 400 then . else null end) catch null)}'
   return 1
 }
 # <runner> <args...>: the output dropped on success, the runner's answer (azw's
