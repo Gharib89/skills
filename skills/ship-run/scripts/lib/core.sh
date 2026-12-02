@@ -53,8 +53,8 @@ ship_tooling() { jq -cn --arg e "$1" '{error: $e}'; printf '%s\n' "$1" >&2; exit
 # down and a payload the host refuses produce the identical verdict, and the run
 # has no way to tell them apart: PR #170 spent four minutes bisecting a valid
 # body against a burst of 500s. <adapter-answer> is whatever the adapter printed
-# on its failure path; an adapter that reports no status, as `az` does, leaves it
-# empty and the status is null. A guessed status is worse than none, so anything
+# on its failure path; an adapter that got no answer leaves it empty and the
+# status is null. A guessed status is worse than none, so anything
 # that is not a number reads as null. One argument is a refusal the host never
 # saw, which carries no `status` key.
 ship_fail() {
