@@ -27,6 +27,15 @@
   a.link { color: var(--primary); }
   .rows { font-size: 13px; color: var(--muted-foreground); border-top: 1px solid var(--border); padding-top: 10px; display: grid; gap: 4px; }
   .rows b { color: var(--foreground); font-weight: 600; }
+  .card { container-type: inline-size; }
+  .need { min-width: 0; }
+  .q, .why, .con { overflow-wrap: anywhere; }
+  @container (max-width: 480px) {
+    .need { padding: 12px; }
+    button.opt { grid-template-columns: 24px 1fr; padding: 10px; min-height: 44px; }
+    .reply { grid-column: 2; white-space: normal; overflow-wrap: anywhere; }
+    .q { font-size: 14px; }
+  }
   .toast { font-size: 13px; min-height: 18px; color: var(--success); }
 </style>
 <div class="card" id="card"></div>
