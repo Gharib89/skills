@@ -143,4 +143,26 @@ out=$(cd "$repo" && bash "$c" 124 2>"$tmp/err"); rc=$?
 check_rc "a field-imitating newline path is refused" 1 "$rc"
 check "field-imitating path is refused for its path" yes "$(grep -q 'manual cleanup' <<<"$(jq -r .error <<<"$out")" && echo yes || echo no)"
 check "field-imitating path keeps state" yes "$([ -d "$wt" ] && [ -f "$rec/ship-124/run.md" ] && g show-ref --verify --quiet refs/heads/fix/task-124 && echo yes || echo no)"
+g worktree move "$wt" "$tmp/normal-124"
+# Disposable: ignored output matching a profile pattern is discarded, nothing else.
+printf 'ignored*\nnode_modules/\n__pycache__/\ndraft.local\n' > "$repo/.gitignore"
+printf '## Worktree\n\nCarry: None.\nDisposable: node_modules/, __pycache__/, gen/\n' > "$repo/docs/agents/ship.md"
+g add .gitignore docs; g commit -qm disposable; g update-ref refs/remotes/origin/main HEAD
+cache() { mkdir -p "$wt/node_modules/lodash" "$wt/src/pkg/__pycache__"; : > "$wt/node_modules/lodash/index.js"; : > "$wt/src/pkg/__pycache__/m.pyc"; }
+mk 130; cache
+out=$(cd "$repo" && bash "$c" 130 2>"$tmp/err"); rc=$?
+check_rc "ignored output matching Disposable is removed" 0 "$rc"
+check "disposable-only worktree, branch and record are gone" no "$([ -e "$wt" ] || [ -e "$rec/ship-130" ] || g show-ref --verify --quiet refs/heads/fix/task-130 && echo yes || echo no)"
+mk 131; cache; : > "$wt/draft.local"; kept 131 ignored-outside-patterns draft.local
+mk 132; mkdir "$wt/gen"; printf "n\n" > "$wt/gen/out.txt"; kept 132 unignored-in-pattern-dir gen/out.txt
+mk 133; printf 'x\n' > "$wt/tracked"; mkdir "$wt/__pycache__"; : > "$wt/__pycache__/a.pyc"; kept 133 modified-beside-cache tracked
+printf '## Worktree\n\nCarry: None.\nDisposable: !node_modules/\n' > "$repo/docs/agents/ship.md"
+g add docs; g commit -qm badpat; g update-ref refs/remotes/origin/main HEAD
+mk 134
+out=$(cd "$repo" && bash "$c" 134 2>"$tmp/err"); rc=$?
+check_rc "an unparseable Disposable pattern keeps the worktree" 1 "$rc"
+check "an unparseable pattern says probe_failed" probe_failed "$(jq -r .kept <<<"$out")"
+printf '## Worktree\n\nCarry: None.\n' > "$repo/docs/agents/ship.md"
+g add docs; g commit -qm nodisp; g update-ref refs/remotes/origin/main HEAD
+mk 135; cache; kept 135 no-disposable-line node_modules/lodash/index.js
 finish

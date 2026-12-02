@@ -14,8 +14,9 @@ Host: <github | ado>
 
 Carry: <comma-separated gitignored files copied one-way into the worktree, or None.>
 Bootstrap: <command run once after isolate in every lane, or None.>
+Disposable: <optional: comma-separated gitignore-style patterns for ignored output cleanup may discard with the worktree, `name/` a directory at any depth, or None.>
 
-<!-- Only small dotfiles belong on Carry (.env, *.local); dependency install belongs to the local gate. -->
+<!-- Only small dotfiles belong on Carry (.env, *.local); dependency install belongs to the local gate. Dependency and cache output (node_modules/, __pycache__/) belongs on Disposable, never Carry. -->
 
 ## Local gate
 

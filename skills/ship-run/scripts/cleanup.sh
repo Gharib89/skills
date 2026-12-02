@@ -22,9 +22,12 @@
 # `head_ref` that `read-pr` returns, and a missing branch is a usage error.
 # No record is removed for it: nothing says which run a `none` record belongs to.
 #
-# Only exact profile `Carry:` files may be discarded with the worktree. Tracked
-# changes, untracked and ignored files, and unpublished commits keep everything;
-# failed safety probes also keep it. Paths and probe failures go to stderr.
+# Only exact profile `Carry:` files, and ignored paths matching the optional
+# `Disposable:` patterns (comma-separated; `name/` is a directory of that name at
+# any depth and all under it, any other pattern a basename glob; no `!` and no
+# inner `/`, which keep the worktree as `probe_failed`), may be discarded with the
+# worktree. Tracked changes, untracked files that are not ignored, other ignored
+# files and unpublished commits keep everything; failed safety probes also keep it. Paths and probe failures go to stderr.
 # Published commits are reachable from origin refs or the merged-head proof
 # `merge` saved before deleting the remote branch. The record is the
 # `ship-<issue>` Run file and `scratch-<issue>` Scratch directory under
@@ -115,7 +118,7 @@ if [ -n "$found" ]; then
   probe=$(mktemp) || ship_tooling "cannot create cleanup probe file"
   index=$probe.index
   flags=$probe.flags
-  trap 'rm -f "$probe" "$index" "$index.lock" "$flags" "${evidence:-}"' EXIT
+  trap 'rm -f "$probe" "$probe.ignored" "$index" "$index.lock" "$flags" "${evidence:-}"' EXIT
   evidence=$(mktemp) || ship_tooling "cannot create cleanup evidence file"
   {
   refs=$(git -C "$root" for-each-ref --format='%(refname)' refs/remotes/origin/ "refs/ship/merged/$branch") \
@@ -135,12 +138,21 @@ if [ -n "$found" ]; then
     ship_tail40 "$probe"
   fi
   if [ "$wt" != null ]; then
-    carry=()
+    carry=(); disp=()
     profile="$wt/$SHIP_PROFILE_REL"
     if [ -e "$profile" ] || [ -L "$profile" ]; then
       if body=$(cat "$profile"); then
         line=$(ship_profile_line Worktree Carry <<<"$body")
         [ "$line" = None. ] || IFS=',' read -r -a carry <<<"$line"
+        line=$(ship_profile_line Worktree Disposable <<<"$body")
+        [ "$line" = None. ] || IFS=',' read -r -a disp <<<"$line"
+        for i in "${!disp[@]}"; do
+          p=${disp[$i]}; p="${p#"${p%%[![:space:]]*}"}"; p="${p%"${p##*[![:space:]]}"}"
+          disp[$i]=$p
+          case ${p%/} in
+            ''|'!'*|*/*) safe=false; echo "cannot parse Disposable pattern '$p'; keeping $wt" >&2 ;;
+          esac
+        done
       else
         safe=false; echo "cannot read Carry profile; keeping $wt" >&2
       fi
@@ -171,18 +183,29 @@ if [ -n "$found" ]; then
       && GIT_INDEX_FILE="$index" git -C "$wt" diff --no-ext-diff --ignore-submodules=none --name-only -z HEAD >"$probe" \
       && git -C "$wt" diff --cached --ita-visible-in-index --no-ext-diff --ignore-submodules=none --name-only -z HEAD >>"$probe" \
       && git -C "$wt" ls-files --others --exclude-standard -z >>"$probe" \
-      && git -C "$wt" ls-files --others --ignored --exclude-standard -z >>"$probe"; then
-      while IFS= read -r -d '' path; do
-        disposable=false
-        for file in "${carry[@]+"${carry[@]}"}"; do
-          file="${file#"${file%%[![:space:]]*}"}"
-          file="${file%"${file##*[![:space:]]}"}"
-          [ "$path" != "$file" ] || disposable=true
-        done
-        if ! $disposable; then
-          safe=false; unsaved=true; printf 'unsaved path keeps worktree: %q\n' "$path" >&2
-        fi
-      done <"$probe"
+      && git -C "$wt" ls-files --others --ignored --exclude-standard -z >"$probe.ignored"; then
+      for list in "$probe" "$probe.ignored"; do
+        while IFS= read -r -d '' path; do
+          disposable=false
+          for file in "${carry[@]+"${carry[@]}"}"; do
+            file="${file#"${file%%[![:space:]]*}"}"
+            file="${file%"${file##*[![:space:]]}"}"
+            [ "$path" != "$file" ] || disposable=true
+          done
+          if [ "$list" != "$probe" ]; then
+            for pat in "${disp[@]+"${disp[@]}"}"; do
+              # shellcheck disable=SC2254 # the profile pattern is a basename glob
+              case $pat in
+                */) case "/$path" in *"/${pat}"*) disposable=true ;; esac ;;
+                *) case ${path##*/} in $pat) disposable=true ;; esac ;;
+              esac
+            done
+          fi
+          if ! $disposable; then
+            safe=false; unsaved=true; printf 'unsaved path keeps worktree: %q\n' "$path" >&2
+          fi
+        done <"$list"
+      done
     else
       safe=false; echo "cannot read worktree files; keeping $wt" >&2
     fi
