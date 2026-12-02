@@ -62,9 +62,10 @@ ship_reviewer_derive() {
 # the phrase through the host directly and never calls this. No profile is no
 # check; reviewers that cannot be read are tooling, never a silent pass.
 ship_require_no_trigger() {
-  local profile hit
+  local profile text hit
   profile=$(ship_profile_path) && [ -f "$profile" ] || return 0
-  hit=$(ship_reviewers "$(cat "$profile")" | jq -r --rawfile t "$1" '
+  text=$(cat "$profile") || ship_tooling "cannot read $profile to check $1 for a request phrase"
+  hit=$(ship_reviewers "$text" | jq -r --rawfile t "$1" '
     [.[] | select((.request // "") | startswith("comment ")) | {name, p: (.request | ltrimstr("comment "))}
      | select(.p as $p | $t | ascii_downcase | contains($p | ascii_downcase))][0] // empty
     | "\(.p), the request phrase of \(.name)"') \

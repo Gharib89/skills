@@ -91,4 +91,14 @@ reset; run request-review.sh 7 --reviewer claude
 check_rc "request-review still posts the phrase" 0 "$rc"
 check "with one comment" 1 "$(writes)"
 
+# A profile that exists but cannot be read is no verdict: the write stops.
+if [ "$(id -u)" != 0 ]; then
+  chmod 000 "$repo/docs/agents/ship.md"
+  reset; body 'a plain line'
+  run comment-pr.sh 7 --body-file "$work/body.md"
+  chmod 644 "$repo/docs/agents/ship.md"
+  check_rc "an unreadable profile: exits 2" 2 "$rc"
+  check "and makes no host write" 0 "$(writes)"
+fi
+
 finish
