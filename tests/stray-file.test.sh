@@ -34,6 +34,12 @@ d=$(repo owned skills/ship-run/SKILL.md .claude/skills/ship-run/SKILL.md docs/ag
   .out-of-scope/note.md .release/ship-run.toml .gitattributes .gitignore AGENTS.md CLAUDE.md GLOSSARY.md skills-lock.json)
 check_rc "a checkout of owned paths passes" 0 "$(rc_of "$d")"
 
+d=$(repo codex-skills .claude/skills/ship-run/SKILL.md)
+mkdir -p "$d/.agents"
+ln -s ../.claude/skills "$d/.agents/skills"
+git -C "$d" add -f .agents/skills
+check_rc "the Codex skills link is an owned path" 0 "$(rc_of "$d")"
+
 d=$(repo stray-root skills/ship-run/SKILL.md null.x)
 check_rc "a stray root file fails" 1 "$(rc_of "$d")"
 check "the message names the path" \
