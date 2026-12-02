@@ -13,13 +13,13 @@ source tests/contract-gate-lib.sh
 # 14, widened (#1181): the gaps four super-agent PRs shipped a recipe through.
 # Real super-agent mechanics, since `ledger` has the alternatives and the `<json>`
 # slot. One bad doc with a line per gap, and its corrected twin alone.
-# The fixture keeps only the four mechanics the docs below call: checks 2, 4, 5
+# The fixture keeps only the mechanics the docs below name: checks 2, 4, 5
 # and 12 spawn every mechanic in the directory, which was nearly all of each
 # run's cost, and the gate's `contract` row already holds the real super-agent
 # tree to the whole contract.
 sa=$fixture/sa; rm -rf "$sa"; cp -r skills/super-agent "$sa"
 for m in "$sa"/scripts/*.sh; do
-  case ${m##*/} in _lib.sh|quota.sh|ledger.sh|launch.sh|setup.sh) ;; *) rm "$m" ;; esac
+  case ${m##*/} in _lib.sh|quota.sh|ledger.sh|launch.sh|setup.sh|route.sh) ;; *) rm "$m" ;; esac
 done
 cat > "$sa/zz.md" <<'EOT'
 By name: `quota.sh --save f --wake w` and `scripts/quota.sh --save f --wake w`.

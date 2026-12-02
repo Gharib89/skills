@@ -3,8 +3,8 @@
 // script, so each run starts with the scores earlier runs made already in its
 // own .cache/score/. The render stage keys a score by its timings, roles,
 // seed, level and the engine's source, so a score found there is the one it
-// would have made. An ACE-Step score is never shared: its cases count the
-// backend's calls.
+// would have made. Only a synthesised score, whose record names its preset, is
+// shared: an ACE-Step score's cases count the backend's calls.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -29,7 +29,7 @@ export function withScores(dir, run) {
     const key = f.slice(0, -".json".length);
     const wav = path.join(cache, `${key}.wav`);
     const meta = JSON.parse(fs.readFileSync(path.join(cache, f), "utf8"));
-    if ("device" in meta || !fs.existsSync(wav)) continue;
+    if (!("preset" in meta) || !fs.existsSync(wav)) continue;
     fs.copyFileSync(wav, path.join(store, `${key}.wav`));
     fs.copyFileSync(path.join(cache, f), path.join(store, f));
   }

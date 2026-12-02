@@ -37,21 +37,21 @@ const stack3d = { EXPLAINER_VIDEO_FAKE_GPU: "7.5" };
 const read = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
 // A calibration renders four videos a run, so the cases that make the same
 // call on the same machine read one run of it rather than each making their own.
-const shared = (runs) => {
-  let done;
+const calibration = (runs) => {
+  let made;
   return () => {
-    if (!done) {
+    if (!made) {
       const m = machine(stack3d);
-      done = { ...m, r: m.calibrate("--runs", runs) };
+      made = { ...m, r: m.calibrate("--runs", runs) };
     }
-    return done;
+    return made;
   };
 };
-const once = shared("1");
-const twice = shared("2");
+const oneRun = calibration("1");
+const twoRuns = calibration("2");
 
 test("calibration writes the five rates and the HyperFrames version it measured, and names that version in its output", () => {
-  const { table, r } = once();
+  const { table, r } = oneRun();
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const t = read(table);
   assert.equal(t.hyperframes, "9.9.9");
@@ -72,7 +72,7 @@ test("calibration writes the five rates and the HyperFrames version it measured,
 });
 
 test("every timed run renders its video afresh, for a flat, a textured, a scored and a live 3D video", () => {
-  const { fx, r } = twice();
+  const { fx, r } = twoRuns();
   assert.equal(r.status, 0, r.stdout + r.stderr);
   // 4 videos x 2 runs: the render cache is cleared before each run, so the
   // timed work is the render, never a cache hit
@@ -89,7 +89,7 @@ test("every timed run renders its video afresh, for a flat, a textured, a scored
 });
 
 test("every timed run cuts the critic's contact sheets afresh, so a rate carries that cost", () => {
-  const { fx, r } = twice();
+  const { fx, r } = twoRuns();
   assert.equal(r.status, 0, r.stdout + r.stderr);
   // one sheet per scene: 3 + 3 + 3 + 4 scenes over the four videos, in each of 2 runs
   assert.equal(calls(fx, "sheet").length, 2 * (3 + 3 + 3 + 4));
@@ -108,7 +108,7 @@ async function installAce(fx) {
 }
 
 test("a machine without the ace-step row skips it by name, exits 0 and writes a table with no ace-step rate", () => {
-  const { fx, table, r } = once();
+  const { fx, table, r } = oneRun();
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(
     r.stdout,
@@ -133,7 +133,7 @@ test("a machine with the ace-step row times it cold on every run and writes its 
 });
 
 test("the live 3D lines name the stack scene's seconds, so its rate can be recomputed from the output", () => {
-  const { r } = once();
+  const { r } = oneRun();
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(
     r.stdout,
@@ -143,7 +143,7 @@ test("the live 3D lines name the stack scene's seconds, so its rate can be recom
 });
 
 test("the stack scene's seconds are its voiced length, the amount the live 3D video grows over the textured one", () => {
-  const { r } = once();
+  const { r } = oneRun();
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const video = (name) =>
     Number(
