@@ -99,6 +99,8 @@ if [ "$(id -u)" != 0 ]; then
   chmod 644 "$repo/docs/agents/ship.md"
   check_rc "an unreadable profile: exits 2" 2 "$rc"
   check "and makes no host write" 0 "$(writes)"
+else
+  skipped "an unreadable profile: root reads a mode-000 file"
 fi
 
 finish

@@ -60,7 +60,8 @@ ship_reviewer_derive() {
 # match is a case-insensitive substring, as the review workflow's `contains()`
 # matches it, so a code span does not shield the phrase. `request-review` posts
 # the phrase through the host directly and never calls this. No profile is no
-# check; reviewers that cannot be read are tooling, never a silent pass.
+# check; a profile, or reviewers, that cannot be read are tooling, never a
+# silent pass.
 ship_require_no_trigger() {
   local profile text hit
   profile=$(ship_profile_path) && [ -f "$profile" ] || return 0
