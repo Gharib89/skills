@@ -8,8 +8,9 @@
 # host/ado.sh, chosen from the origin remote rather than from a flag. An adapter
 # defines every function below and in lib/host-pr.sh, in that read vocabulary. An entry marked
 # `(fails with {status})` prints {status} on failure where the adapter reports
-# one, and the mechanic carries it into its verdict's `status`; `az` reports
-# none, so on Azure DevOps that verdict reads `status: null`.
+# one, and the mechanic carries it into its verdict's `status`; `az` prints none,
+# so the Azure DevOps adapter reads it from `az --debug` (`azw`), and `status:
+# null` there means no answer came back.
 #
 # file may read it, which that repo's contract gate enforces.
 #
