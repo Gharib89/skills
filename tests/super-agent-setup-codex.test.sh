@@ -55,8 +55,9 @@ read -r fail_rc _ < <(ms "$new_cmd" "$tmp/fail.out")
 check_rc "a codex that exits 3 makes the command exit 3" 3 "$fail_rc"
 
 # A command killed while codex is still silent removes its FIFO folder too.
-printf '#!/usr/bin/env bash\nexec sleep 3\n' > "$tmp/rpc/codex"
-TMPDIR=$tmp/t timeout 0.5 bash -c "$new_cmd" >/dev/null 2>&1 </dev/null
+printf '#!/usr/bin/env bash\nexec sleep 1\n' > "$tmp/rpc/codex"
+TMPDIR=$tmp/t timeout 0.5 bash -c "$new_cmd" >/dev/null 2>&1 </dev/null; rc=$?
+check_rc "the command was killed while codex was silent" 124 "$rc"
 check "a killed command leaves no temporary folder behind" "" "$(find "$tmp/t" -mindepth 1)"
 
 # A fleet file a previous setup wrote holds the old default; a re-run rewrites it.
