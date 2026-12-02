@@ -57,7 +57,7 @@ call each item:
 - **Host protections**: `protections <pr>`'s `line`, verbatim: what the host
   itself enforces on the base branch (protection, required checks and reviews,
   admin bypass), read-only and for the human alone: `unknown` or `no` adds no
-  stop and no prompt (ADR 0011).
+  stop and no prompt.
 - **Clean gate held by**: `gate summary`'s `clean_gate_held_by_line`, `none`
   on a clean gate.
 

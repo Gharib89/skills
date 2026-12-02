@@ -162,14 +162,15 @@
 # never a clean diff.
 #
 # stdout: one JSON object per call
-#   init: {run_file, id, scratch, items[]}, plus {opened: 0, mirror} when it opened phase 0
+#   init: {run_file, id, scratch, items[]}, plus {opened: 0, mirror, read} when it opened phase 0
 #     and {criteria: <entries recorded>} when given --criteria
-#   open, close, skip: {run_file, phase, state, line, mirror[, reason]}
+#   open, close, skip: {run_file, phase, state, line, mirror[, read][, reason]};
+#     read, on an open, is the phase's reference relative to the skill directory
 #   close 3 --result on a closed or skipped phase 3: {run_file, phase, state, line}
 #     with state "recorded", the row unchanged and no mirror
 #   ran: {run_file, ran: [{name, head}]}
 #   grade: {run_file, grade}
-#   next: {run_file, closed: {phase, line, mirror}, opened: {phase, line, mirror}};
+#   next: {run_file, closed: {phase, line, mirror}, opened: {phase, line, mirror, read}};
 #     closed is null where no phase was open
 #   timing: {run_file, start_to_pr, pr_to_gate, phases{}, row}; a skipped phase
 #     reads `skipped` and a phase with no range `unverified`

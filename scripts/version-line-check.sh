@@ -29,7 +29,7 @@ mb=$(git -C "$root" merge-base "$base" HEAD 2>/dev/null) \
   || { printf 'cannot resolve a merge base with %s\n' "$base" >&2; exit 2; }
 
 # A version line: the key at the start of the line. The anchor is what excludes
-# the documented `sed -n 's/^  version: //p'` idiom in ship's own SKILL.md, which
+# the documented `sed -n 's/^  version: //p'` idiom in cloud-ship's SKILL.md, which
 # carries the key mid-sentence.
 line_re='^[+-][[:space:]]*version:'
 
