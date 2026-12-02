@@ -50,8 +50,7 @@ still a complete run. The levers, in rough order of impact:
 `writing`). A subagent handed nowhere to write can write over another run's
 files with no failure signal. Edits to the repo go under the worktree prefix,
 and an isolated run's prompt carries the [one plain command](#once-isolated)
-rule. Pass the directory the way you pass the model tier: written into the
-prompt, every dispatch.
+rule. Write the directory into every dispatch's prompt.
 
 ## Model tiers
 
@@ -111,27 +110,28 @@ merge gate leaves its record.
 
 The file is the run's **record**, the source of truth for where the run is and
 the home of the design and plan; it survives a mid-run context summary, so work
-straight through one, each phase at its lane's width. Every later call finds it
-from the issue alone, `--issue <issue>`, plus the same `--scratchpad` if init
-took one. The task list is its **display**, one harness task per item: create
-all ten from init's `items` in one parallel turn, then set phase 0 to its
-`mirror`, so the human sees the phases still ahead and not only the open one.
-`run-file next <n>` closes the open phase and opens `<n>`, and `open`, `close`
-and `skip` flip one phase, each returning the `mirror` its task takes. Phase 4
-may open while phase 3 is still open, both stamped; a phase-4 fix that touches a
-path a Verification already ran on re-runs that Verification scoped to the fix
-before phase 3 closes. `close 3` refuses until each Verification named at init
-has a `--result`, `n/a` for one whose `Applies when:` you judged false. A
-Verification the PR adds to the profile owes a result too, since the merge gate
-judges the profile's headings: pass it to `close 3` with the rest, never to
-`skip 3`, which settles only those init named. After phase 3 has closed or been
-skipped, a Verification heading a later phase's fix adds takes the same `close 3
---result`. `close 4`, `5` and `7` refuse what their phase still owes, each
-refusal naming it. A **small-lane** run keeps all ten items and `skip`s each
-collapsed phase, so the record shows a decision and not a gap; re-running `skip
-<n> "<reason>"` replaces a reason a wider diff outgrew, though phase 3's settled
-results keep the first skip's reason. A harness that refuses the task tools has
-answered: run on the file alone.
+straight through one, each phase at the width its lane gives it rather than the
+width the remaining context suggests. Every later call finds it from the issue
+alone, `--issue <issue>`, plus the same `--scratchpad` if init took one. The
+task list is its **display**, one harness task per item: create all ten from
+init's `items` in one parallel turn, then set phase 0 to its `mirror`, so the
+human sees the phases still ahead and not only the open one. `run-file next <n>`
+closes the open phase and opens `<n>`, and `open`, `close` and `skip` flip one
+phase, each returning the `mirror` its task takes. Phase 4 may open while phase
+3 is still open, both stamped; a phase-4 fix that touches a path a Verification
+already ran on re-runs that Verification scoped to the fix before phase 3
+closes. `close 3` refuses until each Verification named at init has a
+`--result`, `n/a` for one whose `Applies when:` you judged false. A Verification
+the PR adds to the profile owes a result too, since the merge gate judges the
+profile's headings: pass it to `close 3` with the rest, never to `skip 3`, which
+settles only those init named. After phase 3 has closed or been skipped, a
+Verification heading a later phase's fix adds takes the same `close 3 --result`.
+`close 4`, `5` and `7` refuse what their phase still owes, each refusal naming
+it. A **small-lane** run keeps all ten items and `skip`s each collapsed phase,
+so the record shows a decision and not a gap; re-running `skip <n> "<reason>"`
+replaces a reason a wider diff outgrew, though phase 3's settled results keep
+the first skip's reason. A harness that refuses the task tools has answered: run
+on the file alone.
 
 **Every attested line goes through `run-file note <section> <line> --issue
 <issue>`** (`Round:`, `Stop:`, `Criterion <n>:`, `Noted:`, `Filed:`):
