@@ -36,8 +36,10 @@
 #
 # `none` as the issue argument is the task-spec run: there is no issue to read,
 # so the issue block is skipped and `none` is the literal branch and worktree
-# suffix. Every other check runs unchanged, bar the existing-branch one: two
-# free-text runs are not the same run, so a `*-none` branch is no reason.
+# suffix. Every other check runs unchanged, bar the existing-branch one (two
+# free-text runs are not the same run, so a `*-none` branch is no reason) and
+# the worktree-exists one: without a slug it cannot name its own path, so
+# `isolate` refuses the exact path instead.
 #
 # stdout: {host, repo, identity, profile, ok, reasons[], mentions[], mentioned_by[],
 #          reviewers[], self_review_cap, rework, warnings[]}
@@ -261,6 +263,8 @@ fi
 
 container=$(ship_worktree_container)
 for wt in "$container"/*-"$n"/; do
+  # A no-issue run has no slug here; isolate checks its exact path instead.
+  [ "$n" != none ] || break
   [ -d "$wt" ] || continue
   wt=${wt%/}
   if [ "$rework_json" != null ] && ship_worktree_at "$wt" "$(jq -r .branch <<<"$rework_json")" "$(jq -r .head_sha <<<"$rework_json")"; then

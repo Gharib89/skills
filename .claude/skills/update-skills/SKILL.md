@@ -38,9 +38,9 @@ replaces it.
 From the main checkout, `$S/isolate.sh none chore update-skills-<YYYYMMDD>`,
 the run's date as `date +%Y%m%d` prints it, then work from the path it prints.
 Isolation refuses when this date's branch already exists, and refuses
-`worktree exists` while any worktree folder ending `-none` stands beside the one
-isolate would make, an earlier day's included. Either refusal: hand the owner
-what it names and stop, deleting nothing. Note `git rev-parse HEAD` there as
+`worktree exists` when a worktree already stands at the exact path it would
+make. Either refusal: hand the owner what it names and stop, deleting
+nothing. Note `git rev-parse HEAD` there as
 `<old>`: the tree before the refresh, which the plan reads as the old side. Note
 isolate's `worktree` and `branch` too, for step 8's cleanup line: the ship copy
 present after the merge may keep its worktrees elsewhere than this one did.
