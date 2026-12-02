@@ -38,7 +38,7 @@ check "codex is available through the proposed command" available "$(jq -r .flee
 
 # ms <command> <out file>: run it the way setup does, print its exit and wall time in ms
 mkdir -p "$tmp/t"
-ms() { local s=$EPOCHREALTIME; TMPDIR=$tmp/t bash -c "$1" >"$2" 2>/dev/null </dev/null; echo "$? $(( (${EPOCHREALTIME/./} - ${s/./}) / 1000 ))"; }
+ms() { local s rc; s=$(date +%s%N); TMPDIR=$tmp/t bash -c "$1" >"$2" 2>/dev/null </dev/null; rc=$?; echo "$rc $(( ($(date +%s%N) - s) / 1000000 ))"; }  # clock-exception: the wall time is what these cases bound (date, not EPOCHREALTIME, for Bash 4.3)
 read -r old_rc old_ms < <(ms "$old_cmd" "$tmp/old.out")
 read -r new_rc new_ms < <(ms "$new_cmd" "$tmp/new.out")
 check_rc "the old command exits 0" 0 "$old_rc"
@@ -48,6 +48,13 @@ check "and its output holds the request 2 answer" 1 "$(grep -c '^{"id":2,' "$tmp
 check "the old command waited out its sleep" 1 "$([ "$old_ms" -ge 4000 ] && echo 1 || echo "0 ($old_ms ms)")"
 check "the new command stops once request 2 is answered" 1 "$([ "$new_ms" -lt 2000 ] && echo 1 || echo "0 ($new_ms ms)")"
 check "it leaves no temporary folder behind" "" "$(find "$tmp/t" -mindepth 1)"
+
+# The answer is found by its id, whatever order the server writes its members in.
+sed -i 's/echo .{"id":2,"result"/echo '\''{"jsonrpc":"2.0","id":2,"result"/' "$tmp/rpc/codex"
+read -r ord_rc ord_ms < <(ms "$new_cmd" "$tmp/ord.out")
+check_rc "a server that writes jsonrpc before id: the command exits 0" 0 "$ord_rc"
+check "and stops once request 2 is answered" 1 "$([ "$ord_ms" -lt 2000 ] && echo 1 || echo "0 ($ord_ms ms)")"
+check "and prints the request 2 answer" 1 "$(grep -c '"id":2,"result"' "$tmp/ord.out")"
 
 # A codex that fails before answering keeps its exit, as the old command did.
 printf '#!/usr/bin/env bash\nexit 3\n' > "$tmp/rpc/codex"
