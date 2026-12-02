@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # preflight's version: ship's own `metadata.version`, printed in every verdict,
-# with a profile and without one, so a run reads the version it records in its
+# with a profile and without one and on a host-unreachable stop, so a run reads the version it records in its
 # first reply and merge summary from preflight alone (#1486).
 #
 # Driven over the Host fake inside a throwaway GitHub-origin checkout.
@@ -26,4 +26,6 @@ check "the version is read off SKILL.md" true "$([ -n "$want" ] && echo true || 
 check "no profile: the version is printed" "$want" "$(preflight | jq -r .version)"
 printf '## Reviewers\n\nNone.\n' > "$repo/docs/agents/ship.md"
 check "a profile: the version is printed" "$want" "$(preflight | jq -r .version)"
+printf 'false\n' > "$SHIP_FAKE/host_can_push.1.json"
+check "host-unreachable: the version is printed" "$want" "$(preflight | jq -r .version)"
 finish

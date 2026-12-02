@@ -104,10 +104,13 @@ fi
 
 ship_load_host
 identity=null
+# Read before any host call, so every verdict, a host-unreachable one included,
+# carries the version a run prints in its first reply.
+shipv=$(ship_frontmatter "$SHIP_SCRIPTS/../SKILL.md" version)
 unreachable() { # <detail>
-  jq -cn --arg h "$SHIP_HOST" --arg r "$SHIP_REPO_SLUG" --argjson id "$identity" --arg d "$1" \
+  jq -cn --arg h "$SHIP_HOST" --arg r "$SHIP_REPO_SLUG" --argjson id "$identity" --arg d "$1" --arg v "$shipv" \
     '{host: $h, repo: $r, identity: $id, ok: false, reasons: ["host-unreachable: " + $d],
-      mentions: [], mentioned_by: [], reviewers: []}'
+      mentions: [], mentioned_by: [], reviewers: [], version: $v}'
   printf 'host-unreachable: %s\n' "$1" >&2
   exit 2
 }
