@@ -31,6 +31,17 @@ mk 101; printf 'draft\n' > "$wt/untracked draft"; kept 101 untracked 'untracked 
 mk 102; printf 'changed\n' > "$wt/tracked"; kept 102 modified tracked
 mk 103; printf 'draft\n' > "$wt/ignored-draft"; kept 103 ignored ignored-draft
 mk 104; printf 'staged\n' > "$wt/tracked"; git -C "$wt" add tracked; kept 104 staged tracked
+mk 114; git -C "$wt" update-index --assume-unchanged tracked
+printf 'hidden\n' > "$wt/tracked"; kept 114 assume-unchanged tracked
+mk 115; git -C "$wt" update-index --skip-worktree tracked
+printf 'hidden\n' > "$wt/tracked"; kept 115 skip-worktree tracked
+mk 118; g config core.ignorestat true
+printf 'hidden\n' > "$wt/tracked"; kept 118 ignorestat tracked
+g config --unset core.ignorestat
+mk 116; g tag fix/task-116 main
+printf 'local\n' > "$wt/tag-shadowed"; git -C "$wt" add tag-shadowed
+git -C "$wt" -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -qm local
+kept 116 same-name-tag tag-shadowed
 mk 105; printf 'local\n' > "$wt/local-commit"; git -C "$wt" add local-commit
 git -C "$wt" -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -qm local
 kept 105 unpushed local-commit
@@ -65,6 +76,14 @@ printf '#!/bin/sh\n[ "$3" = worktree ] && [ "$4" = remove ] && exit 1\nexec %s "
 out=$(cd "$repo" && PATH="$tmp/bin:$PATH" bash "$c" 113 2>/dev/null); rc=$?
 check_rc "failed removal keeps the record and branch" 1 "$rc"
 check "failed removal keeps all state" yes "$([ -d "$wt" ] && [ -f "$rec/ship-113/run.md" ] && g show-ref --verify --quiet refs/heads/fix/task-113 && echo yes || echo no)"
+mk 117
+g update-ref refs/ship/merged/fix/task-117 refs/heads/fix/task-117
+printf '#!/bin/sh\n[ "$3" = update-ref ] && [ "$4" = -d ] && exit 1\nexec %s "$@"\n' "$realgit" > "$tmp/bin/git"
+out=$(cd "$repo" && PATH="$tmp/bin:$PATH" bash "$c" 117 2>"$tmp/err"); rc=$?
+check_rc "a retained proof does not undo completed teardown" 0 "$rc"
+check "branch deletion stays true when proof removal fails" true "$(jq -r .branch_deleted <<<"$out")"
+check "the proof retention is reported" yes "$(grep -q 'proof retained' "$tmp/err" && echo yes || echo no)"
+check "the failed proof removal leaves the proof" yes "$(g show-ref --verify --quiet refs/ship/merged/fix/task-117 && echo yes || echo no)"
 
 mkdir -p "$repo/docs/agents"
 printf '## Worktree\n\nCarry: ignored-secret, carry file\n' > "$repo/docs/agents/ship.md"

@@ -93,7 +93,8 @@ if [ -n "$found" ]; then
   [ -n "$wt" ] || wt=null
   safe=true
   probe=$(mktemp) || ship_tooling "cannot create cleanup probe file"
-  trap 'rm -f "$probe" "${evidence:-}"' EXIT
+  index=$probe.index
+  trap 'rm -f "$probe" "$index" "$index.lock" "${evidence:-}"' EXIT
   evidence=$(mktemp) || ship_tooling "cannot create cleanup evidence file"
   {
   refs=$(git -C "$root" for-each-ref --format='%(refname)' refs/remotes/origin/ "refs/ship/merged/$branch") \
@@ -104,12 +105,12 @@ if [ -n "$found" ]; then
   done <<<"$refs"
   if [ "${#excluded[@]}" -eq 0 ]; then
     safe=false; echo "no published refs; keeping $branch" >&2
-  elif ! commits=$(git -C "$root" rev-list "$branch" --not "${excluded[@]}"); then
+  elif ! commits=$(git -C "$root" rev-list "refs/heads/$branch" --not "${excluded[@]}"); then
     safe=false; echo "cannot read unpublished commits; keeping $branch" >&2
   elif [ -n "$commits" ]; then
     safe=false
     echo "unpublished commits keep $branch:" >&2
-    git -C "$root" log --format='%H' --name-only "$branch" --not "${excluded[@]}" >"$probe" 2>&1
+    git -C "$root" log --format='%H' --name-only "refs/heads/$branch" --not "${excluded[@]}" >"$probe" 2>&1
     ship_tail40 "$probe"
   fi
   if [ "$wt" != null ]; then
@@ -123,7 +124,11 @@ if [ -n "$found" ]; then
         safe=false; echo "cannot read Carry profile; keeping $wt" >&2
       fi
     fi
-    if git -C "$wt" diff --name-only -z HEAD >"$probe" \
+    # A fresh index sees files hidden by assume-unchanged or skip-worktree,
+    # without changing the user's index. Read staged changes separately.
+    if GIT_INDEX_FILE="$index" git -C "$wt" read-tree HEAD \
+      && GIT_INDEX_FILE="$index" git -C "$wt" diff --no-ext-diff --ignore-submodules=none --name-only -z HEAD >"$probe" \
+      && git -C "$wt" diff --cached --no-ext-diff --ignore-submodules=none --name-only -z HEAD >>"$probe" \
       && git -C "$wt" ls-files --others --exclude-standard -z >>"$probe" \
       && git -C "$wt" ls-files --others --ignored --exclude-standard -z >>"$probe"; then
       while IFS= read -r -d '' path; do
@@ -159,7 +164,8 @@ if [ "$branch" != null ] && [ "$br_deleted" = true ]; then
   elif [ "$wt_removed" != false ]; then
     git -C "$root" branch -D "$branch" >/dev/null 2>&1 || br_deleted=false
     if [ "$br_deleted" = true ]; then
-      git -C "$root" update-ref -d "refs/ship/merged/$branch" >/dev/null 2>&1 || br_deleted=false
+      git -C "$root" update-ref -d "refs/ship/merged/$branch" >/dev/null 2>&1 \
+        || echo "could not remove merged-head proof for $branch; proof retained" >&2
     fi
   else
     br_deleted=false
