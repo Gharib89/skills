@@ -52,6 +52,15 @@ host_pr_set_body 7 "$work/body.md"; check_rc "set_body succeeds" 0 $?
 check "set_body: the description is in the request body as written" "$(cat "$work/body.md")" "$(jq -r .description "$BODY_LOG")"
 check "set_body: no argument carries the description" "" "$(grep -F -- "@$work/secret.md" "$ARGV_LOG" | grep -vx -- "@$BODY_LOG")"
 
+# No temp file is left behind, success or failure, even with function tracing on
+# (`bash -T`), where a callee's RETURN trap replaces its caller's.
+mkdir "$work/tmp"; set -T
+TMPDIR=$work/tmp host_pr_set_title 7 t
+export FAKE_AZ_FAIL=500; TMPDIR=$work/tmp host_pr_set_body 7 "$work/body.md" >/dev/null; unset FAKE_AZ_FAIL
+set +T
+check "no temp file is left behind" "" "$(ls -A "$work/tmp")"
+reset
+
 failing() { # <fn> <args...>: the fn's stdout and exit code under a rejected write
   reset; export FAKE_AZ_FAIL=$FAIL; out=$("$@"); rc=$?
 }

@@ -66,15 +66,20 @@ host_pr_resolve_thread() { # <pr> <thread-id>
 # writes send. A title or description handed to `az repos pr update` as an
 # argument is read from a file where it starts with `@`, so those travel in the
 # request body, as the thread writes do.
+#
+# Called from functions that hold a RETURN trap for their own file, so it takes
+# an explicit `rm -f` for its header file: a RETURN trap set here would replace
+# the caller's (docs/contributing/standards/shell.md, "Every mktemp is paired").
 _pr_patch() {
-  local run=$1 h auth=(--resource 499b84ac-1321-427f-aa17-267ca6975798)
-  h=$(mktemp); trap 'rm -f "$h"; trap - RETURN' RETURN
+  local run=$1 h rc auth=(--resource 499b84ac-1321-427f-aa17-267ca6975798)
+  h=$(mktemp)
   jq -n '{"Content-Type": "application/json"} + (env.AZURE_DEVOPS_EXT_PAT // "" |
     if . == "" then {} else {Authorization: ("Basic " + (":" + . | @base64))} end)' > "$h"
   [ -z "${AZURE_DEVOPS_EXT_PAT:-}" ] || auth=(--skip-authorization-header)
   _quiet "$run" rest --method patch --body "@$3" --headers "@$h" "${auth[@]}" --url "$(jq -rn --arg o "$SHIP_ORG_URL" \
     --arg p "$SHIP_PROJECT" --arg r "$SHIP_REPO" --arg n "$2" \
     '"\($o)/\($p | @uri)/_apis/git/repositories/\($r | @uri)/pullRequests/\($n)?api-version=7.1"')"
+  rc=$?; rm -f "$h"; return "$rc"
 }
 host_pr_merge() { # <pr> <subject> <head>
   local f; f=$(mktemp); trap 'rm -f "$f"; trap - RETURN' RETURN

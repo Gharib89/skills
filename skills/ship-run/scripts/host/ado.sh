@@ -38,18 +38,20 @@ azx() { az "$@" -o json 2>/dev/null || { sleep 2; az "$@" -o json; }; }
 # line is read and the rest of the log, which holds request headers, is dropped.
 # No such line means no answer came back, and the status is null.
 azw() {
-  local err out rc=1 s n
-  err=$(mktemp)
-  for ((n = 1; n <= ${AZW_TRIES:-2}; n++)); do
-    [ "$n" -eq 1 ] || sleep 2
-    out=$(az "$@" -o json --debug 2>"$err") && { rc=0; break; }
-  done
-  if [ "$rc" -eq 0 ]; then printf '%s\n' "$out"
-  else
-    s=$(sed -nE 's/.*HTTP\/1\.[01]" ([0-9]{3}) .*/\1/p' "$err" | tail -1)
-    jq -cn --arg s "$s" '{status: (try ($s | tonumber) catch null)}'
-  fi
-  rm -f "$err"; return "$rc"
+  local err s n
+  # The debug log is read from a variable, never a file: it holds request
+  # headers, and a file an interrupt leaves behind would keep them. fd 3 is
+  # this function's stdout, so az's own output passes through while its stderr
+  # is what `$( )` captures.
+  {
+    for ((n = 1; n <= ${AZW_TRIES:-2}; n++)); do
+      [ "$n" -eq 1 ] || sleep 2
+      err=$(az "$@" -o json --debug 2>&1 >&3) && return 0
+    done
+  } 3>&1
+  s=$(sed -nE 's/.*HTTP\/1\.[01]" ([0-9]{3}) .*/\1/p' <<<"$err" | tail -1)
+  jq -cn --arg s "$s" '{status: (try ($s | tonumber) catch null)}'
+  return 1
 }
 # <runner> <args...>: the output dropped on success, the runner's answer (azw's
 # `{status}`) passed on when it fails.
