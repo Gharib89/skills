@@ -10,7 +10,7 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/tools" "$tmp/fake"
 # Hermetic: only the tools the script itself needs are linked in, so the real
 # nvidia-smi, claude, codex and agy cannot answer for a fake that is removed.
-for t in bash env jq awk sed grep cat mktemp mv rm mkdir dirname basename tr head tail date timeout sort cut find wc diff chmod cp cmp; do
+for t in bash env jq awk sed grep cat mktemp mv rm mkdir dirname basename tr head tail date timeout sort cut find wc diff chmod cp cmp mkfifo; do
   ln -s "$(command -v $t)" "$tmp/tools/$t" || exit 2
 done
 export PATH="$tmp/bin:$tmp/tools" SA_FAKE=$tmp/fake

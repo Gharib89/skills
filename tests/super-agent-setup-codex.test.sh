@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# super-agent's `setup` proposes a codex quota command that closes the app
+# server's stdin as soon as request 2 is answered, rather than after a fixed
+# sleep: it prints what the old command printed, in a fraction of its time, and
+# a fleet file still holding the old default command gets the new one.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+source tests/super-agent-setup-lib.sh
+sa_machine laptop 12 32768 ""
+sa_provider claude 0 "$claude_ok"; sa_provider agy 0 "$agy_ok"
+sa_environments '[]'; sa_github alice
+
+# A codex that serves JSON-RPC the way the real one does: it answers each
+# request as it reads it, and exits at end of input.
+mkdir -p "$tmp/rpc"
+cat > "$tmp/rpc/codex" <<'FAKE'
+#!/usr/bin/env bash
+[ "$*" = app-server ] || exit 9
+while IFS= read -r l; do
+  case $l in
+    *'"id":1,'*) echo '{"id":1,"result":{"codexHome":"/x"}}' ;;
+    *'"id":2,'*) echo '{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":7}}}}'
+                 echo '{"method":"account/updated","params":{}}' ;;
+  esac
+done
+FAKE
+chmod +x "$tmp/rpc/codex"
+PATH=$tmp/rpc:$PATH
+
+# The command setup proposed before this change: the requests, then a sleep
+# holding stdin open while the server answers.
+old_cmd="{ printf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"super-agent\",\"version\":\"0\"}}}' '{\"jsonrpc\":\"2.0\",\"method\":\"initialized\"}' '{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"account/rateLimits/read\"}' ; sleep 4; } | timeout 15 codex app-server"
+
+out=$(P --name laptop); rc=$?
+check_rc "a proposal exits 0" 0 "$rc"
+new_cmd=$(jq -r .fleet.providers.codex.quota_command <<<"$out")
+check "codex is available through the proposed command" available "$(jq -r .fleet.providers.codex.status <<<"$out")"
+
+# ms <command> <out file>: run it the way setup does, print its exit and wall time in ms
+mkdir -p "$tmp/t"
+ms() { local s=$EPOCHREALTIME; TMPDIR=$tmp/t bash -c "$1" >"$2" 2>/dev/null </dev/null; echo "$? $(( (${EPOCHREALTIME/./} - ${s/./}) / 1000 ))"; }
+read -r old_rc old_ms < <(ms "$old_cmd" "$tmp/old.out")
+read -r new_rc new_ms < <(ms "$new_cmd" "$tmp/new.out")
+check_rc "the old command exits 0" 0 "$old_rc"
+check_rc "the new command exits 0" 0 "$new_rc"
+check "the new command prints what the old one printed" "$(cat "$tmp/old.out")" "$(cat "$tmp/new.out")"
+check "and its output holds the request 2 answer" 1 "$(grep -c '^{"id":2,' "$tmp/new.out")"
+check "the old command waited out its sleep" 1 "$([ "$old_ms" -ge 4000 ] && echo 1 || echo "0 ($old_ms ms)")"
+check "the new command stops once request 2 is answered" 1 "$([ "$new_ms" -lt 2000 ] && echo 1 || echo "0 ($new_ms ms)")"
+check "it leaves no temporary folder behind" "" "$(find "$tmp/t" -mindepth 1)"
+
+# A codex that fails before answering keeps its exit, as the old command did.
+printf '#!/usr/bin/env bash\nexit 3\n' > "$tmp/rpc/codex"
+read -r fail_rc _ < <(ms "$new_cmd" "$tmp/fail.out")
+check_rc "a codex that exits 3 makes the command exit 3" 3 "$fail_rc"
+
+# A fleet file a previous setup wrote holds the old default; a re-run rewrites it.
+mkdir -p "$(dirname "$fleet")"
+jq --arg c "$old_cmd" '.providers.codex.quota_command = $c' <<<"$(jq .fleet <<<"$out")" > "$fleet"
+out=$(P --name laptop)
+check "a file holding the old default codex command gets the new one" "$new_cmd" "$(jq -r .fleet.providers.codex.quota_command <<<"$out")"
+jq '.providers.codex.quota_command = "codex-mine"' <<<"$(jq .fleet <<<"$out")" > "$fleet"
+check "an owner-edited codex command is left alone" codex-mine "$(P --name laptop | jq -r .fleet.providers.codex.quota_command)"
+
+finish
