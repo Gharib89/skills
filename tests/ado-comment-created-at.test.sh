@@ -19,6 +19,7 @@ body=$(mktemp); FIXTURE=$(mktemp)
 trap 'rm -f "$body" "$FIXTURE"' EXIT
 printf 'a comment\n' > "$body"
 invoke() { cat "$FIXTURE"; }
+invokew() { invoke "$@"; }
 
 # The thread the POST returns is the case's input; the mechanic's own output is
 # what every case asserts on.

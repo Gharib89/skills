@@ -32,10 +32,34 @@ _pr_url() { printf '%s/%s/_git/%s/pullrequest/%s' "$SHIP_ORG_URL" "$(jq -rn --ar
 
 # Reads retry once after 2 s; az is slow, so creates re-read rather than retry blindly.
 azx() { az "$@" -o json 2>/dev/null || { sleep 2; az "$@" -o json; }; }
-invoke() { # <http-method> <area> <resource> <api-version> [--route-parameters ...] [--in-file f]
-  local m=$1 area=$2 res=$3 v=$4; shift 4
-  azx devops invoke "${ORG[@]}" --http-method "$m" --area "$area" --resource "$res" --api-version "$v" "$@"
+# A write: the same retry as azx (AZW_TRIES=1 for a POST that must not repeat),
+# and on failure `{status}` on stdout, the HTTP status of the last attempt. az
+# prints none, but its --debug log carries urllib3's response line, so that
+# line is read and the rest of the log, which holds request headers, is dropped.
+# No such line means no answer came back, and the status is null.
+azw() {
+  local err out rc=1 s n
+  err=$(mktemp)
+  for ((n = 1; n <= ${AZW_TRIES:-2}; n++)); do
+    [ "$n" -eq 1 ] || sleep 2
+    out=$(az "$@" -o json --debug 2>"$err") && { rc=0; break; }
+  done
+  if [ "$rc" -eq 0 ]; then printf '%s\n' "$out"
+  else
+    s=$(sed -nE 's/.*HTTP\/1\.[01]" ([0-9]{3}) .*/\1/p' "$err" | tail -1)
+    jq -cn --arg s "$s" '{status: (try ($s | tonumber) catch null)}'
+  fi
+  rm -f "$err"; return "$rc"
 }
+# <runner> <args...>: the output dropped on success, the runner's answer (azw's
+# `{status}`) passed on when it fails.
+_quiet() { local o; o=$("$@") || { [ -z "$o" ] || printf '%s\n' "$o"; return 1; }; }
+_invoke() { # <runner> <http-method> <area> <resource> <api-version> [--route-parameters ...] [--in-file f]
+  local r=$1 m=$2 area=$3 res=$4 v=$5; shift 5
+  "$r" devops invoke "${ORG[@]}" --http-method "$m" --area "$area" --resource "$res" --api-version "$v" "$@"
+}
+invoke()  { _invoke azx "$@"; }
+invokew() { _invoke azw "$@"; }
 
 # The work item type for new items and the closed state come from the repo's
 # tracker doc (fixed flag lines the setup skill writes), not the ship profile.
@@ -160,7 +184,7 @@ host_issue_remove_label() {
     | [{method: "PATCH", uri: $u, headers: {"Content-Type": "application/json-patch+json"}, body: .}]' <<<"$cur" > "$f"
   invoke POST wit batch 7.1 --in-file "$f" | jq -e '.value[0].code | . >= 200 and . < 300' >/dev/null
 }
-host_issue_comment() { azx boards work-item update "${ORG[@]}" --id "$1" --discussion "$2" >/dev/null; }
+host_issue_comment() { _quiet azw boards work-item update "${ORG[@]}" --id "$1" --discussion "$2"; }
 host_issue_close()   { azx boards work-item update "${ORG[@]}" --id "$1" --state "$ADO_CLOSED" >/dev/null; }
 # Markdown body goes in as preformatted HTML: the description field is HTML.
 _html_pre() { jq -Rs '"<pre>" + (. | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")) + "</pre>"' -r "$1"; }
@@ -180,7 +204,8 @@ host_issue_body() {
   printf '%s\n' "$out"
   jq -e 'has("body")' <<<"$out" >/dev/null
 }
-host_issue_set_body() { azx boards work-item update "${ORG[@]}" --id "$1" --description "$(_html_pre "$2")" >/dev/null; }
+# Always `<pre>…`, never a leading `@`, so az reads no file for it.
+host_issue_set_body() { _quiet azw boards work-item update "${ORG[@]}" --id "$1" --description "$(_html_pre "$2")"; }
 host_issue_create() { # <title> <body-file> <label>
   local out
   out=$(azx boards work-item create "${PRJ[@]}" --type "$ADO_WIT" --title "$1" --description "$(_html_pre "$2")" \
