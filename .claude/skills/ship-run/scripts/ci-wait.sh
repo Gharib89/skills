@@ -59,7 +59,7 @@ usage="usage: ci-wait <pr> [--sha <sha>, the head to wait for, default the local
 ship_help "$usage" "$@"
 ship_args "$usage" pr "$@"
 pr=$1; shift
-timeout=1800; interval=30; want=""; cursor=""; rerun=0; timeout_set=0; save=""
+timeout=1800; interval=30; want=""; cursor=""; rerun=0; timeout_set=0; save_id=""
 while [ $# -gt 0 ]; do
   case $1 in
     --timeout) ship_flag_value "$usage" "${2:-}"; timeout=$2; timeout_set=1; shift 2 ;;
@@ -67,7 +67,7 @@ while [ $# -gt 0 ]; do
     --sha) case ${2:-} in ''|-*) ship_tooling "$usage" ;; esac; want=$2; shift 2 ;;
     --cursor) ship_flag_value "$usage" "${2:-}"; cursor=$2; shift 2 ;;
     --rerun-failed) rerun=1; shift ;;
-    --save) ship_flag_value "$usage" "${2:-}"; save=$2; shift 2 ;;
+    --save) ship_flag_value "$usage" "${2:-}"; save_id=$2; shift 2 ;;
     *) ship_tooling "unknown flag: $1" ;;
   esac
 done
@@ -100,19 +100,19 @@ if [ -n "$cursor" ]; then
   deadline=$(jq -r .deadline <<<"$cur"); start=$(jq -r .start <<<"$cur")
   head_at=$(jq -r '.head_at // ""' <<<"$cur"); head_seen=$(jq -r '.head_sha // ""' <<<"$cur")
   [ -n "$want" ] || want=$(jq -r '.want // ""' <<<"$cur")
-  [ -n "$save" ] || save=$(jq -r '.save // ""' <<<"$cur")
+  [ -n "$save_id" ] || save_id=$(jq -r '.save // ""' <<<"$cur")
 else
   [ "$timeout" -ge "$grace" ] || ship_tooling \
     "--timeout below the ${grace}s no-checks grace: a shorter window reports timeout where this mechanic answers no-checks"
   start=$(date +%s); deadline=$((start + timeout)); head_at=""; head_seen=""
 fi
 save_to=""
-if [ -n "$save" ]; then
-  case $save in .*|*[!A-Za-z0-9._-]*) ship_tooling "--save takes the run's issue number or slug, not $save" ;; esac
+if [ -n "$save_id" ]; then
+  case $save_id in .*|*[!A-Za-z0-9._-]*) ship_tooling "--save takes the run's issue number or slug, not $save_id" ;; esac
   root=$(ship_record_root) || ship_tooling "--save: cannot resolve the record root"
-  [ -f "$root/ship-$save/run.md" ] \
-    || ship_tooling "--save: no Run file at $root/ship-$save/run.md: run \`run-file init $save\` first"
-  save_to=$root/ship-$save/ci-wait.json
+  [ -f "$root/ship-$save_id/run.md" ] \
+    || ship_tooling "--save: no Run file at $root/ship-$save_id/run.md: run \`run-file init $save_id\` first"
+  save_to=$root/ship-$save_id/ci-wait.json
 fi
 ship_load_host
 
@@ -144,8 +144,12 @@ emit() { # <status> [<cursor>]
     {status: $s, head_sha: $sha} + ($v | del(.leg_n, .leg_pending)) + {waited_s: $w}
     + (if $cur != "" then {cursor: $cur} else {} end)
     + (if $rr != "" then {rerun: ($rr | fromjson)} else {} end)')
+  # A temp file of its own beside the target, so two waits on one run never
+  # share it, renamed into place last; a failed write removes it.
   if [ -n "$save_to" ] && [ "$1" != pending ]; then
-    { printf '%s\n' "$out" > "$save_to.tmp" && mv "$save_to.tmp" "$save_to"; } || ship_tooling "--save: cannot write $save_to"
+    local tmp
+    tmp=$(mktemp "$save_to.XXXXXX") && printf '%s\n' "$out" > "$tmp" && mv "$tmp" "$save_to" \
+      || { rm -f "${tmp:-}"; ship_tooling "--save: cannot write $save_to"; }
   fi
   printf '%s\n' "$out"
 }
@@ -159,7 +163,7 @@ window_closed() {
 pend() {
   view
   emit pending "$(ship_cursor_make "$(jq -cn --argjson d "$deadline" --argjson s "$start" --arg h "$head_at" --arg hs "$head_seen" --arg w "$want" \
-    --arg sv "$save" \
+    --arg sv "$save_id" \
     '{deadline: $d, start: $s, head_at: (if $h == "" then null else ($h | tonumber) end), head_sha: $hs, want: $w, save: $sv}')")"
   exit 1
 }

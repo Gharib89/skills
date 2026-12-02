@@ -24,7 +24,7 @@ gate_summary() { # gate_summary <pr>, with file already parsed
   rc=$?
   [ "$rc" -le 1 ] || summary_unavailable "$(jq -r '.error // "cannot evaluate clean gate evidence"' <<<"$answer")"
   # The same unfenced Run file text the gate read: a fenced example is no entry.
-  lines=$(ship_unfenced_lines "$file") || ship_tooling "cannot read Run file evidence at $file"
+  lines=$(ship_unfenced_lines "$file") || summary_unavailable "cannot read Run file evidence at $file"
   # With no `## Criteria` the gate read none, so "none" would be a claim it never
   # checked: the line says so (a numbered issue's criteria also hold the gate).
   criteria_recorded "$lines" && recorded=true
@@ -32,7 +32,7 @@ gate_summary() { # gate_summary <pr>, with file already parsed
   # asked to waive and not only its number.
   entries=$(ship_section Criteria <<<"$lines" | jq -Rn '[inputs | sub("[ \\t\\r]+$"; "") | select(test("^- [1-9][0-9]*: "))
       | {key: (sub("^- "; "") | sub(":.*"; "")), value: sub("^- [1-9][0-9]*: "; "")}] | from_entries') \
-    || ship_tooling "cannot read the criteria entries"
+    || summary_unavailable "cannot read the criteria entries"
   jq -c --arg head "$head" --argjson recorded "$recorded" --argjson entries "$entries" '
     ([.held_by[] | select(startswith("criterion "))
       | capture("^criterion (?<n>[0-9]+): (?<rest>.*)$") | "criterion " + .n + " (" + ($entries[.n] // "?") + "): " + .rest]) as $unmet

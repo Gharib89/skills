@@ -144,14 +144,14 @@ value holds for the human as a profile error. An inline-lane run reads it as
 `on-clean-gate` for its own PR. The unattended branch never evaluates this
 option.
 
-**Every attended run, opted in or not, takes the summary's `Unmet criteria` and
+**Every run, attended or unattended, takes the summary's `Unmet criteria` and
 `Clean gate held by` lines from `run-file gate summary <pr> --issue <issue>`**
 (`--file <run.md>` for a record addressed by path), never from its own account
 of the run. It reads the `ci-wait.json` that `ci-wait --save` wrote and the
 head `read-pr <pr>` returns, and exits 2 naming the step to run where either is
 absent. It answers `gate clean`'s `{clean, held_by}` for that head (exit 0
 clean, 1 held) plus `unmet_criteria_line` and `clean_gate_held_by_line`, the
-two lines to paste. The unattended lane runs it too.
+two lines to paste.
 
 For an opted-in attended run that answer is the decision; `run-file gate clean
 <ci-file> --head <head_sha> --issue <issue>` answers the same for a ci-wait file

@@ -61,15 +61,15 @@ First the final head's gate, as the attended lane runs it: `run-file gate read
 item describes the head a human merges. A `fail` there takes phase 5's fix
 loop; `unavailable` hands back
 `local gate unavailable: <gates>` with the PR left open. Then `run-file gate
-summary <pr> --issue <issue>`, as the attended summary takes it: its
-`Unmet criteria` and `Clean gate held by` lines go into the summary, which ends
+summary <pr> --issue <issue>`: its `Unmet criteria` and `Clean gate held by`
+lines go into the summary, which ends
 on its `closing_line`, the ready line only on a clean gate. An exit 2 still
 answers `closing_line`; the summary carries the `error` above it. Then
 `comment-pr <pr> --body-file` with the summary, `run-file close 9` with the task
 set to the returned `mirror`, then **return** with the PR link and that closing
 line. Do not wait, poll, or merge; the claim stays on the issue, which carries
-the open PR, so later fires skip it until a human merges. A Ship defect's draft is never
-filed from here, and the comment drops the "file defects" line: it carries each
-draft verbatim under the command a human runs from a file they save it to,
+the open PR, so later fires skip it until a human merges. A Ship defect's
+draft is never filed from here, and the comment drops the "file defects" line:
+it carries each draft verbatim under the command a human runs from a file they save it to,
 `.claude/skills/ship-run/scripts/file-issue.sh --repo Gharib89/skills --title
 "<title>" --body-file <file> --label needs-triage`.

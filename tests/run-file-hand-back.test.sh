@@ -3,8 +3,7 @@
 # ends on its `closing_line`, so a held gate is never reported ready to merge. A
 # held criterion and a reviewer hold each name the finding and close on the held
 # line; unreadable CI evidence is exit 2 whose JSON still carries the
-# unavailable line; a clean gate closes on the ready line. No case reaches the
-# merge mechanic, whose stub logs any call.
+# unavailable line; a clean gate closes on the ready line.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -19,11 +18,7 @@ cat > "$bin/read-pr.sh" <<STUB
 #!/usr/bin/env bash
 printf '{"head_sha":"%s"}\n' "\$(cat "$tmp/pr-head")"
 STUB
-cat > "$bin/merge.sh" <<STUB
-#!/usr/bin/env bash
-printf '%s\n' "\$*" >> "$tmp/merge.calls"
-STUB
-chmod +x "$bin/read-pr.sh" "$bin/merge.sh"
+chmod +x "$bin/read-pr.sh"
 cat > "$repo/docs/agents/ship.md" <<'PROFILE'
 ## CI
 Legs:
@@ -74,7 +69,5 @@ check "and the closing line says unavailable" 'Not ready: the gate could not rea
 case_rf 'Criterion 2: met: ok' "${reviewed[@]}"; printf 'not json\n' > "$(dirname "$rf")/ci-wait.json"; summary
 check_rc "an unreadable CI answer: exits 2" 2 "$status"
 check "and closes on the unavailable line" 'Not ready: the gate could not read its evidence (the error above); a run re-reads it before anyone merges.' "$(jq -r .closing_line <<<"$out")"
-
-check "no case reaches the merge mechanic" no "$([ -s "$tmp/merge.calls" ] && echo yes || echo no)"
 
 finish

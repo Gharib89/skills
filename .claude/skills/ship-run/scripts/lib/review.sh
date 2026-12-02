@@ -69,7 +69,7 @@ ship_require_no_trigger() {
      | select(.p as $p | $t | ascii_downcase | contains($p | ascii_downcase))][0] // empty
     | "\(.p), the request phrase of \(.name)"') \
     || ship_tooling "cannot read the profile's reviewers to check $1 for a request phrase"
-  [ -z "$hit" ] || ship_fail "the text carries $hit, which starts a review round: write it without the @; only request-review posts it"
+  [ -z "$hit" ] || ship_fail "the text carries $hit, which starts a review round: write it without the @, or reword it; only request-review posts it"
 }
 
 # ship_copilot_trigger_reason <name> <trigger> <review_on_push>: the one

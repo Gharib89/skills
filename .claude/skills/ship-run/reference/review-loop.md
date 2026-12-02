@@ -113,8 +113,9 @@ admitted.
   poll: the run is matched by the PR's title. A clean Codex round is a landed
   round with no threads.
 - **Write a comment-transport phrase without its `@` everywhere but the
-  request**: the PR body and comment writers refuse it, since a stray one
-  starts a round or a Codex task no poll is waiting for.
+  request**: `open-pr`, `update-pr-body`, `comment-pr` and `reply-thread`
+  refuse the phrase itself, since a stray one starts a round or a Codex task
+  no poll is waiting for.
 - **Exit 1 beside a landed round is still the answer.** A non-null
   `landed_by` with `done: false` and no `status` is triaged like any other; the
   brief's `pending_checks` names the checks still pending when the window
