@@ -127,16 +127,6 @@ the PR body's `## Special things to note`.
 and `In-PR requirement:` land in the same change, or a later phase goes red
 unexplained.
 
-**A failing test file is read from the full run's last lines, not found by
-re-running it.** A repo's full check usually costs minutes, and when a test
-file fails it prints that file's name on its last lines (the failing check's
-tail, and the test runner's own list after its count). Read the name from the
-run you already made, fix, and re-run only that file through the test runner the
-full check itself calls, the file its only argument; a second full run is for
-the local gate, once the file passes. A failure that names no test file (a
-typecheck, a lint, a runner that refused its arguments) is read from that
-check's own tail, and the repo's full check re-runs for it.
-
 ## Phase 2: verify the spec's external-system claims before building on them
 
 When the issue asserts a *causal mechanism* about something outside this
