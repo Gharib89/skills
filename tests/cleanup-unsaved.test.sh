@@ -143,9 +143,9 @@ out=$(cd "$repo" && bash "$c" 124 2>"$tmp/err"); rc=$?
 check_rc "a field-imitating newline path is refused" 1 "$rc"
 check "field-imitating path is refused for its path" yes "$(grep -q 'manual cleanup' <<<"$(jq -r .error <<<"$out")" && echo yes || echo no)"
 check "field-imitating path keeps state" yes "$([ -d "$wt" ] && [ -f "$rec/ship-124/run.md" ] && g show-ref --verify --quiet refs/heads/fix/task-124 && echo yes || echo no)"
-g worktree move "$wt" "$tmp/normal-124"
+g worktree move "$wt" "$tmp/normal-124" # leave no odd path registered for the cases below
 # Disposable: ignored output matching a profile pattern is discarded, nothing else.
-printf 'ignored*\nnode_modules/\n__pycache__/\ndraft.local\n' > "$repo/.gitignore"
+printf 'ignored*\nnode_modules/\n__pycache__/\ndraft.local\n*.pyc\n' > "$repo/.gitignore"
 printf '## Worktree\n\nCarry: None.\nDisposable: node_modules/, __pycache__/, gen/\n' > "$repo/docs/agents/ship.md"
 g add .gitignore docs; g commit -qm disposable; g update-ref refs/remotes/origin/main HEAD
 cache() { mkdir -p "$wt/node_modules/lodash" "$wt/src/pkg/__pycache__"; : > "$wt/node_modules/lodash/index.js"; : > "$wt/src/pkg/__pycache__/m.pyc"; }
@@ -165,4 +165,13 @@ check "an unparseable pattern says probe_failed" probe_failed "$(jq -r .kept <<<
 printf '## Worktree\n\nCarry: None.\n' > "$repo/docs/agents/ship.md"
 g add docs; g commit -qm nodisp; g update-ref refs/remotes/origin/main HEAD
 mk 135; cache; kept 135 no-disposable-line node_modules/lodash/index.js
+printf '## Worktree\n\nCarry: None.\nDisposable: None.\n' > "$repo/docs/agents/ship.md"
+g add docs; g commit -qm none; g update-ref refs/remotes/origin/main HEAD
+mk 136; cache; kept 136 disposable-none node_modules/lodash/index.js
+printf '## Worktree\n\nCarry: None.\nDisposable: *.pyc\n' > "$repo/docs/agents/ship.md"
+g add docs; g commit -qm glob; g update-ref refs/remotes/origin/main HEAD
+mk 137; mkdir "$wt/pkg"; : > "$wt/pkg/m.pyc"
+out=$(cd "$repo" && bash "$c" 137 2>"$tmp/err"); rc=$?
+check_rc "an ignored file matching a basename glob is removed" 0 "$rc"
+mk 138; mkdir "$wt/pkg"; : > "$wt/pkg/m.pyc"; : > "$wt/draft.local"; kept 138 ignored-outside-glob draft.local
 finish

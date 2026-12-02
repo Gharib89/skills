@@ -27,7 +27,9 @@
 # any depth and all under it, any other pattern a basename glob; no `!` and no
 # inner `/`, which keep the worktree as `probe_failed`), may be discarded with the
 # worktree. Tracked changes, untracked files that are not ignored, other ignored
-# files and unpublished commits keep everything; failed safety probes also keep it. Paths and probe failures go to stderr.
+# files and unpublished commits keep everything; failed safety probes also keep
+# it. Paths and probe failures go to stderr. A `name/` pattern is literal: glob
+# characters in it match nothing, so such a directory is kept.
 # Published commits are reachable from origin refs or the merged-head proof
 # `merge` saved before deleting the remote branch. The record is the
 # `ship-<issue>` Run file and `scratch-<issue>` Scratch directory under
