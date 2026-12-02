@@ -70,6 +70,7 @@ set to the returned `mirror`, then **return** with the PR link and that closing
 line. Do not wait, poll, or merge; the claim stays on the issue, which carries
 the open PR, so later fires skip it until a human merges. A Ship defect's
 draft is never filed from here, and the comment drops the "file defects" line:
-it carries each draft verbatim under the command a human runs from a file they save it to,
+it carries each draft verbatim under the command a human runs from a file they
+save it to,
 `.claude/skills/ship-run/scripts/file-issue.sh --repo Gharib89/skills --title
 "<title>" --body-file <file> --label needs-triage`.

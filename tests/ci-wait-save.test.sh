@@ -50,6 +50,7 @@ reset; ans 1 "$(rows "$(row test failure)")"
 out=$(ci --timeout 5 --save 5); rc=$?
 check_rc "a red leg with --save exits 1" 1 "$rc"
 check "a red answer is settled too, and replaces the green one" checks-failed "$(jq -r .status "$saved")"
+check "and no temp file is left beside it" 0 "$(ls "$saved".* 2>/dev/null | wc -l)"
 
 # --- pending is not saved; its cursor carries the save ------------------------------
 

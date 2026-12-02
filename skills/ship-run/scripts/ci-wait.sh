@@ -121,7 +121,8 @@ ship_load_host
 # connection: poll again). The status file is per run, so one call's refusal
 # cannot read as the next call's.
 SHIP_HTTP_STATUS_FILE=$(mktemp); prf=$(mktemp); ckf=$(mktemp)
-trap 'rm -f "$SHIP_HTTP_STATUS_FILE" "$prf" "$ckf"' EXIT
+save_tmp=""
+trap 'rm -f "$SHIP_HTTP_STATUS_FILE" "$prf" "$ckf" ${save_tmp:+"$save_tmp"}' EXIT
 sha=""; checks='[]'; waited=0; fails=0; rerun_json=""
 
 # view: the legs' reading of $checks, in $view.
@@ -145,11 +146,12 @@ emit() { # <status> [<cursor>]
     + (if $cur != "" then {cursor: $cur} else {} end)
     + (if $rr != "" then {rerun: ($rr | fromjson)} else {} end)')
   # A temp file of its own beside the target, so two waits on one run never
-  # share it, renamed into place last; a failed write removes it.
+  # share it, renamed into place last; the EXIT trap removes one a failed
+  # write or an interrupt leaves.
   if [ -n "$save_to" ] && [ "$1" != pending ]; then
-    local tmp
-    tmp=$(mktemp "$save_to.XXXXXX") && printf '%s\n' "$out" > "$tmp" && mv "$tmp" "$save_to" \
-      || { rm -f "${tmp:-}"; ship_tooling "--save: cannot write $save_to"; }
+    save_tmp=$(mktemp "$save_to.XXXXXX") && printf '%s\n' "$out" > "$save_tmp" \
+      && mv "$save_tmp" "$save_to" || ship_tooling "--save: cannot write $save_to"
+    save_tmp=""
   fi
   printf '%s\n' "$out"
 }
