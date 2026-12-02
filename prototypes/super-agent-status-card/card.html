@@ -1,11 +1,14 @@
-<!-- PROTOTYPE for skills#1492, throwaway, never merged. Hand-made from the block
-     status.sh printed on 2026-12-02 for a scratch ledger holding three real needs
-     of that day. Each option button copies the reply `ledger.sh answer` accepts
-     (probed: "1480 1" and "task:task-profile-check 2" parse; a bare "1" is refused
-     while two needs with options are open). -->
+<!-- PROTOTYPE for skills#1492, throwaway, never merged. The super agent's whole
+     situation as one card, posted fresh on each wake. To fill it, replace only the
+     `state` object below with the values from that wake's status block. Each option
+     button copies the reply `ledger.sh answer` accepts (probed: "1480 1" and
+     "task:task-profile-check 2" parse; a bare "1" is refused while two needs with
+     options are open). -->
 <style>
-  .card { display: grid; gap: 12px; font-family: var(--font-sans); }
-  .need { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; background: var(--card); color: var(--card-foreground); }
+  .card { display: grid; gap: 12px; font-family: var(--font-sans); container-type: inline-size; }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted-foreground); }
+  .top b { color: var(--foreground); font-size: 15px; }
+  .need, .sec { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; background: var(--card); color: var(--card-foreground); min-width: 0; }
   .need.blocking { border-left: 4px solid var(--warning); }
   .head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
   .chip { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; padding: 2px 7px; border-radius: 999px; background: var(--secondary); color: var(--secondary-foreground); }
@@ -13,6 +16,7 @@
   .q { font-weight: 600; font-size: 15px; }
   .need:not(.blocking) .q { font-weight: 500; }
   .why { color: var(--muted-foreground); font-size: 13px; margin: 6px 0 10px; line-height: 1.4; }
+  .q, .why, .con, .item { overflow-wrap: anywhere; }
   .opts { display: grid; gap: 6px; }
   button.opt { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--border); border-radius: calc(var(--radius) - 2px); background: var(--background); }
   button.opt:hover { border-color: var(--ring); }
@@ -24,47 +28,73 @@
   .con { display: block; font-size: 12.5px; color: var(--muted-foreground); font-weight: 400; margin-top: 1px; }
   .reply { font: 12px var(--font-mono); color: var(--muted-foreground); white-space: nowrap; }
   .copied .reply { color: var(--success); }
-  a.link { color: var(--primary); }
-  .rows { font-size: 13px; color: var(--muted-foreground); border-top: 1px solid var(--border); padding-top: 10px; display: grid; gap: 4px; }
-  .rows b { color: var(--foreground); font-weight: 600; }
-  .card { container-type: inline-size; }
-  .need { min-width: 0; }
-  .q, .why, .con { overflow-wrap: anywhere; }
+  a { color: var(--primary); }
+  .toast { font-size: 13px; color: var(--success); }
+  .toast:empty { display: none; }
+  .clear { display: flex; gap: 10px; align-items: center; font-size: 14px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); flex: none; }
+  .sec h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground); }
+  .sec h3 span { color: var(--foreground); }
+  .list { display: grid; gap: 6px; font-size: 13.5px; }
+  .item { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .meta { color: var(--muted-foreground); font-size: 12.5px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { font: 12px var(--font-mono); padding: 3px 8px; border: 1px solid var(--border); border-radius: 999px; text-decoration: none; }
+  details summary { cursor: pointer; font-size: 13px; color: var(--muted-foreground); }
+  .grid2 { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+  .foot { font-size: 12px; color: var(--muted-foreground); }
+  @container (max-width: 560px) { .grid2 { grid-template-columns: 1fr; } }
   @container (max-width: 480px) {
-    .need { padding: 12px; }
+    .need, .sec { padding: 12px; }
     button.opt { grid-template-columns: 24px 1fr; padding: 10px; min-height: 44px; }
     .reply { grid-column: 2; white-space: normal; overflow-wrap: anywhere; }
     .q { font-size: 14px; }
   }
-  .toast { font-size: 13px; min-height: 18px; color: var(--success); }
 </style>
 <div class="card" id="card"></div>
 <script>
-const needs = [
-  { ticket: "1480", link: "https://github.com/Gharib89/skills/issues/1480", blocking: true,
-    q: ["Launch ", "skills#1480", " the Codex trial now?"],
-    why: "Codex reads 17% of its 5 hour quota, under the 30% floor, though its 12:49 reset has passed; the ship-run lane waits behind it.",
-    options: [["Owner-go on Codex", "launch it now regardless of the quota"],
-              ["Start 1486 first", "launch it on Claude (91% left), the trial waits hours"],
-              ["Hold", "retry at 13:02"]] },
-  { ticket: "1481", link: "https://github.com/Gharib89/skills/issues/1481", blocking: false,
-    q: ["Confirm ", "skills#1481", " merge in its thread?"],
-    why: "PR #1498 is green; the run needs your merge in its own thread, I recommend merge.",
-    answerIn: "t3-thread://v2/21a44912-d0df-4a32-bb9f-8471e86312a2/mcp:launch:082b47f94e9f52bcc7288b38104ee26446955e7308fd7f42b829962eafa1d3aa",
-    answerText: "merge" },
-  { ticket: "task:task-profile-check", blocking: false,
-    q: ["Clean ", "task:task-profile-check", " worktree?"],
-    why: "Its worktree has uncommitted changes and no open entry.",
-    options: [["Keep it", "leave the worktree as is"],
-              ["Commit to a branch", "then remove the worktree"],
-              ["Discard", "remove it with its changes"]] },
-];
-const rows = [
-  ["Running (2)", "skills#1462 on claudeAgent, skills#1480 on codex"],
-  ["Waiting (21)", "skills#1486, #1483, #1485, #1482, #1484 and 16 more"],
-  ["Merged (50)", "last: skills#1463 PR 1497, skills#1461 PR 1495"],
-];
+// Fill from the wake's status block. key: "owner/name#n" or "task:<slug>".
+const state = {
+  checked: "12:55 UTC",
+  instance: "claudeAgent",
+  needs: [
+    { key: "Gharib89/skills#1480", blocking: true, verb: "Launch", rest: "the Codex trial now",
+      why: "Codex reads 17% of its 5 hour quota, under the 30% floor, though its 12:49 reset has passed; the ship-run lane waits behind it.",
+      options: [["Owner-go on Codex", "launch it now regardless of the quota"],
+                ["Start 1486 first", "launch it on Claude (91% left), the trial waits hours"],
+                ["Hold", "retry at 13:02"]] },
+    { key: "Gharib89/skills#1481", blocking: false, verb: "Confirm", rest: "merge in its thread",
+      why: "PR #1498 is green; the run needs your merge in its own thread, I recommend merge.",
+      answerIn: "t3-thread://v2/21a44912-d0df-4a32-bb9f-8471e86312a2/mcp:launch:082b47f94e9f52bcc7288b38104ee26446955e7308fd7f42b829962eafa1d3aa",
+      answerText: "merge" },
+    { key: "task:task-profile-check", blocking: false, verb: "Clean", rest: "worktree",
+      why: "Its worktree has uncommitted changes and no open entry.",
+      options: [["Keep it", "leave the worktree as is"],
+                ["Commit to a branch", "then remove the worktree"],
+                ["Discard", "remove it with its changes"]] },
+  ],
+  // thread: the run's T3 link; note: one short phrase on where it is.
+  running: [
+    { key: "Gharib89/skills#1462", instance: "claudeAgent", note: "fixing the slow test files" },
+    { key: "Gharib89/skills#1480", instance: "codex", note: "Codex trial, just launched" },
+  ],
+  yours: [],
+  waiting: ["Gharib89/skills#1486", "Gharib89/skills#1483", "Gharib89/skills#1485", "Gharib89/skills#1482", "Gharib89/skills#1484",
+            "Gharib89/skills#1457", "Gharib89/skills#1459", "Gharib89/skills#1455", "Gharib89/skills#1458", "Gharib89/skills#1487",
+            "Gharib89/skills#1488", "Gharib89/skills#1489", "Gharib89/skills#1395", "Gharib89/skills#1396", "Gharib89/skills#1397",
+            "Gharib89/skills#1398", "Gharib89/skills#1399", "Gharib89/skills#1400", "Gharib89/skills#1493", "Gharib89/skills#1496",
+            "Gharib89/skills#1492"],
+  // merged since the last card: [key, pr number]
+  merged: [["Gharib89/skills#1463", 1497], ["Gharib89/skills#1481", 1498]],
+  limits: [],
+  quota: ["claudeAgent: 5 h 91%", "codex: 5 h 100%"],
+};
+
 const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const short = k => k.replace(/^[^/]*\//, "");
+const issueUrl = k => /^[^/#\s]+\/[^/#\s]+#\d+$/.test(k) ? "https://github.com/" + k.replace("#", "/issues/") : null;
+const keyLink = (k, cls) => { const u = issueUrl(k); if (!u) return el("span", cls, k); const a = el("a", cls, short(k)); a.href = u; a.target = "_blank"; return a; };
+const replyKey = k => k.startsWith("task:") ? k : k.replace(/^.*#/, "");
 const card = document.getElementById("card");
 const toast = el("div", "toast"); toast.setAttribute("aria-live", "polite");
 
@@ -76,25 +106,31 @@ async function copy(text, btn) {
   toast.textContent = `Copied "${text}". Paste it in chat to answer.`;
 }
 
-for (const n of needs) {
+const blocking = state.needs.filter(n => n.blocking).length;
+const header = el("div", "top");
+header.append(el("b", null, state.needs.length ? `${state.needs.length} need${state.needs.length > 1 ? "s" : ""} you` + (blocking ? `, ${blocking} blocking` : "") : "Nothing needs you"),
+           el("span", null, `Running ${state.running.length} · Waiting ${state.waiting.length} · ${state.checked}`));
+card.append(header);
+
+if (!state.needs.length) {
+  const c = el("div", "sec clear"); c.append(el("span", "dot"), el("span", null, "Nothing needs you now.")); card.append(c);
+}
+for (const n of [...state.needs.filter(n => n.blocking), ...state.needs.filter(n => !n.blocking)]) {
   const box = el("div", "need" + (n.blocking ? " blocking" : ""));
   const head = el("div", "head");
   head.append(el("span", "chip", n.blocking ? "Blocking" : "Offer"));
-  const q = el("span", "q");
-  q.append(n.q[0]);
-  if (n.link) { const a = el("a", "link", n.q[1]); a.href = n.link; a.target = "_blank"; q.append(a); } else q.append(n.q[1]);
-  q.append(n.q[2]);
+  const q = el("span", "q"); q.append(n.verb + " ", keyLink(n.key), " " + n.rest + "?");
   head.append(q); box.append(head, el("div", "why", "Why: " + n.why));
   const opts = el("div", "opts");
   if (n.answerIn) {
     const b = el("button", "opt rec"); b.type = "button";
-    const lab = el("span", "lab", "Copy \"" + n.answerText + "\" for its thread");
-    const con = el("span", "con"); const a = el("a", "link", "Open its thread"); a.href = n.answerIn; a.onclick = e => e.stopPropagation();
+    const lab = el("span", "lab", `Copy "${n.answerText}" for its thread`);
+    const con = el("span", "con"); const a = el("a", null, "Open its thread"); a.href = n.answerIn; a.onclick = e => e.stopPropagation();
     con.append("This one is answered there, not here. ", a); lab.append(con);
     b.append(el("span", "n", "↗"), lab, el("span", "reply", n.answerText));
     b.onclick = () => copy(n.answerText, b); opts.append(b);
   } else n.options.forEach(([label, cons], i) => {
-    const reply = `${n.ticket} ${i + 1}`;
+    const reply = `${replyKey(n.key)} ${i + 1}`;
     const b = el("button", "opt" + (i === 0 ? " rec" : "")); b.type = "button";
     const lab = el("span", "lab", label + (i === 0 ? " (recommended)" : "")); lab.append(el("span", "con", cons));
     b.append(el("span", "n", String(i + 1)), lab, el("span", "reply", reply));
@@ -103,8 +139,35 @@ for (const n of needs) {
   box.append(opts); card.append(box);
 }
 card.append(toast);
-const r = el("div", "rows");
-for (const [k, v] of rows) { const line = el("div"); line.append(el("b", null, k + ": "), v); r.append(line); }
-r.append(el("div", null, "Super agent on claudeAgent"));
-card.append(r);
+
+const sec = (title, count) => { const s = el("div", "sec"); const h = el("h3", null, title + " "); h.append(el("span", null, String(count))); s.append(h); return s; };
+const grid = el("div", "grid2");
+const run = sec("Running", state.running.length + state.yours.length);
+const rl = el("div", "list");
+for (const r of state.running) { const i = el("div", "item"); i.append(keyLink(r.key), el("span", "meta", `${r.instance}${r.note ? " · " + r.note : ""}`)); rl.append(i); }
+for (const y of state.yours) { const i = el("div", "item"); i.append(keyLink(y.key), el("span", "meta", `yours · ${y.note}`)); rl.append(i); }
+if (!rl.children.length) rl.append(el("span", "meta", "Nothing running."));
+run.append(rl); grid.append(run);
+const wait = sec("Waiting", state.waiting.length);
+const pills = el("div", "pills");
+const shown = 8;
+state.waiting.slice(0, shown).forEach(k => pills.append(keyLink(k, "pill")));
+wait.append(pills);
+if (state.waiting.length > shown) {
+  const d = el("details"); d.append(el("summary", null, `${state.waiting.length - shown} more in order`));
+  const more = el("div", "pills"); more.style.marginTop = "6px";
+  state.waiting.slice(shown).forEach(k => more.append(keyLink(k, "pill"))); d.append(more); wait.append(d);
+}
+if (!state.waiting.length) wait.append(el("span", "meta", "Queue empty."));
+grid.append(wait); card.append(grid);
+
+if (state.merged.length) {
+  const m = sec("Merged since last card", state.merged.length); const ml = el("div", "list");
+  for (const [k, pr] of state.merged) { const i = el("div", "item"); i.append(keyLink(k));
+    const a = el("a", "meta", "PR " + pr); a.href = `https://github.com/${k.replace(/#.*/, "")}/pull/${pr}`; a.target = "_blank"; i.append(a); ml.append(i); }
+  m.append(ml); card.append(m);
+}
+const foot = el("div", "foot");
+foot.textContent = [...state.limits.map(l => "Reviewer limit: " + l), ...state.quota.map(q => "Quota " + q), "Super agent on " + state.instance].join(" · ");
+card.append(foot);
 </script>
