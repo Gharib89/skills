@@ -41,6 +41,17 @@ check "the gated head reaches the host's merge call" "host_pr_merge${T}7${T}fix:
   "$(grep '^host_pr_merge' "$SHIP_FAKE/calls")"
 check "the branch at the PR's head is deleted" "" "$(at)"
 check "and reported deleted" true "$(jq -r .remote_branch_deleted <<<"$out")"
+check "the verified merged head survives remote deletion as cleanup proof" "$A" "$(g rev-parse refs/ship/merged/fix/x)"
+
+reset; push_at "$A"; pr 1 merged "$A"
+realgit=$(command -v git); mkdir -p "$work/bin"
+printf '#!/bin/sh\n[ "$3" = update-ref ] && [ "$4" = refs/ship/merged/fix/x ] && exit 1\nexec %s "$@"\n' "$realgit" > "$work/bin/git"
+chmod +x "$work/bin/git"
+out=$(PATH="$work/bin:$PATH" run 7 none "$A" 2>"$work/err"); rc=$?
+check_rc "a failed merge-proof write stops teardown" 1 "$rc"
+check "proof failure preserves the confirmed merge result" true "$(jq -r .merged <<<"$out")"
+check "proof failure leaves the remote branch" "$A" "$(at)"
+check "proof failure explains retention" yes "$(grep -q 'cannot retain merged head' "$work/err" && echo yes || echo no)"
 
 reset; push_at "$C"; pr 1 merged "$A"
 out=$(run 7 none "$A" 2>"$work/err"); rc=$?

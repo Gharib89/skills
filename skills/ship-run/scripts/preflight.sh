@@ -261,6 +261,8 @@ fi
 
 container=$(ship_worktree_container)
 for wt in "$container"/*-"$n"/; do
+  # A no-issue run has no slug here; isolate checks its exact path instead.
+  [ "$n" != none ] || break
   [ -d "$wt" ] || continue
   wt=${wt%/}
   if [ "$rework_json" != null ] && ship_worktree_at "$wt" "$(jq -r .branch <<<"$rework_json")" "$(jq -r .head_sha <<<"$rework_json")"; then

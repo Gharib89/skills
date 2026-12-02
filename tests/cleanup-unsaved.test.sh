@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Cleanup must retain every unsaved file and local-only commit, plus its record.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+source tests/lib.sh
+c=$PWD/skills/ship-run/scripts/cleanup.sh
+r=$PWD/skills/ship-run/scripts/run-file.sh
+tmp=$(mktemp -d) || exit 2
+trap 'rm -rf "$tmp"' EXIT
+export XDG_STATE_HOME=$tmp/state
+repo=$tmp/repo
+git init -q -b main "$repo"
+g() { git -C "$repo" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }
+printf 'base\n' > "$repo/tracked"
+printf 'ignored*\n' > "$repo/.gitignore"
+g add .; g commit -qm base
+g update-ref refs/remotes/origin/main HEAD
+mk() {
+  wt=$tmp/wt-$1
+  g worktree add -q "$wt" -b "fix/task-$1"
+  rec=$(dirname "$(cd "$repo" && bash "$r" init "$1" | jq -r .scratch)")
+}
+kept() {
+  out=$(cd "$repo" && bash "$c" "$1" 2>"$tmp/err"); rc=$?
+  check_rc "$2 exits 1" 1 "$rc"
+  check "$2 reports retained worktree and branch" 'false false' "$(jq -r '[.worktree_removed,.branch_deleted] | join(" ")' <<<"$out")"
+  check "$2 keeps all state" yes "$([ -d "$wt" ] && [ -f "$rec/ship-$1/run.md" ] && g show-ref --verify --quiet "refs/heads/fix/task-$1" && echo yes || echo no)"
+  check "$2 names its path" yes "$(grep -qF "$(printf '%q' "$3")" "$tmp/err" && echo yes || echo no)"
+}
+mk 101; printf 'draft\n' > "$wt/untracked draft"; kept 101 untracked 'untracked draft'
+mk 102; printf 'changed\n' > "$wt/tracked"; kept 102 modified tracked
+mk 103; printf 'draft\n' > "$wt/ignored-draft"; kept 103 ignored ignored-draft
+mk 104; printf 'staged\n' > "$wt/tracked"; git -C "$wt" add tracked; kept 104 staged tracked
+mk 105; printf 'local\n' > "$wt/local-commit"; git -C "$wt" add local-commit
+git -C "$wt" -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -qm local
+kept 105 unpushed local-commit
+
+# A verified merge proof remains usable after the remote feature ref is gone.
+g update-ref refs/ship/merged/fix/task-105 fix/task-105
+out=$(cd "$repo" && bash "$c" 105 2>/dev/null); rc=$?
+check_rc "merged-head proof permits clean squash cleanup" 0 "$rc"
+check "successful cleanup removes its proof" no "$(g show-ref --verify --quiet refs/ship/merged/fix/task-105 && echo yes || echo no)"
+mk 106
+g update-ref refs/ship/merged/fix/task-106 fix/task-106
+printf 'later\n' > "$wt/later"; git -C "$wt" add later
+git -C "$wt" -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -qm later
+kept 106 post-merge later
+
+mk 107
+out=$(cd "$repo" && bash "$c" 107 2>/dev/null); rc=$?
+check_rc "a clean worktree is removed" 0 "$rc"
+check "clean cleanup removes worktree and record" no "$([ -e "$wt" ] || [ -e "$rec/ship-107" ] && echo yes || echo no)"
+
+# Probe failures cannot be interpreted as empty output.
+mk 108
+realgit=$(command -v git)
+mkdir "$tmp/bin"
+printf '#!/bin/sh\n[ "$3" = ls-files ] && exit 1\nexec %s "$@"\n' "$realgit" > "$tmp/bin/git"
+chmod +x "$tmp/bin/git"
+out=$(cd "$repo" && PATH="$tmp/bin:$PATH" bash "$c" 108 2>"$tmp/err"); rc=$?
+check_rc "an unreadable file probe keeps the worktree" 1 "$rc"
+check "a failed probe keeps state and names the failure" yes "$([ -d "$wt" ] && [ -f "$rec/ship-108/run.md" ] && grep -q 'cannot read worktree files' "$tmp/err" && echo yes || echo no)"
+mk 113
+printf '#!/bin/sh\n[ "$3" = worktree ] && [ "$4" = remove ] && exit 1\nexec %s "$@"\n' "$realgit" > "$tmp/bin/git"
+out=$(cd "$repo" && PATH="$tmp/bin:$PATH" bash "$c" 113 2>/dev/null); rc=$?
+check_rc "failed removal keeps the record and branch" 1 "$rc"
+check "failed removal keeps all state" yes "$([ -d "$wt" ] && [ -f "$rec/ship-113/run.md" ] && g show-ref --verify --quiet refs/heads/fix/task-113 && echo yes || echo no)"
+
+mkdir -p "$repo/docs/agents"
+printf '## Worktree\n\nCarry: ignored-secret, carry file\n' > "$repo/docs/agents/ship.md"
+g add docs; g commit -qm profile; g update-ref refs/remotes/origin/main HEAD
+mk 109
+printf 'secret\n' > "$wt/ignored-secret"; printf 'carried\n' > "$wt/carry file"
+out=$(cd "$repo" && bash "$c" 109 2>/dev/null); rc=$?
+check_rc "only exact Carry files are disposable" 0 "$rc"
+check "Carry-only worktree is removed" no "$([ -d "$wt" ] && echo yes || echo no)"
+mk 110; printf 'keep\n' > "$wt/ignored-secret.extra"; kept 110 carry-near-miss ignored-secret.extra
+mk 111; printf 'keep\n' > "$wt/line
+break"; kept 111 newline-path $'line\nbreak'
+
+mk 112; g update-ref -d refs/remotes/origin/main
+out=$(cd "$repo" && bash "$c" 112 2>"$tmp/err"); rc=$?
+check_rc "no publication proof keeps a clean worktree" 1 "$rc"
+check "an unknown publication keeps state" yes "$([ -d "$wt" ] && [ -f "$rec/ship-112/run.md" ] && echo yes || echo no)"
+finish

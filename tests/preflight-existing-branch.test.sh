@@ -11,7 +11,8 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
 
-scripts=$PWD/skills/ship-run/scripts
+root=$PWD
+scripts=$root/skills/ship-run/scripts
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 real_git=$(command -v git)
 g() { "$real_git" -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@"; }
@@ -22,6 +23,13 @@ mkdir -p "$SHIP_FAKE" "$work/bin"
   g init -q --bare "$work/origin.git"
   g clone -q "$work/origin.git" "$work/repo"
   cd "$work/repo"
+  mkdir -p docs/agents .github/workflows
+  cp "$root/docs/agents/ship.md" docs/agents/
+  cp "$root/skills-lock.json" .
+  cp "$root/.github/workflows/claude-review.yml" .github/workflows/
+  cp -r "$root/.claude" .
+  printf '.claude/worktrees/\n' > .gitignore
+  g add -A
   g commit -q --allow-empty -m init && g push -q origin main
   g push -q origin main:chore/x-none main:feat/y-5
 } >/dev/null 2>&1 || { echo "fixture setup failed" >&2; exit 2; }
@@ -38,6 +46,10 @@ preflight() { ( cd "$work/repo" && PATH="$work/bin:$PATH" bash "$scripts/preflig
 branch_reasons() { jq -c '[.reasons[] | select(startswith("existing branch"))]' <<<"$1"; }
 
 check "none ignores a leftover *-none branch" '[]' "$(branch_reasons "$(preflight none)")"
+g -C "$work/repo" worktree add -q "$work/repo/.claude/worktrees/first-none" -b fix/first-none
+out=$(preflight none); rc=$?
+check_rc "none admits a second slug beside another worktree" 0 "$rc"
+check "none admits without refusal reasons" 'true []' "$(jq -r '[.ok, (.reasons | tojson)] | join(" ")' <<<"$out")"
 check "an issue number still refuses on its own branch" '["existing branch: feat/y-5"]' \
   "$(branch_reasons "$(preflight 5)")"
 

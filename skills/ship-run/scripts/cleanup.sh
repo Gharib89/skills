@@ -20,19 +20,22 @@
 # `head_ref` that `read-pr` returns, and a missing branch is a usage error.
 # No record is removed for it: nothing says which run a `none` record belongs to.
 #
-# Carried files stay in the worktree this removes. The record is the
+# Only exact profile `Carry:` files may be discarded with the worktree. Tracked
+# changes, untracked and ignored files, and unpublished commits keep everything;
+# failed safety probes also keep it. Paths and probe failures go to stderr.
+# Published commits are reachable from origin refs or the merged-head proof
+# `merge` saved before deleting the remote branch. The record is the
 # `ship-<issue>` Run file and `scratch-<issue>` Scratch directory under
 # `${XDG_STATE_HOME:-~/.local/state}/ship/<repo key>` that `run-file init`
-# made; it goes before the worktree, so a worktree that will not come off still
-# leaves the run's own files cleaned.
+# made; it goes only after the worktree and branch were removed.
 #
 # stdout: {worktree, branch, worktree_removed, branch_deleted, record}
 #   worktree_removed: true when a worktree was found and removed, false when it
 #     would not come off, null when the run had no worktree to remove (an
 #     in-place run, or one already gone): never true for a worktree not touched
 #   record: "removed" when the run's record and scratch directory came off,
-#     "none" when there was nothing to remove (the issue is `none`, or no record
-#     existed), "failed" when an rm failed or the record root could not be
+#     "none" when no record was removed (including retained work),
+#     "failed" when an rm failed or the record root could not be
 #     named (cksum failed)
 #   an ambiguous match answers {error} naming each match, on exit 1, removing nothing
 # exit: 0 clean · 1 a step failed or the match was ambiguous (JSON says which) · 2 usage or tooling
@@ -68,7 +71,7 @@ cands=$({
     /^branch refs\/heads\// { if (p != r) print p "\t" substr($0, 19) }' <<<"$list"
   git -C "$root" for-each-ref --format='%(refname:short)%09%(worktreepath)' refs/heads/ \
     | awk -F'\t' -v r="$root" '$2 == "" || $2 == r { print "\t" $1 }'
-})
+}) || ship_tooling "cannot read local branches"
 # The run's own: the exact branch for `none`, else isolate's branch shape, which
 # is what keeps `branch -D` off a hand-made branch that merely ends in `-<n>`.
 if [ -n "$want" ]; then
@@ -81,28 +84,93 @@ if [ -n "$found" ] && [ "$(wc -l <<<"$found")" -gt 1 ]; then
 fi
 
 record=none
+records=
 if [ "$n" != none ]; then
-  if records=$(ship_record_root); then
+  records=$(ship_record_root) || record=failed
+fi
+if [ -n "$found" ]; then
+  wt=${found%%$'\t'*}; branch=${found#*$'\t'}
+  [ -n "$wt" ] || wt=null
+  safe=true
+  probe=$(mktemp) || ship_tooling "cannot create cleanup probe file"
+  trap 'rm -f "$probe" "${evidence:-}"' EXIT
+  evidence=$(mktemp) || ship_tooling "cannot create cleanup evidence file"
+  {
+  refs=$(git -C "$root" for-each-ref --format='%(refname)' refs/remotes/origin/ "refs/ship/merged/$branch") \
+    || { safe=false; echo "cannot read published refs; keeping $branch" >&2; }
+  excluded=()
+  while IFS= read -r ref; do
+    case $ref in refs/remotes/origin/*|"refs/ship/merged/$branch") excluded+=("$ref") ;; esac
+  done <<<"$refs"
+  if [ "${#excluded[@]}" -eq 0 ]; then
+    safe=false; echo "no published refs; keeping $branch" >&2
+  elif ! commits=$(git -C "$root" rev-list "$branch" --not "${excluded[@]}"); then
+    safe=false; echo "cannot read unpublished commits; keeping $branch" >&2
+  elif [ -n "$commits" ]; then
+    safe=false
+    echo "unpublished commits keep $branch:" >&2
+    git -C "$root" log --format='%H' --name-only "$branch" --not "${excluded[@]}" >"$probe" 2>&1
+    ship_tail40 "$probe"
+  fi
+  if [ "$wt" != null ]; then
+    carry=()
+    profile="$wt/$SHIP_PROFILE_REL"
+    if [ -e "$profile" ] || [ -L "$profile" ]; then
+      if body=$(cat "$profile"); then
+        line=$(ship_profile_line Worktree Carry <<<"$body")
+        [ "$line" = None. ] || IFS=',' read -r -a carry <<<"$line"
+      else
+        safe=false; echo "cannot read Carry profile; keeping $wt" >&2
+      fi
+    fi
+    if git -C "$wt" diff --name-only -z HEAD >"$probe" \
+      && git -C "$wt" ls-files --others --exclude-standard -z >>"$probe" \
+      && git -C "$wt" ls-files --others --ignored --exclude-standard -z >>"$probe"; then
+      while IFS= read -r -d '' path; do
+        disposable=false
+        for file in "${carry[@]+"${carry[@]}"}"; do
+          file="${file#"${file%%[![:space:]]*}"}"
+          file="${file%"${file##*[![:space:]]}"}"
+          [ "$path" != "$file" ] || disposable=true
+        done
+        if ! $disposable; then
+          safe=false; printf 'unsaved path keeps worktree: %q\n' "$path" >&2
+        fi
+      done <"$probe"
+    else
+      safe=false; echo "cannot read worktree files; keeping $wt" >&2
+    fi
+  fi
+  } 2>"$evidence"
+  ship_tail40 "$evidence"
+  if ! $safe; then
+    [ "$wt" = null ] || wt_removed=false
+    br_deleted=false
+  fi
+  if [ "$wt" != null ]; then
+    if $safe; then
+      git -C "$root" worktree remove --force "$wt" >/dev/null 2>&1 && wt_removed=true || wt_removed=false
+    fi
+  fi
+fi
+if [ "$branch" != null ] && [ "$br_deleted" = true ]; then
+  if [ "$(git -C "$root" rev-parse --abbrev-ref HEAD)" = "$branch" ]; then
+    br_deleted=false; echo "branch $branch is checked out in the main checkout; switch off it first" >&2
+  elif [ "$wt_removed" != false ]; then
+    git -C "$root" branch -D "$branch" >/dev/null 2>&1 || br_deleted=false
+    if [ "$br_deleted" = true ]; then
+      git -C "$root" update-ref -d "refs/ship/merged/$branch" >/dev/null 2>&1 || br_deleted=false
+    fi
+  else
+    br_deleted=false
+  fi
+fi
+if [ "$n" != none ] && [ "$wt_removed" != false ] && [ "$br_deleted" = true ]; then
+  if [ "$record" != failed ]; then
     for r in "$records/ship-$n" "$records/scratch-$n"; do
       [ -e "$r" ] || continue
       rm -rf "$r" && record=removed || { record=failed; break; }
     done
-  else record=failed
-  fi
-fi
-
-if [ -n "$found" ]; then
-  wt=${found%%$'\t'*}; branch=${found#*$'\t'}
-  [ -n "$wt" ] || wt=null
-  if [ "$wt" != null ]; then
-    git -C "$root" worktree remove --force "$wt" >/dev/null 2>&1 && wt_removed=true || wt_removed=false
-  fi
-fi
-if [ "$branch" != null ]; then
-  if [ "$(git -C "$root" rev-parse --abbrev-ref HEAD)" = "$branch" ]; then
-    br_deleted=false; echo "branch $branch is checked out in the main checkout; switch off it first" >&2
-  else
-    git -C "$root" branch -D "$branch" >/dev/null 2>&1 || br_deleted=false
   fi
 fi
 jq -cn --arg w "$wt" --arg b "$branch" --argjson wr "$wt_removed" --argjson bd "$br_deleted" --arg rec "$record" \
