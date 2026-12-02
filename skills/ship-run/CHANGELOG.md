@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.78.1 (2026-12-02)
+
+### Documentation
+
+- **ship-run**: Read a failing file from the full rung's last lines and rerun only it
+  ([#1495](https://github.com/Gharib89/skills/pull/1495),
+  [`abdbe27`](https://github.com/Gharib89/skills/commit/abdbe275ae018b05f2b394683787d396c291ddf2))
+
+
 ## v0.78.0 (2026-12-01)
 
 ### Features
