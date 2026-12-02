@@ -36,8 +36,10 @@
 #
 # `none` as the issue argument is the task-spec run: there is no issue to read,
 # so the issue block is skipped and `none` is the literal branch and worktree
-# suffix. Every other check runs unchanged, bar the existing-branch one: two
-# free-text runs are not the same run, so a `*-none` branch is no reason.
+# suffix. Every other check runs unchanged, bar the existing-branch one (two
+# free-text runs are not the same run, so a `*-none` branch is no reason) and
+# the worktree-exists one: without a slug it cannot name its own path, so
+# `isolate` refuses the exact path instead.
 #
 # stdout: {host, repo, identity, profile, ok, reasons[], mentions[], mentioned_by[],
 #          reviewers[], self_review_cap, rework, warnings[]}

@@ -197,8 +197,7 @@ the worktree root: `.claude/skills/ship-run/scripts/...` (the absolute
 base-directory path for an install with no project copy) and literal arguments.
 Any other form (a `cd` prefix, `;`, `&&`, a pipe, a redirect, a newline, `$PWD`
 or any variable) misses the owner's allow rules, and ship's hook refuses it with
-the bare command. Each prints one compact JSON object
-that needs no trimming.
+the bare command.
 A `none` run names its Run file's slug with `--run`. A refusal merges nothing
 and stops at this gate, including after a clean-gate decision; on one, read
 [merge-gate-branches.md](merge-gate-branches.md#merge-refusals) for how it comes
@@ -214,7 +213,8 @@ then `ExitWorktree` with `action: "keep"` (skip it if
 removal), and last
 `cleanup <issue>`, or `cleanup none <head_ref>` (`read-pr`'s) for a
 free-text run. A nonzero exit, or a `false` in `merge`'s or `cleanup`'s JSON,
-re-runs that mechanic; a step nothing re-does is a Ship defect for the summary.
+re-runs that mechanic, except `cleanup`'s kept unsaved work, reported; a
+step nothing re-does is a Ship defect for the summary.
 
 **If the human says no or wants changes**, or says "file defects", read
 [merge-gate-branches.md](merge-gate-branches.md) before acting on it.

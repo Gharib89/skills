@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# After the merge: remove the run's record, its worktree and force-delete its
-# local branch (a squash-merged branch is not an ancestor of the default
-# branch). Only the run's own worktree and branch come off, found by the branch
+# After the merge: remove the run's worktree, force-delete its local branch (a
+# squash-merged branch is not an ancestor of the default branch), then remove
+# the run's record. Only the run's own worktree and branch come off, found by the branch
 # a worktree has checked out, whatever its folder is named: a host that made the
 # worktree (T3 names the folder `<slug>-<hex>`) and isolate adopted it is
 # removed too.
@@ -33,8 +33,11 @@
 #
 # stdout: {worktree, branch, worktree_removed, branch_deleted, record}
 #   worktree_removed: true when a worktree was found and removed, false when it
-#     would not come off, null when the run had no worktree to remove (an
-#     in-place run, or one already gone): never true for a worktree not touched
+#     would not come off or was kept on purpose (unsaved paths, unpublished
+#     commits or a failed safety probe: branch_deleted is false too, record
+#     "none", exit 1, the paths on stderr; running it again gives the same
+#     answer), null when the run had no worktree to remove (an in-place run, or
+#     one already gone): never true for a worktree not touched
 #   record: "removed" when the run's record and scratch directory came off,
 #     "none" when no record was removed (including retained work),
 #     "failed" when an rm failed or the record root could not be
