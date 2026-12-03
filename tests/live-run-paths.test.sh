@@ -55,8 +55,8 @@ check "a compaction that does not re-inject ship-run fails" \
   "$(STUB_COMPACT_NO_SKILL=1 PATHS=compaction drive cut compaction cut compaction | head -n 1 | jq -c .failed)"
 check "a budget cap hit during the compaction is the budget check, not a failed /compact" '["compaction: cap: budget $2.50"]' \
   "$(STUB_COMPACT_BUDGET=1 PATHS=compaction drive cut cut | head -n 1 | jq -c .failed)"
-check "a budget cap hit in the continued run is the budget check" '["compaction: cap: budget $2.50"]' \
-  "$(PATHS=compaction drive cut budget cut budget | head -n 1 | jq -c .failed)"
+check "a budget cap hit at the cut is the budget check, with no compaction sent" '["compaction: cap: budget $2.50"]
+0' "$(STUB_CUT_BUDGET=1 PATHS=compaction drive cut cut | head -n 1 | jq -c .failed; grep -c '^/compact$' "$LIVE_STUB/stream.log")"
 check "a process that dies after the compaction is unavailable, not judged on /compact's result" '{"result":"unavailable","reason":"claude -p failed"}
 rc=2' "$(PATHS=compaction drive cut auth)"
 check "and records the whole process's cost" '[2.5]' \

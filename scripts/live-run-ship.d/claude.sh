@@ -16,8 +16,10 @@ claude_run() { # <co> <claude args...>
     --output-format json "$@") >"$co.json" 2>"$co.err"
 }
 
-# One user message into the compaction path's process, on its fd <in>.
-say() { jq -cn --arg t "$1" '{type: "user", message: {role: "user", content: $t}}' >&"$in"; }
+# One user message into a stream-json claude's input, on fd <fd>.
+say() { # <fd> <text>
+  jq -cn --arg t "$2" '{type: "user", message: {role: "user", content: $t}}' >&"$1"
+}
 
 # The compaction path's one claude process, compacting in-process as a cloud
 # fire's auto-compaction does: a `claude --resume` drops the invoked skill and
@@ -30,7 +32,7 @@ say() { jq -cn --arg t "$1" '{type: "user", message: {role: "user", content: $t}
 # <co>.ended. Returns 124 or 137 as claude_run does; else 0 only where the
 # continued run answered without error and claude exited 0, so a process that
 # died after `/compact` is not judged on `/compact`'s result. A budget cap hit at
-# any stage ends the process with its result last. A failed `/compact` is unavailable.
+# any stage ends the run with its result last. A failed `/compact` is unavailable.
 compaction_run() { # <co> <budget> <failed-file>
   local co=$1 stage='run' turns=0 ids=" " line kind id rc in out pid run_file
   coproc CUT_RUN { cd "$co" && XDG_STATE_HOME=$tmp/state exec timeout -k 60 "$wall_cap" claude -p --model sonnet \
@@ -40,13 +42,15 @@ compaction_run() { # <co> <budget> <failed-file>
   # are closed, or the open write end keeps claude from ever reading EOF.
   exec {out}<&"${CUT_RUN[0]}" {in}>&"${CUT_RUN[1]}"
   eval "exec ${CUT_RUN[0]}<&- ${CUT_RUN[1]}>&-"
-  say "/ship-run $issue --unattended"
+  say "$in" "/ship-run $issue --unattended"
   : > "$co.stream"
   while IFS= read -r line <&"$out"; do
     printf '%s\n' "$line" >> "$co.stream"
     kind=$(jq -r '.type? // empty' <<<"$line" 2>/dev/null)
-    # A budget cap ends the run at whatever stage it hits.
-    [ "$kind" != result ] || [ "$(jq -r .subtype <<<"$line")" != error_max_budget_usd ] || kind=capped stage='done'
+    # A budget cap at whatever stage ends the run: claude's input is closed below.
+    if [ "$kind" = result ] && [ "$(jq -r .subtype <<<"$line")" = error_max_budget_usd ]; then
+      kind=capped stage='done'
+    fi
     case $kind/$stage in
       assistant/run)
         # One API turn streams one message per content block, under one id; a subagent's carry its parent's tool id.
@@ -63,10 +67,10 @@ compaction_run() { # <co> <budget> <failed-file>
         if [ -z "$run_file" ] || grep -qE '^- \[[ x]\] 9 · .*\([0-9]{2}:[0-9]{2}→' "$run_file"; then
           echo "cut: turn $cut_turns landed outside phases 0 to 8" >> "$3"
         fi
-        say /compact; stage='compact' ;;
+        say "$in" /compact; stage='compact' ;;
       result/compact)
         [ "$(jq -r .is_error <<<"$line")" != true ] || { tail -n 40 "$co.err" >&2; unavailable "claude /compact failed"; }
-        say "Continue the run."; stage='continue' ;;
+        say "$in" "Continue the run."; stage='continue' ;;
       result/continue) stage='done' ;;
     esac
     [ "$stage" != 'done' ] || { exec {in}>&-; stage='closed'; }
