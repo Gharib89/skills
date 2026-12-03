@@ -72,12 +72,14 @@
 #         tool_calls is null. A field the result omits is null, never a guess; per_path is null for a field any attempt lacked.
 #         Three repetitions per scenario are an engineering screen, not a
 #         statistical comparison.
-# exit:   0 pass · 1 a check failed · 2 unavailable, or a usage error or no jq,
+# exit:   0 pass · 1 a check failed · 2 unavailable, or a usage error, no jq or a Bash before 4.1,
 #         which print on stderr only
 set -uo pipefail
 
 [ $# -eq 1 ] || { echo 'usage: scripts/live-run-ship.sh <ship-source>' >&2; exit 2; }
 command -v jq >/dev/null || { echo 'jq not installed' >&2; exit 2; }
+# The compaction path's coproc and {fd} redirections need Bash 4.1.
+[ $(( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] )) -ge 401 ] || { echo 'needs Bash 4.1 or later' >&2; exit 2; }
 unavailable() { jq -cn --arg r "$1" '{result: "unavailable", reason: $r}'; exit 2; }
 src=$(cd "$1" 2>/dev/null && pwd) || src=""
 [ -f "$src/skills/ship-run/SKILL.md" ] || unavailable "not a ship source: $1 (no skills/ship-run/SKILL.md)"

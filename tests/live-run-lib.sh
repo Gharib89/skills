@@ -90,7 +90,9 @@ if [ -z "${STUB_INNER:-}" ] && [[ " $* " == *" --input-format stream-json "* ]];
       continue
     fi
     c=$(jq -r .message.content <<<"$msg"); echo "$c" >> "$S/stream.log"
-    out=$(STUB_INNER=1 "$0" "$c") || exit
+    # A session with no JSON result (auth, killed) ends the process with its exit.
+    out=$(STUB_INNER=1 "$0" "$c"); rc=$?
+    jq -e . <<<"$out" >/dev/null 2>&1 || exit "$rc"
     if [ "$(jq -r .subtype <<<"$out")" = cut ]; then
       pending=$(jq -c '.subtype = "error_during_execution" | .is_error = true | .num_turns = 4' <<<"$out")
       for i in $(seq 1 $(( cut - 1 ))); do turn "$i"; done
@@ -121,6 +123,10 @@ if [ "${*: -1}" = /compact ]; then
   jq -cn '{type: "system", subtype: "compact_boundary"}' >> "$transcript"
   [ -n "${STUB_COMPACT_NO_SKILL:-}" ] \
     || jq -cn '{type: "attachment", attachment: {type: "invoked_skills", skills: [{name: "ship-run"}]}}' >> "$transcript"
+  # STUB_COMPACT_BUDGET: the budget cap hits during the compaction.
+  if [ -n "${STUB_COMPACT_BUDGET:-}" ]; then
+    jq -cn '{subtype: "error_max_budget_usd", is_error: true, total_cost_usd: 2.6, session_id: "s"}'; exit 1
+  fi
   jq -cn '{subtype: "success", result: "", total_cost_usd: 0.5, session_id: "s", num_turns: 0}'; exit 0
 fi
 play=$(head -n 1 "$S/script"); tail -n +2 "$S/script" > "$S/s"; mv "$S/s" "$S/script"

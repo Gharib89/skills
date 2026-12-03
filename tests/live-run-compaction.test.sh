@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # scripts/live-run-checks.sh --compaction: a run cut mid-run, compacted and
-# resumed, judged from its transcript after the boundary.
+# continued, judged from its transcript after the boundary.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
 source tests/live-run-checks-lib.sh
 
-# --compaction: a run cut mid-run, compacted, then resumed. The happy path's
+# --compaction: a run cut mid-run, compacted, then continued. The happy path's
 # checks hold, and after the transcript's last compact boundary the run reads
 # its Run file and the reference the last flip before the boundary named.
 transcript() { # <post-boundary tool inputs json array>
@@ -26,8 +26,8 @@ cmp() { # <transcript>
   printf 'rc=%s\n' "$?"
 }
 both='[{"file_path": "/s/ship/k/ship-7/run.md"}, {"file_path": "/c/.claude/skills/ship-run/reference/implement.md"}]'
-check "a resume that re-reads the Run file and the last flip's reference passes" "rc=0" "$(cmp "$(transcript "$both")")"
-check "a resume that re-reads neither is named" "compaction: the Run file was not re-read after the boundary
+check "a run that re-reads the Run file and the last flip's reference passes" "rc=0" "$(cmp "$(transcript "$both")")"
+check "a run that re-reads neither is named" "compaction: the Run file was not re-read after the boundary
 compaction: reference/implement.md was not re-read after the boundary
 rc=1" "$(cmp "$(transcript '[]')")"
 check "an earlier flip's reference is not the last one" "compaction: reference/implement.md was not re-read after the boundary

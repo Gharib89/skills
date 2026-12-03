@@ -40,7 +40,7 @@ check "a merge-policy run that records an admission fails" \
 # The compaction path: one stream-json process, cut by an interrupt after 15
 # tool-calling turns, compacted, then continued to the end, as a cloud fire's
 # auto-compaction runs (#1532).
-check "a compaction run that resumes from its records passes" '{"result":"pass","failed":[],"retried":[]}
+check "a compaction run that re-reads its records passes" '{"result":"pass","failed":[],"retried":[]}
 rc=0' "$(PATHS=compaction drive cut compaction)"
 check "and cuts, compacts and continues one process" "1
 /ship-run 1 --unattended
@@ -53,9 +53,15 @@ check "and records the process's cost and summed turns" '[2.5,7]' \
 check "a compaction that does not re-inject ship-run fails" \
   '["compaction: compaction: no invoked_skills attachment naming ship-run after the boundary"]' \
   "$(STUB_COMPACT_NO_SKILL=1 PATHS=compaction drive cut compaction cut compaction | head -n 1 | jq -c .failed)"
+check "a budget cap hit during the compaction is the budget check, not a failed /compact" '["compaction: cap: budget $2.50"]' \
+  "$(STUB_COMPACT_BUDGET=1 PATHS=compaction drive cut cut | head -n 1 | jq -c .failed)"
+check "a budget cap hit in the continued run is the budget check" '["compaction: cap: budget $2.50"]' \
+  "$(PATHS=compaction drive cut budget cut budget | head -n 1 | jq -c .failed)"
+check "a process that dies after the compaction is unavailable, not judged on /compact's result" '{"result":"unavailable","reason":"claude -p failed"}
+rc=2' "$(PATHS=compaction drive cut auth)"
 check "and records the whole process's cost" '[2.5]' \
   "$(PATHS=compaction DRIVE_KEEP='[.per_path[].cost_usd]' drive cut compaction | head -n 1)"
-check "a resume that does not re-read its records fails" \
+check "a continued run that does not re-read its records fails" \
   '["compaction: compaction: the Run file was not re-read after the boundary","compaction: compaction: reference/verify.md was not re-read after the boundary"]' \
   "$(PATHS=compaction drive cut compaction-noread cut compaction-noread | head -n 1 | jq -c .failed)"
 check "a cut after phase 9 opened fails" '["compaction: cut: turn 15 landed outside phases 0 to 8"]' \
