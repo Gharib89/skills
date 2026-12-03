@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.85.0 (2026-12-03)
+
+### Features
+
+- **ship-run**: Runtime map and runtime detection in ship-run's scripts
+  ([#1535](https://github.com/Gharib89/skills/pull/1535),
+  [`644fe56`](https://github.com/Gharib89/skills/commit/644fe56554ca6e9c28a552ac2f50356ccea2d713))
+
+
 ## v0.84.0 (2026-12-03)
 
 ### Features
