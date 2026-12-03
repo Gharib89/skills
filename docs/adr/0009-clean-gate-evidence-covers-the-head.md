@@ -18,3 +18,7 @@ The Local gate record stays strict, because re-running the gate on the final hea
 - Strict SHA equality for every piece of evidence: simplest, but it ends auto-merge in supervised batches.
 - Re-requesting a review from the merge gate when the head moved: it adds polling and spends review quota for a lint fix. Holding the gate and letting the human say "merge" costs one reply.
 - Coverage by clean base merge, plus `Paths:` for Verifications (chosen). Settled in the #637 triage grilling.
+
+## Amended by #1487
+
+A reviewer stop's head is the commit the reviewer read, not the head the run held when it wrote the line. `poll-pr` lands a round requested at one head even when the reviewer read an older one, so a stop stamped with the requested head claimed a review of code nobody read. Each round now carries the host's own `commit_id` (GitHub's review commit; on Azure DevOps the head, for a thread on the latest iteration), and the stop takes that sha. A round the host ties to no commit stops `no reviewed commit`, which holds the gate with that reason rather than guessing a head.
