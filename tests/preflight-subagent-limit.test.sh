@@ -49,6 +49,9 @@ for v in thirty 0 '1.5' '' '30 minutes' 120 999999999999999999999; do
   check "'$v' leaves the limit null" null "$(limit)"
 done
 
+profile 'Subagent limit: 999999999999999999999'
+check "a value too long for shell arithmetic is refused without a shell error" '' "$( ( cd "$repo" && bash "$scripts/preflight.sh" none 2>&1 >/dev/null ) | grep -i 'integer' )"
+
 profile $'```\nSubagent limit: x\n```\n\nNone.'; out=$(preflight)
 check "a fenced line is an example" 30 "$(limit)"
 profile $'### copilot\n\nLogin: x\nTrigger: auto-once\nSubagent limit: 7'; out=$(preflight)

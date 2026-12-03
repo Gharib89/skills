@@ -43,7 +43,7 @@ else
     line=$(ship_section Reviewers "$profile" | awk -v l="$2:" '/^### / { done = 1 }
       !done && index($0, l) == 1 { v = substr($0, length(l) + 1); sub(/^[ \t]+/, "", v); sub(/[ \t\r]+$/, "", v); print "=" v; done = 1 }')
     if [ -z "$line" ]; then printf -v "$1" '%s' "$3"
-    elif [[ ${line#=} =~ ^[1-9][0-9]*$ ]] && { [ -z "${5:-}" ] || [ "${line#=}" -le "$5" ]; }; then printf -v "$1" '%s' "${line#=}"
+    elif [[ ${line#=} =~ ^[1-9][0-9]*$ ]] && { [ -z "${5:-}" ] || { [ "${#line}" -le 4 ] && [ "${line#=}" -le "$5" ]; }; }; then printf -v "$1" '%s' "${line#=}"
     else reasons+=("profile invalid: $2: ${line#=} is not a whole number of $4, 1 or more${5:+ and at most $5}"); fi
   }
   reviewers_count self_review_cap "Self-review cap" 3 rounds

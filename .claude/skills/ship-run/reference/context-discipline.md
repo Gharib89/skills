@@ -75,16 +75,16 @@ nothing; the only sleep a run starts is a timer below.
 agents alike: preflight's `subagent_limit`, the minutes on the profile's
 `Subagent limit:` line under `## Reviewers`, 30 where it is absent. Each
 dispatch, one call or a round's several, gets one timer: a background `sleep
-<limit × 60>; echo timer: <dispatch>` whose Bash `timeout` exceeds it. Each
-call's `<label>` is its role and round (`execute`, `standards 2`). The last
+<limit × 60>; echo timer: <labels>` whose Bash `timeout` exceeds it, each
+call's `<label>` its role and round (`execute`, `standards 2`). The last
 call back stops the timer with `TaskStop`. A timer back first: `TaskStop` each
 call still out, record `run-file note Subagents "Cut: <label>: retried" --issue
 <issue>`, and dispatch those calls once more under a new timer. A second
-overrun records `"Cut: <label>: did not complete"` the same way. A review
-agent's round then records `Round: self-review <n>: <label> did not complete`,
-and `gate clean` names it a review that did not complete, never a pass; an
-implementation or fix agent stops the run `red-after-retry: <label> past its
-time limit twice`.
+overrun records `Cut: <label>: did not complete` the same way. A review
+agent's round then records `Round: self-review <n>: <label> did not complete;
+no change`, and `gate clean` names it a review that did not complete, never a
+pass; an implementation or fix agent stops the run `red-after-retry: <label>
+past its time limit twice`.
 
 ## Once isolated
 
