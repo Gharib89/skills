@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # live-run-ship: the claude sessions a live path runs. Sourced by ../live-run-ship.sh, never run.
 # shellcheck disable=SC2154 # variables the sourcing script sets and reads
+# The run's Run file, under the XDG_STATE_HOME the driver points into $tmp; nothing where none was written.
+run_file_of() { find "$tmp/state" -path "*/ship-$issue/run.md" 2>/dev/null | head -n 1; }
+# A claude JSON result's subtype, nothing where it has none or is not JSON.
+subtype_of() { jq -r '.subtype? // empty' "$1" 2>/dev/null; }
+
 # One claude -p session in the fixture copy <co>, under the wall-clock cap: its
 # JSON result to <co>.json, its stderr to <co>.err; returns claude's exit.
 # -k: a claude that outlives SIGTERM by a minute is killed, and timeout then
@@ -17,9 +22,9 @@ claude_run() { # <co> <claude args...>
 # Returns the resume's exit; a failed `/compact` is unavailable.
 compact_and_resume() { # <co> <budget> <failed-file>
   local sid run_file
-  run_file=$(find "$tmp/state" -path "*/ship-$issue/run.md" 2>/dev/null | head -n 1)
+  run_file=$(run_file_of)
   # A cut before the Run file, or at the merge gate, compacts nothing mid-run.
-  if [ -z "$run_file" ] || grep -qE '^- \[([ x])\] 9 · .*\(' "$run_file"; then
+  if [ -z "$run_file" ] || grep -qE '^- \[[ x]\] 9 · .*\(' "$run_file"; then
     echo "cut: turn $cut_turns landed outside phases 0 to 8" >> "$3"
   fi
   sid=$(jq -r '.session_id // empty' "$1.json") && [ -n "$sid" ] || unavailable "the cut session has no session_id"
@@ -36,6 +41,7 @@ compact_and_resume() { # <co> <budget> <failed-file>
       modelUsage: (if all(.[]; .modelUsage | type == "object")
         then [to_entries[] | .key as $i | .value.modelUsage | to_entries[] | {key: "\($i):\(.key)", value}] | from_entries
         else null end)}' "$1.cut.json" "$1.compact.json" "$1.json" > "$1.all.json" 2>/dev/null \
-    && mv "$1.all.json" "$1.json"
+    || { head -c 2000 "$1.json" >&2; unavailable "cannot sum the compaction sessions' usage"; }
+  mv "$1.all.json" "$1.json"
   return "$rc"
 }

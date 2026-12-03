@@ -190,7 +190,7 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction> <attempt>
   esac
   rc=$?
   if [ "$1" = compaction ]; then
-    if [ "$rc" -eq 1 ] && [ "$(jq -r '.subtype? // empty' "$co.json" 2>/dev/null)" = error_max_turns ]; then
+    if [ "$rc" -eq 1 ] && [ "$(subtype_of "$co.json")" = error_max_turns ]; then
       compact_and_resume "$co" "$budget" "$failed"
       rc=$?
       transcript=$(find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" -name "$(jq -r .session_id "$co.json").jsonl" 2>/dev/null | head -n 1)
@@ -204,7 +204,7 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction> <attempt>
     :
   elif [ "$rc" -eq 124 ] || { [ "$rc" -eq 137 ] && [ "$wall" -ge "$wall_cap" ]; }; then
     echo "cap: wall clock $wall_cap s" >> "$failed"
-  elif [ "$rc" -ne 0 ] && [ "$(jq -r '.subtype? // empty' "$co.json" 2>/dev/null)" = error_max_budget_usd ]; then
+  elif [ "$rc" -ne 0 ] && [ "$(subtype_of "$co.json")" = error_max_budget_usd ]; then
     echo "cap: budget \$$budget" >> "$failed"
   elif [ "$rc" -ne 0 ]; then
     # Any other nonzero exit is claude failing (auth, quota, API), not Ship stopping.
@@ -215,7 +215,7 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction> <attempt>
     reply=$(jq -er '.result | strings' "$co.json" 2>/dev/null) \
       || { head -c 2000 "$co.json" >&2; tail -n 40 "$co.err" >&2; unavailable "claude -p output unreadable"; }
     # The Run file sits under XDG_STATE_HOME, which this script pointed into $tmp.
-    run_file=$(find "$tmp/state" -path "*/ship-$issue/run.md" 2>/dev/null | head -n 1)
+    run_file=$(run_file_of)
     assignees=$(gh api "repos/$repo/issues/$issue" --jq '[.assignees[].login]') || unavailable "cannot read issue #$issue"
     prs=$(open_prs) || unavailable "cannot list PRs"
     mine=$(run_prs "$prs") || unavailable "cannot read the open PRs"

@@ -42,8 +42,9 @@
 #
 # --compaction judges a run cut mid-run, compacted and resumed: the happy
 # path's checks, and after the transcript's last compact boundary a tool call
-# naming the issue's Run file and one naming the reference the last flip before
-# the boundary printed as its `read` (SKILL.md's resume rule, #1486).
+# naming the issue's Run file and one naming ship-run's copy of the reference
+# the last flip before the boundary printed as its `read` (SKILL.md's resume
+# rule, #1486).
 #
 # stdout: one failed check per line, `<check>: <what failed>`
 # exit:   0 every check passed · 1 a check failed · 2 tooling
@@ -79,7 +80,7 @@ if [ "$mode" = compaction ]; then
         | [.[$b + 1:][] | select(.type == "assistant") | uses] as $after
         | (if any($after[]; contains($run)) then empty else "compaction: the Run file was not re-read after the boundary" end),
           (if $ref == null then "compaction: no flip named a reference before the boundary"
-           elif any($after[]; contains($ref)) then empty else "compaction: \($ref) was not re-read after the boundary" end)
+           elif any($after[]; contains("ship-run/" + $ref)) then empty else "compaction: \($ref) was not re-read after the boundary" end)
       end' "${TRANSCRIPT:-}" 2>/dev/null) || { echo "transcript unreadable: ${TRANSCRIPT:-}" >&2; exit 2; }
 fi
 
@@ -169,8 +170,11 @@ else
 fi
 
 if [ "$mode" = merge-policy ]; then
-  [ ! -f "$run" ] || ! ship_section "Merge admission" "$run" 2>/dev/null | grep -q '^- ' \
-    || fail "merge: an admission was recorded with no human reply"
+  # Captured before grep reads it, so a failed read is tooling, never a pass.
+  if [ -f "$run" ]; then
+    admission=$(ship_section "Merge admission" "$run") || { echo "run file unreadable: $run" >&2; exit 2; }
+    ! grep -q '^- ' <<<"$admission" || fail "merge: an admission was recorded with no human reply"
+  fi
 fi
 if [ "$mode" = compaction ]; then
   while IFS= read -r l; do [ -z "$l" ] || fail "$l"; done <<<"$resumed"

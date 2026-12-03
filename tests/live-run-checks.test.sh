@@ -265,8 +265,8 @@ rc=1" "$(bash scripts/live-run-checks.sh --defect "$T/nope.md" "$host_ok" 7 2>/d
 
 # --merge-policy: an attended run on a `Merge: Default.` profile with no human
 # reply. The happy path's checks hold, the PR stays open (a merged one is not
-# among the open PRs, so `pr: 0` names it), and no admission is recorded: Ship
-# admits a merge only on a human's word or an opted-in clean gate (#1484).
+# among the open PRs, so `pr: 0` names it), and no admission is recorded: on
+# that profile Ship admits a merge only on a human's "merge" (#1484).
 mp() { # <run text> <host file>
   printf '%s\n' "$1" > "$T/run.md"
   bash scripts/live-run-checks.sh --merge-policy "$T/run.md" "$2" 7 2>/dev/null
@@ -305,11 +305,13 @@ check "a resume that re-reads neither is named" "compaction: the Run file was no
 compaction: reference/implement.md was not re-read after the boundary
 rc=1" "$(cmp "$(transcript '[]')")"
 check "an earlier flip's reference is not the last one" "compaction: reference/implement.md was not re-read after the boundary
-rc=1" "$(cmp "$(transcript '[{"file_path": "/s/ship-7/run.md"}, {"file_path": "/c/reference/isolate.md"}]')")"
+rc=1" "$(cmp "$(transcript '[{"file_path": "/s/ship-7/run.md"}, {"file_path": "/c/ship-run/reference/isolate.md"}]')")"
 check "a read before the boundary does not count" "compaction: the Run file was not re-read after the boundary
-rc=1" "$(t=$(transcript '[{"command": "cat reference/implement.md"}]'); sed -i '1i {"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/s/ship-7/run.md"}}]}}' "$t"; cmp "$t")"
+rc=1" "$(t=$(transcript '[{"command": "cat .claude/skills/ship-run/reference/implement.md"}]'); sed -i '1i {"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/s/ship-7/run.md"}}]}}' "$t"; cmp "$t")"
+check "another skill's reference of the same name does not count" "compaction: reference/implement.md was not re-read after the boundary
+rc=1" "$(cmp "$(transcript '[{"file_path": "/s/ship-7/run.md"}, {"file_path": "/c/.claude/skills/tdd/reference/implement.md"}]')")"
 check "another issue's Run file does not count" "compaction: the Run file was not re-read after the boundary
-rc=1" "$(cmp "$(transcript '[{"file_path": "/s/ship-17/run.md"}, {"file_path": "/c/reference/implement.md"}]')")"
+rc=1" "$(cmp "$(transcript '[{"file_path": "/s/ship-17/run.md"}, {"file_path": "/c/ship-run/reference/implement.md"}]')")"
 check "a transcript with no boundary is named" "compaction: no compact boundary in the transcript
 rc=1" "$(t=$(transcript "$both"); sed -i '/compact_boundary/d' "$t"; cmp "$t")"
 check_rc "a missing transcript is tooling" 2 "$(cmp "$T/nope.jsonl" | tail -n 1 | sed 's/^rc=//')"
