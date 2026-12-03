@@ -3,18 +3,17 @@
 ## Contents
 
 - [Which calls need a mechanic](#which-calls-need-a-mechanic)
-- [Which mechanic each phase runs](#which-mechanic-each-phase-runs)
 - [Flags, exit codes and failed writes](#flags-exit-codes-and-failed-writes)
 - [Section surgery](#section-surgery)
 - [The vocabulary a read comes back in](#the-vocabulary-a-read-comes-back-in)
 - [Waits past 540 s](#waits-past-540-s)
 
 `scripts/` holds one executable per deterministic step, and not every one
-touches the host: `run-file` writes only the run's own record, except through
-the command handed to `run-file probe`, which runs as given and may reach a host
-or write elsewhere.
-`SKILL.md` says what each phase decides; this file says which mechanic the phase
-runs and how every one of them answers.
+touches the host: `run-file` writes only the run's own record, and reaches a
+host only to read the issue (`init --from-profile`, the clean gate), to fetch
+the base (the clean gate), and through the command `run-file probe` runs.
+`SKILL.md` and each phase's reference name its mechanics; this file says how
+every one answers.
 
 ## Which calls need a mechanic
 
@@ -43,55 +42,6 @@ asks for, with its pushes and CI cancels, closed unmerged before the merge gate.
 Editing or deleting a comment the run posted is never a direct call: a wrong one
 is corrected by a new one, per
 [review-loop.md](review-loop.md#triage-fix-reply).
-
-## Which mechanic each phase runs
-
-A phase that names a mechanic runs it rather than re-deriving what it wraps,
-the host adapter it sources (`scripts/host/github.sh` or `scripts/host/ado.sh`,
-chosen from the `origin` remote) included. The one row with flags,
-the repo's own local gate, is not a mechanic: it takes them from the local-gate
-contract.
-
-| Mechanic | Phase |
-|---|---|
-| `prepare` (runs `tooling`, then the Cloud lane `Bootstrap:`) | every run but the no-issue lane's inner one, before `run-file init` |
-| `run-file init` | the first write, placed by SKILL.md's pipeline step |
-| `run-file next`, `run-file open`, `run-file close`, `run-file skip`, `run-file timing` | every phase flip, and the merge summary's `Timing` item |
-| `run-file gate` | 5, `record` after each gate run; 9, `read` against the PR head, `summary` for the summary's `Unmet criteria`, `Clean gate held by` and unattended closing lines (the saved `ci-wait.json` and `read-pr`'s head), and, attended with `Merge: on-clean-gate` or in the inline lane, `clean` against the recorded results and `ci-wait` JSON |
-| `run-file grade` | 2, the version grade `open-pr` and `update-pr-title` hold the title type to |
-| `preflight` | 0 |
-| `read-issue` | 0; an issue's run reads it before `run-file init`, and 0 reuses that read |
-| `isolate` | 0 |
-| `manage-issue` | 1; any stop after the claim; 3, to close a scratch issue a verification created; 9 |
-| `file-issue` | 2, 4, 7; 9 with `--repo`, per Ship defect draft, on the human's word |
-| `dropped-lines` | 4, the removed blocks with no new home, for the self-review to weigh |
-| `revert-red` | 4, a new test run with its fix reverted, through `run-file prove` |
-| `run-file prove` | 4, per test file the diff adds or changes, writing its red `Reverted-fix:` line; 7, a review fix with `--fix <commit>` |
-| `run-file ran` | 3, per verification as its `Run:` line ends, stamping the head it ran at |
-| `run-file probe` | 4, a decline's claim, run and recorded as a `Probe:` line |
-| `run-file call` | any phase, before each direct call, writing its `## Direct calls` line |
-| `run-file note` | any phase, for each attested line (`Round:`, `Stop:`, `Past-cap:`, `Docs-only:`, `Criterion`, `Noted:`, `Filed:`), one line each, appended under its section |
-| `base-fresh` | 5, and after every conflict resolution |
-| `carry-check` | 5, after `base-fresh` |
-| `<Location:>` from the profile `[--small <node>] [--base <ref>]` | 5 (the repo's own local gate) |
-| `open-pr` | 6 |
-| `reflect` | 6 |
-| `update-pr-title` | 6, 7, 9 |
-| `read-pr` | 6 and 7, reading a PR back after a title or body write; 9, the `head_sha` the gate reads; its `outline_missing` is 7's check on the Change outline |
-| `protections` | 9, the summary's `Host protections` line; read-only, never a stop |
-| `poll-pr` | 7, 8 |
-| `request-review` | 7 |
-| `comment-issue` | 2, 4, 7 |
-| `comment-pr` | 7, 9 |
-| `reply-thread` | 7 |
-| `update-pr-body` | 7; 9, a Ship defect or Ship note met after phase 7 |
-| `update-issue-body` | 1, once per section an anchor the tree contradicts sits in; 9, after `merge` answers `merged: true`, once per tracker draft |
-| `resolve-thread` | 7 |
-| `ci-wait` | 8 |
-| `run-file gate admit` | 9, just before `merge`: `clean` on a clean gate, `human` on the human's "merge", `waiver` on a quoted waiver |
-| `merge` | 9, on explicit approval or a clean opted-in gate |
-| `cleanup` | 9, after merge |
-| `list-prs` and `select` | unattended lane |
 
 ## Flags, exit codes and failed writes
 

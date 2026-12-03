@@ -7,6 +7,24 @@ released version. See
 
 <!-- version list -->
 
+## v0.81.0 (2026-12-02)
+
+### Features
+
+- **ship-run**: First prose cut, and each phase flip names the reference to re-read
+  ([#1512](https://github.com/Gharib89/skills/pull/1512),
+  [`10385bb`](https://github.com/Gharib89/skills/commit/10385bb354e03a181ab6a938a88718e716b34ae9))
+
+
+## v0.80.0 (2026-12-02)
+
+### Features
+
+- **ship-run**: Preserve unsaved work during cleanup
+  ([#1501](https://github.com/Gharib89/skills/pull/1501),
+  [`e205fa6`](https://github.com/Gharib89/skills/commit/e205fa638a836944a4b2f352ffa4a176bccfa2eb))
+
+
 ## v0.79.0 (2026-12-02)
 
 ### Features

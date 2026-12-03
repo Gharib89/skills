@@ -17,7 +17,7 @@ different pipeline: the same ten phases, with three things fixed by the flag.
    [below](#the-merge-gate-post-to-the-pr-then-return) carries it.
 
 Before any of it, **`prepare --unattended`**, which in this lane runs whether
-or not the run is in a cloud sandbox, so a local `ship --unattended` still
+or not the run is in a cloud sandbox, so a local `/ship-run --unattended` still
 reproduces a fire. Its first step is `tooling --install`, its second the
 profile's `## Cloud lane` `Bootstrap:`. Read the token through preflight's
 `user` and repo reads, which are the proof; `gh auth status` reports the working
@@ -28,7 +28,7 @@ that is no failure: the GitHub adapter switches to REST routes on that refusal,
 so the thread mechanics work as they do outside the sandbox, and `threads:
 "unavailable"` means the read failed on both paths.
 
-## The lane with no issue: `ship --unattended`
+## The lane with no issue: `/ship-run --unattended`
 
 With no `<issue>`, ship runs the whole unattended lane before phase 0. It
 writes nothing to the tracker until the claim in phase 1; the stops below
@@ -45,8 +45,8 @@ leave no trace on any issue.
    shipped as one PR). No candidate: stop `nothing-ready`, the one clean no-op.
    The host's blocker or sub-issue query exists and failed: stop
    `blockers-unavailable`.
-4. **Run** phases 0 to 9 on the selected issue as `ship <issue> --unattended`,
-   skipping `prepare`, which is done.
+4. **Run** phases 0 to 9 on the selected issue as
+   `/ship-run <issue> --unattended`, skipping `prepare`, which is done.
 5. **Report**: the PR link and the merge summary's location, or the stop
    reason verbatim.
 

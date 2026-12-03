@@ -36,11 +36,13 @@
 #
 # `none` as the issue argument is the task-spec run: there is no issue to read,
 # so the issue block is skipped and `none` is the literal branch and worktree
-# suffix. Every other check runs unchanged, bar the existing-branch one: two
-# free-text runs are not the same run, so a `*-none` branch is no reason.
+# suffix. Every other check runs unchanged, bar the existing-branch one (two
+# free-text runs are not the same run, so a `*-none` branch is no reason) and
+# the worktree-exists one: without a slug it cannot name its own path, so
+# `isolate` refuses the exact path instead.
 #
 # stdout: {host, repo, identity, profile, ok, reasons[], mentions[], mentioned_by[],
-#          reviewers[], self_review_cap, rework, warnings[]}
+#          reviewers[], self_review_cap, rework, warnings[], version}
 #   reasons use the stop names verbatim, detail after a colon:
 #   issue #<n> not found or unreadable · closed · is a pull request · already claimed · existing PR · existing branch
 #   · worktree exists · not triaged: run /triage first · ready-for-human:
@@ -102,10 +104,13 @@ fi
 
 ship_load_host
 identity=null
+# Read before any host call, so every verdict, a host-unreachable one included,
+# carries the version a run prints in its first reply.
+shipv=$(ship_frontmatter "$SHIP_SCRIPTS/../SKILL.md" version)
 unreachable() { # <detail>
-  jq -cn --arg h "$SHIP_HOST" --arg r "$SHIP_REPO_SLUG" --argjson id "$identity" --arg d "$1" \
+  jq -cn --arg h "$SHIP_HOST" --arg r "$SHIP_REPO_SLUG" --argjson id "$identity" --arg d "$1" --arg v "$shipv" \
     '{host: $h, repo: $r, identity: $id, ok: false, reasons: ["host-unreachable: " + $d],
-      mentions: [], mentioned_by: [], reviewers: []}'
+      mentions: [], mentioned_by: [], reviewers: [], version: $v}'
   printf 'host-unreachable: %s\n' "$1" >&2
   exit 2
 }
@@ -261,6 +266,8 @@ fi
 
 container=$(ship_worktree_container)
 for wt in "$container"/*-"$n"/; do
+  # A no-issue run has no slug here; isolate checks its exact path instead.
+  [ "$n" != none ] || break
   [ -d "$wt" ] || continue
   wt=${wt%/}
   if [ "$rework_json" != null ] && ship_worktree_at "$wt" "$(jq -r .branch <<<"$rework_json")" "$(jq -r .head_sha <<<"$rework_json")"; then
@@ -274,10 +281,10 @@ ok=true; [ "${#reasons[@]}" -eq 0 ] || ok=false
 printf '%s\n' "${reasons[@]+"${reasons[@]}"}" | jq -cRs --arg h "$SHIP_HOST" --arg r "$SHIP_REPO_SLUG" \
   --argjson id "$identity" --arg p "$profile" --argjson ok "$ok" --argjson m "$mentions" \
   --argjson mb "$mentioned_by" --argjson rv "$reviewers" \
-  --argjson sc "$self_review_cap" --argjson rw "$rework_json" \
+  --argjson sc "$self_review_cap" --argjson rw "$rework_json" --arg v "$shipv" \
   --arg w "$(printf '%s\n' "${warnings[@]+"${warnings[@]}"}")" \
   '{host: $h, repo: $r, identity: $id, profile: $p, ok: $ok,
     reasons: (split("\n") | map(select(. != ""))), mentions: $m, mentioned_by: $mb,
     reviewers: $rv, self_review_cap: $sc, rework: $rw,
-    warnings: ($w | split("\n") | map(select(. != "")))}'
+    warnings: ($w | split("\n") | map(select(. != ""))), version: $v}'
 $ok

@@ -126,7 +126,7 @@ run=$(printf '%s\n' 'Acceptance criteria:' '- after a plain line' '##Criteria' '
   '> ## Criteria' '- after a quoted heading' '    ## Criteria' '- after an indented one' \
   | bash "$m" init crit-l --scratchpad "$tmp/init" --criteria - 2>/dev/null | jq -r .run_file)
 check "a criteria line that is no heading opens no list" 0 "$(grep -c '^## Criteria' "$run")"
-check "init without --criteria answers with the keys it always did" 'id,items,mirror,opened,run_file,scratch' \
+check "init without --criteria answers with the keys it always did" 'id,items,mirror,opened,read,run_file,scratch' \
   "$(bash "$m" init crit-d --scratchpad "$tmp/init" | jq -r 'keys | join(",")')"
 out=$(bash "$m" init crit-e --scratchpad "$tmp/init" --criteria "$tmp/missing.md" 2>&1); rc=$?
 check_rc "init refuses a missing criteria file as tooling" 2 "$rc"

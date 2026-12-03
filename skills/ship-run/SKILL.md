@@ -9,7 +9,7 @@ hooks:
         - type: command
           command: 'g="$CLAUDE_PROJECT_DIR/.claude/skills/ship-run/hooks/merge-form-guard.sh"; [ -f "$g" ] || g="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/ship-run/hooks/merge-form-guard.sh"; [ -f "$g" ] || exit 0; exec bash "$g"'
 metadata:
-  version: 0.79.0
+  version: 0.81.0
   profile-schema: "5"
   composes: mattpocock/skills#f3fc5632f401156837ee3872f14fe33ccf1024ea:tdd mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa:codebase-design mattpocock/skills#c55ee46073ed923f86ce59a5eb3b6d895095d1b7:writing-for-agents mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa:code-review upstash/context7#9169e8b29fd744758e1fe2d3a2e826177b61b7a9:find-docs humanlayer/skills#ca7c8088db69e315a8b2deea43820270457f8f3c:show-me
 ---
@@ -22,9 +22,7 @@ under `.claude/skills/ship-run` is a **derived copy**, changed in its source
 repo `Gharib89/skills` and refreshed through the command the repo's `### Ship`
 block in CLAUDE.md carries.
 
-**Version.** The harness strips this file's frontmatter on load, so read the
-version once, at the run's start, with
-`sed -n 's/^  version: //p' <base directory>/SKILL.md`; by default print
+**Version.** `preflight` prints ship's version as `version`; by default print
 `ship <version>` in the first reply and the merge summary, so the PR records
 which ship produced it.
 
@@ -77,7 +75,9 @@ before phase 0, `run-file init <issue|slug> --from-profile` initializes the Run
 file holding the ten-item checklist; an issue's run adds `--criteria -`,
 per [implement.md](reference/implement.md#phase-1-criteria-the-run-owes). Each
 phase below flips it with `run-file next`, `open`, `close` or `skip`, and closes
-once its `Done when:` holds, not before.
+once its `Done when:` holds, not before. After a context summary,
+read the Run file, then the open phase's step and the `read` its last flip
+printed.
 
 **A turn never ends on a plan line.** It ends on a stop from the table below
 (the merge gate included) or on a wait its last line names: a background job or
@@ -92,8 +92,8 @@ later phase, stop, merge or release depends on: one no mechanic performs is a
 **Ship defect** for the summary, never hand-rolled, and never holds the clean
 gate. Any other uncovered call is a **direct call** through `gh api` or `az
 rest`, logged first with `run-file call`; worked-around friction is a **Ship
-note**. [reference/mechanics.md](reference/mechanics.md) lists the gating calls,
-each phase's mechanic and their shared contract, `--help` included.
+note**. [reference/mechanics.md](reference/mechanics.md) lists the gating calls
+and their shared contract, `--help` included.
 
 **0 · Isolate.** `preflight <issue>`, then `isolate`, per
 [isolate.md](reference/isolate.md).
@@ -134,8 +134,9 @@ evidence lines, and docs-sync landed or is skipped in one line.
 
 **5 · Local gate.** `base-fresh`, `carry-check`, then the gate, per
 [phase-steps.md](reference/phase-steps.md#phase-5-local-gate).
-**Done when:** `base-fresh` answered `fresh: true`, `carry-check` `ok: true`,
-and the recorded verdict reads `verdict: pass` with `gates.secrets` present.
+**Done when:** `base-fresh` answered `fresh: true` and `fetched: true` (`false`:
+the fetch failed; re-run), `carry-check` `ok: true`, and the recorded verdict
+reads `verdict: pass` with `gates.secrets` present.
 
 **6 · Open PR.** `open-pr`, then `reflect`, per
 [pr-body.md](reference/pr-body.md#opening-it).
@@ -192,7 +193,7 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 | The branch fell behind its base before the merge | `stale-base: behind <n> on <base>` | attended: holds while you merge the base in; unattended: hand back |
 | The PR is closed at the merge gate | `pr-closed: <state>` | attended: ask; unattended: hand back |
 | The PR's head moved after the merge gate read it | `head-moved: <current> != <gated>` | attended: holds while the gate re-reads the new head; unattended: not reached, the lane runs no merge |
-| `merge` refused before the host call | `no-gate-record: ...`, `checks-unsettled: ...`, `cloud-sandbox: ...` | attended: holds while the admit step or `ci-wait` is re-run, a `cloud-sandbox` ends with the summary for a human to merge; unattended: not reached, the lane runs no merge |
+| `merge` refused before the host call | `no-gate-record: ...`, `checks-unsettled: ...`, `cloud-sandbox: ...`, `base-retargeted: ...` | attended: holds while the admit step or `ci-wait` is re-run (`base-retargeted`: until the human's "merge"); `cloud-sandbox` ends with the summary for a human to merge; unattended: not reached, the lane runs no merge |
 | `--inline` with `--unattended` or free text | `inline refused` | no claim |
 | `prepare` failed its Cloud lane `Bootstrap:` | `bootstrap-failed` | no claim |
 | Open PRs at or above the profile's `PR cap:` | `pr-queue-full` | no claim |

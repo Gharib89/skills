@@ -126,6 +126,7 @@ fi
 container=$(ship_worktree_container)
 wt="$container/$slug-$n"
 for existing in "$container"/*-"$n"/; do
+  [ "$n" != none ] || [ "$existing" = "$wt/" ] || continue
   [ -d "$existing" ] || continue
   existing=${existing%/}
   if $rework && ship_worktree_at "$existing" "$branch" "$base"; then

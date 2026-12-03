@@ -19,6 +19,7 @@ repo=$tmp/repo
 git init -q -b main "$repo"
 g() { git -C "$repo" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }
 g commit -q --allow-empty -m one
+g update-ref refs/remotes/origin/main HEAD
 exists() { [ -e "$1" ] && echo yes || echo no; }
 
 # Two free-text worktrees: cleaning one leaves the other and its untracked file.
