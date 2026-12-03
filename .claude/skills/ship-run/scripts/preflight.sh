@@ -163,9 +163,9 @@ fi
 # On Claude Code, a personal copy of a composed skill (or of ship) wins over the
 # project copy the lock describes, and a merge call no allow rule matches falls
 # to the auto-mode classifier: report each as a warning, never a reason. A cloud
-# sandbox has no personal folder, so both are skipped there. On Codex, whether a
-# personal skill shadows the project's copy is not measured (runtime-map.md), and
-# the allow rules are Claude Code's own settings, so both are skipped there too.
+# sandbox has no personal folder, so both are skipped there. On Codex a personal
+# skill shadows nothing, since the session lists every copy (runtime-map.md),
+# and the allow rules are Claude Code's own settings, so both are skipped there.
 warnings=()
 if [ "$runtime" = claude-code ] && ! ship_cloud_sandbox; then
   while IFS= read -r warning; do

@@ -16,7 +16,7 @@ The skill is to name what it needs by role (a subagent, the project root, a skil
 
 The first slice (#1507) bears out these; the slices of #1493 that land the rest add each consequence they make true as an amendment.
 
-- The script half of the map is `lib/runtime.sh`: no other file under ship's scripts reads a runtime's environment variable, and its skill and config folders are named only there, the worktree container `.claude/worktrees` aside until a later slice settles it.
+- The script half of the map is `lib/runtime.sh`: no other file under ship's scripts reads a runtime's environment variable, and its skill and config folders are named only there, the worktree container `.claude/worktrees` included.
 - Preflight refuses `runtime unknown` when neither runtime's markers are set, and also when both are, since one runtime started inside the other cannot be told apart.
 - On Codex the project root comes from git, since Codex sets no project-directory variable (measured).
 - Codex Cloud is out of scope, so only Claude Code's cloud-sandbox marker is read; `CODEX_CI` could not serve as a Codex one, since it is set locally too.

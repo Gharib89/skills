@@ -4,9 +4,7 @@
 # The agent runtime is the coding-agent program a run executes in: Claude Code
 # or Codex. Every value a script needs that differs between them is answered
 # here, and no other file under ship's scripts reads a runtime's environment
-# variable or names a runtime's own skill or config folder, except the worktree
-# container `.claude/worktrees` that lib/repo.sh and isolate.sh still name. The
-# prose half, ../../reference/runtime-map.md, lists each role with both
+# variable or names a runtime's own skill or config folder. The prose half, ../../reference/runtime-map.md, lists each role with both
 # runtimes' values; a role added here gets its row there.
 
 # Every runtime the map has a column for.
@@ -84,6 +82,13 @@ ship_skill_copy_dir() {
   done < <(ship_skill_dirs)
   return 1
 }
+
+# ship_worktree_dir: the folder, relative to the main checkout, that holds the
+# worktrees isolate makes. It sits in Claude Code's config folder because
+# `EnterWorktree` enters a worktree there with no permission prompt (measured,
+# Claude Code 2.1.296); Codex has no worktree tool, so both runtimes share it
+# and a worktree made under either is found by the other.
+ship_worktree_dir() { echo .claude/worktrees; }
 
 # ship_skills_agent [<runtime>]: the `--agent` value the skills CLI installs a
 # skill for <runtime> (default: this run's) under.
