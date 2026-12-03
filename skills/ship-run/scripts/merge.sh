@@ -8,8 +8,9 @@
 # `cleanup`, run after this.
 #
 #   merge <pr> <issue|none> <head> [--worktree <path>, the feature checkout to
-#     run the main-checkout lookup and the base freshness check from, default
-#     the current directory; teardown is cleanup, run after this] [--run
+#     run the main-checkout lookup and the base freshness check from, and whose
+#     claim nonce a release removes, default the current directory; teardown
+#     is cleanup, run after this] [--run
 #     <issue|slug>, the run whose Run file holds the admission record; default
 #     the issue, required for `none`]
 #
@@ -76,7 +77,7 @@ set -uo pipefail
 # No `set -e`: the steps below use explicit `|| flag=false`, and
 # `git ls-remote --exit-code` returning non-zero is a SUCCESS signal.
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
-usage='usage: merge <pr> <issue|none> <head> [--worktree <path>, the feature checkout to run the main-checkout lookup and the base freshness check from, default the current directory; teardown is cleanup, run after this] [--run <issue|slug>, the run whose Run file holds the admission record, default the issue, required for none]'
+usage='usage: merge <pr> <issue|none> <head> [--worktree <path>, the feature checkout to run the main-checkout lookup and the base freshness check from, and whose claim nonce a release removes, default the current directory; teardown is cleanup, run after this] [--run <issue|slug>, the run whose Run file holds the admission record, default the issue, required for none]'
 ship_help "$usage" "$@"
 ship_args "$usage" "pr issue|none head" "$@"
 pr=$1; issue=$2; gated=$3; shift 3

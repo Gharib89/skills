@@ -17,7 +17,7 @@ source tests/merge-lib.sh
 out=$(cd "$repo" && bash "$mech" 7 none 2>&1); rc=$?
 check_rc "merge without a head is a usage error" 2 "$rc"
 check "and names the head in its usage line" true \
-  "$(grep -qF 'usage: merge <pr> <issue|none> <head> [--worktree <path>, the feature checkout to run the main-checkout lookup and the base freshness check from, default the current directory; teardown is cleanup, run after this] [--run <issue|slug>, the run whose Run file holds the admission record, default the issue, required for none]' <<<"$out" && echo true)"
+  "$(grep -qF 'usage: merge <pr> <issue|none> <head> [--worktree <path>, the feature checkout to run the main-checkout lookup and the base freshness check from, and whose claim nonce a release removes, default the current directory; teardown is cleanup, run after this] [--run <issue|slug>, the run whose Run file holds the admission record, default the issue, required for none]' <<<"$out" && echo true)"
 
 reset; push_at "$A"; pr 1 open "$A"
 out=$(run 7 none "$C" 2>/dev/null); rc=$?
@@ -89,9 +89,18 @@ reset; pr 1 merged "$A"; closed_issue
 printf 'me@contoso.com\n' > "$SHIP_FAKE/host_identity.1.json"
 printf '{"number":9,"state":"closed","assignees":["Me@Contoso.com"],"labels":[]}\n' > "$SHIP_FAKE/host_issue_get.2.json"
 printf '{"number":9,"state":"closed","assignees":[],"labels":[]}\n' > "$SHIP_FAKE/host_issue_get.3.json"
-out=$(run 7 9 "$A" 2>/dev/null)
+# The released claim's nonce goes with it, from the --worktree checkout the
+# release ran for, not the directory merge was started in.
+git -C "$repo" worktree add -q --detach "$work/wt9" HEAD
+wtn=$(git -C "$work/wt9" rev-parse --absolute-git-dir)/ship-claim-9
+mainn=$(git -C "$repo" rev-parse --absolute-git-dir)/ship-claim-9
+echo abc > "$wtn"; echo def > "$mainn"
+out=$(run 7 9 "$A" --worktree "$work/wt9" 2>/dev/null)
 check "a claim spelled in another case is unassigned" 1 "$(grep -c '^host_issue_unassign' "$SHIP_FAKE/calls")"
 check "and reported released" true "$(jq -r .claim_released <<<"$out")"
+check "the --worktree checkout's nonce is removed, the start directory's kept" "no yes" \
+  "$([ -f "$wtn" ] && echo yes || echo no) $([ -f "$mainn" ] && echo yes || echo no)"
+rm -f "$mainn"; git -C "$repo" worktree remove --force "$work/wt9"
 
 # --- #1204: the three refusals, each before the host's merge call ----------------
 
