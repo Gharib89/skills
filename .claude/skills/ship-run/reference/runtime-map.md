@@ -16,7 +16,7 @@ wrong runtime's rules. Every Codex value is labelled **measured** (on Codex
 | Project root | `ship_project_root` | git's top level (`CLAUDE_PROJECT_DIR` names the main checkout even from a worktree) | git's top level; no project-dir variable is set (measured) |
 | Cloud-sandbox marker | `ship_cloud_sandbox` | `CLAUDE_CODE_REMOTE=true` | none: Codex runs only locally, and `CODEX_CI` is set locally too (measured) |
 | Skill folder, project and personal | `ship_skill_dir` | `.claude/skills`, `~/.claude/skills` | `.agents/skills` (measured: Codex does not read `.claude/skills`); `~/.agents/skills` (inferred) |
-| Every runtime's project skill folder, for derived-copy readers | `ship_skill_dirs`, `ship_skill_copy_dir` | `.claude/skills` and `.agents/skills` | `.claude/skills` and `.agents/skills` (inferred: either runtime's copy is still a copy) |
+| Every runtime's project skill folder, for derived-copy readers | `ship_skill_dirs`, `ship_skill_copy_dir` | `.claude/skills` and `.agents/skills` | `.claude/skills` and `.agents/skills` (measured: `ship_skill_dirs` reads no runtime marker) |
 | Skills CLI `--agent` value | `ship_skills_agent` | `claude-code` | `codex` (measured: skills 1.8.1 installs it to `.agents/skills`) |
 | Project config folder | `ship_project_config_dir` | `.claude` | `.codex` (measured: its `hooks.json` is read) |
 | User config folder | `ship_user_config_dir` | `$CLAUDE_CONFIG_DIR`, else `~/.claude` | `$CODEX_HOME`, else `~/.codex` (inferred: the Codex binary's own default) |
