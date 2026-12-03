@@ -28,6 +28,8 @@ reset() {
   printf '{"number":7,"state":"open","assignees":["me"],"labels":[]}\n' > "$SHIP_FAKE/host_issue_get.2.json"
   printf '{"number":7,"state":"open","assignees":[],"labels":[]}\n' > "$SHIP_FAKE/host_issue_get.3.json"
   printf '{"number":7,"state":"open","assignees":[],"labels":["ready-for-human"]}\n' > "$SHIP_FAKE/host_issue_get.4.json"
+  # The nonce `take` left in this checkout: the claim is this run's own.
+  printf '0123ab\n' > "$repo/.git/ship-claim-7"
 }
 # The host calls made, in order, as one line.
 calls() { cut -f1 "$SHIP_FAKE/calls" | tr '\n' ' '; }
@@ -129,5 +131,13 @@ out=$(run 7 handback "a reason"); rc=$?
 check_rc "an issue read that failed is tooling" 2 "$rc"
 check "an issue read that failed says the claim is unchanged" \
   'cannot read issue #7: nothing was written, so the claim is as it was' "$(jq -r .error <<<"$out")"
+
+# A checkout with no nonce took no claim (#1485): the run of this identity that
+# did holds it, so a hand-back here writes nothing.
+reset; rm "$repo/.git/ship-claim-7"
+out=$(run 7 handback "why"); rc=$?
+check_rc "a hand-back from a checkout that took no claim is refused" 1 "$rc"
+check "and answers held" held "$(jq -r .claim <<<"$out")"
+check "and writes nothing" "host_identity host_issue_get " "$(calls)"
 
 finish

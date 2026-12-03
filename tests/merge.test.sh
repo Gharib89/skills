@@ -83,6 +83,16 @@ out=$(run 7 9 "$A" 2>/dev/null); rc=$?
 check_rc "a merge whose label read answered absent exits 0" 0 "$rc"
 check "and reports ready-for-agent removed" true "$(jq -r .ready_for_agent_removed <<<"$out")"
 
+# The tracker can spell the identity in another case (#1485): the claim is
+# still this identity's, so the merge unassigns it.
+reset; pr 1 merged "$A"; closed_issue
+printf 'me@contoso.com\n' > "$SHIP_FAKE/host_identity.1.json"
+printf '{"number":9,"state":"closed","assignees":["Me@Contoso.com"],"labels":[]}\n' > "$SHIP_FAKE/host_issue_get.2.json"
+printf '{"number":9,"state":"closed","assignees":[],"labels":[]}\n' > "$SHIP_FAKE/host_issue_get.3.json"
+out=$(run 7 9 "$A" 2>/dev/null)
+check "a claim spelled in another case is unassigned" 1 "$(grep -c '^host_issue_unassign' "$SHIP_FAKE/calls")"
+check "and reported released" true "$(jq -r .claim_released <<<"$out")"
+
 # --- #1204: the three refusals, each before the host's merge call ----------------
 
 reset; push_at "$A"; pr 1 open "$A"

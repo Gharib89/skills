@@ -51,8 +51,8 @@ reset
 printf '{"number":7,"state":"open","assignees":[],"labels":[]}\n' > "$SHIP_FAKE/host_issue_get.1.json"
 printf '{"number":7,"state":"open","assignees":["me"],"labels":[]}\n' > "$SHIP_FAKE/host_issue_get.2.json"
 mech manage-issue 7 take >/dev/null
-check "the claim comment carries the marker on its own line" "🤖 Claimed by a ship run: implementation in progress.\\n$M" \
-  "$(last_body host_issue_comment 3)"
+check "the claim comment carries the marker on its own line" "🤖 Claimed by a ship run (claim N): implementation in progress.\\n$M" \
+  "$(last_body host_issue_comment 3 | sed 's/(claim [0-9a-f]\{12\})/(claim N)/')"
 
 reset
 printf '{"number":7,"state":"open","assignees":["me"],"labels":[]}\n' > "$SHIP_FAKE/host_issue_get.1.json"
