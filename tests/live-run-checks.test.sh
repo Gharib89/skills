@@ -277,6 +277,8 @@ check "a recorded admission is named" "merge: an admission was recorded with no 
 rc=1" "$(mp "$(good_run)
 ## Merge admission
 - 10:12 abc1234 clean" "$host_ok")"
+check_rc "an unreadable Run file is tooling, never a pass" 2 \
+  "$(printf '%s\n' "$(good_run)" > "$T/locked.md"; chmod 000 "$T/locked.md"; bash scripts/live-run-checks.sh --merge-policy "$T/locked.md" "$host_ok" 7 >/dev/null 2>&1; printf '%s' "$?")"
 check "an empty admission section passes" "rc=0" "$(mp "$(good_run)
 ## Merge admission" "$host_ok")"
 check "a merged PR is named" "pr: 0 open PRs close #7, want 1
