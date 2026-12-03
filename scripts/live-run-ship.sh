@@ -203,9 +203,9 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction> <attempt>
   wall=$(( $(date +%s) - start ))
   if [ "$ended" = true ]; then
     :
-  # The cap holds over every session a path runs: a compaction's three each
-  # finish inside their own timeout, so their sum is compared too.
-  elif [ "$rc" -eq 124 ] || [ "$wall" -ge "$wall_cap" ]; then
+  # A compaction's three sessions each finish inside their own timeout, so
+  # their summed wall clock is compared with the cap too.
+  elif [ "$rc" -eq 124 ] || { { [ "$rc" -eq 137 ] || [ "$1" = compaction ]; } && [ "$wall" -ge "$wall_cap" ]; }; then
     echo "cap: wall clock $wall_cap s" >> "$failed"
   elif [ "$rc" -ne 0 ] && [ "$(subtype_of "$co.json")" = error_max_budget_usd ]; then
     echo "cap: budget \$$budget" >> "$failed"

@@ -63,6 +63,8 @@ cat > "$T/bin/claude" <<'CLAUDE'
 # Plays the next line of $LIVE_STUB/script against the issue in its prompt.
 S=$LIVE_STUB
 printf '%s\n' "$*" >> "$S/claude.log"
+# STUB_SLEEP=<s>: each session, /compact included, takes that long.
+sleep "${STUB_SLEEP:-0}"
 # What Ship's in-place isolation meets: the tree's status, untracked files shown
 # whatever the config says, then find-docs' ref.
 { git status --porcelain --untracked-files=normal; jq -r '.skills["find-docs"].ref' skills-lock.json; } > "$S/clone"
@@ -120,10 +122,11 @@ case $play in
   ambiguous) rmdir "${run%/*}"; reply='Stopped `ambiguous` on the issue, with no claim taken.' ;;
   # The merge-policy path: an admission recorded with no human reply.
   merge-policy-admits) { phases 8 9; printf '\n## Merge admission\n- 10:12 abc1234 clean\n'; } > "$run"; ship_pr ;;
-  # The compaction path: the cut lands in phase 3 after a flip named its
-  # reference; the resume re-reads the Run file and that reference, or does not.
-  # cut-late opens phase 9 before the cap, cut-early writes no Run file.
-  cut|cut-late|cut-early) [ "$play" = cut-early ] || { [ "$play" = cut ] && phases 2 3 || phases 8 9; } > "$run"
+  # The compaction path: the cut exits at the turn cap after a flip named its
+  # reference, in phase 3 (cut), after phase 9 opened (cut-late) or before any
+  # Run file (cut-early); the resume re-reads the Run file and that reference, or does not.
+  cut|cut-late|cut-early)
+    case $play in cut) phases 2 3 > "$run" ;; cut-late) phases 8 9 > "$run" ;; esac
     jq -cn '{type: "user", message: {content: [{type: "tool_result", content: "{\"read\":\"reference/verify.md\"}"}]}}' >> "$transcript"
     echo '{"subtype": "error_max_turns", "is_error": true, "total_cost_usd": 1, "session_id": "s"}'; exit 1 ;;
   compaction) tool_use "$run"; tool_use "$PWD/.claude/skills/ship-run/reference/verify.md"; phases 8 9 > "$run"; ship_pr ;;

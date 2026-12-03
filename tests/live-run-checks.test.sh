@@ -8,54 +8,8 @@
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
+source tests/live-run-checks-lib.sh
 
-T=$(mktemp -d)
-trap 'rm -rf "$T"' EXIT
-
-# check-pr-body.sh reads `Closes #N` titles through `gh`, as evidence only; a
-# `gh` that fails quietly keeps this file off the host.
-mkdir "$T/nogh"
-printf '#!/bin/sh\nexit 127\n' > "$T/nogh/gh"
-chmod +x "$T/nogh/gh"
-export PATH="$T/nogh:$PATH"
-
-export PR_TEMPLATE=$T/template.md
-printf 'Closes #\n\n## Why\n\n## Attribution\n' > "$PR_TEMPLATE"
-
-# A Run file at the merge gate: every phase before it closed or skipped.
-good_run() {
-  cat <<'RUN'
-# ship run · 7
-
-- [x] 0 · Isolate: preflight (10:00→10:01)
-- [x] 1 · Understand: claim (10:01→10:02)
-- [x] 2 · Implement: classify (10:02→10:05)
-- [x] 3 · Verify: none skipped (no verification applies)
-- [x] 4 · Docs-sync + self-review: review (10:05→10:09)
-- [x] 5 · Local gate: gate (10:09→10:10)
-- [x] 6 · Open PR: open (10:10→10:11)
-- [x] 7 · Reviewers: none skipped (no reviewer)
-- [x] 8 · CI: ci (10:11→10:11)
-- [ ] 9 · Merge gate: summary in_progress (10:11→)
-RUN
-}
-good_body='Closes #7\n\n## Why\n\nBecause.\n\n## Attribution\n\nfooter\n'
-# <assignees json> <bodies...>: a host-state file, one open PR per body.
-host_of() {
-  local a=$1 f; shift
-  f=$(mktemp "$T/host.XXXXXX")
-  printf '%s\n' "$@" | jq -Rn --argjson a "$a" \
-    '{assignees: $a, open_prs: [inputs | {number: 1, body: (. | gsub("\\\\n"; "\n"))}]}' > "$f"
-  printf '%s' "$f"
-}
-# <run text> <host file>: the script's stdout, then its exit code on the last line.
-verdict() {
-  printf '%s\n' "$1" > "$T/run.md"
-  bash scripts/live-run-checks.sh "$T/run.md" "$2" 7 2>/dev/null
-  printf 'rc=%s\n' "$?"
-}
-
-host_ok=$(host_of '["agent"]' "$good_body")
 
 check "a run at the merge gate passes" "rc=0" "$(verdict "$(good_run)" "$host_ok")"
 check "a closed merge gate passes" "rc=0" \
@@ -288,48 +242,5 @@ check "an empty admission section passes" "rc=0" "$(mp "$(good_run)
 ## Merge admission" "$host_ok")"
 check "a merged PR is named" "pr: 0 open PRs close #7, want 1
 rc=1" "$(mp "$(good_run)" "$(host_of '["agent"]' 'See #7\n')")"
-
-# --compaction: a run cut mid-run, compacted, then resumed. The happy path's
-# checks hold, and after the transcript's last compact boundary the run reads
-# its Run file and the reference the last flip before the boundary named.
-transcript() { # <post-boundary tool inputs json array>
-  local f
-  f=$(mktemp "$T/tr.XXXXXX")
-  jq -cn '{type: "user", message: {content: [{type: "tool_result", content: "{\"read\":\"reference/isolate.md\"}"}]}}' > "$f"
-  jq -cn '{type: "user", message: {content: [{type: "tool_result", content: [{type: "text", text: "{\"run_file\":\"x\",\"read\":\"reference/implement.md\"}"}]}]}}' >> "$f"
-  jq -cn '{type: "system", subtype: "compact_boundary"}' >> "$f"
-  jq -c '.[] | {type: "assistant", message: {content: [{type: "tool_use", name: (if has("command") then "Bash" else "Read" end), input: .}]}}' <<<"$1" >> "$f"
-  printf '%s' "$f"
-}
-cmp() { # <transcript>
-  printf '%s\n' "$(good_run)" > "$T/run.md"
-  TRANSCRIPT=$1 bash scripts/live-run-checks.sh --compaction "$T/run.md" "$host_ok" 7 2>/dev/null
-  printf 'rc=%s\n' "$?"
-}
-both='[{"file_path": "/s/ship/k/ship-7/run.md"}, {"file_path": "/c/.claude/skills/ship-run/reference/implement.md"}]'
-check "a resume that re-reads the Run file and the last flip's reference passes" "rc=0" "$(cmp "$(transcript "$both")")"
-check "a resume that re-reads neither is named" "compaction: the Run file was not re-read after the boundary
-compaction: reference/implement.md was not re-read after the boundary
-rc=1" "$(cmp "$(transcript '[]')")"
-check "an earlier flip's reference is not the last one" "compaction: reference/implement.md was not re-read after the boundary
-rc=1" "$(cmp "$(transcript '[{"file_path": "/s/ship-7/run.md"}, {"file_path": "/c/ship-run/reference/isolate.md"}]')")"
-check "a read before the boundary does not count" "compaction: the Run file was not re-read after the boundary
-rc=1" "$(t=$(transcript '[{"command": "cat .claude/skills/ship-run/reference/implement.md"}]'); sed -i '1i {"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/s/ship-7/run.md"}}]}}' "$t"; cmp "$t")"
-check "another skill's reference of the same name does not count" "compaction: reference/implement.md was not re-read after the boundary
-rc=1" "$(cmp "$(transcript '[{"file_path": "/s/ship-7/run.md"}, {"file_path": "/c/.claude/skills/tdd/reference/implement.md"}]')")"
-check "another issue's Run file does not count" "compaction: the Run file was not re-read after the boundary
-rc=1" "$(cmp "$(transcript '[{"file_path": "/s/ship-17/run.md"}, {"file_path": "/c/ship-run/reference/implement.md"}]')")"
-check "a Bash command that reads the records counts" "rc=0" \
-  "$(cmp "$(transcript '[{"command": "sed -n 1,40p /s/ship-7/run.md"}, {"command": "sed -n \u0027/^## Phase 4/,/^## Phase 5/p\u0027 .claude/skills/ship-run/reference/implement.md | head"}]')")"
-check "a Bash command that only names the records does not count" "compaction: the Run file was not re-read after the boundary
-compaction: reference/implement.md was not re-read after the boundary
-rc=1" "$(cmp "$(transcript '[{"command": "echo /s/ship-7/run.md .claude/skills/ship-run/reference/implement.md"}]')")"
-check "a mechanic handed the Run file path does not count" "compaction: the Run file was not re-read after the boundary
-rc=1" "$(cmp "$(transcript '[{"command": "run-file.sh note Evidence x --file /s/ship-7/run.md"}, {"file_path": "/c/ship-run/reference/implement.md"}]')")"
-check "a transcript with no boundary is named" "compaction: no compact boundary in the transcript
-rc=1" "$(t=$(transcript "$both"); sed -i '/compact_boundary/d' "$t"; cmp "$t")"
-check_rc "a missing transcript is tooling" 2 "$(cmp "$T/nope.jsonl" | tail -n 1 | sed 's/^rc=//')"
-check "the happy checks still hold under --compaction" "issue: not claimed" \
-  "$(printf '%s\n' "$(good_run)" > "$T/run.md"; TRANSCRIPT=$(transcript "$both") bash scripts/live-run-checks.sh --compaction "$T/run.md" "$(host_of '[]' "$good_body")" 7 2>/dev/null)"
 
 finish

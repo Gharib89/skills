@@ -73,11 +73,12 @@ if [ "$mode" = compaction ]; then
   resumed=$(jq -rs --arg run "/ship-$issue/run.md" '
     def text: if type == "string" then . else [.[]? | .text? // empty] | join("\n") end;
     # A read is a Read of a path ending <p>, or a Bash read command (Ship reads
-    # references with `sed -n`) whose arguments, before any separator, end one in <p>.
+    # references with `sed -n`) whose arguments, before any separator, end one in
+    # <p>; a sed or awk -i edit, or a redirect into <p>, is a write, not a read.
     def reads($p): .message.content[]? | select(.type? == "tool_use")
       | (.name == "Read" and ((.input.file_path? // "") | endswith($p)))
         or (.name == "Bash" and ((.input.command? // "")
-          | test("(^|[\n;&|(])\\s*(cat|sed|head|tail|grep|awk|less)\\s[^\n;&|]*" + ($p | gsub("\\."; "\\.")) + "([\\s;&|)\"\u0027]|$)")));
+          | test("(^|[\n;&|(])\\s*((cat|head|tail|grep|less)\\s|(sed|awk)\\s(?!([^\n;&|]*\\s)?-i))[^\n;&|>]*" + ($p | gsub("\\."; "\\.")) + "([\\s;&|)\"\u0027]|$)")));
     ([to_entries[] | select(.value.type == "system" and .value.subtype == "compact_boundary") | .key] | last) as $b
     | if $b == null then "compaction: no compact boundary in the transcript" else
         ([.[:$b][] | select(.type == "user") | .message.content[]? | select(.type? == "tool_result") | .content | text

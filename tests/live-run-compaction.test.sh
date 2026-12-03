@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# scripts/live-run-checks.sh --compaction: a run cut mid-run, compacted and
+# resumed, judged from its transcript after the boundary.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+source tests/lib.sh
+source tests/live-run-checks-lib.sh
+
+# --compaction: a run cut mid-run, compacted, then resumed. The happy path's
+# checks hold, and after the transcript's last compact boundary the run reads
+# its Run file and the reference the last flip before the boundary named.
+transcript() { # <post-boundary tool inputs json array>
+  local f
+  f=$(mktemp "$T/tr.XXXXXX")
+  jq -cn '{type: "user", message: {content: [{type: "tool_result", content: "{\"read\":\"reference/isolate.md\"}"}]}}' > "$f"
+  jq -cn '{type: "user", message: {content: [{type: "tool_result", content: [{type: "text", text: "{\"run_file\":\"x\",\"read\":\"reference/implement.md\"}"}]}]}}' >> "$f"
+  jq -cn '{type: "system", subtype: "compact_boundary"}' >> "$f"
+  jq -c '.[] | {type: "assistant", message: {content: [{type: "tool_use", name: (if has("command") then "Bash" else "Read" end), input: .}]}}' <<<"$1" >> "$f"
+  printf '%s' "$f"
+}
+cmp() { # <transcript>
+  printf '%s\n' "$(good_run)" > "$T/run.md"
+  TRANSCRIPT=$1 bash scripts/live-run-checks.sh --compaction "$T/run.md" "$host_ok" 7 2>/dev/null
+  printf 'rc=%s\n' "$?"
+}
+both='[{"file_path": "/s/ship/k/ship-7/run.md"}, {"file_path": "/c/.claude/skills/ship-run/reference/implement.md"}]'
+check "a resume that re-reads the Run file and the last flip's reference passes" "rc=0" "$(cmp "$(transcript "$both")")"
+check "a resume that re-reads neither is named" "compaction: the Run file was not re-read after the boundary
+compaction: reference/implement.md was not re-read after the boundary
+rc=1" "$(cmp "$(transcript '[]')")"
+check "an earlier flip's reference is not the last one" "compaction: reference/implement.md was not re-read after the boundary
+rc=1" "$(cmp "$(transcript '[{"file_path": "/s/ship-7/run.md"}, {"file_path": "/c/ship-run/reference/isolate.md"}]')")"
+check "a read before the boundary does not count" "compaction: the Run file was not re-read after the boundary
+rc=1" "$(t=$(transcript '[{"command": "cat .claude/skills/ship-run/reference/implement.md"}]'); sed -i '1i {"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/s/ship-7/run.md"}}]}}' "$t"; cmp "$t")"
+check "another skill's reference of the same name does not count" "compaction: reference/implement.md was not re-read after the boundary
+rc=1" "$(cmp "$(transcript '[{"file_path": "/s/ship-7/run.md"}, {"file_path": "/c/.claude/skills/tdd/reference/implement.md"}]')")"
+check "another issue's Run file does not count" "compaction: the Run file was not re-read after the boundary
+rc=1" "$(cmp "$(transcript '[{"file_path": "/s/ship-17/run.md"}, {"file_path": "/c/ship-run/reference/implement.md"}]')")"
+check "a Bash command that reads the records counts" "rc=0" \
+  "$(cmp "$(transcript '[{"command": "sed -n 1,40p /s/ship-7/run.md"}, {"command": "sed -n \u0027/^## Phase 4/,/^## Phase 5/p\u0027 .claude/skills/ship-run/reference/implement.md | head"}]')")"
+check "a Bash command that only names the records does not count" "compaction: the Run file was not re-read after the boundary
+compaction: reference/implement.md was not re-read after the boundary
+rc=1" "$(cmp "$(transcript '[{"command": "echo /s/ship-7/run.md .claude/skills/ship-run/reference/implement.md"}]')")"
+check "a mechanic handed the Run file path does not count" "compaction: the Run file was not re-read after the boundary
+rc=1" "$(cmp "$(transcript '[{"command": "run-file.sh note Evidence x --file /s/ship-7/run.md"}, {"file_path": "/c/ship-run/reference/implement.md"}]')")"
+check "a Bash command that writes the records does not count" "compaction: the Run file was not re-read after the boundary
+compaction: reference/implement.md was not re-read after the boundary
+rc=1" "$(cmp "$(transcript '[{"command": "sed -i s/a/b/ /s/ship-7/run.md"}, {"command": "cat > .claude/skills/ship-run/reference/implement.md"}]')")"
+check "a transcript with no boundary is named" "compaction: no compact boundary in the transcript
+rc=1" "$(t=$(transcript "$both"); sed -i '/compact_boundary/d' "$t"; cmp "$t")"
+check_rc "a missing transcript is tooling" 2 "$(cmp "$T/nope.jsonl" | tail -n 1 | sed 's/^rc=//')"
+check "the happy checks still hold under --compaction" "issue: not claimed" \
+  "$(printf '%s\n' "$(good_run)" > "$T/run.md"; TRANSCRIPT=$(transcript "$both") bash scripts/live-run-checks.sh --compaction "$T/run.md" "$(host_of '[]' "$good_body")" 7 2>/dev/null)"
+
+finish
