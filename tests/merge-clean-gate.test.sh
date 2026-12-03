@@ -42,7 +42,8 @@ printf '## Merge admission\n- 10:07 %s clean\n' "$H" >> "$rr/ship-d/run.md"
 reset; push_at "$H"; pr 1 open "$H"; pr 2 merged "$H"; green
 out=$(runas d 7 none "$H" 2>/dev/null); rc=$?
 check_rc "a clean record under a Default profile is refused" 1 "$rc"
-check "the refusal names the merge policy" true "$(jq -r .error <<<"$out" | grep -q '^clean-gate-held: merge policy: ' && echo true)"
+err=$(jq -r .error <<<"$out")
+check "the refusal names the merge policy" true "$(grep -q '^clean-gate-held: merge policy: ' <<<"$err" && echo true)"
 check "no merge call reaches the host" 0 "$(merges)"
 
 # An opted-in profile admits and merges.
@@ -60,7 +61,8 @@ reset; push_at "$H"; pr 1 open "$H"
 printf '[{"name":"build","status":"failure"}]\n' > "$SHIP_FAKE/host_pr_checks.1.json"
 out=$(runas o 7 none "$H" 2>/dev/null); rc=$?
 check_rc "a covering check red after admission holds the merge" 1 "$rc"
-check "the refusal names the check" true "$(jq -r .error <<<"$out" | grep -qF 'CI build: failure' && echo true)"
+err=$(jq -r .error <<<"$out")
+check "the refusal names the check" true "$(grep -qF 'CI build: failure' <<<"$err" && echo true)"
 check "no merge call reaches the host" 0 "$(merges)"
 
 # A red check no leg names, with no local gate deferred to CI, does not hold it.
@@ -76,12 +78,15 @@ check "a retargeted clean admission names both bases" "base-retargeted: PR 7 tar
 
 # The merge policy is read from the main checkout, and a failed read is no
 # policy: run from a linked worktree, an unreadable main profile is exit 2.
-g worktree add -q --detach "$work/wt" "$H"
-chmod 000 "$repo/docs/agents/ship.md"
-out=$(cd "$work/wt" && bash "$runfm" gate clean "$work/ci.json" --head "$H" --file "$rr/ship-o/run.md" 2>&1); rc=$?
-chmod 644 "$repo/docs/agents/ship.md"; g worktree remove --force "$work/wt"
-check_rc "an unreadable main-checkout profile is a tooling error" 2 "$rc"
-check "naming the merge policy read" true "$(grep -qF 'cannot read the merge policy in ' <<<"$out" && echo true)"
+# Root reads a mode-000 file, so the case runs only as a non-root user.
+if [ "$(id -u)" -ne 0 ]; then
+  g worktree add -q --detach "$work/wt" "$H"
+  chmod 000 "$repo/docs/agents/ship.md"
+  out=$(cd "$work/wt" && bash "$runfm" gate clean "$work/ci.json" --head "$H" --file "$rr/ship-o/run.md" 2>&1); rc=$?
+  chmod 644 "$repo/docs/agents/ship.md"; g worktree remove --force "$work/wt"
+  check_rc "an unreadable main-checkout profile is a tooling error" 2 "$rc"
+  check "naming the merge policy read" true "$(grep -qF 'cannot read the merge policy in ' <<<"$out" && echo true)"
+fi
 
 # The inline lane is the human's approval for its own PR, under any policy.
 setup_profile Default.
