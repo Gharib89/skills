@@ -39,4 +39,21 @@ check "an older-iteration thread carries null" null "$(jq -c '.all[] | select(.i
 check "a vote carries null" null "$(jq -c '.all[] | select(.state == "approved") | .commit_id' <<<"$out")"
 check "every row has the key" true "$(jq '[.on_head[], .all[]] | all(has("commit_id"))' <<<"$out")"
 
+# A PR-level thread has no iteration context: the lab PR's reviewer rounds came
+# as one. Published at or after the latest iteration it is on head, so it names
+# the head sha; published before, it names none.
+invoke() {
+  case $3 in
+    pullRequestIterations) echo '{"value": [{"id": 2, "createdDate": "2026-09-24T09:00:00Z"}]}' ;;
+    pullRequestThreads) echo '{"value": [{"id": 51, "publishedDate": "2026-09-24T09:05:00.000Z",
+      "comments": [{"content": "a PR-level finding", "author": {"uniqueName": "reviewer@example.com"}}]},
+      {"id": 52, "publishedDate": "2026-09-24T08:05:00.000Z",
+      "comments": [{"content": "an older PR-level finding", "author": {"uniqueName": "other@example.com"}}]}]}' ;;
+  esac
+}
+out=$(host_pr_reviews 7 abc123)
+check "a PR-level thread after the latest iteration carries the head sha" abc123 "$(jq -r '.all[] | select(.id == "51") | .commit_id' <<<"$out")"
+check "a PR-level thread before it carries null" null "$(jq -c '.all[] | select(.id == "52") | .commit_id' <<<"$out")"
+check "each on_head thread names the head" abc123 "$(jq -r '[.on_head[] | select(.id != null) | .commit_id] | unique | join(" ")' <<<"$out")"
+
 finish

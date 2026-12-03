@@ -86,10 +86,15 @@ _utc='(sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z"))'
 # no text at all, hence "".
 # `id` is the thread's own id, which is also what `poll-pr --full` names to
 # read this round whole; a vote has no thread, hence null there.
+# A thread is on the latest iteration when it compares against it, or, with no
+# iteration context (a PR-level thread), was published at or after it.
+_on_latest='((.pullRequestThreadContext.iterationContext.secondComparingIteration == $it.id)
+             or (.pullRequestThreadContext == null
+                 and (.publishedDate | '"$_utc"') >= ($it.created | '"$_utc"')))'
 # `commit_id` is the head the caller passed for a thread on the latest iteration,
 # the one commit the API ties a round to; any other thread names none.
 _review_row='(. as $r | {id: (.id | tostring), login: '"$_author_login"', state: "comment",
-              commit_id: (if .pullRequestThreadContext.iterationContext.secondComparingIteration == $it.id then $sha else null end),
+              commit_id: (if '"$_on_latest"' then $sha else null end),
               submitted_at: (.publishedDate | '"$_utc"'),
               body: ((.comments[0].content // "") | clip($r.id))})'
 host_pr_reviews() { # <pr> <head_sha> [<full-ids-json>]
@@ -102,10 +107,7 @@ host_pr_reviews() { # <pr> <head_sha> [<full-ids-json>]
   # time, so collapsing a reviewer's rounds could keep only the stale one.
   rows=$(jq --argjson it "$it" --arg sha "$2" --argjson full "${3:-[]}" "$SHIP_REVIEW_CLIP"'[.value[] | select(.isDeleted != true)
       | select(.comments[0].commentType != "system")]
-    | {on_head: [.[] | select((.pullRequestThreadContext.iterationContext.secondComparingIteration == $it.id)
-                              or (.pullRequestThreadContext == null
-                                  and (.publishedDate | '"$_utc"') >= ($it.created | '"$_utc"')))
-                 | '"$_review_row"'] | unique_by(.login),
+    | {on_head: [.[] | select('"$_on_latest"') | '"$_review_row"'] | unique_by(.login),
        all: [.[] | '"$_review_row"']}' <<<"$raw") || rows='{"on_head":[],"all":[]}'
   jq -n --argjson v "$votes" --argjson r "$rows" \
     '{on_head: ($v + $r.on_head), all: ($v + $r.all), total: ($v + $r.on_head | length)}'
