@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # run-file: readers of Run-file evidence that both the close gates and the
 # clean gate apply. Sourced by ../run-file.sh, never run.
-# shellcheck disable=SC2034 # rhead, rverdict and rgates are read by the callers
 
 # The rest of a `Round: <name> ` line, close 4's self-review and close 7's
 # reviewers alike: a positive round number, then the outcome.
