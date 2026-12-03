@@ -10,10 +10,13 @@
 # gate's `tests` gate is this script.
 #
 # Files run concurrently, at most $SHIP_TEST_JOBS at once (default: the CPU
-# count), because the suite spends its time waiting on subprocesses, not on the
-# CPU. Each file gets a host log and output files of its own, so the host check
-# still names the file that made the call, and the report is printed once every
-# file has finished, in file order, whichever finished first.
+# count). The suite is CPU-bound, not idle on subprocesses: the 98 super-agent
+# files used 1120 s of user+sys CPU in a 134 s run at 12 workers, about 8.4 of
+# 12 cores busy (`/usr/bin/time` on one run of this script), and the same files
+# in a serial loop took a median 910 s against 130 s here (5 runs each,
+# alternating). Each file gets a host log and output files of its own, so the
+# host check still names the file that made the call, and the report is printed
+# once every file has finished, in file order, whichever finished first.
 #
 #   tests/run.sh [<test file>...]
 #

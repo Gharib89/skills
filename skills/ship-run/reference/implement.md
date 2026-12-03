@@ -91,7 +91,11 @@ a silently skipped verification later.
   (you are intentionally overriding tdd's checkpoint; the merge gate is the
   review point). A new test goes where the repo's tests for that area live, and
   a new test file is registered wherever the runner discovers files, which the
-  profile's `Small node:` syntax tells you.
+  profile's `Small node:` syntax tells you. Where the repo has a
+  parallel test runner and a selector that prints a file list, run a test
+  subset through the runner with that list, never a serial loop over the files:
+  in one measured suite, 91 files took 196 s that way against 730 to 1020 s in
+  a loop. Without both, use the repo's own way to run a subset.
 - **`infra`**: tooling or a refactor where a strict red-green is awkward: the
   change *is* the build, CI, a fixture or the test harness. Extract the logic
   into a testable seam and unit-test its **observable behavior** there; the

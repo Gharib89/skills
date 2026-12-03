@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.81.1 (2026-12-03)
+
+### Documentation
+
+- **ship-run**: Run a test subset through the parallel runner, and correct the runner's CPU claim
+  ([#1515](https://github.com/Gharib89/skills/pull/1515),
+  [`b672cb9`](https://github.com/Gharib89/skills/commit/b672cb91c643a285a0d7211cc685d88b19b1e340))
+
+
 ## v0.81.0 (2026-12-02)
 
 ### Features
