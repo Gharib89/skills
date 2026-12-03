@@ -7,6 +7,9 @@ source tests/run-file-lib.sh
 run_file_clean_setup
 base() {
   cat > "$profile" <<'PROFILE'
+## PR
+Merge: on-clean-gate
+
 ## CI
 Legs:
   test: prove the change
@@ -25,6 +28,9 @@ Also proven by CI: test
 PROFILE
   cat > "$f" <<'RUN'
 # ship run
+- [x] 4 · Docs-sync + self-review (10:00→10:05)
+Round: self-review 1: no findings
+Stop: self-review: tree unchanged
 ## Verification results
 - live check: punctuation: pass at abcdef0123456789
 ## Local gate
@@ -126,6 +132,34 @@ base; change_run 's/Stop: primary: tree unchanged at abcdef0123456789/Stop: prim
 base; change_run 's/Stop: fallback: not reviewed/Stop: fallback: not reviewed: the primary reviewed/'; clean 'a not-reviewed fallback with a reason behind a settled primary'
 base; change_run 's/Stop: primary: tree unchanged at abcdef0123456789/Stop: primary: cap/'; printf 'Round: fallback 1: dispositioned\nStop: fallback: tree unchanged at abcdef0123456789\n' >> "$f"; held 'cap is not rescued by fallback' 'reviewer primary: cap'
 
+# Merge policy (#1484): only the main checkout's profile opting in with
+# `Merge: on-clean-gate`, or the run's last `Lane: inline`, leaves the merge to the gate.
+policy='merge policy: Merge: '
+held_policy() { # held_policy <case> <value as the hold reads it>
+  local answer rc
+  answer=$(call); rc=$?
+  check_rc "$1 refuses" 1 "$rc"
+  check "$1 names the merge policy hold" true "$(jq -r --arg r "$policy$2 in the main checkout's profile leaves this merge to a human's \"merge\"" '.clean == false and (.held_by | index($r) != null)' <<<"$answer")"
+}
+base; sed -i '/^Merge: /d' "$profile"; held_policy 'a profile with no Merge: line' absent
+base; sed -i '/^## PR$/,/^$/d' "$profile"; held_policy 'a profile with no ## PR section' absent
+base; sed -i 's/^Merge: on-clean-gate$/Merge: Default./' "$profile"; held_policy 'a profile with Merge: Default.' 'Default.'
+base; check 'Merge: on-clean-gate holds no merge policy' false "$(call | jq -r '.held_by | any(startswith("merge policy: "))')"
+default_profile() { base; sed -i 's/^Merge: on-clean-gate$/Merge: Default./' "$profile"; }
+default_profile; printf 'Lane: inline\n' >> "$f"; clean 'a Default profile with a last Lane: inline'
+default_profile; printf 'Lane: inline\nLane: small\n' >> "$f"; held_policy 'a later Lane: small after Lane: inline' 'Default.'
+
+# Phase 4 (#1484): closed, not skipped, with its self-review recorded, in every lane.
+base; change_run 's/^- \[x\] 4 · .*/- [x] 4 · Docs-sync + self-review skipped (small lane)/'; held 'a skipped phase 4' 'phase 4: skipped'
+base; change_run 's/^- \[x\] 4 · /- [ ] 4 · /'; held 'an unclosed phase 4' 'phase 4: not closed'
+base; change_run '/^- \[x\] 4 · /d'; held 'a Run file with no phase 4 row' 'phase 4: no checklist row'
+base; change_run '/^Round: self-review/d'; held 'a closed phase 4 with no Round line' 'phase 4: no Round line for self-review: add `Round: self-review <n>: <text>`, one per self-review round, each in that shape'
+base; change_run '/^Stop: self-review/d'; held 'a closed phase 4 with no Stop line' 'phase 4: no Stop line for self-review: add `Stop: self-review: <tree unchanged|cap at <sha>>`'
+base; printf 'Lane: small\n' >> "$f"; clean 'a closed phase 4 on the small lane'
+base; printf 'Lane: inline\n' >> "$f"; clean 'a closed phase 4 on the inline lane'
+base; clean 'a closed phase 4 with no Lane line'
+default_profile; change_run 's/^- \[x\] 4 · .*/- [x] 4 · Docs-sync + self-review skipped (small lane)/'; printf 'Lane: inline\n' >> "$f"; held 'the inline lane does not excuse a skipped phase 4' 'phase 4: skipped'
+
 # gate admit clean: the record `merge` reads, written only where the gate is clean (#1204).
 admit_clean() { (cd "$repo" && bash "$m" gate admit clean "$ci" --head "$head" --file "$f" 2>/dev/null); }
 admitted() { awk '/^## Merge admission$/{f=1;next} /^## /{f=0} f' "$f" | grep -cE "^- [0-9]{2}:[0-9]{2} $head clean$"; }
@@ -139,5 +173,10 @@ check "and writes no record" 0 "$(admitted)"
 base; out=$(admit_clean)
 check "gate admit clean prints one object, admitted and the gate answer" "clean true" \
   "$(jq -rs 'if length == 1 then "\(.[0].admitted) \(.[0].clean.clean)" else "many" end' <<<"$out")"
+
+base; change_run 's/^- \[x\] 4 · .*/- [x] 4 · Docs-sync + self-review skipped (small lane)/'
+admit_clean >/dev/null; rc=$?
+check_rc "gate admit clean on a skipped phase 4 exits 1" 1 "$rc"
+check "and writes no admission line" 0 "$(admitted)"
 
 finish

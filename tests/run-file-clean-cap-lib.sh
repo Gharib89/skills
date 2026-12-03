@@ -6,6 +6,9 @@
 run_file_clean_setup
 base() {
   cat > "$profile" <<'PROFILE'
+## PR
+Merge: on-clean-gate
+
 ## CI
 Legs:
   test: prove the change
@@ -24,6 +27,9 @@ Also proven by CI: test
 PROFILE
   cat > "$f" <<'RUN'
 # ship run
+- [x] 4 · Docs-sync + self-review (10:00→10:05)
+Round: self-review 1: no findings
+Stop: self-review: tree unchanged
 ## Verification results
 - live check: punctuation: pass at abcdef0123456789
 ## Local gate

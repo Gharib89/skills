@@ -146,6 +146,9 @@ done
 # --- gate clean -------------------------------------------------------------------
 base() {
   cat > "$profile" <<'PROFILE'
+## PR
+Merge: on-clean-gate
+
 ## CI
 Legs:
   test: prove the change
@@ -160,6 +163,9 @@ None.
 PROFILE
   cat > "$f" <<'RUN'
 # ship run
+- [x] 4 · Docs-sync + self-review (10:00→10:05)
+Round: self-review 1: no findings
+Stop: self-review: tree unchanged
 ## Criteria
 
 - 1: first criterion

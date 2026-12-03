@@ -22,6 +22,9 @@ printf '{"head_sha":"%s"}\n' "\$(cat "$tmp/pr-head")"
 STUB
 chmod +x "$bin/read-pr.sh"
 cat > "$repo/docs/agents/ship.md" <<'PROFILE'
+## PR
+Merge: on-clean-gate
+
 ## CI
 Legs:
   test: prove the change
@@ -37,12 +40,15 @@ printf '%s\n' "$head" > "$tmp/pr-head"
 
 n=0
 rf=""
+# The self-review loop and a passing Local gate record at the head: what phase 5 closes on and the clean gate reads.
+evidence() { printf '%s\n' 'Round: self-review 1: no findings' 'Stop: self-review: tree unchanged' '## Local gate' "- 10:00 $head pass {\"secrets\":\"pass\"}" >> "$1"; }
 # One Run file per case, with phase 5 open and two criteria.
 fresh() {
   n=$((n + 1))
   rf=$(printf '%s\n' '- [ ] first' '- [ ] second' \
     | bash "$bin/run-file.sh" init "c$n" --scratchpad "$tmp/sp" --criteria - \
         --state 0=done --state 1=done --state 2=done --state 3=done --state 4=done --state 5=open | jq -r .run_file)
+  evidence "$rf"
 }
 add() { printf '%s\n' "$@" >> "$rf"; }
 call() { out=$(cd "$repo" && bash "$bin/run-file.sh" "$@" 2>"$tmp/err"); status=$?; err=$(jq -r '.error // empty' <<<"$out" 2>/dev/null); }
@@ -103,12 +109,31 @@ fresh; add 'Criterion 1: met: ok' 'Criterion 2: met: ok' '```' 'a fenced note' '
 held=$(cat "$rf"); call close 5 --file "$rf"
 refused "a Criteria entry after a fenced note" 'criterion 3 has no line'
 
+# close 5 also reads the Local gate record: a pass at HEAD that ran `secrets` (#1484).
+met() { add 'Criterion 1: met: ok' 'Criterion 2: met: ok'; }
+fresh; met; call close 5 --file "$rf"
+check_rc "a pass record at HEAD carrying secrets: exits ok" 0 "$status"
+check "and closes the phase" completed "$(jq -r .mirror <<<"$out")"
+fresh; met; sed -i '/^- 10:00 /d' "$rf"; held=$(cat "$rf"); call close 5 --file "$rf"
+refused "no Local gate record" 'no Local gate record'
+fresh; met; sed -i "s/^- 10:00 $head/- 10:00 1234567890abcdef/" "$rf"; held=$(cat "$rf"); call close 5 --file "$rf"
+refused "a record at a head other than HEAD" "not HEAD $head"
+fresh; met; sed -i 's/"secrets":"pass"/"tests":"pass"/' "$rf"; held=$(cat "$rf"); call close 5 --file "$rf"
+refused "a record whose gates lack secrets" 'has no secrets result'
+fresh; met; sed -i 's/ pass {/ fail {/' "$rf"; held=$(cat "$rf"); call close 5 --file "$rf"
+refused "a record with a non-pass verdict" 'verdict fail, not pass'
+fresh; met; held=$(cat "$rf")
+out=$(cd "$tmp" && bash "$bin/run-file.sh" close 5 --file "$rf" 2>/dev/null); status=$?
+check_rc "outside a git checkout close 5 is a tooling error" 2 "$status"
+check "and leaves the record as it was" "$held" "$(cat "$rf")"
+
 # `next 5` closes phase 5 through the same gate.
 fresh; held=$(cat "$rf"); call next 6 --file "$rf"
 refused "next over phase 5 with no Criterion lines" 'criterion 1 has no line'
 
 n=$((n + 1))
 rf=$(bash "$bin/run-file.sh" init "c$n" --scratchpad "$tmp/sp" --state 0=done --state 1=done --state 2=done --state 3=done --state 4=done --state 5=open | jq -r .run_file)
+evidence "$rf"
 call close 5 --file "$rf"
 check_rc "a Run file with no Criteria section is not refused" 0 "$status"
 
@@ -118,7 +143,7 @@ cat > "$tmp/ci.json" <<CI
 {"status":"green","head_sha":"$head","checks":[{"name":"test","status":"success"}],"legs":["test"],"missing_legs":[],"failing":[],"non_leg_failing":[],"unlisted":[],"waited_s":0}
 CI
 fresh; add 'Criterion 1: met: ok' 'Criterion 2: not met: waits on phase 7 round 1'
-add 'Round: primary 1: clean' "Stop: primary: tree unchanged at $head" '## Local gate' "- 10:00 $head pass {\"secrets\":\"pass\"}"
+add 'Round: primary 1: clean' "Stop: primary: tree unchanged at $head"
 call gate clean "$tmp/ci.json" --head "$head" --file "$rf"
 check "a surviving not met holds gate clean" true "$(jq -r '.held_by | index("criterion 2: not met: waits on phase 7 round 1") != null' <<<"$out")"
 add 'Criterion 2: met: round 1 fixed it'
@@ -128,7 +153,7 @@ check "the later met line replaces it" true "$(jq -r '.clean' <<<"$out")"
 # --- gate summary ----------------------------------------------------------------
 
 fresh; add 'Criterion 1: met: ok' 'Criterion 2: not met: waits on phase 7 round 1'
-add 'Round: primary 1: clean' "Stop: primary: tree unchanged at $head" '## Local gate' "- 10:00 $head pass {\"secrets\":\"pass\"}"
+add 'Round: primary 1: clean' "Stop: primary: tree unchanged at $head"
 dir=$(dirname "$rf")
 call gate summary 7 --file "$rf"
 check_rc "no saved ci-wait: exits 2, no verdict" 2 "$status"
@@ -183,6 +208,18 @@ call gate summary 7 --file "$rf"
 check "a Criteria section after a fenced note is read" true "$(jq -r .criteria_recorded <<<"$out")"
 check "and its entry text reaches the unmet line" yes "$(has 'recorded after a fenced note' "$(jq -r .unmet_criteria_line <<<"$out")")"
 
+# A skipped phase 4 holds the summary, as it holds gate clean and gate admit clean (#1484).
+printf '%s\n' "$head" > "$tmp/pr-head"
+fresh; add 'Criterion 1: met: ok' 'Criterion 2: met: ok' 'Round: primary 1: clean' "Stop: primary: tree unchanged at $head"
+sed -i 's/^- \[x\] 4 · .*/- [x] 4 · Docs-sync + self-review skipped (small lane)/' "$rf"
+dir=$(dirname "$rf"); cp "$tmp/ci.json" "$dir/ci-wait.json"
+call gate summary 7 --file "$rf"
+check_rc "a skipped phase 4: gate summary exits 1" 1 "$status"
+check "and holds on phase 4: skipped" true "$(jq -r '.clean == false and (.held_by | index("phase 4: skipped") != null)' <<<"$out")"
+call gate admit clean "$tmp/ci.json" --head "$head" --file "$rf"
+check_rc "a skipped phase 4: gate admit clean exits 1" 1 "$status"
+check "and writes no admission line" 0 "$(grep -c '^## Merge admission' "$rf")"
+
 # --- no Criteria beside an issue with checkboxes (#933) --------------------------
 
 # A run whose `init` was never given the issue's checkboxes reached its merge gate
@@ -198,9 +235,10 @@ chmod +x "$bin/read-issue.sh"
 printf '%s\n' '## What' '- [ ] first' '- [x] second' '```' '- [ ] an example, not a criterion' '```' > "$tmp/issue-body"
 numbered() { # numbered <issue> [criteria]: a run on a numbered issue with phase 5's evidence
   local rf9
-  if [ -n "${2:-}" ]; then rf9=$(printf '%s\n' "$2" | bash "$bin/run-file.sh" init "$1" --scratchpad "$tmp/sp" --criteria - --state 0=done | jq -r .run_file)
-  else rf9=$(bash "$bin/run-file.sh" init "$1" --scratchpad "$tmp/sp" --state 0=done | jq -r .run_file); fi
-  printf '%s\n' 'Round: primary 1: clean' "Stop: primary: tree unchanged at $head" '## Local gate' "- 10:00 $head pass {\"secrets\":\"pass\"}" >> "$rf9"
+  if [ -n "${2:-}" ]; then rf9=$(printf '%s\n' "$2" | bash "$bin/run-file.sh" init "$1" --scratchpad "$tmp/sp" --criteria - --state 0=done --state 4=done | jq -r .run_file)
+  else rf9=$(bash "$bin/run-file.sh" init "$1" --scratchpad "$tmp/sp" --state 0=done --state 4=done | jq -r .run_file); fi
+  printf '%s\n' 'Round: primary 1: clean' "Stop: primary: tree unchanged at $head" >> "$rf9"
+  evidence "$rf9"
   cp "$tmp/ci.json" "$(dirname "$rf9")/ci-wait.json"
   printf '%s' "$rf9"
 }
@@ -284,5 +322,18 @@ rm "$tmp/issue-body"
 warn 35 --from-profile
 check_rc "an unreadable issue does not stop init" 0 "$status"
 check "and draws no warning" "" "$(cat "$tmp/err")"
+
+# Only the merge policy holds: the summary reads as ready for a human to merge.
+sed -i 's/^Merge: on-clean-gate$/Merge: Default./' "$repo/docs/agents/ship.md"
+head=$(run_file_commit_profile "$repo" "$tmp/origin.git") || exit 2
+printf '%s\n' "$head" > "$tmp/pr-head"
+sed "s/\"head_sha\":\"[0-9a-f]*\"/\"head_sha\":\"$head\"/" "$tmp/ci.json" > "$tmp/ci2.json"
+fresh; add 'Criterion 1: met: ok' 'Criterion 2: met: ok' 'Round: primary 1: clean' "Stop: primary: tree unchanged at $head"
+cp "$tmp/ci2.json" "$(dirname "$rf")/ci-wait.json"
+call gate summary 7 --file "$rf"
+check_rc "a Default profile with every other condition met: gate summary exits 1" 1 "$status"
+check "its only hold is the merge policy" 'merge policy: Merge: Default. in the main checkout'"'"'s profile leaves this merge to a human'"'"'s "merge"' "$(jq -r '.held_by | if length == 1 then .[0] else "many" end' <<<"$out")"
+check "clean is false" false "$(jq -r .clean <<<"$out")"
+check "the closing line says a human merges from the PR" 'Ready to merge: a human merges from the PR.' "$(jq -r .closing_line <<<"$out")"
 
 finish

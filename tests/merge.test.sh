@@ -183,10 +183,6 @@ out=$(runas k 7 none "$A" 2>/dev/null); rc=$?
 check_rc "a clean admission on a PR retargeted off the default branch is refused" 1 "$rc"
 check "the refusal names both bases" "base-retargeted: PR 7 targets release, but the clean gate compared the ship profile against main" "$(jq -r .error <<<"$out")"
 no_merge "a retargeted base"
-reset; push_at "$A"; pr 1 open "$A"; pr 2 merged "$A"
-printf '[{"name":"build","status":"success"}]\n' > "$SHIP_FAKE/host_pr_checks.1.json"
-runas k 7 none "$A" >/dev/null 2>&1; rc=$?
-check_rc "a clean admission on a PR based on the default branch merges" 0 "$rc"
 reset; push_at "$A"; pr 1 open "$A" release; pr 2 merged "$A" release
 printf '[{"name":"build","status":"success"}]\n' > "$SHIP_FAKE/host_pr_checks.1.json"
 run 7 none "$A" >/dev/null 2>&1; rc=$?

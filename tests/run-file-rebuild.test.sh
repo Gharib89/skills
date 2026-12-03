@@ -157,6 +157,7 @@ check "a line of the same shape below the checklist does not win" \
 # --- skip and open against a phase that already carries a state ----------------
 
 c=$(out init 502 --scratchpad "$tmp" "${done_below5[@]}" | jq -r '.run_file')
+printf '%s\n' '## Local gate' "- 10:00 $(git rev-parse HEAD) pass {\"secrets\":\"pass\"}" >> "$c"
 out open 5 --file "$c" >/dev/null; out close 5 --file "$c" >/dev/null
 check "skip on a phase that has run is refused" \
   "phase 5 has already run; it cannot be skipped" "$(err skip 5 oops --file "$c")"
