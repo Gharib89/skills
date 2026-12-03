@@ -38,8 +38,8 @@ write into. Every variant carries:
 - **`## Change outline`**: the behavioural fence below.
 - **`## Special things to note`**: the Door line first, so it is never
   `None.` ([below](#special-things-to-note-the-folded-deviations)).
-- **`## Needs attention`**:
-  [below](#needs-attention-what-the-run-left-for-someone).
+- **`## Needs attention`**: what the run left for someone
+  ([below](#needs-attention-what-the-run-left-for-someone)).
 - **`## Verification`**: each applicable verification's phase-3 result and what
   ran, or `None applicable: <reason>`.
 - **`## Review`**, one placeholder line per reviewer at open, filled at the
@@ -62,7 +62,8 @@ and at what length, is written for its reader.
 
 Draw it from the diff at phase 6, not from phase 2's design; a redraw is not a
 deviation. `read-pr`'s `outline_missing` lists the changed paths the outline
-does not mention, and is the read-back check for it.
+does not mention, and is the read-back check for it. A vendored skill's files
+count as mentioned by their folder, `.claude/skills/<name>/`.
 
 It is a `diff` fence over a call tree, control flow, pseudocode or component
 tree, showing what the change **does**. Text forms only: Azure DevOps renders
@@ -131,5 +132,3 @@ and writes its `## <name>` line itself, so the file holds the content alone.
 sits, carrying the old closing line over when the new content lacks one; a body
 with no heading is preamble entire.
 
-`open-pr` and `update-pr-body` run the profile's `## PR` `Body-check:` on the
-body they would publish.

@@ -56,7 +56,8 @@ merge goes green while every "does this exist?" answer taken from the worktree
 was pre-merge; behind, follow its advice and re-run. Run `carry-check` on the
 `Carry:` files: one `differs` or `missing` is `carried file modified`. Then run
 the gate at the profile's `Location:` from the worktree, inline, and `run-file
-gate record` its JSON. Verdict `fail`: fix loop. Gate `deferred-to-ci`: proceed,
+gate record` its JSON, unparseable output or a missing `gates.secrets` reading
+as `unavailable`. Verdict `fail`: fix loop. Gate `deferred-to-ci`: proceed,
 the merge summary naming each deferred gate. `unavailable`: stop `local gate
 unavailable`, the PR unopened.
 

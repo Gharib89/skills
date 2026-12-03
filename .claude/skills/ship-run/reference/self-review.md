@@ -75,7 +75,8 @@ Every lane runs the same loop.
   finding fixed: each declined, filed or linked, or none raised), or at the
   round the cap allows, its findings dispositioned in full.
 
-Each round leaves `Round: self-review <n>: <text>`, its outcome ending with its
+Each round leaves `Round: self-review <n>: <text>` in the Run file (`run-file
+note Evidence`), its outcome ending with its
 fix-only diff's `--shortstat`, or `no change`, and the loop leaves
 `Stop: self-review: <tree unchanged|cap at <sha>>`: `tree unchanged` when the
 last round changed no file, even at the cap, and `cap at <sha>` when the rounds
@@ -85,17 +86,18 @@ reads them.
 
 ## Evidence lines
 
-`run-file close 4` holds each test file the diff adds or changes to a
-`Reverted-fix:` line, which proves the test fails on the old code; its refusal
-names the line missing and its shape, and the self-review judges what it says.
+`run-file close 4` holds the loop's `Round:` and `Stop:` lines above, and each
+test file the diff adds or changes to a `Reverted-fix:` line, which proves the
+test fails on the old code; its refusal names the line missing and its shape,
+and the self-review judges what it says.
 
 - **The red line** is produced: `run-file prove <test> <path>... --issue
   <issue>` runs `revert-red` on committed state, so commit the test and the fix
   first, and on its exit 0 writes the line under `## Evidence`. A fix landed
   after it means proving again.
-  - Exit 1 means the test proves nothing: it stayed green, so fix the test, or
-    its red names a file the fix added as missing, and its stderr gives the
-    route out.
+  - Exit 1 means the test proves nothing: it stayed green (fix the test), or
+    its red only names a file the fix added as missing (its stderr gives the
+    route out).
   - A fix commit from a self-review round or a phase-7 round is proven alone
     with `--fix <fix commit>`: only that commit's own change to each path is
     taken out, so each of two fix commits is judged on its own change.

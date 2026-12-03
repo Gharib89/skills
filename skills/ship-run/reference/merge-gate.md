@@ -5,15 +5,12 @@
 - [The summary](#the-summary)
 - [Attended: post, then wait](#attended-post-then-wait)
 
-Lay out everything the human would want to check, even where the profile opts
-into merging on a clean gate.
-
-**Write it uncompressed.** A session-wide output style or personal brevity rule
-does **not** apply to this summary. It is the evidence a human approves an
-irreversible squash-merge on, and it carries that evidence itself: in a cloud
-fire, the Run file lives in the sandbox clone and does not outlive it.
-Keep organization identifiers, credentials and live-system names out of it; the
-repo may be public.
+**Write the summary uncompressed.** A session-wide output style or personal
+brevity rule does **not** apply to this summary. It is the evidence a human
+approves an irreversible squash-merge on, and it carries that evidence itself:
+in a cloud fire, the Run file lives in the sandbox clone and does not outlive
+it. Keep organization identifiers, credentials and live-system names out of it;
+the repo may be public.
 
 ## The summary
 

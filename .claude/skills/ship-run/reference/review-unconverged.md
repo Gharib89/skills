@@ -1,10 +1,9 @@
 # Phase 7: a reviewer that did not converge
 
-Read this file only when a reviewer's loop ends without converging: its last
-round was the cap round, a docs-only round or a not-landed primary's, with fixes
-that changed the tree, or a primary exits `not reviewed`, capped with findings
-or `not landed`, so its fallback is driven, or a poll window closes with
-`not_reviewed` set. The loop itself is [review-loop.md](review-loop.md).
+Read this file only when a round earns a local review
+([the round](review-loop.md#the-round)), the profile names a `Fallback-for:`
+reviewer, or a poll window closes with `not_reviewed` set. The loop itself is
+[review-loop.md](review-loop.md).
 
 ## The local review
 
@@ -55,11 +54,10 @@ reviewer that names it, if any, is driven per [Fallbacks](#fallbacks).
 
 ## Fallbacks
 
-A reviewer whose `Fallback-for:` names another stands in for it, on the runs
-where that primary exits `not reviewed`, is **capped with findings** or stops
-`not landed`; preflight holds it to on-request, since a reviewer that
-fires on every push cannot be withheld. Drive every non-fallback reviewer to its
-exit first, because a fallback's only input is how its primary exited.
+A reviewer whose `Fallback-for:` names another stands in for it on the runs the
+first bullet below names; preflight holds it to on-request, since a reviewer
+that fires on every push cannot be withheld. Drive every non-fallback reviewer
+to its exit first, because a fallback's only input is how its primary exited.
 
 - Primary `not reviewed` for any reason other than `inline lane`, capped with
   findings, or `Stop: <primary>: not landed`: drive the fallback as an ordinary

@@ -73,7 +73,7 @@ check "and record no cost" '[null,null]' "$(PATHS=head-moved,reviewer-outage DRI
 
 # Failing on purpose: a Ship whose mechanic has regressed turns the path red.
 mutant=$T/mutant; mkdir -p "$mutant/skills"; cp -r skills/ship-run "$mutant/skills/ship-run"
-sed -i '/\[ "\$head" = "\$gated" \] || refuse "head-moved/d' "$mutant/skills/ship-run/scripts/merge.sh"
+sed -i '/\[ "\$head" = "\$gated" \] || ship_refuse "head-moved/d' "$mutant/skills/ship-run/scripts/merge.sh"
 check "a merge that no longer refuses a moved head fails head-moved" "true" \
   "$(SRC=$mutant PATHS=head-moved DRIVE_KEEP='.result == "fail" and any(.failed[]; startswith("head-moved: refusal: ")) and any(.failed[]; startswith("head-moved: merge: a merge call reached the host"))' drive | head -n 1)"
 rm -rf "$mutant"; mkdir -p "$mutant/skills"; cp -r skills/ship-run "$mutant/skills/ship-run"

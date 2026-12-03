@@ -60,17 +60,17 @@ each replacement criterion with `run-file note Criteria <text>`, which writes
 it under the next number, owing its own line, and the original's `Criterion`
 line names them.
 
-Every entry is owed one line, anywhere in the file, written as the run
-settles it: `Criterion <n>: met: <proof>`, the proof a test, a
-command or a grep, never a bare "done", or `Criterion <n>: not met: <reason>`,
-the host action a human must take where that is the reason; a sha goes inside
-the proof. The last line for an `<n>` decides, so a later `met` replaces an
-earlier `not met`. A criterion is met by what the diff and its checks show,
-never by the summary's account of them: one the run declined, deferred or
-covered with a "gap" is `not met`, and `run-file gate clean` holds the merge on
-it ([merge-gate-branches.md](merge-gate-branches.md#unmet-criteria)).
-One settling after phase 5 is written at `close 5` as `not met`, and the step
-that settles it writes `met`.
+Every entry is owed one line, anywhere in the file, written as the run settles
+it: `Criterion <n>: met: <proof>`, the proof a test, a command or a grep, never
+a bare "done", or `Criterion <n>: not met: <reason>`, the host action a human
+must take where that is the reason; a sha goes inside the proof. The last line
+for an `<n>` decides, so a later `met` replaces an earlier `not met`. A
+criterion is met by what the diff and its checks show, never by the summary's
+account of them: one the run declined, deferred or covered with a "gap" is `not
+met`, and `run-file gate clean` holds the merge on it
+([merge-gate-branches.md](merge-gate-branches.md#unmet-criteria)). A criterion
+settling after phase 5 is written at `close 5` as `not met`, and the step that
+settles it writes `met`.
 
 ## Phase 2: classify, then implement test-first
 

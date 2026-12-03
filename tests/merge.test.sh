@@ -23,9 +23,16 @@ reset; push_at "$A"; pr 1 open "$A"
 out=$(run 7 none "$C" 2>/dev/null); rc=$?
 check_rc "an open PR whose head moved past the gated head is refused" 1 "$rc"
 check "the refusal names the current head and the gated head" "head-moved: $A != $C" "$(jq -r .error <<<"$out")"
-check "and names its remedy: the gate re-reads the new head" true "$(jq -r .remedy <<<"$out" | grep -qF 'ci-wait <pr> --sha <new head>' && echo true)"
+check "and names its remedy: the gate re-reads the new head" true "$(jq -r .remedy <<<"$out" | grep -qF "ci-wait 7 --sha $A --save t" && echo true)"
 check "and no merge call reaches the host" 0 "$(grep -c '^host_pr_merge' "$SHIP_FAKE/calls")"
 check "and the branch stays on origin" "$A" "$(at)"
+
+reset; push_at "$A"; pr 1 closed "$A"
+out=$(run 7 none "$A" 2>/dev/null); rc=$?
+check_rc "a closed PR is refused" 1 "$rc"
+check "the refusal names its state" "pr-closed: closed" "$(jq -r .error <<<"$out")"
+check "and names its remedy: ask the human" true "$(jq -r .remedy <<<"$out" | grep -qF 'the run reopens no PR' && echo true)"
+check "and no merge call reaches the host" 0 "$(grep -c '^host_pr_merge' "$SHIP_FAKE/calls")"
 
 for f in head_sha head_ref base_ref title; do
   reset; push_at "$A"; pr 1 merged "$A"; jq --arg f "$f" 'del(.[$f])' "$SHIP_FAKE/host_pr_get.1.json" > "$work/pr"

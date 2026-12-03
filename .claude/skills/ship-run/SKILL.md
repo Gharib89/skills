@@ -198,10 +198,8 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 | The host's blocker or sub-issue query exists and failed | `blockers-unavailable` | no claim |
 | Merge gate reached | none: the run's success | holds until merge |
 
-Hand-back is `manage-issue <issue> handback "<reason>"`, which moves the issue
-to `ready-for-human`, unassigned, with the reason as a comment. Attended, stop
-and ask, and hand back only when the human says stop: never to the agent queue,
-which loops forever.
+Hand-back is `manage-issue <issue> handback "<reason>"`, to the human queue.
+Attended, stop and ask, and hand back only when the human says stop.
 
 ## The run contract
 

@@ -15,8 +15,8 @@ bounded wait, not an investigation. Zero reviewers: skip the phase. Every
 reviewer whose `Fallback-for:` reads `None.` goes first, and a fallback is
 driven per [Fallbacks](review-unconverged.md#fallbacks). A reviewer
 re-reads the **whole PR** each round: treat each round as a fresh read of the
-committed tree. [review-loop-examples.md](review-loop-examples.md) maps real
-reviewers onto this loop.
+committed tree. [review-loop-examples.md](review-loop-examples.md) maps Copilot,
+Codex and other brands onto this loop.
 
 ## The round
 
@@ -176,17 +176,17 @@ A finding this run declined, raised again, earns no `tree unchanged`: fix it,
 or open the round's text with `re-raised declined: <the finding>` and stop on
 `cap at <sha>`, for the human at the merge gate.
 
-| Reason | When | Line | Fallback | `gate clean` |
-|---|---|---|---|---|
-| tree unchanged | The last dispositioned round changed no file, even at `Cap:` | `Stop: <r>: tree unchanged at <sha>` | no | clears while `<sha>` covers the head |
-| no reviewed commit | As above, its `commit_id` null | `Stop: <r>: no reviewed commit` | no | holds |
-| cap | `Cap:` spent, a docs-only fix ended the loop, or a re-raised decline | `Stop: <r>: cap at <sha>` | spent `Cap:` only | holds unless its fallback settled (spent `Cap:`) or a `Docs-only:` review covers the head (docs-only end) |
-| not landed | A round changed the tree, then the next did not land | `Stop: <r>: not landed` | yes | holds unless the fallback settled |
-| not reviewed | No round dispositioned, or its threads `unreachable`: triage it off its body, answer with `comment-pr`, keep its `Round:` | `Stop: <r>: not reviewed: <cause>` | yes | holds unless the fallback settled |
-| small lane | The lane's one round changed the tree | `Stop: <r>: small lane` | no | holds |
-| inline lane | The lane requested no round | `Stop: <r>: inline lane` | no | clears for `on-request` in an inline run |
-| auto-once | The round on PR open changed the tree | `Stop: <r>: auto-once` | no | holds |
-| not invoked | A fallback whose primary stopped neither `not reviewed`, `not landed` nor on a spent `Cap:` | `Stop: <r>: not invoked: <primary> reviewed` | n/a | clears |
+| Reason | When | Line | `gate clean` |
+|---|---|---|---|
+| tree unchanged | The last dispositioned round changed no file, even at `Cap:` | `Stop: <r>: tree unchanged at <sha>` | clears while `<sha>` covers the head |
+| no reviewed commit | As above, its `commit_id` null | `Stop: <r>: no reviewed commit` | holds |
+| cap | `Cap:` spent, a docs-only fix ended the loop, or a re-raised decline | `Stop: <r>: cap at <sha>` | holds unless its fallback settled (spent `Cap:`) or a `Docs-only:` review covers the head (docs-only end) |
+| not landed | A round changed the tree, then the next did not land | `Stop: <r>: not landed` | holds unless the fallback settled |
+| not reviewed | No round dispositioned, or its threads `unreachable`: triage it off its body, answer with `comment-pr`, keep its `Round:` | `Stop: <r>: not reviewed: <cause>` | holds unless the fallback settled |
+| small lane | The lane's one round changed the tree | `Stop: <r>: small lane` | holds |
+| inline lane | The lane requested no round | `Stop: <r>: inline lane` | clears for `on-request` in an inline run |
+| auto-once | The round on PR open changed the tree | `Stop: <r>: auto-once` | holds |
+| not invoked | A fallback its primary's exit does not call ([Fallbacks](review-unconverged.md#fallbacks)) | `Stop: <r>: not invoked: <primary> reviewed` | clears |
 
 The exit word opens the reviewer's `## Review` line and its merge-summary
 line: `reviewed` once a round landed and was dispositioned, `not reviewed:
@@ -207,6 +207,8 @@ At exit, from the Run file, rewrite each grown section with `update-pr-body <pr>
 --section <name> --body-file <path>`, rebuilt entire: `"Special things to
 note"` for a grown deviations log, `"Needs attention"` for an issue filed or
 linked or a Ship defect or note, `"Change outline"` where `read-pr`'s
-`outline_missing` is non-empty or the change's shape moved, and `Review` last.
+`outline_missing` is non-empty or the change's shape moved, and `Review` last,
+an entry past three lines of detail
+[folded](pr-body-collapse.md#collapsing-long-sections).
 Then fix a title type off the recorded `Grade:` with `update-pr-title`, and
 `read-pr` reads everything back.
