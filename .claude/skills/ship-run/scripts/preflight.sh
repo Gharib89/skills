@@ -175,8 +175,8 @@ else
     [ -z "$assignees" ] || reasons+=("already claimed: $assignees")
   elif [ -z "$assignees" ]; then
     reasons+=("not reworkable: not claimed")
-  # Case-folded: `az` and the tracker can spell one Entra login in different case.
-  elif ! jq -e --arg m "$me" "$SHIP_LOGIN_NORM"'.assignees | map(norm) == [$m | norm]' <<<"$issue" >/dev/null; then
+  # Through `norm`: `az` and the tracker can spell one Entra login in different case.
+  elif ! jq -e --arg m "$me" "$SHIP_HOLDS"'holds($m) and (.assignees | length) == 1' <<<"$issue" >/dev/null; then
     reasons+=("not reworkable: claimed by $assignees")
   fi
 

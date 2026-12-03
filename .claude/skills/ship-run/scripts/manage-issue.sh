@@ -79,15 +79,14 @@ ship_load_host
 # Both reads precede every verb's first write, so a failure here leaves the claim
 # exactly as it was, and the error says so.
 me=$(host_identity) || ship_tooling "cannot read the signed-in identity: nothing was written, so the claim is as it was"
-gitdir=$(git rev-parse --absolute-git-dir 2>/dev/null) || ship_tooling "not inside a git checkout: nothing was written, so the claim is as it was"
-nonce_file=$gitdir/ship-claim-$n
+nonce_file=$(ship_claim_nonce_file "$n") || ship_tooling "not inside a git checkout: nothing was written, so the claim is as it was"
 if [ "$op" = take ]; then
   before=$(host_issue_comments "$n") || ship_tooling "cannot read the comments of issue #$n: nothing was written, so the claim is as it was"
 fi
 issue=$(host_issue_get "$n") || ship_tooling "cannot read issue #$n: nothing was written, so the claim is as it was"
 # Functions, not values: a verb that re-reads $issue after a write sees the
 # new state through them.
-assigned() { jq -e --arg m "$me" "$SHIP_LOGIN_NORM"'.assignees | map(norm) | index($m | norm)' <<<"$issue" >/dev/null; }
+assigned() { jq -e --arg m "$me" "$SHIP_HOLDS"'holds($m)' <<<"$issue" >/dev/null; }
 new_nonce() { od -An -N6 -tx1 /dev/urandom | tr -d ' \n'; }
 claim_text='Claimed by a ship run'
 # claims <comments-json>: the nonces of this identity's claim comments, oldest
