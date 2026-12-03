@@ -14,7 +14,7 @@ unmarked() {
   for f in "$1"/reference/*.md; do
     b=${f##*/}
     grep -qF "](reference/$b" "$1/SKILL.md" && continue
-    head -n 10 "$f" | grep -q '^Read this file only' || printf '%s\n' "$b"
+    grep -q '^Read this file only' <<<"$(head -n 10 "$f")" || printf '%s\n' "$b"
   done
 }
 
