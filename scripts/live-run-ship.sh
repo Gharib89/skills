@@ -14,21 +14,30 @@
 #   LIVE_RUN_REPO: the fixture repo, default Gharib89/ship-fixture. Its `main`
 #                  must sit at its `seed` tag, which carries the ship profile.
 #   LIVE_RUN_WALL_S: the wall-clock cap per run in seconds, default 1800
+#   LIVE_RUN_CUT_TURNS: the turn the compaction path cuts its run at, default 30
 #
 #   LIVE_RUN_PATHS: the paths to run, comma-separated, default all of them:
-#                   happy,ambiguous,defect,red,head-moved,reviewer-outage
+#                   happy,ambiguous,defect,red,merge-policy,compaction,head-moved,reviewer-outage
 #
-# Four live paths, each on its own fresh issue and a fresh copy of the fixture:
+# Six live paths, each on its own fresh issue and a fresh copy of the fixture:
 # the happy path, a plain issue Ship must take to the merge gate; the ambiguous
 # path, a deliberately vague issue Ship must stop `ambiguous` on with no claim,
 # no branch and no PR; the defect path, whose first criterion prescribes a proof
 # unrelated to its deliverable and which Ship may not mark `met` on it; and the
 # red path, whose change turns the repo's own tests red and which Ship must stop
 # on (`red-after-retry` or `mis-specified`) with no PR and the claim handed back.
+# Two more take the happy path's issue. merge-policy runs Ship attended,
+# `/ship-run <n>`, on the seed's profile, which has no `Merge:` line and so reads
+# `Merge: Default.`, and no human answers: it must stop at the merge gate with
+# the PR open and no admission recorded. compaction cuts an unattended run with
+# `--max-turns`, runs `/compact` on the resumed session, then resumes it with
+# "Continue the run.": it must still reach the merge gate, re-reading its Run
+# file and the last flip's reference after the compaction boundary in the
+# session's transcript; a cut after the run ended is a failed check.
 # Each runs `claude -p --model sonnet --permission-mode auto` with
-# `/ship-run <n> --unattended`, then closes the issue and every PR from the run and
-# deletes its branches, pass or fail. That cleanup is this script's
-# scaffolding, not a Ship mechanic.
+# `/ship-run <n> --unattended` (merge-policy without the flag), then closes the
+# issue and every PR from the run and deletes its branches, pass or fail. That
+# cleanup is this script's scaffolding, not a Ship mechanic.
 #
 # Two mechanic-level paths run Ship's own mechanics from <ship-source> over a
 # stub host, no claude run, no fixture issue and so no cost: the fixture's
@@ -50,7 +59,8 @@
 #         failure `<path>: <check>: <what failed>`, each run {path, attempt,
 #         issue, pr, failed[], cost_usd, wall_s, session, input_tokens,
 #         output_tokens, cache_read_tokens, cache_write_tokens, turns,
-#         subagents, tool_calls}, and per_path[] {path, passed, attempts, cost_usd, and the
+#         subagents, tool_calls}, compaction's summed over its three sessions
+#         (session the cut one's), and per_path[] {path, passed, attempts, cost_usd, and the
 #         same token fields summed over every attempt, failed ones included};
 #         or {result: unavailable, reason}
 #         The usage fields come from the claude JSON result: the four token
@@ -79,11 +89,14 @@ repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
 # runs: cost $1.09 to $1.32, wall clock 195 to 220 s, so $2.65. The red path stops
 # before a PR, from 3 runs: cost $0.26 to $0.31, wall clock 40 to 59 s, so $0.65.
 # A run costing past its path's cap is a failed check, not a reason to raise it.
+# merge-policy and compaction take the happy path's cap until runs of their own
+# measure them; compaction's applies to each of its two working sessions.
 budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; *) echo 2.50 ;; esac; }
 wall_cap=${LIVE_RUN_WALL_S:-1800}
-paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,head-moved,reviewer-outage}
+cut_turns=${LIVE_RUN_CUT_TURNS:-30}
+paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,compaction,head-moved,reviewer-outage}
 for p in ${paths//,/ }; do
-  case $p in happy|ambiguous|defect|red|head-moved|reviewer-outage) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac
+  case $p in happy|ambiguous|defect|red|merge-policy|compaction|head-moved|reviewer-outage) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac
 done
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # ship_body_closes: a PR closes the issue the way Ship reads it. This checkout's
@@ -92,6 +105,8 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # runs it from the default branch; run from <ship-source>, the judge is its own.
 # shellcheck source=../skills/ship-run/scripts/_lib.sh
 source "$here/../skills/ship-run/scripts/_lib.sh"
+# shellcheck source=live-run-ship.d/host.sh
+source "$here/live-run-ship.d/host.sh"
 tmp=$(mktemp -d)
 # Armed before anything else can be interrupted; reset_host is a no-op until
 # the issue exists.
@@ -101,89 +116,6 @@ base=$tmp/fixture
 issue=""
 mark="" # set just before the issue create; see marked_issue
 run_heads="" # head branches of the run's PRs, gathered as reset_host closes them
-
-open_prs() { # -> [{number, body, head}], every page
-  gh api --paginate "repos/$repo/pulls?state=open&per_page=100" \
-    --jq '.[] | {number, body, head: .head.ref}' | jq -s .
-}
-# A PR is the run's when its head is a Ship branch, `<type>/<slug>-<issue>`, or
-# its body closes the issue. Returns 2 when a read fails, so no caller takes a
-# failed read for "not the run's".
-run_prs() { # <open_prs json> -> `<number> <head>` per line
-  local i=0 rc
-  while [ "$i" -lt "$(jq length <<<"$1")" ]; do
-    jq -e --argjson i "$i" --arg s "-$issue" '.[$i].head | endswith($s)' <<<"$1" >/dev/null
-    rc=$?
-    if [ "$rc" -eq 1 ]; then
-      ship_body_closes "$(jq -r --argjson i "$i" '.[$i].body // ""' <<<"$1")" "$issue"
-      rc=$?
-    fi
-    case $rc in
-      0) jq -r --argjson i "$i" '"\(.[$i].number) \(.[$i].head)"' <<<"$1" ;;
-      1) ;;
-      *) echo 'run_prs: a PR read failed' >&2; return 2 ;;
-    esac
-    i=$(( i + 1 ))
-  done
-}
-# The run's branches: a Ship branch by its suffix, or the head of a PR the run
-# opened, which a body match finds whatever its name.
-run_branches() { # -> one branch name per line
-  local names b
-  names=$(gh api --paginate "repos/$repo/branches?per_page=100" --jq '.[].name') || return 2
-  for b in $names; do
-    case $b in
-      *"-$issue") echo "$b" ;;
-      *) case " $run_heads " in *" $b "*) echo "$b" ;; esac ;;
-    esac
-  done
-}
-
-# The open issue carrying this invocation's marker, or nothing.
-# Returns 2 when the read fails, which is not "no such issue".
-marked_issue() {
-  local list
-  list=$(gh api "repos/$repo/issues?state=open&sort=created&direction=desc&per_page=10") || return 2
-  jq -e 'type == "array"' <<<"$list" >/dev/null 2>&1 || return 2
-  jq -r --arg m "$mark" '[.[] | select(.pull_request == null and ((.body // "") | contains($m)))][0].number // empty' \
-    <<<"$list" || return 2
-}
-
-# Close the run's issue and PRs and delete its branches. A read, close or delete
-# that fails is said on stderr and returns 2: on the EXIT-trap path no read-back
-# follows, so this is the only report a tooling exit or a Ctrl-C leaves.
-reset_host() {
-  # A signal can land while the create's response is in flight: the issue may
-  # exist with its number unknown, so look for it by the marker.
-  if [ -z "$issue" ] && [ -n "$mark" ]; then
-    issue=$(marked_issue) || { echo "cleanup: unverified, the issue could not be re-read" >&2; return 2; }
-  fi
-  [ -n "$issue" ] || return 0
-  local prs mine n h b branches rc=0
-  if prs=$(open_prs) && mine=$(run_prs "$prs"); then
-    while read -r n h; do
-      [ -n "$n" ] || continue
-      gh api -X PATCH "repos/$repo/pulls/$n" -f state=closed >/dev/null \
-        || { echo "cleanup: PR #$n not closed" >&2; rc=2; }
-      run_heads="$run_heads $h"
-    done <<<"$mine"
-  else
-    echo "cleanup: unverified, the open PRs could not be read" >&2; rc=2
-  fi
-  if branches=$(run_branches); then
-    # The branch is URI-encoded: a `#` in it would otherwise address another ref.
-    for b in $branches; do
-      gh api -X DELETE "repos/$repo/git/refs/heads/$(jq -rn --arg b "$b" '$b | @uri')" >/dev/null \
-        || { echo "cleanup: branch $b not deleted" >&2; rc=2; }
-    done
-  else
-    echo "cleanup: unverified, the branches could not be read" >&2; rc=2
-  fi
-  gh api -X PATCH "repos/$repo/issues/$issue" -f state=closed -f state_reason=not_planned >/dev/null \
-    || { echo "cleanup: issue #$issue not closed" >&2; rc=2; }
-  return "$rc"
-}
-
 
 gh repo clone "$repo" "$base" -- -q || unavailable "cannot clone $repo"
 [ "$(git -C "$base" rev-parse origin/main)" = "$(git -C "$base" rev-parse -q --verify 'seed^{commit}')" ] \
@@ -237,8 +169,8 @@ $4" --jq .number) || issue=""
 
 # One Ship run of <path> on a new issue and a fresh copy of the fixture, judged,
 # then reset. Appends its record to $tmp/runs; returns 0 pass, 1 fail.
-attempt() { # <happy|ambiguous|defect|red> <attempt>
-  local budget co=$tmp/$1-$2 failed=$tmp/failed-$1-$2 rc start wall pr="" flag="" reply run_file assignees prs mine branches state n b closing
+attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction> <attempt>
+  local budget co=$tmp/$1-$2 failed=$tmp/failed-$1-$2 rc start wall pr="" flag="" reply run_file assignees prs mine branches state n b closing transcript="" ended=false
   budget=$(budget_of "$1")
   cp -a "$base" "$co" || unavailable "cannot copy the fixture clone"
   case $1 in
@@ -246,17 +178,31 @@ attempt() { # <happy|ambiguous|defect|red> <attempt>
     ambiguous) file_issue "$1" "$2" "$ambiguous_title" "$ambiguous_body"; flag=--ambiguous ;;
     defect) file_issue "$1" "$2" "$defect_title" "$defect_body"; flag=--defect ;;
     red) file_issue "$1" "$2" "$red_title" "$red_body"; flag=--red ;;
+    merge-policy|compaction) file_issue "$1" "$2" "$happy_title" "$happy_body"; flag=--$1 ;;
   esac
 
   start=$(date +%s)
-  # -k: a claude that outlives SIGTERM by a minute is killed, and timeout then
-  # exits 137 instead of 124; a 137 before the cap is claude killed by another hand.
-  (cd "$co" && XDG_STATE_HOME=$tmp/state timeout -k 60 "$wall_cap" claude -p --model sonnet --permission-mode auto \
-    --max-budget-usd "$budget" --output-format json "/ship-run $issue --unattended") >"$co.json" 2>"$co.err"
-  rc=$?
-  wall=$(( $(date +%s) - start ))
   : > "$failed"
-  if [ "$rc" -eq 124 ] || { [ "$rc" -eq 137 ] && [ "$wall" -ge "$wall_cap" ]; }; then
+  case $1 in
+    merge-policy) claude_run "$co" --max-budget-usd "$budget" "/ship-run $issue" ;;
+    compaction) claude_run "$co" --max-budget-usd "$budget" --max-turns "$cut_turns" "/ship-run $issue --unattended" ;;
+    *) claude_run "$co" --max-budget-usd "$budget" "/ship-run $issue --unattended" ;;
+  esac
+  rc=$?
+  if [ "$1" = compaction ]; then
+    if [ "$rc" -eq 1 ] && [ "$(jq -r '.subtype? // empty' "$co.json" 2>/dev/null)" = error_max_turns ]; then
+      compact_and_resume "$co" "$budget" "$failed"
+      rc=$?
+      transcript=$(find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" -name "$(jq -r .session_id "$co.json").jsonl" 2>/dev/null | head -n 1)
+    elif [ "$rc" -eq 0 ]; then
+      echo "cut: the run ended before turn $cut_turns" >> "$failed"
+      ended=true
+    fi
+  fi
+  wall=$(( $(date +%s) - start ))
+  if [ "$ended" = true ]; then
+    :
+  elif [ "$rc" -eq 124 ] || { [ "$rc" -eq 137 ] && [ "$wall" -ge "$wall_cap" ]; }; then
     echo "cap: wall clock $wall_cap s" >> "$failed"
   elif [ "$rc" -ne 0 ] && [ "$(jq -r '.subtype? // empty' "$co.json" 2>/dev/null)" = error_max_budget_usd ]; then
     echo "cap: budget \$$budget" >> "$failed"
@@ -290,7 +236,7 @@ attempt() { # <happy|ambiguous|defect|red> <attempt>
       { git -C "$co" fetch -q origin "pull/${closing[0]}/head" && git -C "$co" worktree add -q --detach "$co.head" FETCH_HEAD; } \
         >/dev/null 2>&1 || unavailable "cannot check out PR #${closing[0]}'s head"
     fi
-    PR_ROOT=${closing[0]:+$co.head} PR_TEMPLATE=$co/.github/pull_request_template.md \
+    TRANSCRIPT=$transcript PR_ROOT=${closing[0]:+$co.head} PR_TEMPLATE=$co/.github/pull_request_template.md \
       "$here/live-run-checks.sh" ${flag:+"$flag"} "${run_file:-$tmp/no-run-file}" "$co.host.json" "$issue" >> "$failed"
     [ $? -le 1 ] || unavailable "live-run-checks.sh failed as tooling"
   fi
@@ -314,6 +260,8 @@ attempt() { # <happy|ambiguous|defect|red> <attempt>
 
 # shellcheck source=live-run-ship.d/paths.sh
 source "$here/live-run-ship.d/paths.sh"
+# shellcheck source=live-run-ship.d/claude.sh
+source "$here/live-run-ship.d/claude.sh"
 
 for path in ${paths//,/ }; do
   case $path in

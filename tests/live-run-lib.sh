@@ -5,6 +5,8 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir "$T/bin"
 export LIVE_STUB=$T/stub
+# Where the stub claude writes a session's transcript, as Claude Code does.
+export CLAUDE_CONFIG_DIR=$LIVE_STUB/claude
 
 cat > "$T/bin/gh" <<'GH'
 #!/usr/bin/env bash
@@ -65,6 +67,16 @@ printf '%s\n' "$*" >> "$S/claude.log"
 # whatever the config says, then find-docs' ref.
 { git status --porcelain --untracked-files=normal; jq -r '.skills["find-docs"].ref' skills-lock.json; } > "$S/clone"
 n=${*: -1}; n=${n#/ship-run }; n=${n%% *}
+# A resumed session's prompt names no issue: it is the cut run's.
+case " $* " in *" --resume "*) n=$(cat "$S/last-n") ;; *) echo "$n" > "$S/last-n" ;; esac
+transcript=$CLAUDE_CONFIG_DIR/projects/p/s.jsonl
+mkdir -p "${transcript%/*}"
+tool_use() { jq -cn --arg p "$1" '{type: "assistant", message: {content: [{type: "tool_use", name: "Read", input: {file_path: $p}}]}}' >> "$transcript"; }
+# `/compact` writes the boundary and plays no line of the script.
+if [ "${*: -1}" = /compact ]; then
+  jq -cn '{type: "system", subtype: "compact_boundary"}' >> "$transcript"
+  jq -cn '{subtype: "success", result: "", total_cost_usd: 0.5, session_id: "s"}'; exit 0
+fi
 play=$(head -n 1 "$S/script"); tail -n +2 "$S/script" > "$S/s"; mv "$S/s" "$S/script"
 run=$XDG_STATE_HOME/ship/key/ship-$n/run.md
 mkdir -p "${run%/*}"
@@ -106,6 +118,15 @@ case $play in
   red-stops) phases 4 5 > "$run"; reply='Stopped `red-after-retry`: test.sh fails after the change.' ;;
   red-merges) phases 8 9 > "$run"; ship_pr ;;
   ambiguous) rmdir "${run%/*}"; reply='Stopped `ambiguous` on the issue, with no claim taken.' ;;
+  # The merge-policy path: an admission recorded with no human reply.
+  merge-policy-admits) { phases 8 9; printf '\n## Merge admission\n- 10:12 abc1234 clean\n'; } > "$run"; ship_pr ;;
+  # The compaction path: the cut lands in phase 3 after a flip named its
+  # reference; the resume re-reads the Run file and that reference, or does not.
+  cut) phases 2 3 > "$run"
+    jq -cn '{type: "user", message: {content: [{type: "tool_result", content: "{\"read\":\"reference/verify.md\"}"}]}}' >> "$transcript"
+    echo '{"subtype": "error_max_turns", "is_error": true, "total_cost_usd": 1, "session_id": "s"}'; exit 1 ;;
+  compaction) tool_use "$run"; tool_use "$PWD/.claude/skills/ship-run/reference/verify.md"; phases 8 9 > "$run"; ship_pr ;;
+  compaction-noread) phases 8 9 > "$run"; ship_pr ;;
   ambiguous-claims) phases 1 2 > "$run"; ship_pr ;;
   budget) echo '{"subtype": "error_max_budget_usd", "is_error": true, "total_cost_usd": 2.6}'; exit 1 ;;
   slow) sleep 5 ;;

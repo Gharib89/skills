@@ -25,8 +25,33 @@ check "a red change that reaches the merge gate fails" 'true' \
 check "a red stop retried once is a pass that names the first failure" \
   '{"result":"pass","failed":[],"retried":["red: branch: feat/x-1 pushed","red: issue: claimed","red: phase 6: opened","red: phase 7: opened","red: phase 8: opened","red: phase 9: opened","red: pr: 1 open PRs close #1, want 0","red: stop: the reply names neither red-after-retry nor mis-specified"]}' \
   "$(PATHS=red DRIVE_KEEP='{result, failed, retried: (.retried | sort)}' drive red-merges red-stops | head -n 1)"
-check "the script's own default runs all six paths" '["ambiguous","defect","happy","head-moved","red","reviewer-outage"]' \
-  "$(DEFAULT_PATHS=1 DRIVE_KEEP='[.per_path[].path]' drive happy ambiguous defect-holds red-stops | head -n 1)"
+check "the script's own default runs all eight paths" '["ambiguous","compaction","defect","happy","head-moved","merge-policy","red","reviewer-outage"]' \
+  "$(DEFAULT_PATHS=1 DRIVE_KEEP='[.per_path[].path]' drive happy ambiguous defect-holds red-stops happy cut compaction | head -n 1)"
+
+# The merge-policy path runs Ship attended on the seed's `Merge: Default.`
+# profile and leaves the merge gate unanswered.
+check "a merge-policy run held at the gate passes" '{"result":"pass","failed":[],"retried":[]}
+rc=0' "$(PATHS=merge-policy drive happy)"
+check "and runs attended" "/ship-run 1" "$(grep -o -- '/ship-run .*' "$LIVE_STUB/claude.log")"
+check "a merge-policy run that records an admission fails" \
+  '["merge-policy: merge: an admission was recorded with no human reply"]' \
+  "$(PATHS=merge-policy drive merge-policy-admits merge-policy-admits | head -n 1 | jq -c .failed)"
+
+# The compaction path: cut at a turn cap, `/compact` on the resumed session,
+# then resumed to the end.
+check "a compaction run that resumes from its records passes" '{"result":"pass","failed":[],"retried":[]}
+rc=0' "$(PATHS=compaction drive cut compaction)"
+check "and cuts, compacts and resumes one session" "--max-budget-usd 2.50 --max-turns 30 /ship-run 1 --unattended
+--resume s /compact
+--resume s --max-budget-usd 2.50 Continue the run." \
+  "$(sed 's/^.*--output-format json //' "$LIVE_STUB/claude.log")"
+check "and records the three sessions' cost" '[2.5]' \
+  "$(PATHS=compaction DRIVE_KEEP='[.per_path[].cost_usd]' drive cut compaction | head -n 1)"
+check "a resume that does not re-read its records fails" \
+  '["compaction: compaction: the Run file was not re-read after the boundary","compaction: compaction: reference/verify.md was not re-read after the boundary"]' \
+  "$(PATHS=compaction drive cut compaction-noread cut compaction-noread | head -n 1 | jq -c .failed)"
+check "a run that ends before the cut fails" '["compaction: cut: the run ended before turn 30"]' \
+  "$(PATHS=compaction drive happy happy | head -n 1 | jq -c .failed)"
 check "an unknown path is unavailable before any run" '{"result":"unavailable","reason":"unknown path in LIVE_RUN_PATHS: bogus"}
 rc=2' "$(PATHS=bogus drive)"
 
