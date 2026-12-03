@@ -232,6 +232,10 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
            elif $c | test("^met: .*[^ ]") then empty
            else "criterion " + $n + ": " + $c end),
        $criteria_held[],
+       # A review agent stopped twice at the time limit returned no report, so
+       # the gate names it as a review that did not complete, never a pass (#1458).
+       (rests("Cut: ")[] | select(endswith(": did not complete"))
+         | "review did not complete: " + rtrimstr(": did not complete") + ", stopped twice at the subagent time limit"),
        (rests("Override: ")[] | select(. != "" and . != "none" and . != "None.") | "override needed: " + .),
        ($drafts[] | "Tracker draft: " + .)
       ] as $held | {clean: ($held == []), held_by: $held}
