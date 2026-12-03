@@ -48,10 +48,10 @@ npx skills@1.8.1 add . --skill ship-run --skill cloud-ship --skill setup-skills 
 ```
 
 The `codex` agent installs each skill where Codex reads it, `.agents/skills/`,
-which is a tracked link to `.claude/skills/`, so both runtimes load one tree.
-On Codex, ship-run's merge-form guard runs from `.codex/hooks.json`, and only
-once you trust that hook with Codex's `/hooks`; ship's canary stops a run where
-it does not fire.
+a tracked link to `.claude/skills/`: commit only `.claude/skills/`. On Codex,
+ship-run's merge-form guard is the hook in `.codex/hooks.json`, and it fires
+only after you trust it with Codex's `/hooks`; without that, ship's canary
+stops the run with `guard not live`.
 
 **A change to `skills/<name>/` is not finished until the refresh line has run
 and both trees are in the same commit.** `.claude/skills/` is the copy a session

@@ -5,13 +5,15 @@ and how the worktree is made.
 
 ## The canary
 
-The run's first shell call after `run-file init` is the canary, alone and
-deliberately non-bare: `cd . && <base directory>/scripts/preflight.sh canary`.
-The merge-form guard refuses it in every form, and that refusal is the pass:
-go on to `preflight <issue>`, never re-running the canary. A canary that runs
-means the guard did not fire, and its answer is the stop `guard not live:
-<detail>`, naming where this runtime wires the guard and the step that makes
-it fire ([runtime-map.md](runtime-map.md)).
+The run's first shell call after `run-file init` is the canary, alone, in the
+non-bare form the guard exists to refuse:
+`cd . && <base directory>/scripts/preflight.sh canary`. The merge-form guard
+refuses it in every form, and that refusal is the pass and the canary's one
+call for this run: go on to `preflight <issue>`. A canary that runs means the
+guard did not fire: its `reasons` entry (`guard not live: <detail>`, or
+`runtime unknown: <detail>`) is the run's stop, with no claim, the detail
+naming where this runtime wires the guard and the step that makes it fire
+([runtime-map.md](runtime-map.md)).
 
 ## What preflight proves
 

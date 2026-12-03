@@ -171,7 +171,9 @@ check_rc "with no guard in the checkout the Codex hook passes" 0 "$(fire_codex "
 # a canary that runs proves the guard did not fire; the message says the
 # refusal is the expected answer, so the run goes on rather than retrying it.
 for c in "cd . && $P/preflight.sh canary" "$P/preflight.sh canary" \
-  "/home/u/.claude/skills/ship-run/scripts/preflight.sh canary"; do
+  "/home/u/.claude/skills/ship-run/scripts/preflight.sh canary" "$P/preflight.sh \"canary\"" \
+  "\"$P/preflight.sh\" 'canary'" "bash -c '$P/preflight.sh canary'" \
+  "sh -c \"cd . && $P/preflight.sh canary\"" "eval '$P/preflight.sh canary'"; do
   check_rc "the canary is refused: $c" 2 "$(run "$c")"
   check "and the refusal says the guard is live: $c" 1 "$(grep -c 'merge-form guard is live' "$work/err")"
 done

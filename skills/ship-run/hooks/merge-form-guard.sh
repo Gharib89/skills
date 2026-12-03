@@ -128,12 +128,12 @@ while [ "$si" -lt "${#segs[@]}" ]; do
     [ "$j" -gt 0 ] && pw=${ws[j - 1]}
     case $pw in eval | -*c)
       case $w in "$'"*) w=${w:1} ;; esac
-      case $w in [\'\"]*merge.sh* | [\'\"]*run-file.sh*) X=$w; unquote; lex "$X" ;; esac ;;
+      case $w in [\'\"]*merge.sh* | [\'\"]*run-file.sh* | [\'\"]*preflight.sh*) X=$w; unquote; lex "$X" ;; esac ;;
     esac
     expand "$w"; unquote; base=${X##*/}
     if { [ "$base" = merge.sh ] && [ -n "$nx2" ] && [[ $nx1 =~ ^[\"\']?(\$|[0-9]+[\"\']?$) ]]; } ||
       { [ "$base" = run-file.sh ] && [ "$nx1 $nx2" = 'gate admit' ]; } ||
-      { [ "$base" = preflight.sh ] && [ "$nx1" = canary ]; }; then
+      { [ "$base" = preflight.sh ] && [[ $nx1 =~ ^[\"\']?canary[\"\']?$ ]]; }; then
       case $X in
         */ship-run/scripts/"$base" | */ship/scripts/"$base" | *'$'*) call=$X; break ;;
         "$base" | ./"$base") case $cdir in */ship-run/scripts* | */ship/scripts*) call=$X; break ;; esac ;;

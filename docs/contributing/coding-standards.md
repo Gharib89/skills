@@ -10,7 +10,7 @@ This repo ships bash and Markdown. Every file in it is read by an agent, so
 prose is the product as much as the scripts are. **The source is `skills/`,
 and `.claude/skills/` carries install output alone:** a change lands in
 `skills/<name>/` and reaches `.claude/skills/` only through
-`npx skills@1.8.1 add . --skill <name> --agent claude-code -y`.
+`npx skills@1.8.1 add . --skill <name> --agent claude-code codex -y`.
 **`.claude/skills/` is exempt from every rule here but the `derived-copies`
 gate**, which holds the copy of each skill this repo writes byte-identical to
 its source. The rest is

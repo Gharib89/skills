@@ -35,7 +35,7 @@ wrong runtime's rules. Every Codex value is labelled **measured** (on Codex
 | Run, then stop, a background timer | Bash with `run_in_background`, then `TaskStop` | `exec_command`, which returns a `session_id` while the command runs, polled through `write_stdin` (measured: `codex debug prompt-input`); stopped by writing Ctrl-C through `write_stdin` (inferred) |
 | Language server answers | `LSP`, rooted at the session's directory | none (inferred) |
 | Write a file a script reads | the `Write` tool | `apply_patch` (inferred) |
-| The merge-form guard | a `PreToolUse` hook in `SKILL.md`'s frontmatter | a project hook in `.codex/hooks.json` running the same script; a frontmatter hook never fires (measured); the canary proves either fires |
+| The merge-form guard | a `PreToolUse` hook in `SKILL.md`'s frontmatter | a project hook in `.codex/hooks.json` running the same script; a frontmatter hook never fires (measured) |
 | Approvals with no human present | the auto-mode classifier | auto-review (measured: without it, commit and `gh` fail) |
 | A personal skill over the project's copy | the personal copy wins | neither wins: the skill list shows every copy, project and personal, each with its path (measured: `codex debug prompt-input`) |
 | Personal instructions a run's standards bind over | `~/.claude/CLAUDE.md`, `~/.claude/rules/` | `~/.codex/AGENTS.md` (inferred) |
