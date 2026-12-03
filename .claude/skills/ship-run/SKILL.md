@@ -35,11 +35,9 @@ which ship produced it.
 - Free text instead of a number: the task spec itself. No issue fetch, claim,
   `Closes` or reflect, nor the `Done when:` clauses naming them; `none` is the
   issue argument to `preflight`, `isolate`, `open-pr`, `merge` and `cleanup`.
-- `--unattended`: the **unattended run**, detailed in
-  [reference/unattended.md](reference/unattended.md). No human is present: a
-  blocked stop hands back instead of asking, the sandbox clone is the isolation,
-  and the merge gate posts the summary as a PR comment and returns. With no
-  `<issue>` it first runs the unattended lane: prepare, PR cap, select.
+- `--unattended`: the **unattended run**, no human present, detailed in
+  [reference/unattended.md](reference/unattended.md). With no `<issue>` it
+  first runs the unattended lane: prepare, PR cap, select.
 - `--inline [--review]`: the **inline lane**; before `prepare`, read
   [small-lane.md](reference/small-lane.md#the-inline-lane) for its rules.
 - `--rework ["<feedback>"]`: the **rework run**, reworking the PR an earlier
@@ -127,14 +125,14 @@ skipped it.
 
 **4 · Sync docs, then self-review.** Docs-sync, the `writing-for-agents` pass,
 then the self-review loop, per
-[implement.md](reference/implement.md#phase-4-docs-sync-and-the-writing-pass).
+[self-review.md](reference/self-review.md).
 **Done when:** every report that fired has its Report file on disk and its path
 in the Run file (a review agent cut twice at its time limit aside), every
 finding carries a disposition, `close 4` took the evidence lines, and docs-sync
 landed or is skipped in one line.
 
 **5 · Local gate.** `base-fresh`, `carry-check`, then the gate, per
-[phase-steps.md](reference/phase-steps.md#phase-5-local-gate).
+[verify.md](reference/verify.md#phase-5-the-local-gate).
 **Done when:** `base-fresh` answered `fresh: true` and `fetched: true` (`false`:
 the fetch failed; re-run), `carry-check` `ok: true`, and the recorded verdict
 reads `verdict: pass` with `gates.secrets` present.
@@ -154,7 +152,7 @@ line recorded where one applies), `close 7` took each reviewer's
 `Round:` and `Stop:` lines, and `read-pr` shows a `## Review` line per reviewer.
 
 **8 · CI.** `ci-wait <pr> --save <issue|slug>`, overlapping phase 7, per
-[phase-steps.md](reference/phase-steps.md#phase-8-ci).
+[verify.md](reference/verify.md#phase-8-ci).
 **Done when:** `ci-wait` answered `green`, each `missing_legs` entry one
 `No-checks legal:` admits, or `no-checks` where it admits that.
 
@@ -179,10 +177,7 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 
 | Stop | Reason | Claim |
 |---|---|---|
-| Profile missing or invalid, host unreachable | `profile missing`, `profile invalid: <detail>`, `host-unreachable` | no claim |
-| The agent runtime cannot be told from its markers ([runtime-map.md](reference/runtime-map.md)) | `runtime unknown: <detail>` | no claim |
-| A skill ship composes is not installed at its pin, or its pin is malformed | `skill missing: <skill>; run <install line>`, `skill off pin: <skill> at <ref>, pinned <sha>; run <install line>`, `skills lock unreadable: skills-lock.json; repair it, then re-run preflight`, `composes pin invalid: <entry>; want <form>` | no claim |
-| Preflight not actionable | `issue #<n> not found or unreadable`, `closed`, `is a pull request`, `already claimed`, `existing PR`, `existing branch`, `worktree exists`, `not triaged: run /triage first`, `ready-for-human: attended only` | no claim |
+| `preflight` refused: its `reasons` ([runtime-map.md](reference/runtime-map.md) for `runtime unknown`), or `read-issue` failed | each reason, verbatim (`host-unreachable` for a failed read) | no claim |
 | Issue too vague to plan | `ambiguous` | no claim |
 | Another run claimed it after preflight | `contested: <others>`, `held: another run of this identity holds it` | `contested`: no claim; `held`: the other run's |
 | A `--rework` run not admitted, or with nothing to rework | `not reworkable: <detail>`, `no feedback` | unchanged |
@@ -195,7 +190,7 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 | The branch fell behind its base before the merge | `stale-base: behind <n> on <base>` | attended: holds while you merge the base in; unattended: hand back |
 | The PR is closed at the merge gate | `pr-closed: <state>` | attended: ask; unattended: hand back |
 | The PR's head moved after the merge gate read it | `head-moved: <current> != <gated>` | attended: holds while the gate re-reads the new head; unattended: not reached, the lane runs no merge |
-| `merge` refused before the host call | `no-gate-record: ...`, `checks-unsettled: ...`, `clean-gate-held: ...`, `cloud-sandbox: ...`, `base-retargeted: ...` | attended: holds while the admit step or `ci-wait` is re-run (`base-retargeted`: until the human's "merge"); `cloud-sandbox` ends with the summary for a human to merge; unattended: not reached, the lane runs no merge |
+| `merge` refused before the host call | `no-gate-record: ...`, `checks-unsettled: ...`, `clean-gate-held: ...`, `cloud-sandbox: ...`, `base-retargeted: ...` | attended: holds while its `remedy` is applied; unattended: not reached, the lane runs no merge |
 | `--inline` with `--unattended` or free text | `inline refused` | no claim |
 | `prepare` failed its Cloud lane `Bootstrap:` | `bootstrap-failed` | no claim |
 | Open PRs at or above the profile's `PR cap:` | `pr-queue-full` | no claim |
@@ -203,8 +198,10 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 | The host's blocker or sub-issue query exists and failed | `blockers-unavailable` | no claim |
 | Merge gate reached | none: the run's success | holds until merge |
 
-Hand-back is `manage-issue <issue> handback "<reason>"`; rules:
-[phase-steps.md](reference/phase-steps.md#hand-back).
+Hand-back is `manage-issue <issue> handback "<reason>"`, which moves the issue
+to `ready-for-human`, unassigned, with the reason as a comment. Attended, stop
+and ask, and hand back only when the human says stop: never to the agent queue,
+which loops forever.
 
 ## The run contract
 
@@ -240,14 +237,6 @@ Behavior change is allowed: a bugfix is one. A diff touching a guard,
 allowlist or deny rule is full lane, inline under `--review` aside. Small or
 inline: read [reference/small-lane.md](reference/small-lane.md) first.
 
-## Model tiers
-
-The tier table in
-[context-discipline.md](reference/context-discipline.md#model-tiers) is each
-subagent's default model, and its time limit is there too. Every subagent
-prompt names its scratch directory,
-which is not inherited.
-
 ## Working standards
 
 These bind every edit a run makes, in every repo, regardless of a personal
@@ -269,4 +258,4 @@ These bind every edit a run makes, in every repo, regardless of a personal
 - **Comments record the why.** Document public APIs and non-obvious
   constraints, invariants and workarounds; skip narrative comments on internals.
 - **Concise PR body, always the why.** State what changed and why; the reader
-  has the diff for the how. The merge summary is exempt: write it uncompressed.
+  has the diff for the how.

@@ -8,10 +8,10 @@ or `not landed`, so its fallback is driven, or a poll window closes with
 
 ## The local review
 
-**The cap round, a docs-only round and a not-landed primary's last round each
-get a local review before the merge gate** when their fixes changed the
-tree, repeated while its own fixes change files: one `code-review` subagent,
-Standards axis only, over the fix-only diff, its Report file
+The local review
+([review-loop.md](review-loop.md#the-round) says which rounds earn one) is one
+`code-review` subagent, Standards axis only, over the fix-only diff, repeated
+while its own fixes change files, its Report file
 `<scratch>/standards/standards-report-local.md` so it never overwrites phase 4's
 round 1. Its findings take the dispositions of
 [review-loop.md](review-loop.md#triage-fix-reply); `Cap:` is unchanged and no
