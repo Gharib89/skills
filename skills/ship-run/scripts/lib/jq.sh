@@ -200,6 +200,8 @@ readonly SHIP_NATIVE_CODEX="$SHIP_LOGIN_NORM"'
 # `ci-wait`, `merge`'s check grading and the clean gate share. A check is a
 # leg's when its name is the leg's or starts `<leg> (`, a matrix job; `$legs`
 # null (a profile with no `Legs:` to read) makes every check a leg.
+# `missing($legs)`, over the rows: each leg no check matches, `[]` where
+# `$legs` is null.
 # `unsettled($legs; $legal)`, over the rows: why they do not admit a merge, one
 # `<check>: <state>` or `<leg>: missing` string each, de-duplicated in order
 # (a check run and a commit status of one name are two rows), `[]` when they
@@ -207,9 +209,10 @@ readonly SHIP_NATIVE_CODEX="$SHIP_LOGIN_NORM"'
 # shellcheck disable=SC2034  # read by the mechanics that source this library
 readonly SHIP_LEGS='def named($l): .name == $l or (.name | startswith($l + " ("));
 def isleg($legs): $legs == null or (. as $c | any($legs[]; . as $l | $c | named($l)));
+def missing($legs): . as $c | if $legs == null then [] else [$legs[] | . as $l | select(any($c[]; named($l)) | not)] end;
 def unsettled($legs; $legal): . as $c
   | [($c[] | select(isleg($legs)) | select(.status != "success") | .name + ": " + .status),
      (if $legs == null then (if ($c | length) == 0 and ($legal | not) then "no checks: missing" else empty end)
       elif $legal then empty
-      else $legs[] | . as $l | select(any($c[]; named($l)) | not) | . + ": missing" end)]
+      else $c | missing($legs)[] | . + ": missing" end)]
   | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);'

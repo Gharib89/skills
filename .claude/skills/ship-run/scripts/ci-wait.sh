@@ -133,8 +133,7 @@ view() {
   view=$(jq -nc --argjson c "$checks" --argjson legs "$legs_json" "$SHIP_LEGS"'
     ($c | map(select(isleg($legs)))) as $lc | ($c | map(select(isleg($legs) | not))) as $nl
     | {checks: $c, legs: $legs,
-       missing_legs: (if $legs == null then []
-         else [$legs[] | . as $l | select(any($c[]; named($l)) | not)] end),
+       missing_legs: ($c | missing($legs)),
        failing: ([$lc[] | select(.status == "failure") | .name] | unique),
        non_leg_failing: ([$nl[] | select(.status == "failure") | .name] | unique),
        unlisted: ([$nl[].name] | unique),

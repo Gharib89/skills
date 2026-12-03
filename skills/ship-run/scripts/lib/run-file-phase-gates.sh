@@ -265,7 +265,7 @@ gate_record_last() { # gate_record_last <text>
 # with a secrets result, the phase's own verdict. A Run file with no
 # `## Criteria` is not refused on criteria.
 gate_phase5() {
-  local n r lines cur
+  local n r lines cur rhead rverdict rgates
   # The unfenced text gate clean reads: a fenced example is neither a line nor an entry.
   lines=$(ship_unfenced_lines "$file") || ship_tooling "cannot read Run file evidence at $file"
   while IFS= read -r n; do

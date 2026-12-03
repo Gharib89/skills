@@ -33,11 +33,12 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
   else profile_text=$(cat "$profile_path"); fi || ship_tooling "cannot read ship profile at $profile_path"
   profile=$(ship_unfenced_lines <<<"$profile_text") || ship_tooling "cannot read profile evidence at $profile_path"
   # A legal empty list also admits a path-filtered leg with no check on head (#589).
-  local names legs no_checks=false
+  local legs no_checks=false
   ship_no_checks_legal "$profile"
   case $? in 0) no_checks=true ;; 1) ;; *) ship_tooling "cannot read profile no-checks policy" ;; esac
-  names=$(ship_profile_legs "$profile") || ship_tooling "cannot read profile CI legs"
-  legs=$(jq -Rn '[inputs | select(. != "")]' <<<"$names") || ship_tooling "cannot read profile CI legs"
+  # Unlike ci-wait, the gate needs the `Legs:` line: no list to read is a tooling error.
+  ship_profile_legs "$profile" >/dev/null || ship_tooling "cannot read profile CI legs"
+  legs=$(ship_legs_json "$profile") || ship_tooling "cannot read profile CI legs"
   reviewers=$(ship_reviewers "$profile") || ship_tooling "cannot read profile reviewers"
   # Keep the association beside its heading, with the profile's exact field.
   verifications=$(ship_section Verification <<<"$profile" | awk '
@@ -86,14 +87,10 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
   local rhead_same=false ci_same=false
   ship_same_head "$rhead" "$head" && rhead_same=true
   ship_same_head "$(jq -r .head_sha <<<"$ci")" "$head" && ci_same=true
-  # Only the main checkout's profile opts in: the PR under the gate cannot
-  # grant itself the merge. The inline lane is the human's approval for its PR.
-  local main policy policy_held='[]' lane_held='[]' sr_gap
+  # The merge policy, held in the jq below.
+  local main policy lane_held='[]' sr_gap
   main=$(ship_main_checkout) || ship_tooling "cannot locate the main checkout"
   policy=$(ship_profile_line PR Merge "$main/$SHIP_PROFILE_REL" 2>/dev/null)
-  if [ "$policy" != on-clean-gate ] && [ "$(rests "Lane: " "$lines" | tail -n 1 | sed $'s/[ \t\r]*$//')" != inline ]; then
-    policy_held=$(jq -cn --arg m "merge policy: Merge: ${policy:-absent} in the main checkout's profile leaves this merge to a human's \"merge\"" '[$m]')
-  fi
   # Phase 4 closed, not skipped, with its self-review loop recorded: what
   # `close 4` reads, so no lane reaches a clean merge without the review.
   local p4
@@ -124,7 +121,7 @@ EOGAPS
     --argjson gates "$rgates" --argjson ci "$ci" --argjson legs "$legs" --argjson reviewers "$reviewers" \
     --argjson verifications "$verifications" --argjson drafts "$drafts" --argjson no_checks "$no_checks" --argjson cover "$cover" --argjson scope "$scope" --argjson descends "$descends" \
     --argjson profile_held "$profile_held" --argjson criteria_held "$criteria_held" --arg round_re "$round_re" --arg words "$result_re" \
-    --argjson rhead_same "$rhead_same" --argjson ci_same "$ci_same" --argjson policy_held "$policy_held" --argjson lane_held "$lane_held" "$SHIP_LEGS"'
+    --argjson rhead_same "$rhead_same" --argjson ci_same "$ci_same" --arg policy "$policy" --argjson lane_held "$lane_held" "$SHIP_LEGS"'
     ($text | split("\n")) as $lines
     | ($lines | map(sub("^- "; "") | sub("[ \\t\\r]+$"; ""))) as $evidence
     | def rests($prefix): [$evidence[] | select(startswith($prefix)) | ltrimstr($prefix)];
@@ -180,7 +177,12 @@ EOGAPS
       def result($name):
         ([$results | split("\n")[] | sub("[ \\t\\r]+$"; "") | select(startswith("- " + $name + ": "))
           | ltrimstr("- " + $name + ": ") | select(test("^(pending|" + $words + ")(: |$)"))] | last // "missing") | split(": ")[0];
-      [$policy_held[], $profile_held[], $lane_held[],
+      # Only the profile in the main checkout opts in: the PR under the gate cannot
+      # grant itself the merge. The inline lane is the human approval for its PR.
+      [if $policy == "on-clean-gate" or inline_run then empty
+       else "merge policy: Merge: " + (if $policy == "" then "absent" else $policy end)
+         + " in the main checkout'"'"'s profile leaves this merge to a human'"'"'s \"merge\"" end,
+       $profile_held[], $lane_held[],
        if $rhead == "" then "local gate: no record"
        elif $rhead_same | not then "local gate: recorded head differs" else empty end,
        if $verdict != "" and $verdict != "pass" then "local gate: " + $verdict else empty end,

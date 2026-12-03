@@ -78,7 +78,7 @@ gate)
     [ -n "$head" ] || ship_tooling "$usage"
     [[ $head =~ ^[0-9a-f]{7,64}$ ]] || ship_tooling "--head takes a full or abbreviated commit sha"
     gate_record_last "$(cat "$file")"
-    case $? in 0) ;; 1) ship_fail "no gate record in $file" ;; *) ship_fail "the gates on the last gate record in $file are not JSON" ;; esac
+    case $? in 0) ;; 1) ship_fail "no gate record in $file" ;; *) ship_fail "the gates on the last gate record in $file are not a JSON object of gate results" ;; esac
     current=false
     ship_same_head "$rhead" "$head" && current=true
     behind=$(git rev-list --count "$rhead..$head" 2>/dev/null) || behind=null

@@ -63,7 +63,8 @@ loop; `unavailable` hands back
 `local gate unavailable: <gates>` with the PR left open. Then `run-file gate
 summary <pr> --issue <issue>`: its `Unmet criteria` and `Clean gate held by`
 lines go into the summary, which ends
-on its `closing_line`, the ready line only on a clean gate. An exit 2 still
+on its `closing_line`, the ready line only on a clean gate or one held by the
+merge policy alone, which a human merges. An exit 2 still
 answers `closing_line`; the summary carries the `error` above it. Then
 `comment-pr <pr> --body-file` with the summary, `run-file close 9` with the task
 set to the returned `mirror`, then **return** with the PR link and that closing

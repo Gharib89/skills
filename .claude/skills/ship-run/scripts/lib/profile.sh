@@ -120,7 +120,7 @@ ship_ci_answer() { # <checks-json> <profile-body> <head>
   [ -n "$2" ] && ship_no_checks_legal "$2" && legal=true
   jq -c --argjson legs "$legs" --argjson legal "$legal" --arg h "$3" "$SHIP_LEGS"'
     . as $c | [$c[] | select(isleg($legs))] as $lc
-    | (if $legs == null or $legal then [] else [$legs[] | . as $l | select(any($c[]; named($l)) | not)] end) as $missing
+    | (if $legal then [] else $c | missing($legs) end) as $missing
     | {status: (if any($lc[]; .status == "pending") or $missing != [] then "pending"
                 elif any($lc[]; .status != "success") then "checks-failed"
                 elif $lc != [] then "green" else "no-checks" end),

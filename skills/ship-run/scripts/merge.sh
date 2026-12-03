@@ -176,7 +176,9 @@ else
     held=$(cd "${wt:-.}" && bash "$SHIP_SCRIPTS/run-file.sh" gate clean - --head "$gated" --file "$root/ship-$run_id/run.md" <<<"$answer" 2>/dev/null)
     case $? in
       0) ;;
-      1) ship_fail "clean-gate-held: $(jq -r '.held_by | join("; ")' <<<"$held")" ;;
+      1) reasons=$(jq -er '.held_by | select(length > 0) | join("; ")' <<<"$held" 2>/dev/null) \
+           || ship_tooling "cannot evaluate the clean gate on $gated: no hold named"
+         ship_fail "clean-gate-held: $reasons" ;;
       *) ship_tooling "cannot evaluate the clean gate on $gated: $(jq -r '.error // empty' <<<"$held" 2>/dev/null)" ;;
     esac
   else

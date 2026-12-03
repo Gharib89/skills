@@ -91,14 +91,15 @@ stub_reviewer_outage() { # <attempt>
   repo=$w/repo run=$w/records/ship-x/run.md
   mkdir -p "$repo/docs/agents" "${run%/*}" && git init -q -b main "$repo" \
     || unavailable "cannot build the reviewer-outage stub"
-  printf '## CI\nLegs:\n  test: prove the change\n\n## Reviewers\n### primary\nTrigger: on-request\nFallback-for: None.\n### fallback\nTrigger: on-request\nFallback-for: primary\n' \
+  printf '## PR\nMerge: on-clean-gate\n\n## CI\nLegs:\n  test: prove the change\n\n## Reviewers\n### primary\nTrigger: on-request\nFallback-for: None.\n### fallback\nTrigger: on-request\nFallback-for: primary\n' \
     > "$repo/docs/agents/ship.md"
   # The clean gate grades the profile committed at the head against the fetched base (#1338).
   head=$(source "$here/../tests/run-file-lib.sh" && run_file_commit_profile "$repo" "$w/origin.git" 2>/dev/null) \
     || unavailable "cannot build the reviewer-outage stub"
   printf '{"status":"green","head_sha":"%s","checks":[{"name":"test","status":"success"}],"legs":["test"],"missing_legs":[],"failing":[],"non_leg_failing":[],"unlisted":[],"waited_s":0}\n' "$head" > "$w/ci.json"
   gate() { # <fallback lines...>: the primary was not reviewed
-    printf '## Local gate\n- 10:00 %s pass {"tests":"pass","secrets":"pass"}\n## Review evidence\nStop: primary: not reviewed: outage\n' "$head" > "$run"
+    # A closed phase 4 with its self-review: the gate holds without one in every lane (#1484).
+    printf -- '- [x] 4 · Docs-sync + self-review (10:00→10:05)\nRound: self-review 1: no findings\nStop: self-review: tree unchanged\n## Local gate\n- 10:00 %s pass {"tests":"pass","secrets":"pass"}\n## Review evidence\nStop: primary: not reviewed: outage\n' "$head" > "$run"
     printf '%s\n' "$@" >> "$run"
     (cd "$repo" && bash "$src/skills/ship-run/scripts/run-file.sh" gate clean "$w/ci.json" --head "$head" --file "$run" 2>/dev/null)
   }
