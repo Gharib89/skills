@@ -43,9 +43,15 @@ sites in the checklist under `## Adding a skill this repo writes` in
 longer reads is reported now, not on the next `/ship-run`:
 
 ```sh
-npx skills@1.8.1 add . --skill ship-run --skill cloud-ship --skill setup-skills --skill update-skills --skill setup-harness --skill grill-with-artifact --skill drive-session --skill setup-project --skill explainer-video --skill retro-run --skill creative-video --skill super-agent --agent claude-code -y \
+npx skills@1.8.1 add . --skill ship-run --skill cloud-ship --skill setup-skills --skill update-skills --skill setup-harness --skill grill-with-artifact --skill drive-session --skill setup-project --skill explainer-video --skill retro-run --skill creative-video --skill super-agent --agent claude-code codex -y \
   && .claude/skills/ship-run/scripts/preflight.sh none
 ```
+
+The `codex` agent installs each skill where Codex reads it, `.agents/skills/`,
+which is a tracked link to `.claude/skills/`, so both runtimes load one tree.
+On Codex, ship-run's merge-form guard runs from `.codex/hooks.json`, and only
+once you trust that hook with Codex's `/hooks`; ship's canary stops a run where
+it does not fire.
 
 **A change to `skills/<name>/` is not finished until the refresh line has run
 and both trees are in the same commit.** `.claude/skills/` is the copy a session

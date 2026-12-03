@@ -105,3 +105,16 @@ ship_user_config_dir() {
   _ship_by_runtime "${1:-}" "${CLAUDE_CONFIG_DIR:-${HOME:-/nonexistent}/.claude}" \
     "${CODEX_HOME:-${HOME:-/nonexistent}/.codex}"
 }
+
+# ship_guard_home [<runtime>]: the detail of preflight's `guard not live`
+# reason: where <runtime> (default: this run's) wires the merge-form guard, and
+# the step that makes it fire. Codex skips an untrusted project hook without a
+# warning, a new or changed hook starting untrusted (measured: Codex 0.173.0's
+# "Hooks need review" prompt and its `/hooks` view), and keys its trust by the
+# hook file's absolute path (read from its config's hooks.state), so a new
+# checkout path starts untrusted too (inferred).
+ship_guard_home() {
+  _ship_by_runtime "${1:-}" \
+    "the merge-form guard did not refuse the canary; it is the PreToolUse hook in ship-run's SKILL.md frontmatter, which fires only while the skill is loaded through the skill loader and finds hooks/merge-form-guard.sh in the project copy" \
+    "the merge-form guard did not refuse the canary; it is the PreToolUse hook in this checkout's .codex/hooks.json running .agents/skills/ship-run/hooks/merge-form-guard.sh: add it there if missing, then trust it with Codex's /hooks (a new or changed hook, and a checkout at a new path, starts untrusted and is skipped without a warning)"
+}

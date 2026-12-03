@@ -20,6 +20,7 @@ wrong runtime's rules. Every Codex value is labelled **measured** (on Codex
 | Worktree container, under the main checkout | `ship_worktree_dir` | `.claude/worktrees`, where `EnterWorktree` enters with no prompt | `.claude/worktrees` too (measured: Codex's tool list has no worktree tool), so a worktree made under either runtime is found by the other |
 | Skills CLI `--agent` value | `ship_skills_agent` | `claude-code` | `codex` (measured: skills 1.8.1 installs it to `.agents/skills`) |
 | Project config folder | `ship_project_config_dir` | `.claude` | `.codex` (measured: its `hooks.json` is read) |
+| Where the merge-form guard is wired, for the canary's `guard not live` detail | `ship_guard_home` | `SKILL.md`'s frontmatter hook, firing while the skill is loaded through the skill loader | `.codex/hooks.json` running `.agents/skills/ship-run/hooks/merge-form-guard.sh`, trusted with `/hooks` (measured: an untrusted hook is skipped without a warning; inferred from the trust keys in Codex's config, which name the hook file's absolute path: a checkout at a new path starts untrusted) |
 | User config folder | `ship_user_config_dir` | `$CLAUDE_CONFIG_DIR`, else `~/.claude` | `$CODEX_HOME`, else `~/.codex` (inferred: the Codex binary's own default) |
 
 ## Prose roles
@@ -34,7 +35,7 @@ wrong runtime's rules. Every Codex value is labelled **measured** (on Codex
 | Run, then stop, a background timer | Bash with `run_in_background`, then `TaskStop` | `exec_command`, which returns a `session_id` while the command runs, polled through `write_stdin` (measured: `codex debug prompt-input`); stopped by writing Ctrl-C through `write_stdin` (inferred) |
 | Language server answers | `LSP`, rooted at the session's directory | none (inferred) |
 | Write a file a script reads | the `Write` tool | `apply_patch` (inferred) |
-| The merge-form guard | a `PreToolUse` hook in `SKILL.md`'s frontmatter | a project hook in `.codex/hooks.json` running the same script; a frontmatter hook never fires (measured) |
+| The merge-form guard | a `PreToolUse` hook in `SKILL.md`'s frontmatter | a project hook in `.codex/hooks.json` running the same script; a frontmatter hook never fires (measured); the canary proves either fires |
 | Approvals with no human present | the auto-mode classifier | auto-review (measured: without it, commit and `gh` fail) |
 | A personal skill over the project's copy | the personal copy wins | neither wins: the skill list shows every copy, project and personal, each with its path (measured: `codex debug prompt-input`) |
 | Personal instructions a run's standards bind over | `~/.claude/CLAUDE.md`, `~/.claude/rules/` | `~/.codex/AGENTS.md` (inferred) |

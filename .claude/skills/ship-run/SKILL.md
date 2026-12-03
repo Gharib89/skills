@@ -95,11 +95,11 @@ rest`, logged first with `run-file call`; worked-around friction is a **Ship
 note**. [reference/mechanics.md](reference/mechanics.md) lists the gating calls
 and their shared contract, `--help` included.
 
-**0 · Isolate.** `preflight <issue>`, then `isolate`, per
+**0 · Isolate.** The canary, then `preflight <issue>`, then `isolate`, per
 [isolate.md](reference/isolate.md).
-**Done when:** `preflight` answered `ok: true`, `isolate` printed its path, any
-`## Worktree` `Bootstrap:` ran green, and, attended, the session is in that path
-(`EnterWorktree`, or
+**Done when:** the guard refused the canary, `preflight` answered `ok: true`,
+`isolate` printed its path, any `## Worktree` `Bootstrap:` ran green, and,
+attended, the session is in that path (`EnterWorktree`, or
 [adopted](reference/isolate.md#adopting-the-launched-worktree)).
 
 **1 · Understand.** Too vague to plan from the `read-issue` result: stop
@@ -180,6 +180,7 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 | Stop | Reason | Claim |
 |---|---|---|
 | Profile missing or invalid, host unreachable | `profile missing`, `profile invalid: <detail>`, `host-unreachable` | no claim |
+| The merge-form guard did not refuse the canary | `guard not live: <detail>` | no claim |
 | The agent runtime cannot be told from its markers ([runtime-map.md](reference/runtime-map.md)) | `runtime unknown: <detail>` | no claim |
 | A skill ship composes is not installed at its pin, or its pin is malformed | `skill missing: <skill>; run <install line>`, `skill off pin: <skill> at <ref>, pinned <sha>; run <install line>`, `skills lock unreadable: skills-lock.json; repair it, then re-run preflight`, `composes pin invalid: <entry>; want <form>` | no claim |
 | Preflight not actionable | `issue #<n> not found or unreadable`, `closed`, `is a pull request`, `already claimed`, `existing PR`, `existing branch`, `worktree exists`, `not triaged: run /triage first`, `ready-for-human: attended only` | no claim |

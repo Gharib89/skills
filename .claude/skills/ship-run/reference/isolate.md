@@ -3,6 +3,16 @@
 `SKILL.md` names the calls; this file says what each one proves, what it admits
 and how the worktree is made.
 
+## The canary
+
+The run's first shell call after `run-file init` is the canary, alone and
+deliberately non-bare: `cd . && <base directory>/scripts/preflight.sh canary`.
+The merge-form guard refuses it in every form, and that refusal is the pass:
+go on to `preflight <issue>`, never re-running the canary. A canary that runs
+means the guard did not fire, and its answer is the stop `guard not live:
+<detail>`, naming where this runtime wires the guard and the step that makes
+it fire ([runtime-map.md](runtime-map.md)).
+
 ## What preflight proves
 
 Tooling, identity and push permission; each `reasons` entry is a row of the
