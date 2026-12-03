@@ -14,9 +14,9 @@
 # files used 1120 s of user+sys CPU in a 134 s run at 12 workers, about 8.4 of
 # 12 cores busy (`/usr/bin/time` on one run of this script), and the same files
 # in a serial loop took a median 910 s against 130 s here (5 runs each,
-# alternating). Each file gets a host log and output files of its own, so the host check
-# still names the file that made the call, and the report is printed once every
-# file has finished, in file order, whichever finished first.
+# alternating). Each file gets a host log and output files of its own, so the
+# host check still names the file that made the call, and the report is printed
+# once every file has finished, in file order, whichever finished first.
 #
 #   tests/run.sh [<test file>...]
 #
