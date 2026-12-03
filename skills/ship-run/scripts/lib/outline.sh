@@ -16,10 +16,9 @@
 # other than `.`, is also mentioned when the section cites the folder
 # `<folder>/<name>/`: it has no source twin. A lock that cannot be read is no
 # answer (exit 2). `skills-lock.json` and any `CHANGELOG.md` are generated,
-# never expected in an outline. The
-# section is found by the same `ship_inert` rule as the headings, so a
-# `## Change outline` in a fence is not one; a body with no such heading
-# mentions nothing, and every expected path is missing.
+# never expected in an outline. The section is found by the same `ship_inert`
+# rule as the headings, so a `## Change outline` in a fence is not one; a body
+# with no such heading mentions nothing, and every expected path is missing.
 ship_outline_missing() { # <body> <paths>
   local text p twin rc d
   text=$(awk "$SHIP_AWK_FENCE"'

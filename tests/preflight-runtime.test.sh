@@ -68,8 +68,11 @@ for p in .agents/skillsX/a .claude/skills-old/a skills/a/.claude/skills/b .claud
   check "$p sits under no skill folder" "" "$(lib ship_skill_copy_dir "$p")"
 done
 pinned="o/r#$(printf '%040d' 0):x"
-check "with no runtime, the skill check fails rather than reading as all present" 1 \
-  "$(lib ship_missing_skill_reasons "$repo" "$pinned" >/dev/null; echo $?)"
+out=$(lib ship_missing_skill_reasons "$repo" "$pinned"); rc=$?
+check_rc "with no runtime, the skill check fails rather than reading as all present" 1 "$rc"
+check "with no runtime, the skill check prints nothing" "" "$out"
+check_rc "a runtime with no column fails the skill check" 1 \
+  "$(lib ship_missing_skill_reasons "$repo" "$pinned" gemini >/dev/null; echo $?)"
 check "a runtime passed in needs no marker" \
   "skill missing: x; run npx skills@1.8.1 add ${pinned%:x} --skill x --agent claude-code -y" \
   "$(lib ship_missing_skill_reasons "$repo" "$pinned" claude-code)"

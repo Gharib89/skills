@@ -26,7 +26,7 @@ ship_frontmatter() {
 # Only the consumer repo's own skill folder counts: a global copy under the
 # home directory is a personal skill rather than this repo's derived copy, per
 # setup-skills. Returns 1, printing nothing, when the runtime cannot be told
-# (ship_runtime).
+# (ship_runtime) or <runtime> has no column in the runtime map.
 ship_missing_skill_reasons() {
   local root=$1 entry source skill ref lock='{}' pin='^[^/#:]+/[^/#:]+#[0-9a-f]{40}$' dir agent
   local -a entries
