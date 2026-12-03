@@ -59,4 +59,19 @@ agents() { jq -r '[.reasons[] | select(startswith("skill missing")) | capture("-
 check "on Codex, a missing skill installs for Codex" codex "$(pf "$repo" CODEX_CI=1 | agents)"
 check "on Claude Code, a missing skill installs for Claude Code" claude-code "$(pf "$repo" CLAUDECODE=1 | agents)"
 
+# The helpers themselves, with no runtime marker set.
+lib() { ( source "$scripts/_lib.sh" && "$@" ); }
+for p in .claude/skills/a/SKILL.md .agents/skills/a/SKILL.md; do
+  check "$p sits under a skill folder" "${p%/a/SKILL.md}" "$(lib ship_skill_copy_dir "$p")"
+done
+for p in .agents/skillsX/a .claude/skills-old/a skills/a/.claude/skills/b .claude/skills; do
+  check "$p sits under no skill folder" "" "$(lib ship_skill_copy_dir "$p")"
+done
+pinned="o/r#$(printf '%040d' 0):x"
+check "with no runtime, the skill check fails rather than reading as all present" 1 \
+  "$(lib ship_missing_skill_reasons "$repo" "$pinned" >/dev/null; echo $?)"
+check "a runtime passed in needs no marker" \
+  "skill missing: x; run npx skills@1.8.1 add ${pinned%:x} --skill x --agent claude-code -y" \
+  "$(lib ship_missing_skill_reasons "$repo" "$pinned" claude-code)"
+
 finish

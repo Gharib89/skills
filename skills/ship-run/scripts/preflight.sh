@@ -53,8 +53,7 @@
 #   attended only · profile missing · profile invalid: <detail> · skill missing:
 #   <detail> · skill off pin: <detail> · skills lock unreadable: <detail> ·
 #   composes pin invalid: <detail> · not reworkable: <detail> · no feedback
-#   · runtime unknown: <detail>, the agent runtime's markers (lib/runtime.sh)
-#   naming neither runtime or both, the detail saying which markers it looked for
+#   · runtime unknown: <detail> (lib/runtime.sh)
 #   warnings[] holds, on Claude Code outside a cloud sandbox, one line per
 #   personal skill copy that shadows ship or a skill it composes and differs
 #   from the project copy or cannot be compared with it (an identical copy is
@@ -164,8 +163,9 @@ fi
 # On Claude Code, a personal copy of a composed skill (or of ship) wins over the
 # project copy the lock describes, and a merge call no allow rule matches falls
 # to the auto-mode classifier: report each as a warning, never a reason. A cloud
-# sandbox has no personal folder, so both are skipped there; neither behavior is
-# Codex's, and a Codex run never merges (ADR 0024).
+# sandbox has no personal folder, so both are skipped there. On Codex, whether a
+# personal skill shadows the project's copy is not measured (runtime-map.md), and
+# the allow rules are Claude Code's own settings, so both are skipped there too.
 warnings=()
 if [ "$runtime" = claude-code ] && ! ship_cloud_sandbox; then
   while IFS= read -r warning; do

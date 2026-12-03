@@ -8,14 +8,15 @@
 # basename when no other changed path shares that basename (a derived copy whose
 # source twin is changed mirrors it and does not count): both bounded as
 # `ship_paths_cited` bounds a path, so `_lib.sh` is no mention of
-# `tests/lib.sh` and one bare `SKILL.md` covers no two. A derived copy
-# under a runtime's project skill folder, `<folder>/<rest>` (ship_skill_copy_dir),
-# is also mentioned when its source twin `skills/<rest>` is changed and
-# mentioned, since the copy mirrors the source. A path under `<folder>/<name>/`
-# of a vendored skill, one the repo root's `skills-lock.json` lists with a
-# `source` other than `.`, is also mentioned when the section cites the folder
-# `<folder>/<name>/`: it has no source twin. A lock that cannot be read is no answer (exit 2). `skills-lock.json`
-# and any `CHANGELOG.md` are generated, never expected in an outline. The
+# `tests/lib.sh` and one bare `SKILL.md` covers no two. A derived copy under a
+# runtime's project skill folder, `<folder>/<rest>` (ship_skill_copy_dir), is
+# also mentioned when its source twin `skills/<rest>` is changed and mentioned,
+# since the copy mirrors the source. A path under `<folder>/<name>/` of a
+# vendored skill, one the repo root's `skills-lock.json` lists with a `source`
+# other than `.`, is also mentioned when the section cites the folder
+# `<folder>/<name>/`: it has no source twin. A lock that cannot be read is no
+# answer (exit 2). `skills-lock.json` and any `CHANGELOG.md` are generated,
+# never expected in an outline. The
 # section is found by the same `ship_inert` rule as the headings, so a
 # `## Change outline` in a fence is not one; a body with no such heading
 # mentions nothing, and every expected path is missing.
@@ -48,9 +49,9 @@ ship_outline_missing() { # <body> <paths>
 
 # _ship_outline_vendored <text> <path> <folder>: true when <path> sits under
 # `<folder>/<name>/`, <folder> a runtime's project skill folder, the text cites
-# that folder, and the repo root's
-# `skills-lock.json` lists `<name>` with a `source` other than `.`: a vendored
-# skill has no source twin to name. With no lock file, no skill is vendored.
+# that folder, and the repo root's `skills-lock.json` lists `<name>` with a
+# `source` other than `.`: a vendored skill has no source twin to name. With no
+# lock file, no skill is vendored.
 # Exit 0 named, 1 not named, 2 the matcher or the lock read failed.
 _ship_outline_vendored() { # <text> <path> <folder>
   local name c lock src
@@ -66,8 +67,9 @@ _ship_outline_vendored() { # <text> <path> <folder>
 
 # _ship_outline_names <text> <path> <paths>: true when the text names <path> by
 # its full path, or by its basename when <path>'s basename is shared by no other
-# path of <paths> (a derived copy under a runtime's skill folder whose source twin is in
-# <paths> is a mirror and does not count). One bounded matcher: `ship_paths_cited`.
+# path of <paths> (a derived copy under a runtime's skill folder whose source
+# twin is in <paths> is a mirror and does not count). One bounded matcher:
+# `ship_paths_cited`.
 # Exit 0 named, 1 not named, 2 the matcher failed.
 _ship_outline_names() { # <text> <path> <paths>
   local p=$2 base n c

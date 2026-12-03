@@ -2,11 +2,11 @@
 
 Ship names what it needs by role, and this file, with its script half
 [`scripts/lib/runtime.sh`](../scripts/lib/runtime.sh), translates each role
-into the **agent runtime**'s own tool, variable or path (ADR 0024). Preflight
-refuses `runtime unknown: <detail>` where neither runtime's markers are set, or
-both. A Codex run never merges. A Codex value is **measured** (Codex 0.173.0,
-#1493), **inferred**, or **not measured** until a later slice of #1493
-measures it.
+into the **agent runtime**'s own tool, variable or path, so a role's runtime
+names live in one place. Preflight refuses `runtime unknown: <detail>` where
+neither runtime's markers are set, or both: a wrong default would apply the
+wrong runtime's rules. Every Codex value is labelled **measured** (on Codex
+0.173.0), **inferred**, or **not measured**.
 
 ## Script roles (answered by `lib/runtime.sh`)
 
@@ -16,10 +16,10 @@ measures it.
 | Project root | `ship_project_root` | git's top level (`CLAUDE_PROJECT_DIR` names the main checkout even from a worktree) | git's top level; no project-dir variable is set (measured) |
 | Cloud-sandbox marker | `ship_cloud_sandbox` | `CLAUDE_CODE_REMOTE=true` | none: Codex runs only locally, and `CODEX_CI` is set locally too (measured) |
 | Skill folder, project and personal | `ship_skill_dir` | `.claude/skills`, `~/.claude/skills` | `.agents/skills` (measured: Codex does not read `.claude/skills`); `~/.agents/skills` (inferred) |
-| Every runtime's skill folder, for derived-copy readers | `ship_skill_dirs`, `ship_skill_copy_dir` | all of the above | all of the above |
-| Skills CLI `--agent` value | `ship_skills_agent` | `claude-code` | `codex` |
-| Project config folder | `ship_project_config_dir` | `.claude` | `.codex` |
-| User config folder | `ship_user_config_dir` | `$CLAUDE_CONFIG_DIR`, else `~/.claude` | `$CODEX_HOME`, else `~/.codex` (the Codex binary's own default) |
+| Every runtime's project skill folder, for derived-copy readers | `ship_skill_dirs`, `ship_skill_copy_dir` | `.claude/skills` and `.agents/skills`, on either runtime | (same) |
+| Skills CLI `--agent` value | `ship_skills_agent` | `claude-code` | `codex` (measured: skills 1.8.1 installs it to `.agents/skills`) |
+| Project config folder | `ship_project_config_dir` | `.claude` | `.codex` (measured: its `hooks.json` is read) |
+| User config folder | `ship_user_config_dir` | `$CLAUDE_CONFIG_DIR`, else `~/.claude` | `$CODEX_HOME`, else `~/.codex` (inferred: the Codex binary's own default) |
 
 ## Prose roles
 

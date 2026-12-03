@@ -10,27 +10,27 @@ ship_frontmatter() {
   awk -v k="  $2:" 'NR>1 && /^---$/{exit} index($0, k) == 1 {sub(/^[^:]*: */, ""); gsub(/^"|"$/, ""); print; exit}' "$1"
 }
 
-# ship_missing_skill_reasons <root> <composes>: the skills ship loads through
+# ship_missing_skill_reasons <root> <composes> [<runtime>]: the skills ship loads through
 # the Skill tool, checked against a checkout before the claim. <composes> is
 # ship's `metadata.composes` line: space-separated `<source-repo>#<sha>:<skill>`
 # entries, the single place the list lives, each pinned at the upstream commit
 # the source repo tested. Prints one reason per entry whose pin is not a 40-hex
 # sha, one per skill whose `<root>/<skill folder>/<skill>/SKILL.md` is absent,
-# the skill folder being this run's agent runtime's (ship_skill_dir), and one
-# per present skill `<root>/skills-lock.json` records at another `ref` or none,
-# each of the last two carrying the pinned line that installs it for that
-# runtime;
-# prints nothing when every one is well pinned, there and at its pin. An absent
+# the skill folder being <runtime>'s (default: this run's, ship_skill_dir), and
+# one per present skill `<root>/skills-lock.json` records at another `ref` or
+# none, each of the last two carrying the pinned line that installs it for that
+# runtime; prints nothing when every one is well pinned, there and at its pin. An absent
 # lock records no ref, so every copy reads as off its pin; a lock that is not one
 # JSON object prints one `skills lock unreadable` reason and nothing else.
 #
 # Only the consumer repo's own skill folder counts: a global copy under the
 # home directory is a personal skill rather than this repo's derived copy, per
-# setup-skills. Returns 1 when the runtime cannot be told (ship_runtime).
+# setup-skills. Returns 1, printing nothing, when the runtime cannot be told
+# (ship_runtime).
 ship_missing_skill_reasons() {
   local root=$1 entry source skill ref lock='{}' pin='^[^/#:]+/[^/#:]+#[0-9a-f]{40}$' dir agent
   local -a entries
-  dir=$(ship_skill_dir) && agent=$(ship_skills_agent) || return 1
+  dir=$(ship_skill_dir "${3:-}") && agent=$(ship_skills_agent "${3:-}") || return 1
   # Every install line below rewrites the lock, and the CLI reads one it cannot
   # parse as empty, erasing every other entry: such a lock gets no install line.
   if [ -e "$root/skills-lock.json" ]; then
