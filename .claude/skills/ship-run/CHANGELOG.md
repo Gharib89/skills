@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.83.0 (2026-12-03)
+
+### Features
+
+- **ship-run**: One clean-gate predicate decides every merge
+  ([#1521](https://github.com/Gharib89/skills/pull/1521),
+  [`f153ecf`](https://github.com/Gharib89/skills/commit/f153ecfcd2f12755f1b082ac25432c5dc3461c25))
+
+
 ## v0.82.0 (2026-12-03)
 
 ### Features
