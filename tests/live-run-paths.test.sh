@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# scripts/live-run-ship.sh's seeded-defect, red, head-moved and reviewer-outage
-# paths, over the stub tools of tests/live-run-lib.sh. Asserted: each path's
+# scripts/live-run-ship.sh's seeded-defect, red, merge-policy, compaction,
+# head-moved and reviewer-outage paths, over the stub tools of tests/live-run-lib.sh. Asserted: each path's
 # verdict, its own budget cap, the default path list, and that a Ship whose
 # mechanic regressed turns head-moved or reviewer-outage red.
 set -uo pipefail
