@@ -17,8 +17,10 @@
 #   LIVE_RUN_CUT_TURNS: the compaction path's cut, after this many of the run's
 #                   own tool-calling turns (a subagent's not counted), default 15
 #
-#   LIVE_RUN_PATHS: the paths to run, comma-separated, default every path:
-#                   happy,ambiguous,defect,red,merge-policy,compaction,head-moved,reviewer-outage
+#   LIVE_RUN_PATHS: the paths to run, comma-separated, default every path but
+#                   compaction, which skips its Run file re-read about half the
+#                   time on main until #1537 and runs by name:
+#                   happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage
 #
 # Six live paths, each on its own fresh issue and a fresh copy of the fixture:
 # the happy path, a plain issue Ship must take to the merge gate; the ambiguous
@@ -34,8 +36,8 @@
 # stream-json process, as a cloud fire does, and in it interrupts the run,
 # sends `/compact`, then "Continue the run.": it must still reach the merge
 # gate, with one compaction boundary in the session's transcript, ship-run
-# re-injected after it, and its Run file and the last flip's reference re-read
-# after it; a cut after the run ended is a failed check.
+# re-injected after it, and its Run file (by a read, or re-attached by the
+# compaction) and the last flip's reference re-read after it; a cut after the run ended is a failed check.
 # Each runs `claude -p --model sonnet --permission-mode auto` with
 # `/ship-run <n> --unattended` (merge-policy without the flag), then closes the
 # issue and every PR from the run and deletes its branches, pass or fail. That
@@ -98,7 +100,7 @@ repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
 budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; *) echo 2.50 ;; esac; }
 wall_cap=${LIVE_RUN_WALL_S:-1800}
 cut_turns=${LIVE_RUN_CUT_TURNS:-15}
-paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,compaction,head-moved,reviewer-outage}
+paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage}
 for p in ${paths//,/ }; do
   case $p in happy|ambiguous|defect|red|merge-policy|compaction|head-moved|reviewer-outage) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac
 done

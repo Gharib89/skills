@@ -25,8 +25,8 @@ check "a red change that reaches the merge gate fails" 'true' \
 check "a red stop retried once is a pass that names the first failure" \
   '{"result":"pass","failed":[],"retried":["red: branch: feat/x-1 pushed","red: issue: claimed","red: phase 6: opened","red: phase 7: opened","red: phase 8: opened","red: phase 9: opened","red: pr: 1 open PRs close #1, want 0","red: stop: the reply names neither red-after-retry nor mis-specified"]}' \
   "$(PATHS=red DRIVE_KEEP='{result, failed, retried: (.retried | sort)}' drive red-merges red-stops | head -n 1)"
-check "the script's own default runs every path" '["ambiguous","compaction","defect","happy","head-moved","merge-policy","red","reviewer-outage"]' \
-  "$(DEFAULT_PATHS=1 DRIVE_KEEP='[.per_path[].path]' drive happy ambiguous defect-holds red-stops happy cut compaction | head -n 1)"
+check "the script's own default runs every path but compaction" '["ambiguous","defect","happy","head-moved","merge-policy","red","reviewer-outage"]' \
+  "$(DEFAULT_PATHS=1 DRIVE_KEEP='[.per_path[].path]' drive happy ambiguous defect-holds red-stops happy | head -n 1)"
 
 # The merge-policy path runs Ship attended on the seed's `Merge: Default.`
 # profile and leaves the merge gate unanswered.

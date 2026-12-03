@@ -50,6 +50,19 @@ compaction: reference/implement.md was not re-read after the boundary
 rc=1" "$(cmp "$(transcript '[{"command": "sed -i s/a/b/ /s/ship-7/run.md"}, {"command": "cat > .claude/skills/ship-run/reference/implement.md"}]')")"
 check "a transcript with no boundary is named" "compaction: no compact boundary in the transcript
 rc=1" "$(t=$(transcript "$both"); sed -i '/compact_boundary/d' "$t"; cmp "$t")"
+# What the compaction re-attached counts: a `file` attachment carries the Run
+# file's content into the summarised context, as a Read would (#1532's live run).
+attached() { # <filename> <attachment type>
+  local t
+  t=$(transcript '[{"file_path": "/c/ship-run/reference/implement.md"}]')
+  sed -i "/invoked_skills/a $(jq -cn --arg f "$1" --arg k "$2" '{type: "attachment", attachment: {type: $k, filename: $f, content: "x"}}')" "$t"
+  cmp "$t"
+}
+check "the Run file re-attached by the compaction counts as a re-read" "rc=0" "$(attached /s/ship-7/run.md file)"
+check "a bare reference to the Run file, with no content, does not count" "compaction: the Run file was not re-read after the boundary
+rc=1" "$(attached /s/ship-7/run.md compact_file_reference)"
+check "another issue's Run file re-attached does not count" "compaction: the Run file was not re-read after the boundary
+rc=1" "$(attached /s/ship-17/run.md file)"
 check "a compaction that did not re-inject ship-run is named, as a resume would leave it" "compaction: no invoked_skills attachment naming ship-run after the boundary
 rc=1" "$(t=$(transcript "$both"); sed -i '/invoked_skills/d' "$t"; cmp "$t")"
 check "another skill's attachment does not count" "compaction: no invoked_skills attachment naming ship-run after the boundary

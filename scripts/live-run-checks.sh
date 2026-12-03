@@ -43,9 +43,10 @@
 # --compaction judges a run cut mid-run, compacted and continued: the happy
 # path's checks, exactly one compact boundary in the transcript, an
 # `invoked_skills` attachment naming ship-run after it (what an in-process
-# compaction re-injects, #1532), and after it a tool call reading the issue's
-# Run file and one reading ship-run's copy of the reference the last flip before
-# the boundary printed as its `read` (SKILL.md's resume rule, #1486).
+# compaction re-injects, #1532), and after it the issue's Run file re-read (a
+# tool call reading it, or the compaction re-attaching it with its content) and
+# a tool call reading ship-run's copy of the reference the last flip before the
+# boundary printed as its `read` (SKILL.md's resume rule, #1486).
 #
 # stdout: one failed check per line, `<check>: <what failed>`
 # exit:   0 every check passed · 1 a check failed · 2 tooling
@@ -91,7 +92,10 @@ if [ "$mode" = compaction ]; then
         (([.[:$b][] | select(.type == "user") | .message.content[]? | select(.type? == "tool_result") | .content | text
           | scan("\"read\": ?\"(reference/[A-Za-z0-9._-]+\\.md)\"") | .[0]] | last) as $ref
         | [.[$b + 1:][] | select(.type == "assistant")] as $after
-        | (if any($after[]; reads($run)) then empty else "compaction: the Run file was not re-read after the boundary" end),
+        # The compaction re-attaching the Run file with its content is a re-read too.
+        | (if any($after[]; reads($run)) or any(.[$b + 1:][]; .type == "attachment" and .attachment.type? == "file"
+              and ((.attachment.filename? // "") | endswith($run)) and (.attachment.content? != null))
+           then empty else "compaction: the Run file was not re-read after the boundary" end),
           (if $ref == null then "compaction: no flip named a reference before the boundary"
            elif any($after[]; reads("ship-run/" + $ref)) then empty else "compaction: \($ref) was not re-read after the boundary" end))
       end' "${TRANSCRIPT:-}" 2>/dev/null) || { echo "transcript unreadable: ${TRANSCRIPT:-}" >&2; exit 2; }
