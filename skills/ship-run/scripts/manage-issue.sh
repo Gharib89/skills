@@ -9,7 +9,7 @@
 #                                             comment the reason
 #   manage-issue <issue> close                close it; no-op if already closed
 #
-# take posts the fixed claim comment once. A false success here would let a
+# take posts one claim comment, carrying its nonce. A false success here would let a
 # concurrent run double-pick, so an issue held by someone else fails loudly and
 # every write is re-read before it is reported. A read-back holding another
 # identity is `contested`: two runs passed preflight together, so this one gives
@@ -22,16 +22,18 @@
 # and the assignee cannot tell them apart. So the claim comment carries a
 # per-run nonce, also written to this checkout's git dir (`ship-claim-<n>`,
 # unique per worktree and per clone). After posting, take re-reads the comments
-# and keeps the claim only when the earliest claim comment by this identity
-# that its first read had not seen is its own; otherwise it deletes its nonce
-# and answers `held` with `error`, leaving the assignment to the winner. The
+# and keeps the claim when the earliest claim comment by this identity that its
+# first read had not seen is its own, or when it finds none (its own did not
+# post); otherwise it deletes its nonce and answers `held` with `error`,
+# leaving the assignment to the winner. The
 # comments are read before the issue, so a claim posted before that first read
 # belongs to a run that had already assigned, which the issue read then shows.
 # A bare take on an issue this identity holds adopts the claim, writing a nonce
-# where this checkout has none. release and handback refuse `held` when this
-# identity holds the issue and this checkout has no nonce, so the loser of the
-# race cannot release the winner's claim. Logins compare case-folded: `az` and
-# the tracker can spell one Entra login in different case.
+# where this checkout has none. release and handback answer `claim: held` and
+# write nothing when this identity holds the issue and this checkout has no
+# nonce, so the loser of the race cannot release the winner's claim. Logins
+# compare through `norm` (lib/jq.sh): `az` and the tracker can spell one Entra
+# login in different case.
 #
 # A hand-back takes the agent label off and reads it back gone before it
 # unassigns: an unassigned issue still labelled ready-for-agent is one an
@@ -46,7 +48,8 @@
 #
 # stdout: {issue, identity, claim: taken|held|contested|released, others?,
 #          error?, handed_back?, labels?}; `held` exits 0 bare and 1 with
-#          `error` under --fresh or from a handback whose ready-for-agent removal
+#          `error` under --fresh, from a release or handback in a checkout
+#          holding no nonce, or from a handback whose ready-for-agent removal
 #          went unconfirmed (`released` with `error` there when it held no claim;
 #          neither carries `handed_back` or `labels`), `contested` exits 1 with
 #          `others` and `error`.
@@ -84,13 +87,15 @@ fi
 issue=$(host_issue_get "$n") || ship_tooling "cannot read issue #$n: nothing was written, so the claim is as it was"
 # Functions, not values: a verb that re-reads $issue after a write sees the
 # new state through them.
-assigned() { jq -e --arg m "$me" '.assignees | map(ascii_downcase) | index($m | ascii_downcase)' <<<"$issue" >/dev/null; }
+assigned() { jq -e --arg m "$me" "$SHIP_LOGIN_NORM"'.assignees | map(norm) | index($m | norm)' <<<"$issue" >/dev/null; }
 new_nonce() { od -An -N6 -tx1 /dev/urandom | tr -d ' \n'; }
-# claims <comments-json>: the nonces of this identity's claim comments, oldest first.
+claim_text='Claimed by a ship run'
+# claims <comments-json>: the nonces of this identity's claim comments, oldest
+# first; sort_by is stable, so comments in one second keep the host's order.
 claims() {
-  jq -c --arg me "$me" --arg mk "$SHIP_COMMENT_MARKER" '[sort_by(.created_at)[]
-    | select((.author // "" | ascii_downcase) == ($me | ascii_downcase) and (.body // "" | contains($mk)))
-    | .body | capture("Claimed by a ship run \\(claim (?<n>[0-9a-f]+)\\)")? | .n]' <<<"$1"
+  jq -c --arg me "$me" --arg mk "$SHIP_COMMENT_MARKER" --arg t "$claim_text" "$SHIP_LOGIN_NORM"'[sort_by(.created_at)[]
+    | select((.author // "" | norm) == ($me | norm) and (.body // "" | contains($mk)))
+    | .body | capture($t + " \\(claim (?<n>[0-9a-f]+)\\)")? | .n]' <<<"$1"
 }
 state()    { jq -r .state <<<"$issue"; }
 
@@ -107,9 +112,13 @@ case $op in
     fi
     others=$(jq -r '.assignees | join(", ")' <<<"$issue")
     [ -z "$others" ] || ship_fail "already claimed: $others"
-    host_issue_assign "$n" "$me" || ship_fail "assign call failed"
+    # The nonce goes down before the assign, so an assignment never lands
+    # without one; a nonce left with no assignment is cleared by a release.
+    nonce=$(new_nonce)
+    printf '%s\n' "$nonce" > "$nonce_file" || ship_fail "cannot write $nonce_file: nothing was assigned"
+    host_issue_assign "$n" "$me" || { rm -f "$nonce_file"; ship_fail "assign call failed"; }
     issue=$(host_issue_get "$n") || ship_fail "cannot re-read issue #$n after assigning"
-    others=$(jq -c --arg m "$me" '[.assignees[] | select(ascii_downcase != ($m | ascii_downcase))]' <<<"$issue") \
+    others=$(jq -c --arg m "$me" "$SHIP_LOGIN_NORM"'[.assignees[] | select(norm != ($m | norm))]' <<<"$issue") \
       || ship_fail "cannot read the assignees of issue #$n after assigning"
     if [ "$others" != '[]' ]; then
       # Only an assignment this run holds is given back: Azure DevOps' field
@@ -117,14 +126,13 @@ case $op in
       if assigned; then
         host_issue_unassign "$n" "$me" || ship_fail "contested, and the unassign call failed: this run may still hold the issue beside $others"
       fi
+      rm -f "$nonce_file"
       e="contested: $(jq -r 'join(", ")' <<<"$others")"
       jq -cn --argjson n "$n" --arg m "$me" --argjson o "$others" --arg e "$e" '{issue: $n, identity: $m, claim: "contested", others: $o, error: $e}'
       echo "$e; this run gave its own assignment back" >&2; exit 1
     fi
     assigned || ship_fail "assignment did not land"
-    nonce=$(new_nonce)
-    printf '%s\n' "$nonce" > "$nonce_file" || ship_fail "cannot write $nonce_file: the issue is assigned with no nonce to prove which run holds it"
-    host_issue_comment "$n" "$(ship_mark "🤖 Claimed by a ship run (claim $nonce): implementation in progress.")" >/dev/null || echo "claim comment did not post; the assignee still holds the claim" >&2
+    host_issue_comment "$n" "$(ship_mark "🤖 $claim_text (claim $nonce): implementation in progress.")" >/dev/null || echo "claim comment did not post; the assignee still holds the claim" >&2
     after=$(host_issue_comments "$n") \
       || ship_fail "cannot re-read the comments of issue #$n after claiming: whether another run of this identity claimed it first is unknown"
     first=$(jq -rn --argjson a "$(claims "$after")" --argjson b "$(claims "$before")" '($a - $b)[0] // ""')

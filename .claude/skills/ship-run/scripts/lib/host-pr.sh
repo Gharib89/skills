@@ -58,10 +58,10 @@
 #                                           SHIP_COMMENT_MARKER, so a rework's preflight skips a
 #                                           thread ship declined until someone replies, and a
 #                                           stranger pasting the marker does not hide one.
+#                                           `replied` cannot serve: ship posts as its owner's identity.
 #                                           writer: the thread author's write grade, as
 #                                           host_issue_comments grades a comment (null on Azure
 #                                           DevOps).
-#                                           `replied` cannot serve: ship posts as its owner's identity.
 #                                           id: poll-pr --full names ids from here too, to read
 #                                           that thread's first comment whole under --brief.
 #                                           GitHub rows also carry comment_id, outdated and url,

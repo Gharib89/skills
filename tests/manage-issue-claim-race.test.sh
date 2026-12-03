@@ -47,6 +47,8 @@ jq -cn --arg m "$(printf '<span data-ship=1></span>')" \
 run a 7 take --fresh > "$work/a.out" & run b 7 take --fresh > "$work/b.out" & wait
 check "two concurrent fresh takes give one taken and one held" 'held taken' \
   "$(jq -r .claim "$work/a.out" "$work/b.out" | sort | paste -sd' ')"
+check "both runs assigned and posted a claim, so the nonce decided" 2 \
+  "$(grep -c 'claim [0-9a-f]*)' "$ST/comments")"
 check "neither is contested by the login's case" 0 "$(cat "$work"/[ab].out | grep -c contested)"
 winner=a loser=b; [ "$(jq -r .claim "$work/a.out")" = taken ] || { winner=b loser=a; }
 check "the loser says another run of this identity holds it" 'held: another run of this identity holds it' \

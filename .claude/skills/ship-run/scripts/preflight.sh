@@ -29,11 +29,12 @@
 # head, is the one an ended attended run left: reused, not `worktree exists`.
 # Admitted with no feedback thread and no feedback comment is `no feedback`,
 # unless `--feedback` says the human gave the run text of its own. A feedback
-# thread is an unresolved review thread whose latest comment is not Ship's own
-# (`ship_last` false), so a decline left open for the human is not one, opened
-# by a writer (`writer: true`) or by a login the profile's `## Reviewers`
-# names, compared through `SHIP_LOGIN_NORM`: a reviewer bot holds no push
-# grade, and a stranger's thread is not feedback. A
+# thread is an unresolved review thread opened by a writer (`writer: true`) or
+# a login the profile's `## Reviewers` names (compared through
+# `SHIP_LOGIN_NORM`; a reviewer bot holds no push grade), whose latest comment
+# is not Ship's own (`ship_last` false), so a decline left open for the human
+# is not one. Azure DevOps grades no writer (`writer: null`), so there only a
+# `## Reviewers` login's thread is feedback. A
 # feedback comment is an authoritative one (`writer: true`) with no Ship marker,
 # posted after the head push: the push that put the PR's head at its sha.
 #
@@ -175,7 +176,7 @@ else
   elif [ -z "$assignees" ]; then
     reasons+=("not reworkable: not claimed")
   # Case-folded: `az` and the tracker can spell one Entra login in different case.
-  elif ! jq -e --arg m "$me" '.assignees | map(ascii_downcase) == [$m | ascii_downcase]' <<<"$issue" >/dev/null; then
+  elif ! jq -e --arg m "$me" "$SHIP_LOGIN_NORM"'.assignees | map(norm) == [$m | norm]' <<<"$issue" >/dev/null; then
     reasons+=("not reworkable: claimed by $assignees")
   fi
 

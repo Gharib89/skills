@@ -234,11 +234,14 @@ fi
 if [ "$issue" != none ]; then
   me=$(host_identity) || me=""
   if [ -n "$me" ]; then
-    # Case-folded: `az` and the tracker can spell one Entra login in different case.
-    if host_issue_get "$issue" | jq -e --arg m "$me" '.assignees | map(ascii_downcase) | index($m | ascii_downcase)' >/dev/null; then
+    # Through `norm`: `az` and the tracker can spell one Entra login in different case.
+    if host_issue_get "$issue" | jq -e --arg m "$me" "$SHIP_LOGIN_NORM"'.assignees | map(norm) | index($m | norm)' >/dev/null; then
       host_issue_unassign "$issue" "$me" >/dev/null 2>&1
     fi
-    host_issue_get "$issue" | jq -e --arg m "$me" '.assignees | map(ascii_downcase) | index($m | ascii_downcase) | not' >/dev/null && released=true
+    host_issue_get "$issue" | jq -e --arg m "$me" "$SHIP_LOGIN_NORM"'.assignees | map(norm) | index($m | norm) | not' >/dev/null && released=true
+    # The claim's nonce (manage-issue) goes with it, so a stale one cannot
+    # release a later claim of this identity from this checkout.
+    [ "$released" = true ] && rm -f "$(git rev-parse --absolute-git-dir 2>/dev/null)/ship-claim-$issue"
   fi
   rfa=$(ship_triage_label ready-for-agent)
   host_issue_remove_label "$issue" "$rfa" >/dev/null 2>&1

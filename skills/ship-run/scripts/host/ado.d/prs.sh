@@ -110,13 +110,13 @@ host_pr_reviews() { # <pr> <head_sha> [<full-ids-json>]
 host_pr_threads() {
   local me
   me=$(host_identity) || return 1
-  # Logins compare case-folded: `az` and the tracker can spell one Entra login
-  # in different case.
-  _threads_raw "$1" | jq --arg me "$me" --arg m "$SHIP_COMMENT_MARKER" '($me | ascii_downcase) as $me | [.value[] | select(.isDeleted != true) | select(.comments[0].commentType != "system")
+  # Logins compare through `norm`: `az` and the tracker can spell one Entra
+  # login in different case.
+  _threads_raw "$1" | jq --arg me "$me" --arg m "$SHIP_COMMENT_MARKER" "$SHIP_LOGIN_NORM"'($me | norm) as $me | [.value[] | select(.isDeleted != true) | select(.comments[0].commentType != "system")
     | {id: (.id | tostring), resolved: (.status | IN("fixed","closed","wontFix","byDesign")),
-       replied: ([.comments[] | select(('"$_comment_login"' // "" | ascii_downcase) == $me)] | length > 0),
+       replied: ([.comments[] | select(('"$_comment_login"' // "" | norm) == $me)] | length > 0),
        ship_last: ([.comments[] | select(.commentType != "system" and .isDeleted != true)] | last // {}
-         | ('"$_comment_login"' // "" | ascii_downcase) == $me and (.content // "" | contains($m))),
+         | ('"$_comment_login"' // "" | norm) == $me and (.content // "" | contains($m))),
        author: '"$_author_login"', writer: null, path: .threadContext.filePath, body: .comments[0].content}]'
 }
 # A PR comment is a PR-level thread here, one with no file context, so its
