@@ -81,10 +81,13 @@ call back stops the timer with `TaskStop`. A timer back first: `TaskStop` each
 call still out, record `run-file note Subagents "Cut: <label>: retried" --issue
 <issue>`, and dispatch those calls once more under a new timer. A second
 overrun records `Cut: <label>: did not complete` the same way. A review
-agent's round then records `Round: self-review <n>: <label> did not complete;
-no change`, and `gate clean` names it a review that did not complete, never a
-pass; an implementation or fix agent stops the run `red-after-retry: <label>
-past its time limit twice`.
+agent cut twice writes no Report file and the run goes on: a phase-4 round
+records `Round: self-review <n>: <label> did not complete; no change`, and a
+[local review](review-unconverged.md#the-local-review) writes its Report file
+as the one line `did not complete` and gives that as its line's `<result>`.
+`gate clean` names it a review that did not complete, never a pass. An
+implementation or fix agent stops the run `red-after-retry: <label> past its
+time limit twice`.
 
 ## Once isolated
 
@@ -164,9 +167,9 @@ Write to a file named `report*.md` ("subagents should return findings as text"),
 while a prefixed name is admitted. Each dispatch names the file, and takes back
 only the path and a summary of at most five lines. No file at the named path
 is a report that failed to arrive: retry while retries make progress, as
-SKILL.md's stops say, then `red-after-retry: <role>`; an agent cut twice [at
-the time limit](#while-a-subagent-is-out-end-the-turn) follows that rule. An
-inline pass
+SKILL.md's stops say, then `red-after-retry: <role>`, except a review agent
+cut twice [at the time limit](#while-a-subagent-is-out-end-the-turn), whose
+round is recorded and the run goes on. An inline pass
 writes the same file itself before dispositioning. The Run file's
 `## Design and plan` names every round's paths as each round is dispatched;
 disposition from the file, and quote the merge summary's `Self-review` item

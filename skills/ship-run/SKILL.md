@@ -129,8 +129,9 @@ skipped it.
 then the self-review loop, per
 [implement.md](reference/implement.md#phase-4-docs-sync-and-the-writing-pass).
 **Done when:** every report that fired has its Report file on disk and its path
-in the Run file, every finding carries a disposition, `close 4` took the
-evidence lines, and docs-sync landed or is skipped in one line.
+in the Run file (a review agent cut twice at its time limit aside), every
+finding carries a disposition, `close 4` took the evidence lines, and docs-sync
+landed or is skipped in one line.
 
 **5 · Local gate.** `base-fresh`, `carry-check`, then the gate, per
 [phase-steps.md](reference/phase-steps.md#phase-5-local-gate).
