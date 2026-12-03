@@ -90,7 +90,8 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
   # The merge policy, held in the jq below.
   local main policy lane_held='[]' sr_gap
   main=$(ship_main_checkout) || ship_tooling "cannot locate the main checkout"
-  policy=$(ship_profile_line PR Merge "$main/$SHIP_PROFILE_REL" 2>/dev/null)
+  policy=$(ship_profile_line PR Merge "$main/$SHIP_PROFILE_REL") \
+    || ship_tooling "cannot read the merge policy in $main/$SHIP_PROFILE_REL"
   # Phase 4 closed, not skipped, with its self-review loop recorded: what
   # `close 4` reads, so no lane reaches a clean merge without the review.
   local p4

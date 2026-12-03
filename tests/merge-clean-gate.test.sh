@@ -74,6 +74,15 @@ reset; push_at "$H"; pr 1 open "$H" release; green
 out=$(runas o 7 none "$H" 2>/dev/null); rc=$?
 check "a retargeted clean admission names both bases" "base-retargeted: PR 7 targets release, but the clean gate compared the ship profile against main" "$(jq -r .error <<<"$out")"
 
+# The merge policy is read from the main checkout, and a failed read is no
+# policy: run from a linked worktree, an unreadable main profile is exit 2.
+g worktree add -q --detach "$work/wt" "$H"
+chmod 000 "$repo/docs/agents/ship.md"
+out=$(cd "$work/wt" && bash "$runfm" gate clean "$work/ci.json" --head "$H" --file "$rr/ship-o/run.md" 2>&1); rc=$?
+chmod 644 "$repo/docs/agents/ship.md"; g worktree remove --force "$work/wt"
+check_rc "an unreadable main-checkout profile is a tooling error" 2 "$rc"
+check "naming the merge policy read" true "$(grep -qF 'cannot read the merge policy in ' <<<"$out" && echo true)"
+
 # The inline lane is the human's approval for its own PR, under any policy.
 setup_profile Default.
 clean_run i; printf 'Lane: inline\n' >> "$rr/ship-i/run.md"
