@@ -71,6 +71,9 @@
 # and, where it holds criteria, warns on stderr naming the flag; `gate clean`
 # (so `gate summary` and `gate admit clean`) holds the same run
 # (`criteria: the Run file has no ## Criteria but issue #<n> has <k> criteria`).
+# `gate clean` also holds on each `Cut: <label>: did not complete` line under
+# `## Subagents`, a subagent stopped twice at the time limit, as `review did
+# not complete: <label>, stopped twice at the subagent time limit` (#1458).
 # Below the checklist it writes sections the run fills: `Verification results`
 # where `--from-profile` took the names from the profile's headings, or
 # `--verifications` names a comma list of name-shaped words (one

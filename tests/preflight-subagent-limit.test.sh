@@ -36,6 +36,9 @@ profile $'Self-review cap: 2\nSubagent limit: 45\n\n### copilot\n\nLogin: x\nTri
 check "the line beside Self-review cap is read" 45 "$(limit)"
 check "and the cap beside it still is" 2 "$(jq -c .self_review_cap <<<"$out")"
 
+profile 'Subagent limit: 1'; out=$(preflight)
+check "the smallest limit, 1, is read" 1 "$(limit)"
+
 for v in thirty 0 '1.5' '' '30 minutes'; do
   profile "Subagent limit: $v"; out=$(preflight)
   check "'$v' is refused" "profile invalid: Subagent limit: $v is not a whole number of minutes, 1 or more" "$(reason)"

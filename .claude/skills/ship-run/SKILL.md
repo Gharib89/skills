@@ -242,7 +242,8 @@ inline: read [reference/small-lane.md](reference/small-lane.md) first.
 
 The tier table in
 [context-discipline.md](reference/context-discipline.md#model-tiers) is each
-subagent's default model. Every subagent prompt names its scratch directory,
+subagent's default model, and its time limit is there too. Every subagent
+prompt names its scratch directory,
 which is not inherited.
 
 ## Working standards

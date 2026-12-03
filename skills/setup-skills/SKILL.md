@@ -108,7 +108,7 @@ Walk order and the recommendation to lead with:
 
 Show the full draft of everything below, then let the user edit before writing. Field-level validation happens here, the one moment a human is present to fix it, except the reviewer shapes, which step 6's preflight proves. Every reviewer block carries every `Label:` line the template lists, `Cap:` included, and reviewer shapes are proven by ship's preflight in step 6 ([reference/reviewers.md](./reference/reviewers.md#validate)).
 
-Then: `Self-review cap:` is a whole number of 1 or more; every `Also proven by CI:` names a leg defined in `## CI`; `defer-to-ci` appears only with such a leg; `Host:` matches step 2; fourteen headings in order; the `Schema:` line equals ship's `metadata.profile-schema`.
+Then: `Self-review cap:`, and `Subagent limit:` where written, is a whole number of 1 or more; every `Also proven by CI:` names a leg defined in `## CI`; `defer-to-ci` appears only with such a leg; `Host:` matches step 2; fourteen headings in order; the `Schema:` line equals ship's `metadata.profile-schema`.
 
 **`docs/agents/ship.md`** from [ship-profile.md](./ship-profile.md): all fourteen headings, `None.` or `Default.` where an axis is defaulted, template comments removed.
 

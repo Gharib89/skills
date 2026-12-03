@@ -73,4 +73,9 @@ printf '%s\n' '## Subagents' '```' 'Cut: example: did not complete' '```' 'Cuts:
   'Cut: x: did not complete, then came back' >> "$rf"
 check 'a fenced, mislabelled or reworded line holds nothing' '[true,[]]' "$(clean)"
 
+# Only `## Subagents` holds the record: a quoted line under another section is not a cut.
+run_file
+printf '%s\n' '## Design and plan' 'Cut: execute: did not complete' >> "$rf"
+check 'a Cut line under another section holds nothing' '[true,[]]' "$(clean)"
+
 finish
