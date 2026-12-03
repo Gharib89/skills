@@ -24,12 +24,12 @@ reason() { jq -r '.reasons | join("; ")' "$work/out"; }
 check_rc "a canary that runs on Claude Code stops the run" 1 "$(canary CLAUDECODE=1)"
 check "it is not ok" false "$(jq -r .ok "$work/out")"
 check "the reason names the guard and ship-run's SKILL.md frontmatter" yes \
-  "$(reason | grep -q '^guard not live: .*SKILL.md.*frontmatter' && echo yes || echo no)"
+  "$(grep -q '^guard not live: .*SKILL.md.*frontmatter' <<<"$(reason)" && echo yes || echo no)"
 check_rc "a canary that runs on Codex stops the run" 1 "$(canary CODEX_THREAD_ID=t)"
 check "the reason names the Codex hook file and its trust step" yes \
-  "$(reason | grep -q '^guard not live: .*\.codex/hooks\.json.*/hooks' && echo yes || echo no)"
+  "$(grep -q '^guard not live: .*\.codex/hooks\.json.*/hooks' <<<"$(reason)" && echo yes || echo no)"
 check_rc "a canary with no runtime marker stops the run too" 1 "$(canary)"
-check "naming the unknown runtime" yes "$(reason | grep -q '^runtime unknown: ' && echo yes || echo no)"
+check "naming the unknown runtime" yes "$(grep -q '^runtime unknown: ' <<<"$(reason)" && echo yes || echo no)"
 check_rc "the canary takes no other argument" 2 \
   "$(CLAUDECODE=1 bash "$scripts/preflight.sh" canary --unattended >/dev/null 2>&1; echo $?)"
 
@@ -66,7 +66,7 @@ done
 rm "$proj/.claude/skills/ship-run/hooks/merge-form-guard.sh" "$proj/.agents/skills/ship-run/hooks/merge-form-guard.sh"
 for rt in claude-code codex; do
   check_rc "$rt: with no guard the canary runs and stops the run" 1 "$(turn "$rt" "$proj")"
-  check "$rt: its reason is guard not live" yes "$(reason | grep -q '^guard not live: ' && echo yes || echo no)"
+  check "$rt: its reason is guard not live" yes "$(grep -q '^guard not live: ' <<<"$(reason)" && echo yes || echo no)"
 done
 
 finish
