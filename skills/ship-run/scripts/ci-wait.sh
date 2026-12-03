@@ -88,11 +88,8 @@ if [ -n "$body" ] && ship_no_checks_expected "$body"; then grace=0; fi
 # (no profile, or no Legs: line), which leaves every check a leg. A missing leg
 # stops holding the wait only where the profile calls an empty list legal, so a
 # path-filtered leg cannot stall a PR the filter skips.
-legs_json=null; legal_yes=0
-if [ -n "$body" ]; then
-  if names=$(ship_profile_legs "$body"); then legs_json=$(jq -Rn '[inputs | select(. != "")]' <<<"$names"); fi
-  ship_no_checks_legal "$body" && legal_yes=1
-fi
+legs_json=$(ship_legs_json "$body"); legal_yes=0
+[ -n "$body" ] && ship_no_checks_legal "$body" && legal_yes=1
 if [ -n "$cursor" ]; then
   # The cursor holds the window's own deadline, so a flag that sets another
   # window beside it has no answer to give.
@@ -133,13 +130,10 @@ sha=""; checks='[]'; waited=0; fails=0; rerun_json=""
 
 # view: the legs' reading of $checks, in $view.
 view() {
-  view=$(jq -nc --argjson c "$checks" --argjson legs "$legs_json" '
-    def named($l): .name == $l or (.name | startswith($l + " ("));
-    def isleg: if $legs == null then true else . as $c | any($legs[]; . as $l | $c | named($l)) end;
-    ($c | map(select(isleg))) as $lc | ($c | map(select(isleg | not))) as $nl
+  view=$(jq -nc --argjson c "$checks" --argjson legs "$legs_json" "$SHIP_LEGS"'
+    ($c | map(select(isleg($legs)))) as $lc | ($c | map(select(isleg($legs) | not))) as $nl
     | {checks: $c, legs: $legs,
-       missing_legs: (if $legs == null then []
-         else [$legs[] | . as $l | select(any($c[]; named($l)) | not)] end),
+       missing_legs: ($c | missing($legs)),
        failing: ([$lc[] | select(.status == "failure") | .name] | unique),
        non_leg_failing: ([$nl[] | select(.status == "failure") | .name] | unique),
        unlisted: ([$nl[].name] | unique),

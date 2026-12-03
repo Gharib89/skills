@@ -51,8 +51,12 @@
 # compared the ship profile against the default branch, the base `open-pr` gives
 # every PR (#1338), so a PR retargeted since is one that gate never judged. A head whose
 # checks, read just now through the host seam, are not all settled and passing
-# within the profile's `Legs:` and `No-checks legal:` is `checks-unsettled`.
-# Each is exit 1 with nothing merged, closed or deleted. An already-merged PR
+# within the profile's `Legs:` and `No-checks legal:` is `checks-unsettled`, for a
+# `human` or `waiver` record. A `clean` record is graded instead by `run-file
+# gate clean` over those checks, the evaluator that admitted it, so a covering
+# check turned red, the merge policy or a record that no longer reads clean is
+# `clean-gate-held: <holds>` (#1484). Each is exit 1 with nothing merged,
+# closed or deleted. An already-merged PR
 # skips all of them.
 #
 # The remote branch is deleted under a lease on the PR's head, so a branch
@@ -70,7 +74,7 @@
 #       moved
 #       (`{"error": "stale-base: behind <n> on <base>"}`), or a #1204 refusal
 #       (`cloud-sandbox: ...`, `no-gate-record: ...`, `base-retargeted: ...`,
-#       `checks-unsettled: ...`);
+#       `checks-unsettled: ...`, `clean-gate-held: ...`);
 #       none merges anything
 #       · 2 usage or tooling, a failed fetch of the PR's base included
 set -uo pipefail
@@ -152,10 +156,7 @@ else
   # A task-spec run has no issue to name the Run file, so `none` must say its slug.
   [ "$run_id" != none ] || ship_tooling "merge none needs --run <slug>, the Run file holding the admission record"
   root=$(cd "${wt:-.}" && ship_record_root) || ship_tooling "cannot locate the Run file root"
-  # A fenced example in the Run file is not a record, so fenced lines come out first.
-  record=$(ship_section "Merge admission" "$root/ship-$run_id/run.md" 2>/dev/null | awk -v h="$gated" '
-    (/^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ (clean|human)[ \t\r]*$/ || /^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ waiver [^ \t\r]/) { s = $3; if (index(s, h) == 1 || index(h, s) == 1) hit = $4 }
-    END { print hit }')
+  record=$(ship_admission_kind "$root/ship-$run_id/run.md" "$gated")
   [ -n "$record" ] || ship_fail "no-gate-record: no clean gate verdict, merge word or waiver recorded for $gated in $root/ship-$run_id/run.md"
   if [ "$record" = clean ]; then
     dflt=$(cd "${wt:-.}" && ship_base_ref) || ship_tooling "cannot resolve origin/HEAD"
@@ -167,9 +168,22 @@ else
   sleep "${SHIP_MERGE_CHECKS_GRACE:-6}"
   cks=$(host_pr_checks "$pr" "$gated" 2>/dev/null) && ship_checks_valid "$cks" \
     || ship_tooling "cannot read the checks on $gated"
-  unsettled=$(ship_unsettled_checks "$cks" "$profile") || ship_tooling "cannot grade the checks on $gated"
-  unsettled=$(paste -sd, - <<<"$unsettled" | sed 's/,/, /g')
-  [ -z "$unsettled" ] || ship_fail "checks-unsettled: $unsettled"
+  if [ "$record" = clean ]; then
+    # A clean admission is the clean gate's verdict, so it is re-read over the
+    # checks read just now: a check that turned red after the admission, or a
+    # policy or record that no longer admits it, holds the merge.
+    answer=$(ship_ci_answer "$cks" "$profile" "$gated") || ship_tooling "cannot grade the checks on $gated"
+    held=$(cd "${wt:-.}" && bash "$SHIP_SCRIPTS/run-file.sh" gate clean - --head "$gated" --file "$root/ship-$run_id/run.md" <<<"$answer" 2>/dev/null)
+    case $? in
+      0) ;;
+      1) ship_fail "clean-gate-held: $(jq -r '.held_by | join("; ")' <<<"$held")" ;;
+      *) ship_tooling "cannot evaluate the clean gate on $gated: $(jq -r '.error // empty' <<<"$held" 2>/dev/null)" ;;
+    esac
+  else
+    unsettled=$(ship_unsettled_checks "$cks" "$profile") || ship_tooling "cannot grade the checks on $gated"
+    unsettled=$(paste -sd, - <<<"$unsettled" | sed 's/,/, /g')
+    [ -z "$unsettled" ] || ship_fail "checks-unsettled: $unsettled"
+  fi
   host_pr_merge "$pr" "$title (#$pr)" "$gated" >/dev/null 2>&1 || echo "merge call failed; verifying state anyway" >&2
   # Azure DevOps completes asynchronously: the completion PATCH returns the
   # still-active PR and the merge lands a few seconds later, so poll for it.

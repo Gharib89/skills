@@ -16,6 +16,9 @@ repo=$work/repo; export SHIP_FAKE=$work/fake SHIP_HOST_ADAPTER=$PWD/tests/host-f
 mkdir -p "$SHIP_FAKE" "$repo/docs/agents"
 git init -q -b main "$repo"
 cat > "$repo/docs/agents/ship.md" <<'PROFILE'
+## PR
+Merge: on-clean-gate
+
 ## CI
 Legs: None.
 No-checks legal: yes, the repo runs no CI.
@@ -35,7 +38,7 @@ rf=$work/records/ship-9/run.md
 # the local gate results and, with a third argument, the Criteria it records.
 run_file() {
   rm -rf "$work/records"; mkdir -p "$work/records/ship-9"
-  printf '%s\n' '## Local gate' "- 00:00 $head pass {\"secrets\":\"$1\",\"lint\":\"$2\"}" \
+  printf '%s\n' '- [x] 4 · Docs-sync + self-review (10:00→10:05)' 'Round: self-review 1: no findings' 'Stop: self-review: tree unchanged' '## Local gate' "- 00:00 $head pass {\"secrets\":\"$1\",\"lint\":\"$2\"}" \
     '## Review evidence' 'Round: primary 1: all dispositioned' "Stop: primary: tree unchanged at $head" > "$rf"
   [ $# -lt 3 ] || printf '%s\n' '## Criteria' "$3" >> "$rf"
   cp "$work/ci.json" "$work/records/ship-9/ci-wait.json"

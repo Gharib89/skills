@@ -91,7 +91,8 @@
 # heading checks to the name, then appends its entry. Once phase 3 has closed or
 # been skipped, `close 3 --result` still records, without re-opening phase 3,
 # and leaves phase 3's row as it was. `gate record`
-# appends the local gate's verdict, the head it ran on and the verdict JSON's
+# appends the local gate's verdict (`unavailable` where its `gates` hold no
+# `secrets` result), the head it ran on and the verdict JSON's
 # `gates` object (compact, one line, absent when the JSON has none) to a
 # `Local gate` section; `gate read` answers whether the head the run is at is
 # still the one that verdict covers, and returns the gates the merge gate cites
@@ -99,8 +100,9 @@
 # sha, 7 to 64 hex digits.
 #
 # `close 4`, `close 5` and `close 7` hold the self-review, the criteria and the
-# review loop to the evidence they leave in the Run file (`close 5` reads only
-# the `## Criteria` entries and their `Criterion` lines, below). They are
+# review loop to the evidence they leave in the Run file (`close 5` reads
+# the `## Criteria` entries and their `Criterion` lines, below, and the last
+# Local gate record, which must be a pass at HEAD with a `secrets` result). They are
 # completeness guards: they check
 # that each line is present and in its shape, and the self-review keeps the
 # judgment of what a line says. The red `Reverted-fix:` line is produced, written
@@ -200,7 +202,10 @@
 #     its last line is a `not met` whose reason is a placeholder (pending, todo,
 #     tbd, later, wip, open or unknown): one that settles later is written
 #     `not met: <what is outstanding and the step that settles it>`
-#   gate clean: {clean, held_by[]}; clean means the current gate passed or deferred to CI every
+#   gate clean: {clean, held_by[]}; clean means the main checkout's profile says
+#     `Merge: on-clean-gate` or the last Lane: line reads inline (else it holds
+#     `merge policy: ...`), phase 4 is closed, not skipped, with the self-review
+#     record close 4 reads, the current gate passed or deferred to CI every
 #     check, every profile CI leg succeeded on head or, where No-checks legal:
 #     says yes and no local gate deferred to CI, ran no check there,
 #     verifications passed at a covered head or were
@@ -265,6 +270,8 @@ source "$SHIP_SCRIPTS/lib/run-file-items.sh"
 source "$SHIP_SCRIPTS/lib/run-file-verifs.sh"
 # shellcheck source=lib/run-file-criteria.sh
 source "$SHIP_SCRIPTS/lib/run-file-criteria.sh"
+# shellcheck source=lib/run-file-readers.sh
+source "$SHIP_SCRIPTS/lib/run-file-readers.sh"
 # shellcheck source=lib/run-file-phase-gates.sh
 source "$SHIP_SCRIPTS/lib/run-file-phase-gates.sh"
 # shellcheck source=lib/run-file-clean-gate.sh

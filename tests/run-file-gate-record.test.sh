@@ -34,23 +34,23 @@ entry() { grep "$1" "$2" | unstamp; }
 # --- the gate record ------------------------------------------------------------
 
 fg=$(at "$repo" init 40 | jq -r .run_file)
-rec=$(printf '{"verdict":"pass","base":"origin/main","lane":"full","gates":{}}' | at "$repo" gate record - --file "$fg")
+rec=$(printf '{"verdict":"pass","base":"origin/main","lane":"full","gates":{"secrets":"pass"}}' | at "$repo" gate record - --file "$fg")
 check "gate record answers the head and the verdict" "$first pass" "$(jq -r '[.head, .verdict] | join(" ")' <<<"$rec")"
 check "gate record names the run file" "$fg" "$(jq -r .run_file <<<"$rec")"
 check "the record is a line in a section at the end" \
   "## Local gate" "$(tail -3 "$fg" | grep '^## ')"
-check "the line is clock, full sha, verdict, gates" 1 "$(grep -cE "^- [0-9]{2}:[0-9]{2} $first pass \{\}$" "$fg")"
+check "the line is clock, full sha, verdict, gates" 1 "$(grep -cE "^- [0-9]{2}:[0-9]{2} $first pass \{\"secrets\":\"pass\"\}$" "$fg")"
 
-printf '{"verdict":"fail"}' > "$tmp/gate.json"
+printf '{"verdict":"fail","gates":{"secrets":"pass"}}' > "$tmp/gate.json"
 at "$repo" gate record "$tmp/gate.json" --file "$fg" --head 1111111111111111111111111111111111111111 >/dev/null
 check "a second record appends to the same section" 1 "$(grep -c '^## Local gate$' "$fg")"
-check "an explicit --head is recorded, a verdict with no gates carries none" 1 "$(grep -cE '^- [0-9]{2}:[0-9]{2} 1{40} fail$' "$fg")"
+check "an explicit --head is recorded with its verdict and gates" 1 "$(grep -cE '^- [0-9]{2}:[0-9]{2} 1{40} fail \{"secrets":"pass"\}$' "$fg")"
 
 # A section the run wrote below the gate record does not take the next line.
 printf '\n## Notes\n\nby hand\n' >> "$fg"
 at "$repo" gate record "$tmp/gate.json" --file "$fg" --head 2222222222222222222222222222222222222222 >/dev/null
 check "a record inserts into its own section, not at the end of the file" \
-  1 "$(awk '/^## Local gate$/{f=1;next} /^## /{f=0} f && /2{40} fail$/' "$fg" | wc -l | tr -d ' ')"
+  1 "$(awk '/^## Local gate$/{f=1;next} /^## /{f=0} f && /2{40} fail /' "$fg" | wc -l | tr -d ' ')"
 
 check_rc "unparseable gate JSON is malformed" 2 "$(printf 'not json' | inrc "$repo" gate record - --file "$fg")"
 check_rc "gate JSON with no verdict is malformed" 2 "$(printf '{"base":"x"}' | inrc "$repo" gate record - --file "$fg")"
@@ -61,7 +61,7 @@ check_rc "a verdict with a space in it is malformed" 2 "$(printf '{"verdict":"no
 fr=$(at "$repo" init 41 | jq -r .run_file)
 check_rc "gate read with nothing recorded exits 1" 1 "$(inrc "$repo" gate read --head "$first" --file "$fr")"
 check "gate read with nothing recorded says so" "no gate record in $fr" "$(inerr "$repo" gate read --head "$first" --file "$fr")"
-printf '{"verdict":"pass"}' | at "$repo" gate record - --file "$fr" >/dev/null
+printf '{"verdict":"pass","gates":{"secrets":"pass"}}' | at "$repo" gate record - --file "$fr" >/dev/null
 g commit -q --allow-empty -m two
 second=$(g rev-parse HEAD)
 r=$(at "$repo" gate read --head "$first" --file "$fr")
@@ -77,7 +77,7 @@ check "the recorded sha may be the short one" true \
 fh=$(at "$repo" init 4242 | jq -r .run_file)
 printf '{"verdict":"fail"}' | at "$repo" gate record - --file "$fh" --head "$second" >/dev/null
 sed -i 's/^## Local gate$/## Local gate  /' "$fh"
-printf '{"verdict":"pass"}' | at "$repo" gate record - --file "$fh" --head "$second" >/dev/null
+printf '{"verdict":"pass","gates":{"secrets":"pass"}}' | at "$repo" gate record - --file "$fh" --head "$second" >/dev/null
 check "gate read finds the last record under a heading with trailing blanks" "pass" "$(at "$repo" gate read --head "$second" --file "$fh" | jq -r .verdict)"
 sed -i 's/^## Local gate  $/## Local gates/' "$fh"
 check_rc "a heading that only starts with Local gate is not the section" 1 "$(inrc "$repo" gate read --head "$second" --file "$fh")"
@@ -85,22 +85,31 @@ check "a head git cannot answer for is null behind" null \
   "$(at "$repo" gate read --head deadbeefdeadbeef --file "$fr" | jq -r .behind)"
 check "gate read takes the last of several records" "pass" \
   "$(printf '{"verdict":"fail"}' | at "$repo" gate record - --file "$fr" --head "$first" >/dev/null
-     printf '{"verdict":"pass"}' | at "$repo" gate record - --file "$fr" --head "$first" >/dev/null
+     printf '{"verdict":"pass","gates":{"secrets":"pass"}}' | at "$repo" gate record - --file "$fr" --head "$first" >/dev/null
      at "$repo" gate read --head "$first" --file "$fr" | jq -r .verdict)"
 # The gates object rides on the line, so the merge gate can cite it on its Local
 # gate row without re-running the gate.
 fq=$(at "$repo" init 42 | jq -r .run_file)
-printf '{"verdict":"pass","gates":{"lint":"pass","tests":"pass: 12 cases","note":"a b"}}' | at "$repo" gate record - --file "$fq" >/dev/null
+printf '{"verdict":"pass","gates":{"lint":"pass","tests":"pass: 12 cases","note":"a b","secrets":"pass"}}' | at "$repo" gate record - --file "$fq" >/dev/null
 check "the line carries the gates as compact JSON" 1 \
-  "$(grep -cF -- "$second pass {\"lint\":\"pass\",\"tests\":\"pass: 12 cases\",\"note\":\"a b\"}" "$fq")"
+  "$(grep -cF -- "$second pass {\"lint\":\"pass\",\"tests\":\"pass: 12 cases\",\"note\":\"a b\",\"secrets\":\"pass\"}" "$fq")"
 check "gate read returns the gates, spaces inside a value intact" \
-  '{"lint":"pass","tests":"pass: 12 cases","note":"a b"}' "$(at "$repo" gate read --head "$second" --file "$fq" | jq -c .gates)"
+  '{"lint":"pass","tests":"pass: 12 cases","note":"a b","secrets":"pass"}' "$(at "$repo" gate read --head "$second" --file "$fq" | jq -c .gates)"
 check "gate read still returns the verdict and head beside the gates" "pass $second" \
   "$(at "$repo" gate read --head "$second" --file "$fq" | jq -r '[.verdict, .head] | join(" ")')"
 printf '{"verdict":"pass"}' | at "$repo" gate record - --file "$fq" --head "$first" >/dev/null
 check "a verdict recorded with no gates reads null" null "$(at "$repo" gate read --head "$first" --file "$fq" | jq -c .gates)"
 printf '{"verdict":"pass","gates":"all"}' | at "$repo" gate record - --file "$fq" --head "$first" >/dev/null
 check "a gates value that is not an object is no gates" null "$(at "$repo" gate read --head "$first" --file "$fq" | jq -c .gates)"
+# A pass with no secrets result scanned nothing for a credential, so it records
+# `unavailable`, whatever the gate said, and close 5 then refuses it.
+for body in '{"verdict":"pass"}' '{"verdict":"pass","gates":{}}' '{"verdict":"pass","gates":{"tests":"pass"}}'; do
+  fu=$(at "$repo" init 47 | jq -r .run_file)
+  check "a verdict without a secrets result records unavailable: $body" unavailable \
+    "$(printf '%s' "$body" | at "$repo" gate record - --file "$fu" | jq -r .verdict)"
+  check "and the line carries it: $body" 1 "$(grep -cE "^- [0-9]{2}:[0-9]{2} $second unavailable( |$)" "$fu")"
+  rm -f "$fu"
+done
 # A record from before the gates were stored is the old three-field line.
 fo=$(at "$repo" init 43 | jq -r .run_file)
 printf '\n## Local gate\n\n- 10:00 %s pass\n' "$first" >> "$fo"

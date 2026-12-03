@@ -69,7 +69,7 @@ The end of a Ship run where its full summary records the merge decision. By defa
 _Avoid_: approval, sign-off, review
 
 **Clean gate**:
-The recorded conditions permitting an attended run to merge without a reply when its profile opts in or the run is in the inline lane: every CI leg green, every local gate passed or deferred to CI on the PR head (a deferral holds the gate while a CI check outside the legs is not green), every reviewer's loop stopped on an unchanged tree at a covered head (a fallback answers for its primary) or on the inline lane, every applicable Verification passed at a covered head or deferred to a green CI leg, no unmet criterion, and no override or Tracker draft. Deviations and Ship defects alone do not hold it.
+The recorded conditions permitting an attended run to merge without a reply: the main checkout's profile opts in (`Merge: on-clean-gate`) or the run's last `Lane:` is inline, phase 4 closed with its self-review recorded, every CI leg green, every local gate passed or deferred to CI on the PR head (a deferral holds the gate while a CI check outside the legs is not green), every reviewer's loop stopped on an unchanged tree at a covered head (a fallback answers for its primary) or on the inline lane, every applicable Verification passed at a covered head or deferred to a green CI leg, no unmet criterion, and no override or Tracker draft. Deviations and Ship defects alone do not hold it. `merge` re-reads it over the checks at the merge call, so a clean admission whose gate no longer holds lands nothing; under a default policy the human's "merge" is a `human` admission, not a clean one.
 _Avoid_: auto-merge (a host flag that can merge before Ship finishes its reviews)
 
 **Covered head**:

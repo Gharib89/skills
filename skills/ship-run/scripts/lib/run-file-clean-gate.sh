@@ -3,7 +3,7 @@
 # shellcheck disable=SC2154,SC2034 # shares the globals of run-file.sh (file, head, verb, usage)
 
 gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
-  local ci first profile_path profile reviewers verifications lines record_dir rec rhead='' rverdict='' rgates=null drafts='[]' p answer
+  local ci first profile_path profile reviewers verifications lines record_dir rhead='' rverdict='' rgates=null drafts='[]' p answer
   local stamps s cover='{}' scope='{}' vname vpaths sr_stamp sr c descends='{}'
   [ -r "$file" ] || ship_tooling "cannot read Run file at $file"
   # Fenced examples cannot authorize a merge.
@@ -33,11 +33,12 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
   else profile_text=$(cat "$profile_path"); fi || ship_tooling "cannot read ship profile at $profile_path"
   profile=$(ship_unfenced_lines <<<"$profile_text") || ship_tooling "cannot read profile evidence at $profile_path"
   # A legal empty list also admits a path-filtered leg with no check on head (#589).
-  local names legs no_checks=false
+  local legs no_checks=false
   ship_no_checks_legal "$profile"
   case $? in 0) no_checks=true ;; 1) ;; *) ship_tooling "cannot read profile no-checks policy" ;; esac
-  names=$(ship_profile_legs "$profile") || ship_tooling "cannot read profile CI legs"
-  legs=$(jq -Rn '[inputs | select(. != "")]' <<<"$names") || ship_tooling "cannot read profile CI legs"
+  # Unlike ci-wait, the gate needs the `Legs:` line: no list to read is a tooling error.
+  ship_profile_legs "$profile" >/dev/null || ship_tooling "cannot read profile CI legs"
+  legs=$(ship_legs_json "$profile") || ship_tooling "cannot read profile CI legs"
   reviewers=$(ship_reviewers "$profile") || ship_tooling "cannot read profile reviewers"
   # Keep the association beside its heading, with the profile's exact field.
   verifications=$(ship_section Verification <<<"$profile" | awk '
@@ -81,14 +82,21 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
       esac
     done <<<"$stamps"
   fi
-  rec=$(ship_section "Local gate" <<<"$lines" | awk '/^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ [^ ]+( .*)?$/' | tail -n 1) \
-    || ship_tooling "cannot read local gate record"
-  if [ -n "$rec" ]; then
-    rec=${rec#- ??:?? }; rhead=${rec%% *}; rec=${rec#"$rhead"}; rec=${rec# }
-    rverdict=${rec%% *}; rgates=${rec#"$rverdict"}; rgates=${rgates# }; rgates=${rgates:-null}
-    jq -e ' . == null or (type == "object" and all(.[]; type == "string"))' \
-      >/dev/null 2>&1 <<<"$rgates" || ship_tooling "cannot read recorded local gate results"
-  fi
+  gate_record_last "$lines"
+  case $? in 0 | 1) rgates=${rgates:-null} ;; *) ship_tooling "cannot read recorded local gate results" ;; esac
+  local rhead_same=false ci_same=false
+  ship_same_head "$rhead" "$head" && rhead_same=true
+  ship_same_head "$(jq -r .head_sha <<<"$ci")" "$head" && ci_same=true
+  # The merge policy, held in the jq below.
+  local main policy lane_held='[]' sr_gap
+  main=$(ship_main_checkout) || ship_tooling "cannot locate the main checkout"
+  policy=$(ship_profile_line PR Merge "$main/$SHIP_PROFILE_REL") \
+    || ship_tooling "cannot read the merge policy in $main/$SHIP_PROFILE_REL"
+  while IFS= read -r sr_gap; do
+    [ -n "$sr_gap" ] && lane_held=$(jq -c --arg g "phase 4: $sr_gap" '. + [$g]' <<<"$lane_held")
+  done <<EOGAPS
+$(phase4_held "$lines")
+EOGAPS
   # Here so clean, summary and admit all hold on it (#1341).
   local criteria_held
   criteria_held=$(criteria_unrecorded "$lines") || { printf '%s\n' "$criteria_held"; exit 2; }
@@ -103,9 +111,8 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
     --arg results "$(ship_section "Verification results" <<<"$lines")" --arg head "$head" --arg rhead "$rhead" --arg verdict "$rverdict" \
     --argjson gates "$rgates" --argjson ci "$ci" --argjson legs "$legs" --argjson reviewers "$reviewers" \
     --argjson verifications "$verifications" --argjson drafts "$drafts" --argjson no_checks "$no_checks" --argjson cover "$cover" --argjson scope "$scope" --argjson descends "$descends" \
-    --argjson profile_held "$profile_held" --argjson criteria_held "$criteria_held" --arg round_re "$round_re" --arg words "$result_re" '
-    def samehead($a; $b): $a != "" and $b != "" and (($a | startswith($b)) or ($b | startswith($a)));
-    def named($leg): .name == $leg or (.name | startswith($leg + " ("));
+    --argjson profile_held "$profile_held" --argjson criteria_held "$criteria_held" --arg round_re "$round_re" --arg words "$result_re" \
+    --argjson rhead_same "$rhead_same" --argjson ci_same "$ci_same" --arg policy "$policy" --argjson lane_held "$lane_held" "$SHIP_LEGS"'
     ($text | split("\n")) as $lines
     | ($lines | map(sub("^- "; "") | sub("[ \\t\\r]+$"; ""))) as $evidence
     | def rests($prefix): [$evidence[] | select(startswith($prefix)) | ltrimstr($prefix)];
@@ -154,34 +161,36 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
       # A revocation appends its own Lane: line, so a stale inline stop holds.
       def inline_run: (rests("Lane: ") | last // "") == "inline";
       def greenleg($leg): [$ci.checks[] | select(named($leg))] as $checks
-        | ($checks | length) > 0 and all($checks[]; .status == "success") and samehead($ci.head_sha; $head) and $ci.status == "green";
+        | ($checks | length) > 0 and all($checks[]; .status == "success") and $ci_same and $ci.status == "green";
       # Names may contain colons, so a result is cut by its full literal prefix,
       # and the rest must open on `pending` or a result word, as `entry_of`
       # reads it, so `lint` never reads `- lint: strict: pass`.
       def result($name):
         ([$results | split("\n")[] | sub("[ \\t\\r]+$"; "") | select(startswith("- " + $name + ": "))
           | ltrimstr("- " + $name + ": ") | select(test("^(pending|" + $words + ")(: |$)"))] | last // "missing") | split(": ")[0];
-      [$profile_held[],
+      # Only the profile in the main checkout opts in: the PR under the gate cannot
+      # grant itself the merge. The inline lane is the human approval for its PR.
+      [if $policy == "on-clean-gate" or inline_run then empty
+       else "merge policy: Merge: " + (if $policy == "" then "absent" else $policy end)
+         + " in the main checkout'"'"'s profile leaves this merge to a human'"'"'s \"merge\"" end,
+       $profile_held[], $lane_held[],
        if $rhead == "" then "local gate: no record"
-       elif samehead($rhead; $head) | not then "local gate: recorded head differs" else empty end,
+       elif $rhead_same | not then "local gate: recorded head differs" else empty end,
        if $verdict != "" and $verdict != "pass" then "local gate: " + $verdict else empty end,
        if $gates == null or $gates == {} then "local gate: missing gate results"
        else $gates | to_entries[] | select(.value != "pass" and .value != "deferred-to-ci") | "local gate " + .key + ": " + .value end,
        if $gates != null and $gates != {} and $gates.secrets == null then "local gate: missing secrets result" else empty end,
        # A deferral names no leg, so a check outside Legs: that is not green may be the one covering it.
        ((($gates // {}) | to_entries[] | select(.value == "deferred-to-ci")) as $g
-         | ($ci.checks[] | . as $c | select(any($legs[]; . as $l | $c | named($l)) | not) | select(.status != "success"))
+         | ($ci.checks[] | select(isleg($legs) | not) | select(.status != "success"))
          | "local gate " + $g.key + ": deferred-to-ci while CI " + .name + ": " + .status),
        # With no check row, nothing ran the deferred check, even where the profile allows no checks.
        if $ci.checks == [] then ($gates // {}) | to_entries[] | select(.value == "deferred-to-ci")
          | "local gate " + .key + ": deferred-to-ci but CI reported no check to cover it" else empty end,
-       if samehead($ci.head_sha; $head) | not then "CI: head differs" else empty end,
+       if $ci_same | not then "CI: head differs" else empty end,
        if $ci.status != "green" and ($ci.status != "no-checks" or ($no_checks | not)) then "CI: " + $ci.status else empty end,
-       ($legs[] as $leg | [$ci.checks[] | select(named($leg))] as $checks
-         # A deferral names no leg, so it leaves no leg legally missing.
-         | if $checks == [] then (if $no_checks and ([($gates // {})[] | select(. == "deferred-to-ci")] == [])
-             then empty else "CI " + $leg + ": missing" end)
-           else $checks[] | select(.status != "success") | "CI " + .name + ": " + .status end),
+       # A deferral names no leg, so it leaves no leg legally missing.
+       ($ci.checks | unsettled($legs; $no_checks and ([($gates // {})[] | select(. == "deferred-to-ci")] == []))[] | "CI " + .),
        # A pass proves the head it ran on, and any head that head covers; with
        # `Paths:`, also a head whose changes since touched none of its globs.
        ($verifications[] as $v | result($v.name) as $r | ($r | word) as $status | ($r | stamp) as $sha

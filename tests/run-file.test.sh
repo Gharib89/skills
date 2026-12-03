@@ -94,6 +94,8 @@ check "the open line carries one half-range" \
 check "an open phase stays unchecked" 1 "$(line 5 | grep -c '^- \[ \] ')"
 check "open tells the mirror what to set" in_progress "$(printf '%s' "$o" | jq -r '.mirror')"
 
+# close 5 reads a passing Local gate record at the checkout's HEAD, secrets included.
+printf '%s\n' '## Local gate' "- 10:00 $(git rev-parse HEAD) pass {\"secrets\":\"pass\"}" >> "$g"
 c=$(out close 5 --file "$g"); crc=$?
 check_rc "close exits ok" 0 "$crc"
 check "close leaves one full range and no in_progress" \

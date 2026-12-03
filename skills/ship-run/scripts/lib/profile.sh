@@ -86,27 +86,43 @@ ship_sandbox_merge() { # <profile-body>
   ship_profile_line "Cloud lane" "Sandbox merge" <<<"$1"
 }
 
+# ship_legs_json <profile-body>: the legs the profile names as a JSON array, or
+# `null` where it names none to read (no profile, or no `Legs:` line), which
+# leaves every check a leg.
+ship_legs_json() { # <profile-body>
+  local names
+  if [ -n "$1" ] && names=$(ship_profile_legs "$1"); then jq -Rn '[inputs | select(. != "")]' <<<"$names"
+  else printf 'null\n'; fi
+}
+
 # ship_unsettled_checks <checks-json> <profile-body>: why the head's checks do
-# not admit a merge, one `<check>: <state>` line each, nothing when they do. It
-# reads the checks as `ci-wait` does: only the profile's `Legs:` grade (a check
-# is a leg's when its name is the leg's or starts `<leg> (`), a leg with no
-# check is `missing` unless `No-checks legal: yes`, and a profile with no legs
-# to read grades every check. A check that is not `success` is its own state:
-# `pending` is queued or running, `failure` includes a cancelled run no newer
-# run of that check replaced (the adapter's `host_pr_checks` decides that).
+# not admit a merge, one `<check>: <state>` line each, nothing when they do:
+# SHIP_LEGS's `unsettled`, a leg with no check `missing` unless `No-checks
+# legal: yes`, and a profile with no legs to read grading every check. A check
+# that is not `success` is its own state: `pending` is queued or running,
+# `failure` includes a cancelled run no newer run of that check replaced (the
+# adapter's `host_pr_checks` decides that).
 ship_unsettled_checks() { # <checks-json> <profile-body>
-  local legs=null legal=false names
-  if [ -n "$2" ]; then
-    if names=$(ship_profile_legs "$2"); then legs=$(jq -Rn '[inputs | select(. != "")]' <<<"$names"); fi
-    ship_no_checks_legal "$2" && legal=true
-  fi
-  jq -r --argjson legs "$legs" --argjson legal "$legal" '
-    def named($l): .name == $l or (.name | startswith($l + " ("));
-    . as $c
-    | ($c | map(select($legs == null or (. as $k | any($legs[]; . as $l | $k | named($l))))) ) as $graded
-    | ($graded[] | select(.status != "success") | .name + ": " + .status),
-      (if $legs == null then (if ($c | length) == 0 and ($legal | not) then "no checks: missing" else empty end)
-       elif $legal then empty
-       else $legs[] | . as $l | select(any($c[]; named($l)) | not) | . + ": missing" end)' <<<"$1" \
-    | awk '!seen[$0]++' # a name failing in two rows (a check run and a status) is one line
+  local legs legal=false
+  legs=$(ship_legs_json "$2") || return 2
+  [ -n "$2" ] && ship_no_checks_legal "$2" && legal=true
+  jq -r --argjson legs "$legs" --argjson legal "$legal" "$SHIP_LEGS"'unsettled($legs; $legal)[]' <<<"$1"
+}
+
+# ship_ci_answer <checks-json> <profile-body> <head>: the checks read just now,
+# in the shape `ci-wait` answers and `run-file gate clean` grades: `status`
+# `pending` while a leg check runs or a leg has no check the profile does not
+# excuse, `checks-failed` for a red leg, `green` with a leg check and all of
+# them passing, else `no-checks`. `merge` grades a clean admission with it.
+ship_ci_answer() { # <checks-json> <profile-body> <head>
+  local legs legal=false
+  legs=$(ship_legs_json "$2") || return 2
+  [ -n "$2" ] && ship_no_checks_legal "$2" && legal=true
+  jq -c --argjson legs "$legs" --argjson legal "$legal" --arg h "$3" "$SHIP_LEGS"'
+    . as $c | [$c[] | select(isleg($legs))] as $lc
+    | (if $legal then [] else $c | missing($legs) end) as $missing
+    | {status: (if any($lc[]; .status == "pending") or $missing != [] then "pending"
+                elif any($lc[]; .status != "success") then "checks-failed"
+                elif $lc != [] then "green" else "no-checks" end),
+       head_sha: $h, checks: $c}' <<<"$1"
 }

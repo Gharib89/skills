@@ -106,6 +106,7 @@ check "the refused open left the Run file byte-identical" "$held" "$(cat "$q")"
 # Closed, skipped and rebuilt `done` all tick the row, so each admits the open.
 out open 4 --file "$q" >/dev/null; printf '%s\n' 'Round: self-review 1: clean' 'Stop: self-review: tree unchanged' >> "$q"; qout close 4 --file "$q" >/dev/null
 check_rc "open over a closed phase exits ok" 0 "$(rc open 5 --file "$q")"
+printf '%s\n' '## Local gate' "- 10:00 $(git rev-parse HEAD) pass {\"secrets\":\"pass\"}" >> "$q"
 out close 5 --file "$q" >/dev/null
 check_rc "open over a skipped phase exits ok" 0 \
   "$(k=$(out init 601 --scratchpad "$tmp" "${done_below4[@]}" --state '4=skipped:small lane' | jq -r '.run_file'); rc open 5 --file "$k")"

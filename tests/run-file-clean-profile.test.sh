@@ -20,7 +20,10 @@ STUB
 chmod +x "$bin/read-pr.sh"
 g() { git -C "$work" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }
 profile=$work/docs/agents/ship.md
-two_reviewers='## CI
+two_reviewers='## PR
+Merge: on-clean-gate
+
+## CI
 Legs:
   test: prove the change
 
@@ -31,7 +34,10 @@ Fallback-for: None.
 ### second
 Trigger: on-request
 Fallback-for: None.'
-one_reviewer='## CI
+one_reviewer='## PR
+Merge: on-clean-gate
+
+## CI
 Legs:
   test: prove the change
 
@@ -64,6 +70,8 @@ fixture() { # fixture <base profile|-> <head profile|=>
   printf '%s\n' "$head" > "$tmp/pr-head"
   rf=$(printf '%s\n' '- [ ] it holds' \
     | bash "$bin/run-file.sh" init "c$n" --scratchpad "$tmp/sp" --criteria - | jq -r .run_file)
+  sed -i 's/^- \[ \] 4 · .*/- [x] 4 · Docs-sync + self-review (10:00→10:05)/' "$rf"
+  printf '%s\n' 'Round: self-review 1: no findings' 'Stop: self-review: tree unchanged' >> "$rf"
   printf '%s\n' 'Criterion 1: met: tests/run-file-clean-profile.test.sh' \
     'Round: primary 1: clean' "Stop: primary: tree unchanged at $head" \
     'Round: second 1: clean' "Stop: second: tree unchanged at $head" \

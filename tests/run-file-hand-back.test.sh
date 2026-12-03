@@ -20,6 +20,9 @@ printf '{"head_sha":"%s"}\n' "\$(cat "$tmp/pr-head")"
 STUB
 chmod +x "$bin/read-pr.sh"
 cat > "$repo/docs/agents/ship.md" <<'PROFILE'
+## PR
+Merge: on-clean-gate
+
 ## CI
 Legs:
   test: prove the change
@@ -38,9 +41,9 @@ n=0
 case_rf() { # case_rf <criterion-2 line> <reviewer lines...>: a Run file with its ci-wait.json
   n=$((n + 1))
   rf=$(printf '%s\n' '- [ ] first' '- [ ] second' \
-    | bash "$bin/run-file.sh" init "h$n" --scratchpad "$tmp/sp" --criteria - --state 0=done | jq -r .run_file)
+    | bash "$bin/run-file.sh" init "h$n" --scratchpad "$tmp/sp" --criteria - --state 0=done --state 4=done | jq -r .run_file)
   local c2=$1; shift
-  printf '%s\n' 'Criterion 1: met: ok' "$c2" "$@" '## Local gate' "- 10:00 $head pass {\"secrets\":\"pass\"}" >> "$rf"
+  printf '%s\n' 'Round: self-review 1: no findings' 'Stop: self-review: tree unchanged' 'Criterion 1: met: ok' "$c2" "$@" '## Local gate' "- 10:00 $head pass {\"secrets\":\"pass\"}" >> "$rf"
   printf '%s\n' "$ci" > "$(dirname "$rf")/ci-wait.json"
 }
 summary() { out=$(cd "$repo" && bash "$bin/run-file.sh" gate summary 7 --file "$rf" 2>/dev/null); status=$?; }

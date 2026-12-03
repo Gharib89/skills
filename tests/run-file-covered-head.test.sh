@@ -79,14 +79,14 @@ history() { # history: <$tmp/ship.md> in c0
 
 profile() { # profile [<Paths: line>]
   {
-    printf '## CI\nLegs:\n  test: prove the change\n\n## Reviewers\n### primary\nTrigger: on-request\nFallback-for: None.\n\n## Verification\n### live\n'
+    printf '## PR\nMerge: on-clean-gate\n\n## CI\nLegs:\n  test: prove the change\n\n## Reviewers\n### primary\nTrigger: on-request\nFallback-for: None.\n\n## Verification\n### live\n'
     [ -z "${1:-}" ] || printf '%s\n' "$1"
     printf 'Also proven by CI: None.\n'
   } > "$tmp/ship.md"
   history
 }
 run() { # run <head> <reviewer stop> <verification result>
-  printf '# ship run\n## Verification results\n- live: %s\n## Local gate\n- 10:00 %s pass {"tests":"pass","secrets":"pass"}\n## Review evidence\nRound: primary 1: dispositioned\nStop: primary: %s\n' \
+  printf '# ship run\n- [x] 4 · Docs-sync + self-review (10:00→10:05)\nRound: self-review 1: no findings\nStop: self-review: tree unchanged\n## Verification results\n- live: %s\n## Local gate\n- 10:00 %s pass {"tests":"pass","secrets":"pass"}\n## Review evidence\nRound: primary 1: dispositioned\nStop: primary: %s\n' \
     "$3" "$1" "$2" > "$f"
   jq -n --arg h "$1" '{status: "green", head_sha: $h, checks: [{name: "test", status: "success"}], legs: ["test"], missing_legs: [], failing: [], non_leg_failing: [], unlisted: [], waited_s: 0}' > "$ci"
 }

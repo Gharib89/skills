@@ -80,6 +80,7 @@ sk=$(cd "$repo" && bash "$m" init skip --scratchpad "$tmp/records" --from-profil
 (cd "$repo" && { bash "$m" close 0 --file "$sk"; for p in 1 2; do bash "$m" open "$p" --file "$sk"; bash "$m" close "$p" --file "$sk"; done
   bash "$m" skip 3 'docs class: no verification applies' --file "$sk"
   printf '{"verdict":"pass","gates":{"tests":"pass","secrets":"pass"}}' | bash "$m" gate record - --head "$head" --file "$sk"; } >/dev/null 2>&1)
+sed -i 's/^- \[ \] 4 · .*/- [x] 4 · Docs-sync + self-review (10:00→10:05)\nRound: self-review 1: no findings\nStop: self-review: tree unchanged/' "$sk"
 printf '## Review evidence\nRound: primary 1: all dispositioned\nStop: primary: tree unchanged at abcdef0123456789\nStop: fallback: not reviewed\n' >> "$sk"
 answer=$(cd "$repo" && bash "$m" gate clean "$ci" --head "$head" --file "$sk" 2>/dev/null); rc=$?
 check_rc 'a skipped phase 3 exits clean' 0 "$rc"
