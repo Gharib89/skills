@@ -66,7 +66,7 @@ gate)
       answer=$(gate_clean "$src"); rc=$?
       [ "$rc" -eq 0 ] || { printf '%s\n' "$answer"; exit "$rc"; }
     fi
-    append_to_section "## Merge admission" "- $(date -u +%H:%M) $head $kind${ruling:+ $ruling}"
+    append_to_section "## Merge admission" "$(ship_admission_line "$head" "$kind" "$ruling")"
     jq -cn --arg f "$file" --arg h "$head" --arg k "$kind" --argjson c "$answer" --arg r "$ruling" \
       '{run_file: $f, head: $h, admitted: $k, clean: $c} | if $k == "waiver" then .ruling = $r else . end'
   elif [ "$sub" = clean ]; then
@@ -77,20 +77,10 @@ gate)
   elif [ "$sub" = read ]; then
     [ -n "$head" ] || ship_tooling "$usage"
     [[ $head =~ ^[0-9a-f]{7,64}$ ]] || ship_tooling "--head takes a full or abbreviated commit sha"
-    rec=$(ship_section "Local gate" "$file" | awk '/^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ [^ ]+( .*)?$/' | tail -n 1)
-    [ -n "$rec" ] || ship_fail "no gate record in $file"
-    # The line is `- HH:MM <sha> <verdict>[ <gates JSON>]`, and the JSON may hold
-    # spaces, so it is cut by position rather than split into words.
-    rec=${rec#- ??:?? }
-    rhead=${rec%% *}; rec=${rec#"$rhead"}; rec=${rec# }
-    rverdict=${rec%% *}; rgates=${rec#"$rverdict"}; rgates=${rgates# }
-    [ -z "$rgates" ] || jq -e . >/dev/null 2>&1 <<<"$rgates" \
-      || ship_fail "the gates on the last gate record in $file are not JSON"
-    # A prefix either way is the same commit: the run records the full sha, and a
-    # caller may hold the abbreviated one.
+    gate_record_last "$(cat "$file")"
+    case $? in 0) ;; 1) ship_fail "no gate record in $file" ;; *) ship_fail "the gates on the last gate record in $file are not JSON" ;; esac
     current=false
-    case $rhead in "$head"*) current=true ;; esac
-    case $head in "$rhead"*) current=true ;; esac
+    ship_same_head "$rhead" "$head" && current=true
     behind=$(git rev-list --count "$rhead..$head" 2>/dev/null) || behind=null
     jq -cn --arg f "$file" --arg v "$rverdict" --arg h "$rhead" --argjson g "${rgates:-null}" --argjson c "$current" --argjson b "${behind:-null}" \
       '{run_file: $f, verdict: $v, head: $h, gates: $g, current: $c, behind: $b}'
@@ -105,6 +95,9 @@ gate)
     # re-running the gate; only an object counts, and `jq -c` keeps it one line.
     gates=$(jq -rsc 'map(select(type == "object" and (.verdict | type) == "string")) | last | (.gates | select(type == "object")) // empty' <<<"$body" 2>/dev/null)
     [[ $verdict =~ ^[A-Za-z0-9_-]+$ ]] || ship_tooling "the gate's verdict '$verdict' is not one word"
+    # A run with no secrets result scanned nothing for a credential before the
+    # push, so its verdict is no pass, whatever the gate said.
+    jq -e 'has("secrets")' >/dev/null 2>&1 <<<"${gates:-null}" || verdict=unavailable
     [ -n "$head" ] || head=$(git rev-parse HEAD 2>/dev/null) || ship_tooling "no --head given and not inside a git checkout"
     [[ $head =~ ^[0-9a-f]{7,64}$ ]] || ship_tooling "--head takes a full or abbreviated commit sha"
     append_to_section "## Local gate" "- $(date -u +%H:%M) $head $verdict${gates:+ $gates}"

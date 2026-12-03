@@ -36,6 +36,11 @@ says what each one protects against:
   holds a `pending`, `failure` or `missing` check within `Legs:` and
   `No-checks legal:`. Re-run `ci-wait <pr> --sha <head> --save <issue|slug>`,
   merge again; a red check is the fix loop's, not a waiver's.
+- `clean-gate-held: <holds>`: a `clean` admission re-graded by `run-file gate
+  clean` over the merge call's own read of the checks now holds: a covering
+  check went red or pending, or the merge policy or the record changed. Settle
+  each hold, re-run `ci-wait` and `gate admit clean`, merge again; under a
+  Default policy, the human's "merge" is admitted `human`.
 - `cloud-sandbox`: `CLAUDE_CODE_REMOTE=true`, no `Sandbox merge: yes` in the
   profile. Post the summary and stop: a human merges.
 - `base-retargeted`: a clean admission on a PR whose base is no longer the

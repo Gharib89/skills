@@ -43,7 +43,9 @@ gate_summary() { # gate_summary <pr>, with file already parsed
          elif $recorded then "none"
          else "unverified: the Run file has no ## Criteria, so the gate read none" end),
        clean_gate_held_by_line: (if .clean then "none" else (.held_by | join("; ")) end),
-       closing_line: (if .clean then "Ready to merge: a human merges from the PR."
+       # A hold on the merge policy alone leaves the evidence clean: the
+       # human who merges is what that policy asks for.
+       closing_line: (if .clean or all(.held_by[]; startswith("merge policy: ")) then "Ready to merge: a human merges from the PR."
          else "Not ready: the clean gate holds; settle or waive each item under Clean gate held by, then merge." end)}' <<<"$answer"
   # What `gate clean` writes for a held gate: the reasons, on stderr.
   [ "$rc" -eq 0 ] || jq -r '.held_by[]' <<<"$answer" | tail -n 40 >&2

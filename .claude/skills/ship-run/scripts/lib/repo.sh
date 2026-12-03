@@ -97,3 +97,32 @@ ship_base_ref() {
     || return 1
   printf '%s' "${ref#refs/remotes/}"
 }
+
+# ship_same_head <a> <b>: whether two shas name one commit, either being a
+# prefix of the other: a run records the full sha, and a caller may hold the
+# abbreviated one. An empty sha names nothing.
+ship_same_head() { # <a> <b>
+  [ -n "$1" ] && [ -n "$2" ] || return 1
+  case $1 in "$2"*) return 0 ;; esac
+  case $2 in "$1"*) return 0 ;; esac
+  return 1
+}
+
+# The `## Merge admission` record of a Run file (#1204): `run-file gate admit`
+# writes one line per admission, `- HH:MM <sha> <clean|human|waiver[ <ruling>]>`,
+# and `merge` reads it back for the head it lands.
+ship_admission_line() { # <head> <clean|human|waiver> [<ruling>]
+  printf -- '- %s %s %s%s\n' "$(date -u +%H:%M)" "$1" "$2" "${3:+ $3}"
+}
+# ship_admission_kind <run file> <head>: the kind of the last admission recorded
+# for <head>, nothing where none is (a fenced example is no record, and a
+# waiver with no ruling is none).
+ship_admission_kind() { # <run file> <head>
+  local line s kind=""
+  while IFS= read -r line; do
+    [[ $line =~ ^-\ [0-9]{2}:[0-9]{2}\ ([0-9a-f]+)\ ((clean|human)[[:space:]]*|waiver\ [^[:space:]].*)$ ]] || continue
+    s=${BASH_REMATCH[1]}
+    ship_same_head "$s" "$2" && kind=${BASH_REMATCH[2]%% *} && kind=${kind%%[[:space:]]*}
+  done < <(ship_section "Merge admission" "$1" 2>/dev/null)
+  printf '%s\n' "$kind"
+}

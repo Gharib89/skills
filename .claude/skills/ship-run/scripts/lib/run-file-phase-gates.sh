@@ -67,6 +67,35 @@ fresh_red() { # fresh_red <top> <test> <sha> <paths>: 0 fresh, 1 not, with why s
 # reviewers alike: a positive round number, then the outcome.
 round_re='^[1-9][0-9]*: [[:space:]]*[^[:space:]]'
 
+# The self-review loop, in close 7's vocabulary: a round, then the stop, read
+# from the Run file or <text>. Prints what is missing, one line each, nothing
+# when the loop is recorded: `close 4` refuses on it and the clean gate holds
+# on it. Every round line must be well formed, since no other label starts
+# `self-review `; close 7 cannot ask that, its `claude` prefix also reading
+# `claude code`'s.
+# shellcheck disable=SC2120 # gate_clean, in run-file-clean-gate.sh, passes the text
+self_review_gaps() { # self_review_gaps [<text>]
+  local r ok=false
+  while IFS= read -r r; do
+    if [[ $r =~ $round_re ]]; then
+      ok=true
+    else
+      ok=false; break
+    fi
+  done <<EORESTS
+$(rests "Round: self-review " "$@")
+EORESTS
+  [ "$ok" = true ] || echo "no Round line for self-review: add \`Round: self-review <n>: <text>\`, one per self-review round, each in that shape"
+  r=$(trim_end "$(rests "Stop: self-review: " "$@" | tail -n 1)")
+  case $r in
+    "tree unchanged" | cap) ;;
+    "cap at "*) [[ ${r#"cap at "} =~ ^[0-9a-f]{7,64}$ ]] ||
+      echo "Stop line for self-review has reason '$r', whose head is not a commit sha" ;;
+    "") echo "no Stop line for self-review: add \`Stop: self-review: <tree unchanged|cap at <sha>>\`" ;;
+    *) echo "Stop line for self-review has reason '$r', which is not one of tree unchanged, cap at <sha>, cap" ;;
+  esac
+}
+
 # Phase 4: every test file changed has its Reverted-fix line, and the self-review
 # loop its rounds and its stop.
 gate_phase4() {
@@ -106,28 +135,11 @@ EORESTS
 $paths
 EOPATHS
 
-  # The self-review loop, in close 7's vocabulary: a round, then the stop. Every
-  # round line must be well formed, since no other label starts `self-review `;
-  # close 7 cannot ask that, its `claude` prefix also reading `claude code`'s.
-  ok=false
   while IFS= read -r r; do
-    if [[ $r =~ $round_re ]]; then
-      ok=true
-    else
-      ok=false; break
-    fi
-  done <<EORESTS
-$(rests "Round: self-review ")
-EORESTS
-  [ "$ok" = true ] || gap "no Round line for self-review: add \`Round: self-review <n>: <text>\`, one per self-review round, each in that shape"
-  r=$(trim_end "$(rests "Stop: self-review: " | tail -n 1)")
-  case $r in
-    "tree unchanged" | cap) ;;
-    "cap at "*) [[ ${r#"cap at "} =~ ^[0-9a-f]{7,64}$ ]] ||
-      gap "Stop line for self-review has reason '$r', whose head is not a commit sha" ;;
-    "") gap "no Stop line for self-review: add \`Stop: self-review: <tree unchanged|cap at <sha>>\`" ;;
-    *) gap "Stop line for self-review has reason '$r', which is not one of tree unchanged, cap at <sha>, cap" ;;
-  esac
+    [ -n "$r" ] && gap "$r"
+  done <<EOGAPS
+$(self_review_gaps)
+EOGAPS
   refuse_gaps 4
 }
 
@@ -233,10 +245,27 @@ placeholder_reason() { # placeholder_reason <reason>: 0 when it names no step
   return 0
 }
 
+# gate_record_last <text>: the last `## Local gate` line of the Run file <text>,
+# `- HH:MM <sha> <verdict>[ <gates JSON>]`, into rhead, rverdict and rgates (the
+# JSON object, empty where the line has none). The JSON may hold spaces, so it is
+# cut by position rather than split into words. 1 with no record, 2 when the
+# gates are not an object of string results.
+gate_record_last() { # gate_record_last <text>
+  local rec
+  rhead='' rverdict='' rgates=''
+  rec=$(ship_section "Local gate" <<<"$1" | awk '/^- [0-9][0-9]:[0-9][0-9] [0-9a-f]+ [^ ]+( .*)?$/' | tail -n 1)
+  [ -n "$rec" ] || return 1
+  rec=${rec#- ??:?? }; rhead=${rec%% *}; rec=${rec#"$rhead"}; rec=${rec# }
+  rverdict=${rec%% *}; rgates=${rec#"$rverdict"}; rgates=${rgates# }
+  [ -z "$rgates" ] || jq -e 'type == "object" and all(.[]; type == "string")' >/dev/null 2>&1 <<<"$rgates" || return 2
+}
+
 # Phase 5: every `## Criteria` entry has a `Criterion <n>:` line, and one still
-# `not met` gives a real reason. A Run file with no `## Criteria` is not refused.
+# `not met` gives a real reason; the last Local gate record is a pass at HEAD
+# with a secrets result, the phase's own verdict. A Run file with no
+# `## Criteria` is not refused on criteria.
 gate_phase5() {
-  local n r lines
+  local n r lines cur
   # The unfenced text gate clean reads: a fenced example is neither a line nor an entry.
   lines=$(ship_unfenced_lines "$file") || ship_tooling "cannot read Run file evidence at $file"
   while IFS= read -r n; do
@@ -254,6 +283,15 @@ gate_phase5() {
   done <<EOCRIT
 $(ship_section Criteria <<<"$lines" | awk '/^- [1-9][0-9]*: / { v = substr($0, 3); sub(/:.*/, "", v); print v }')
 EOCRIT
+  cur=$(git rev-parse HEAD 2>/dev/null) || ship_tooling "close 5 reads the head the gate ran on: not inside a git checkout with a commit"
+  gate_record_last "$lines"
+  case $? in
+    0) ship_same_head "$rhead" "$cur" || gap "the last Local gate record is at $rhead, not HEAD $cur: re-run the gate and record it with \`run-file gate record\`"
+       [ "$rverdict" = pass ] || gap "the last Local gate record reads verdict $rverdict, not pass"
+       jq -e 'has("secrets")' >/dev/null 2>&1 <<<"${rgates:-null}" || gap "the last Local gate record has no secrets result: the gate must run \`secrets\`" ;;
+    1) gap "no Local gate record: run the gate and record its verdict with \`run-file gate record\`" ;;
+    *) gap "the last Local gate record's gates are not JSON: re-run the gate and record it" ;;
+  esac
   refuse_gaps 5
 }
 

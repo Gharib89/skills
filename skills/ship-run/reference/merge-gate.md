@@ -188,7 +188,10 @@ admit clean <ci-file> --head <head> --issue <issue|slug>` on a clean gate
 clean` is clean); on a held gate, `human` in place of `clean <ci-file>` on the
 human's "merge", or `waiver --ruling '<quote>'` quoting a supervisor's waiver or
 ruling, never `human`. Both cover unmet criteria, not a red leg
-(`checks-unsettled`). Then `merge <pr> <issue|none> <head> [--worktree <path>]
+(`checks-unsettled`). A profile with no `Merge: on-clean-gate`, outside the
+inline lane, holds the clean gate on its merge policy alone, so the human's
+"merge" on otherwise clean evidence is admitted `human`, never `clean`. Then
+`merge <pr> <issue|none> <head> [--worktree <path>]
 [--run <slug>]`, landing only `<head>`, this gate's `read-pr` `head_sha`. Run
 each of `run-file.sh gate admit` and `merge.sh` bare, as its own Bash call from
 the worktree root: `.claude/skills/ship-run/scripts/...` (the absolute
