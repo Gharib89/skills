@@ -86,18 +86,21 @@ _utc='(sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z"))'
 # no text at all, hence "".
 # `id` is the thread's own id, which is also what `poll-pr --full` names to
 # read this round whole; a vote has no thread, hence null there.
+# `commit_id` is the head the caller passed for a thread on the latest iteration,
+# the one commit the API ties a round to; any other thread names none.
 _review_row='(. as $r | {id: (.id | tostring), login: '"$_author_login"', state: "comment",
+              commit_id: (if .pullRequestThreadContext.iterationContext.secondComparingIteration == $it.id then $sha else null end),
               submitted_at: (.publishedDate | '"$_utc"'),
               body: ((.comments[0].content // "") | clip($r.id))})'
 host_pr_reviews() { # <pr> <head_sha> [<full-ids-json>]
   local votes it raw rows
   votes=$(azx repos pr reviewer list "${ORG[@]}" --id "$1" | jq '[.[] | select(.vote != 0)
-      | {id: null, login: .uniqueName, state: (if .vote > 0 then "approved" else "changes" end), submitted_at: null, body: ""}]') || return 1
+      | {id: null, login: .uniqueName, state: (if .vote > 0 then "approved" else "changes" end), commit_id: null, submitted_at: null, body: ""}]') || return 1
   it=$(_latest_iteration "$1") || it='{"id":0,"created":""}'
   raw=$(_threads_raw "$1") || raw='{"value":[]}'
   # `all` is not deduped by login: --since asks whether ANY round landed after a
   # time, so collapsing a reviewer's rounds could keep only the stale one.
-  rows=$(jq --argjson it "$it" --argjson full "${3:-[]}" "$SHIP_REVIEW_CLIP"'[.value[] | select(.isDeleted != true)
+  rows=$(jq --argjson it "$it" --arg sha "$2" --argjson full "${3:-[]}" "$SHIP_REVIEW_CLIP"'[.value[] | select(.isDeleted != true)
       | select(.comments[0].commentType != "system")]
     | {on_head: [.[] | select((.pullRequestThreadContext.iterationContext.secondComparingIteration == $it.id)
                               or (.pullRequestThreadContext == null

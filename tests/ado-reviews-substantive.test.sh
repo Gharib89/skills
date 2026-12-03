@@ -21,12 +21,22 @@ invoke() {
     pullRequestIterations) echo '{"value": [{"id": 2, "createdDate": "2026-09-24T09:00:00Z"}]}' ;;
     pullRequestThreads) echo '{"value": [{"id": 41, "publishedDate": "2026-09-24T09:05:00.000Z",
       "pullRequestThreadContext": {"iterationContext": {"secondComparingIteration": 2}},
-      "comments": [{"content": "a finding", "author": {"uniqueName": "reviewer@example.com"}}]}]}' ;;
+      "comments": [{"content": "a finding", "author": {"uniqueName": "reviewer@example.com"}}]},
+      {"id": 42, "publishedDate": "2026-09-24T08:05:00.000Z",
+      "pullRequestThreadContext": {"iterationContext": {"secondComparingIteration": 1}},
+      "comments": [{"content": "an older finding", "author": {"uniqueName": "reviewer@example.com"}}]}]}' ;;
   esac
 }
 
 out=$(host_pr_reviews 7 abc123)
 check "both row kinds reach on_head" "approved comment" "$(jq -r '[.on_head[].state] | join(" ")' <<<"$out")"
 check "no row carries substantive" false "$(jq '[.on_head[], .all[]] | any(has("substantive"))' <<<"$out")"
+
+# The commit a round reviewed (#1487): a thread on the latest iteration is on the
+# head sha the caller passed, a thread on an older iteration and a vote name none.
+check "a latest-iteration thread carries the head sha" abc123 "$(jq -r '.all[] | select(.id == "41") | .commit_id' <<<"$out")"
+check "an older-iteration thread carries null" null "$(jq -c '.all[] | select(.id == "42") | .commit_id' <<<"$out")"
+check "a vote carries null" null "$(jq -c '.all[] | select(.state == "approved") | .commit_id' <<<"$out")"
+check "every row has the key" true "$(jq '[.on_head[], .all[]] | all(has("commit_id"))' <<<"$out")"
 
 finish

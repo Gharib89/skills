@@ -73,10 +73,14 @@ if [ -n "$cmd" ]; then
   trap 'rm -f "$out"' EXIT
   (cd "$top" && exec bash -c "$cmd \"\$1\"" _ "$pr") >"$out" 2>/dev/null </dev/null &
   cpid=$!
-  (sleep "${SHIP_QUOTA_CHECK_SECONDS:-180}"; kill "$cpid" 2>/dev/null) >/dev/null 2>&1 &
+  # The watchdog traps TERM to end its own sleep, so `kill "$wpid"` stops both
+  # once the check has returned: a bare `(sleep; kill) &` dies without its sleep.
+  ( trap 'kill "$s" 2>/dev/null; exit 0' TERM
+    sleep "${SHIP_QUOTA_CHECK_SECONDS:-180}" & s=$!; wait "$s"
+    kill "$cpid" 2>/dev/null ) >/dev/null 2>&1 &
   wpid=$!
   wait "$cpid"; crc=$?
-  kill "$wpid" 2>/dev/null
+  kill "$wpid" 2>/dev/null; wait "$wpid" 2>/dev/null
   line=$(awk 'NF { l = $0 } END { print l }' "$out"); rm -f "$out"; trap - EXIT
   check=$(jq -cn --argjson c "$crc" --arg l "$line" \
     '{exit: $c, line: (if $l == "" then null else $l end)} + (if $c == 0 or $c == 1 then {} else {failed_open: true} end)')

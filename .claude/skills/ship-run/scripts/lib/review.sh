@@ -245,7 +245,7 @@ ship_brief() {
      pending_checks: [.checks[]? | select(.status == "pending") | .name], stale: (.stale // false),
      reviewer_blocked, reviewer_run,
      rounds: [.reviews[$key][] | select((mine | not) and awaited($await)) | . as $r
-              | {id, submitted_at, substantive,
+              | {id, commit_id, submitted_at, substantive,
                  body: (if ($full | index("open")) or ($full | index($r.id | tostring)) then $r.body
                         else ($r.body | finding_items) end)}],
      threads: (if (.threads | type) == "array"

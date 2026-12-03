@@ -99,6 +99,13 @@ check "refuses a reviewer named self-review" \
 check "refuses a reviewer name starting self-review and a space" \
   "profile invalid: self-review bot is a reviewer name the Run file reserves for phase 4's self-review lines" \
   "$(reasons "$(sed 's|^### claude$|### self-review bot|' <<<"$profile")")"
+# close 7 reads the phase 7 row as a comma list of names from this set, so a
+# heading outside it is a reviewer the run could never close.
+check "refuses a reviewer heading outside the name set" \
+  "profile invalid: reviewer heading 'Copilot (rules)' is outside the allowed set ^[A-Za-z0-9][A-Za-z0-9 ._-]*\$: letters, digits, spaces, dots, underscores and hyphens, starting with a letter or digit" \
+  "$(reasons "$(sed 's|^### claude$|### Copilot (rules)|' <<<"$profile")")"
+check "a name with a space, a dot and a hyphen is inside the set" \
+  '' "$(reasons "$(sed 's|^### claude$|### Code Rabbit v1.2-b|' <<<"$profile")")"
 check "a longer word is another name" \
   '' "$(reasons "$(sed 's|^### claude$|### self-reviewer|' <<<"$profile")")"
 

@@ -71,8 +71,8 @@ with `--review` ([small-lane.md](small-lane.md#the-inline-lane)). A lint or
 flake fix after the loop ends earns no new request; an on-push reviewer re-reads
 it on its own, so disposition that round, which opens no further one. Where that
 round's dispositions change no file, append a new `Stop: <reviewer>: tree
-unchanged at <sha>` for the fix's head, so the stop covers the PR head again;
-otherwise the clean gate holds on the old stop and the human decides.
+unchanged at <sha>` at that round's `commit_id`, so the stop covers the PR head
+again; otherwise the clean gate holds on the old stop and the human decides.
 
 **The cap round, a docs-only round and a not-landed primary's last round each
 get a local review before the merge gate** when their fixes changed the tree:
@@ -168,83 +168,50 @@ admitted.
 
 ## The exit
 
-Each reviewer exits with one of:
+Each reviewer leaves `Round: <reviewer> <n>: <text>` per round and one `Stop:`
+line in the Run file, each through `run-file note Evidence "<line>" --issue
+<issue>`; `run-file close 7` refuses a missing or misshapen one, naming the
+shape. `<text>` is the round's outcome, ending with `git diff --shortstat <head
+the round read>..HEAD` after its push, or `no change`.
 
-- `reviewed`: at least one round landed and was dispositioned. A later round
-  that did not land goes on the `## Review` line, not a different exit.
-- `not reviewed: <reason>`: no round landed, or one did and its threads could
-  not be read (`unreachable`): triage that one off its body and answer it with
-  `comment-pr`. The reason is `not_reviewed` off the last poll,
-  `never-queued` or `quota` off `request-review`'s exit 1 or 3, or `inline lane`
-  where that lane requested no round, and never one you infer: a human
-  saying a reviewer "can't review" is a claim to check against the poll. The
-  header of `scripts/poll-pr.sh` lists what each cause means. `still-running`
-  is a run live at the ceiling: exit with it as read, with no further window,
-  and the run's URL on `reviewer_run` goes to the merge gate. `stale-head` is
-  Codex's completed round on an older commit with nothing delivered: exit with
-  it as read, the status comment's URL to the merge gate.
-- `not invoked: <primary> reviewed`: a fallback whose primary reviewed, was
-  not capped with findings and did not stop `not landed`
-  ([Fallbacks](review-unconverged.md#fallbacks)).
+**A stop's `<sha>` is the round's `commit_id`** off its `rounds[]` row, the
+commit the host says it reviewed: the since rule lands a round on any head, so
+a round of an older commit never covers the head the request went to. A null
+`commit_id` is evidence for triage, never coverage.
 
-`not reviewed` proceeds to the merge gate on green CI and is reported there. A
-`Gating: yes` reviewer holding the merge on a finding you declined still exits
-`reviewed`; the merge summary cites the declined finding with its evidence as
-the override the human decides on.
+A finding this run declined, raised again, earns no `tree unchanged`: fix it,
+or open the round's text with `re-raised declined: <the finding>` and stop on
+`cap at <sha>`, for the human at the merge gate.
 
-One line per reviewer goes in the PR body's `## Review` section and the merge
-summary: its exit word, then what its rounds found and what became of the
-findings, read from its Run-file lines below. A loop that owed a local review
-adds what that review found. Add whatever else the reader needs: the primary's
-reason on a fallback that ran, a round that did not land after one that did, or
-the calls the reviewer was denied, summed from the numeric `reviewer_run.denied`
-over the rounds, with each non-zero round's run URL. On GitHub, an entry past
-three lines of detail [folds](pr-body-collapse.md#collapsing-long-sections).
+| Reason | When | Line | Fallback | `gate clean` |
+|---|---|---|---|---|
+| tree unchanged | The last dispositioned round changed no file, even at `Cap:` | `Stop: <r>: tree unchanged at <sha>` | no | clears while `<sha>` covers the head |
+| no reviewed commit | As above, its `commit_id` null | `Stop: <r>: no reviewed commit` | no | holds |
+| cap | `Cap:` spent, a docs-only fix ended the loop, or a re-raised decline | `Stop: <r>: cap at <sha>` | spent `Cap:` only | holds; a docs-only end clears on a `Docs-only:` review covering the head |
+| not landed | A round changed the tree, then the next did not land | `Stop: <r>: not landed` | yes | holds unless the fallback settled |
+| not reviewed | No round dispositioned, or its threads unreadable (its `Round:` kept) | `Stop: <r>: not reviewed: <cause>` | yes | holds unless the fallback settled |
+| small lane | The lane's one round changed the tree | `Stop: <r>: small lane` | no | holds |
+| inline lane | The lane requested no round | `Stop: <r>: inline lane` | no | clears for `on-request` in an inline run |
+| auto-once | The round on PR open changed the tree | `Stop: <r>: auto-once` | no | holds |
+| not invoked | A fallback whose primary owes none | `Stop: <r>: not invoked: <primary> reviewed` | n/a | any fallback clears unless its primary owes one |
 
-Each reviewer's rounds and stop go in the Run file, one `Round: <reviewer> <n>:
-<text>` per round and one `Stop: <reviewer>: <reason>`, written with `run-file
-note Evidence "<line>" --issue <issue>`; `run-file close 7` refuses a reviewer
-on the phase-7 row whose lines are missing or misshapen, naming the line and its
-shape. `<text>` is the round's outcome, ending with the output of `git diff
---shortstat <head the round read>..HEAD` after its push, or `no change`. A
-reviewer that raises again a finding this run declined in an earlier round gets
-no `tree unchanged` stop for it: declining must never be a cheaper way past the
-gate than fixing. Fix the finding, and the round reads as any other. Leave it
-declined, and the round's text opens with `re-raised declined: <the finding>`
-and the reviewer stops on `cap at <sha>`, which holds the gate, no fallback
-standing in for it: the human reads the declined finding at the merge gate.
-`gate clean` also holds a `tree unchanged` stop beside that opening. When the
-last fully read and dispositioned round changed no file, record `tree unchanged
-at <sha>` even at `Cap:`, in the small lane or for an `auto-once` trigger,
-`<sha>` the head that round read: for a requested round, the PR's head when
-`request-review` sent it, since ship pushes nothing until the round is
-dispositioned; for an `on-push` round, the `head_sha` its poll waited for; for a
-round the host opened with the PR (`auto-once`, or round 1's unbidden one), the
-head the PR opened on. Take it when the round starts, since another reviewer's
-fixes can move the PR's head past what a round read before its poll returns;
-`gate clean` holds on the stop once its `<sha>` no longer covers the PR head.
-Otherwise `<reason>` is one of `cap at <sha>` (`Cap:` spent, a docs-only
-fix-only diff ended the loop, or a declined finding came back: in each the last
-fixes or the declined finding went unread by a host round; only a spent `Cap:`
-drives a fallback; `<sha>` taken as for `tree unchanged`; read as `cap`, the
-stamp read only by the self-review cap's lift), `tree unchanged at <sha>` (a
-round's dispositions changed no file, so a further round would read the same
-tree), `small lane` (the lane's one requested round), `inline lane` (the lane
-requested no round), `auto-once` (the reviewer fires once, on PR open), `not
-landed` (a dispositioned round's fixes changed the tree, then the next requested
-round did not land, so no host round read them; its cause goes on the `##
-Review` line), `not reviewed` (no round was dispositioned: none landed, or a
-round landed whose threads could not be read, which keeps its `Round:` line too)
-or `not invoked: <primary> reviewed` (a fallback whose primary reviewed, its
-exit word). A declined finding from a `Gating: yes` reviewer also leaves
-`Override: <reviewer>: <finding>, <evidence>` in the Run file, so the clean-gate
-decision reads the same override the human sees in the summary.
+The exit word opens the reviewer's `## Review` line and its merge-summary
+line: `reviewed`, `not reviewed: <cause>` or `not invoked: <primary>
+reviewed`. `<cause>` is `not_reviewed` off the last poll (`scripts/poll-pr.sh`
+lists each; `still-running` and `stale-head` carry their URL to the merge
+gate), `never-queued` or `quota` off `request-review`'s exit 1 or 3, or `inline
+lane`, never one you infer. Then what the rounds found and became of, from the
+Run file, plus a local review's finds, a fallback's reason, a later round that
+did not land, and the summed `reviewer_run.denied` with each non-zero round's
+URL; past three lines it [folds](pr-body-collapse.md#collapsing-long-sections).
+`not reviewed` proceeds on green CI. A `Gating: yes` reviewer's declined
+finding exits `reviewed` and leaves `Override: <reviewer>: <finding>,
+<evidence>` in the Run file for the human.
 
-At exit, from the Run file and never from the body the write replaces, one
-`update-pr-body <pr> --section <name> --body-file <path>` per section, each file
-carrying its section rebuilt entire: `"Special things to note"` where the rounds
-grew the deviations log, `"Needs attention"` where a round filed or linked an
-issue or met a Ship defect or a Ship note, `"Change outline"` where `read-pr`'s
-`outline_missing` is non-empty or the rounds changed the change's shape, and
-`Review` last. Then the title is checked against the recorded `Grade:`, a wrong
-type fixed with `update-pr-title`, and `read-pr` reads everything back at once.
+At exit, from the Run file, rewrite each grown section with `update-pr-body <pr>
+--section <name> --body-file <path>`, rebuilt entire: `"Special things to
+note"` for a grown deviations log, `"Needs attention"` for an issue filed or
+linked or a Ship defect or note, `"Change outline"` where `read-pr`'s
+`outline_missing` is non-empty or the change's shape moved, and `Review` last.
+Then fix a title type off the recorded `Grade:` with `update-pr-title`, and
+`read-pr` reads everything back.

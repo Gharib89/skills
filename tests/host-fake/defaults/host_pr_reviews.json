@@ -4,6 +4,7 @@
       "id": "1",
       "login": "reviewer",
       "state": "comment",
+      "commit_id": null,
       "submitted_at": "2026-01-01T00:00:00Z",
       "body": "a finding"
     }
@@ -13,6 +14,7 @@
       "id": "1",
       "login": "reviewer",
       "state": "comment",
+      "commit_id": null,
       "submitted_at": "2026-01-01T00:00:00Z",
       "body": "a finding"
     }

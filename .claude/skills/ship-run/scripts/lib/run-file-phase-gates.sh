@@ -16,20 +16,26 @@
 #     `Stop: self-review: <reason>`, the last such line deciding, the reason
 #     tree unchanged, cap or `cap at <sha>`.
 # `close 7` reads the reviewers from the phase's checklist row (nothing is held
-# where the row names none, or names what is not a list of names) and needs a
-# `Stop: <reviewer>: <reason>` for each, the last such line deciding, the reason
-# one of cap, `cap at <sha>` (read as cap), `tree unchanged at <sha>` (<sha>
-# the PR head the round read; a bare `tree unchanged` is refused), small lane,
-# inline lane, auto-once, not landed, not reviewed (also spelled `not reviewed:
-# <reason>`, read as the same stop here and in `gate clean`) or `not invoked:
-# <primary> reviewed` (a fallback whose primary, a reviewer on the row, stopped
-# on none of not reviewed, not landed, inline lane or not invoked), and unless
-# it is `not reviewed`, `not invoked: <primary> reviewed` or `inline lane` at
-# least one `Round: <reviewer> <n>: <text>`, <n> a positive integer. A reviewer
-# whose loop left fixes no host reviewer read (a cap no re-raised declined
-# finding caused, or not landed after a round), unless the profile's fallback
-# for it ran a round and did not stop not reviewed, also needs its local
-# review's `Past-cap:` or `Docs-only:` line, in the form `note` takes.
+# where the row names none) and needs a `Stop: <reviewer>: <reason>` for each,
+# the last such line deciding, the reason one of cap, `cap at <sha>` (read as
+# cap), `tree unchanged at <sha>` (<sha> the PR head the round read; a bare
+# `tree unchanged` is refused, and so is one beside a re-raised declined round,
+# which stops on cap), small lane, inline lane, auto-once, not landed, not
+# reviewed (also spelled `not reviewed: <reason>`, read as the same stop here and
+# in `gate clean`), `no reviewed commit` (the last round had no commit the host
+# says it reviewed, so no stamp can be written) or `not invoked: <primary>
+# reviewed` (a fallback whose primary is a reviewer on the row that owes it no
+# round: not one that stopped not reviewed, not landed, inline lane, not invoked,
+# with no stop, or on a spent Cap:). Unless it is `not reviewed`, `not invoked:
+# <primary> reviewed` or `inline lane`, each needs a well-formed last
+# `Round: <reviewer> <n>: <text>`, <n> a positive integer. A reviewer whose loop
+# left fixes no host reviewer read (a cap no re-raised declined finding caused,
+# or not landed after a round), unless the profile's fallback for it ran a round
+# and did not stop not reviewed, not invoked, inline lane or with no stop, also
+# needs its local review's `Past-cap:` or `Docs-only:` line, in the form `note`
+# takes. A name on the row outside SHIP_REVIEWER_NAME_RE (lib/poll.sh) is a gap.
+# The lines are read as `gate clean` reads them: unfenced, through
+# lib/review-grammar.sh.
 
 is_test_path() {
   case /$1/ in */tests/* | */test/* | */__tests__/*) return 0 ;; esac
@@ -122,83 +128,88 @@ local_review_ok() { # local_review_ok <line>: 0 in that form with its Report fil
 
 # Phase 7: each reviewer the checklist row names has its stop reason and, unless
 # it never reviewed, a round; one whose fixes no host reviewer read, its local review.
-stop_reasons="cap at <sha>, cap, tree unchanged at <sha>, small lane, inline lane, auto-once, not landed, not reviewed, not invoked: <primary> reviewed"
+# The reading is jq, over lib/review-grammar.sh's defs, the ones `gate clean`
+# grades the same lines with; bash keeps the one read jq cannot make, whether a
+# local review's Report file is non-empty, and the gap printing.
+stop_shapes="cap at <sha>|cap|tree unchanged at <sha>|small lane|inline lane|auto-once|not landed|not reviewed|no reviewed commit|not invoked: <primary> reviewed"
+stop_reasons="cap at <sha>, cap, tree unchanged at <sha>, small lane, inline lane, auto-once, not landed, not reviewed, no reviewed commit, not invoked: <primary> reviewed"
 gate_phase7() { # gate_phase7 <phase 7 row>
-  local list names nm stop r ok p ps profile reviewers fb fs k found
+  local list names profile reviewers lines out nm k r found
   case $1 in *", one bounded pass each"*) ;; *) return 0 ;; esac
   list=${1#*"Reviewers: "}; list=${list%%", one bounded pass each"*}
   case $list in "" | None | None. | none | none.) return 0 ;; esac
   names=$(printf '%s\n' "$list" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
-  while IFS= read -r nm; do
-    [[ $nm =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]*$ ]] || return 0
-  done <<EONAMES
-$names
-EONAMES
   # The profile's fallbacks, for the local review's skip; none without a profile.
   reviewers='[]'
   profile=$(ship_profile_path) && [ -f "$profile" ] && { reviewers=$(ship_reviewers "$(cat "$profile")") \
     || ship_tooling "close 7 reads the profile's reviewers at $profile, which cannot be read"; }
+  lines=$(ship_unfenced_lines "$file") || ship_tooling "cannot read Run file evidence at $file"
+  out=$(jq -cn --arg text "$lines" --argjson reviewers "$reviewers" --argjson names "$(jq -Rn '[inputs]' <<<"$names")" \
+    --arg round_re "$round_re" --arg name_re "$SHIP_REVIEWER_NAME_RE" --arg name_set "$SHIP_REVIEWER_NAME_SET" \
+    --arg shapes "$stop_shapes" --arg reasons "$stop_reasons" --arg q "'" '
+    ($text | split("\n") | map(sub("^- "; "") | sub("[ \\t\\r]+$"; ""))) as $evidence
+    | '"$SHIP_REVIEW_GRAMMAR"'
+      def invoked($s): $s | test("^not invoked: .+ reviewed$");
+      def notrev($s): $s == "not reviewed" or ($s | startswith("not reviewed: "));
+      # A fallback that ran host rounds over a primary'"'"'s fixes: it has a round and
+      # did not stop on one of the stops that mean it read nothing.
+      def fallback_ran($n): (first($reviewers[] | select(.fallback_for == $n) | .name) // null) as $fb
+        | $fb != null and reviewed($fb)
+          and (last_stop($fb) as $s | ($s == "" or $s == "inline lane" or notrev($s) or ($s | startswith("not invoked: "))) | not);
+      def stop_gaps($n): last_stop($n) as $s
+        | if $s == "" then "no Stop line for \($n): add `Stop: \($n): <\($shapes)>`"
+          elif ($s | IN("cap", "small lane", "inline lane", "auto-once", "not landed", "no reviewed commit"))
+            or notrev($s) or invoked($s) then empty
+          elif ($s | startswith("tree unchanged at ") or startswith("cap at ")) then
+            if ($s | sub("^.* at "; "") | test("^[0-9a-f]{7,64}$") | not)
+            then "Stop line for \($n) has reason \($q)\($s)\($q), whose head is not a commit sha"
+            elif ($s | startswith("tree unchanged at ")) and reraised($n)
+            then "Stop line for \($n) is \($q)\($s)\($q) with a re-raised declined round, which stops on cap: write `Stop: \($n): cap`"
+            else empty end
+          elif $s == "tree unchanged" then "Stop line for \($n) has no head: write `Stop: \($n): tree unchanged at <sha>`, the head read-pr returned for the round"
+          else "Stop line for \($n) has reason \($q)\($s)\($q), which is not one of \($reasons)" end;
+      # A fallback not invoked says its primary reviewed: a primary on the row that
+      # did not owe it a round, the clean gate'"'"'s reading.
+      def invoked_gaps($n): last_stop($n) as $s | select(invoked($s))
+        | ($s | ltrimstr("not invoked: ") | rtrimstr(" reviewed")) as $p
+        | if ($names | index($p)) == null then "Stop line for \($n) names \($p), which is not a reviewer on the phase 7 row"
+          else last_stop($p) as $ps
+            | if ($ps == "" or ($ps | IN("not landed", "inline lane")) or notrev($ps) or ($ps | startswith("not invoked: ")))
+              then "Stop line for \($n) says \($p) reviewed, but \($p) stopped \($q)\($ps)\($q)"
+              elif owes_fallback($p)
+              then "Stop line for \($n) says \($p) reviewed, but \($p) owes a fallback round: it stopped \($q)\($ps)\($q) with its Cap: spent on fixes no host reviewer read"
+              else empty end end;
+      def round_gaps($n): last_stop($n) as $s
+        | if notrev($s) or invoked($s) or $s == "inline lane" or reviewed($n) then empty
+          else "no Round line for \($n): add `Round: \($n) <n>: <text>`, one per round, unless it stopped `not reviewed`, `not invoked: <primary> reviewed` or `inline lane`" end;
+      # Fixes no host reviewer read: an unraised cap (spent, or a docs-only end) or
+      # a not-landed stop after a round, unless a fallback ran host rounds over them.
+      def owes_local($n): reviewed($n) and (cap_unraised($n) or stop($n) == "not landed") and (fallback_ran($n) | not);
+      ($names | map(select(test($name_re)))) as $valid
+      | {gaps: ([$names[] | select(test($name_re) | not)
+                 | "reviewer name \($q)\(.)\($q) on the phase 7 row is outside the allowed set \($name_re): \($name_set)"]
+               + [$valid[] | stop_gaps(.), invoked_gaps(.), round_gaps(.)]),
+         local: [$valid[] | select(owes_local(.))]}
+    ') || ship_tooling "cannot read the phase 7 evidence"
+  while IFS= read -r r; do
+    [ -n "$r" ] && gap "$r"
+  done <<EOGAPS
+$(jq -r '.gaps[]' <<<"$out")
+EOGAPS
   while IFS= read -r nm; do
-    stop=$(rests "Stop: $nm: " | tail -n 1)
-    stop=$(trim_end "$stop")
-    # Only an unchanged tree settles a reviewer, so it must name the head it
-    # read: the clean gate holds it once the PR moves past that head. A cap may
-    # name its head, which lifts a capped self-review's hold.
-    case $stop in
-      cap | "small lane" | "inline lane" | auto-once | "not landed" | "not reviewed" | "not reviewed: "?* | "not invoked: "?*" reviewed") ;;
-      "tree unchanged at "* | "cap at "*) [[ ${stop##*" at "} =~ ^[0-9a-f]{7,64}$ ]] ||
-        gap "Stop line for $nm has reason '$stop', whose head is not a commit sha" ;;
-      "tree unchanged") gap "Stop line for $nm has no head: write \`Stop: $nm: tree unchanged at <sha>\`, the head read-pr returned for the round" ;;
-      "") gap "no Stop line for $nm: add \`Stop: $nm: <cap at <sha>|cap|tree unchanged at <sha>|small lane|inline lane|auto-once|not landed|not reviewed|not invoked: <primary> reviewed>\`" ;;
-      *) gap "Stop line for $nm has reason '$stop', which is not one of $stop_reasons" ;;
-    esac
-    # A fallback not invoked names a primary on the row that stopped reviewed;
-    # whether its cap was spent with findings is left to the clean gate.
-    case $stop in "not invoked: "?*" reviewed")
-      p=${stop#"not invoked: "}; p=${p%" reviewed"}
-      if ! grep -qxF -- "$p" <<<"$names"; then
-        gap "Stop line for $nm names $p, which is not a reviewer on the phase 7 row"
-      else
-        ps=$(trim_end "$(rests "Stop: $p: " | tail -n 1)")
-        case $ps in "not reviewed" | "not reviewed: "* | "not landed" | "inline lane" | "not invoked: "* | "")
-          gap "Stop line for $nm says $p reviewed, but $p stopped '$ps'" ;; esac
-      fi ;;
-    esac
-    case $stop in "not reviewed" | "not reviewed: "?* | "not invoked: "?*" reviewed" | "inline lane") continue ;; esac
-    ok=false
-    while IFS= read -r r; do
-      [[ $r =~ $round_re ]] && ok=true
-    done <<EORESTS
-$(rests "Round: $nm ")
-EORESTS
-    [ "$ok" = true ] || gap "no Round line for $nm: add \`Round: $nm <n>: <text>\`, one per round, unless it stopped \`not reviewed\`, \`not invoked: <primary> reviewed\` or \`inline lane\`"
-    # Fixes no host reviewer read: an unraised cap (spent, or a docs-only end) or
-    # a not-landed stop after a round, unless a fallback ran host rounds over them.
-    [ "$ok" = true ] || continue
-    case $stop in
-      cap | "cap at "*) r=$(rests "Round: $nm ")
-        grep -qE '^[1-9][0-9]*: re-raised declined: ' <<<"$r" && continue ;;
-      "not landed") ;;
-      *) continue ;;
-    esac
-    fb=$(jq -r --arg n "$nm" 'first(.[] | select(.fallback_for == $n) | .name) // empty' <<<"$reviewers")
-    if [ -n "$fb" ]; then
-      fs=$(trim_end "$(rests "Stop: $fb: " | tail -n 1)")
-      case $fs in "not reviewed" | "not reviewed: "* | "not invoked: "* | "inline lane" | "") ;;
-        *) r=$(rests "Round: $fb "); grep -qE "$round_re" <<<"$r" && continue ;; esac
-    fi
+    [ -n "$nm" ] || continue
     found=false
     for k in Past-cap Docs-only; do
       while IFS= read -r r; do
         [ -n "$r" ] && local_review_ok "$k: $nm: $(trim_end "$r")" && found=true
       done <<EOLOCAL
-$(rests "$k: $nm: ")
+$(rests "$k: $nm: " "$lines")
 EOLOCAL
     done
     [ "$found" = true ] || gap "$nm stopped after fixes no host reviewer read, with no local review line: run the local review, then add \`Past-cap: $nm: tree unchanged at <sha>: local review <report file>: <result>\` (\`Docs-only:\` for a docs-only end before the cap) with \`run-file note\`"
-  done <<EONAMES
-$names
-EONAMES
+  done <<EOLOCALS
+$(jq -r '.local[]' <<<"$out")
+EOLOCALS
   refuse_gaps 7
 }
 # A `not met` reason that says nothing: only words like these, or none at all.
