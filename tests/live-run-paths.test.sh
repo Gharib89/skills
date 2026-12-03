@@ -54,6 +54,9 @@ check "a cut after phase 9 opened fails" '["compaction: cut: turn 15 landed outs
   "$(PATHS=compaction drive cut-late compaction cut-late compaction | head -n 1 | jq -c .failed)"
 check "a cut before the Run file was written fails" '["compaction: cut: turn 15 landed outside phases 0 to 8"]' \
   "$(PATHS=compaction drive cut-early compaction cut-early compaction | head -n 1 | jq -c .failed)"
+# LIVE_RUN_WALL_S=0: timeout runs the session unbounded, so only the summed rule could fail it.
+check "another path's single session is judged by its exit, not the summed wall clock" '{"result":"pass","failed":[],"retried":[]}' \
+  "$(LIVE_RUN_WALL_S=0 PATHS=happy drive happy | head -n 1)"
 # Three 1 s sessions each finish inside a 3 s cap; their sum reaches it.
 check "a compaction run past the wall cap over its three sessions fails" '["compaction: cap: wall clock 3 s"]' \
   "$(STUB_SLEEP=1 LIVE_RUN_WALL_S=3 PATHS=compaction drive cut compaction cut compaction | head -n 1 | jq -c .failed)"
