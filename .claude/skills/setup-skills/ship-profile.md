@@ -35,7 +35,7 @@ Push policy: <e.g. one push per review round; minutes are metered, or Default.>
 ## Reviewers
 
 Self-review cap: <the most phase-4 self-review rounds a run spends, a whole number of 1 or more; 3 by default>
-<!-- Optional, beside the cap: `Subagent limit: <minutes>`, how long a subagent call runs before ship stops it and dispatches it once more, a whole number of 1 or more; 30 where the line is absent. Write it only when the owner asks for another value. -->
+<!-- Optional, beside the cap: `Subagent limit: <minutes>`, how long a subagent call runs before ship stops it and dispatches it once more, a whole number from 1 to 119; 30 where the line is absent. Write it only when the owner asks for another value. -->
 
 <!-- Below the `Self-review cap:` line, zero or more `### <name>` blocks, or the single line `None.` Trigger fixes how a round starts; brand decides nothing. -->
 

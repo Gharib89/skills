@@ -36,18 +36,19 @@ else
   # is optional so a profile without the line keeps running. A value that is
   # not a count is refused rather than read as the default: a typo there would
   # silently change how many rounds or minutes a run spends.
-  # reviewers_count <var> <label> <default> <unit>: sets <var> to the count, or
-  # leaves it null and adds a reason.
+  # reviewers_count <var> <label> <default> <unit> [<max>]: sets <var> to the
+  # count, or leaves it null and adds a reason.
   reviewers_count() {
     local line
     line=$(ship_section Reviewers "$profile" | awk -v l="$2:" '/^### / { done = 1 }
       !done && index($0, l) == 1 { v = substr($0, length(l) + 1); sub(/^[ \t]+/, "", v); sub(/[ \t\r]+$/, "", v); print "=" v; done = 1 }')
     if [ -z "$line" ]; then printf -v "$1" '%s' "$3"
-    elif [[ ${line#=} =~ ^[1-9][0-9]*$ ]]; then printf -v "$1" '%s' "${line#=}"
-    else reasons+=("profile invalid: $2: ${line#=} is not a whole number of $4, 1 or more"); fi
+    elif [[ ${line#=} =~ ^[1-9][0-9]*$ ]] && { [ -z "${5:-}" ] || [ "${line#=}" -le "$5" ]; }; then printf -v "$1" '%s' "${line#=}"
+    else reasons+=("profile invalid: $2: ${line#=} is not a whole number of $4, 1 or more${5:+ and at most $5}"); fi
   }
   reviewers_count self_review_cap "Self-review cap" 3 rounds
-  reviewers_count subagent_limit "Subagent limit" 30 minutes
+  # At most 119: the background Bash call that times it runs 120 minutes at most.
+  reviewers_count subagent_limit "Subagent limit" 30 minutes 119
 
   # The optional cloud-lane merge line, which `merge` reads as yes or no. Any
   # other word is refused rather than read as the default no: a typo there would

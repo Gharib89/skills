@@ -45,4 +45,4 @@ The bound on ship's phase-4 self-review loop. Only `## Reviewers` moves; the fou
 
 Migration from Schema 4: write `Self-review cap: 3` under `## Reviewers`, the value ship reads where the line is absent, and rewrite the `Schema:` line.
 
-An optional `Subagent limit: <minutes>` line may sit beside `Self-review cap:`, read the same way: the minutes a subagent call runs before ship stops it and dispatches it once more, 30 where the line is absent. It needs no schema change, since a profile without it keeps today's default.
+An optional `Subagent limit: <minutes>` line may sit beside `Self-review cap:`, read the same way: the minutes a subagent call runs before ship stops it and dispatches it once more, a whole number from 1 to 119, 30 where the line is absent. It needs no schema change, since a profile without it keeps today's default.

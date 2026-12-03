@@ -75,7 +75,7 @@
 #   1, or when there is no profile to read. subagent_limit is the minutes a
 #   subagent call may run before the run stops it and dispatches it once more,
 #   from the `Subagent limit:` line read the same way, 30 when it is absent,
-#   null on the same terms. rework is null on a plain run, and on
+#   null on the same terms or above 119. rework is null on a plain run, and on
 #   a rework run {pr, branch, head_sha, worktree, threads[], comments[]}: the PR
 #   being reworked, its head branch and sha, the reusable worktree's path or
 #   null, the ids of its feedback threads, and its feedback comments

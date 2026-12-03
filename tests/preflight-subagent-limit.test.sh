@@ -3,7 +3,8 @@
 # the run stops it and dispatches it once more, from the profile's optional
 # `Subagent limit:` line (column 0, under `## Reviewers` above its first `###`
 # block, outside a fence), 30 when the line is absent, and a `profile invalid:`
-# reason with a null limit when its value is not a whole number of at least 1.
+# reason with a null limit when its value is not a whole number from 1 to 119,
+# since the background Bash call that times it runs 120 minutes at most.
 # The line is read the way `Self-review cap:` is, so this file covers the
 # value and the neighbouring label; the placement cases live in
 # preflight-self-review-cap.test.sh.
@@ -39,9 +40,12 @@ check "and the cap beside it still is" 2 "$(jq -c .self_review_cap <<<"$out")"
 profile 'Subagent limit: 1'; out=$(preflight)
 check "the smallest limit, 1, is read" 1 "$(limit)"
 
-for v in thirty 0 '1.5' '' '30 minutes'; do
+profile 'Subagent limit: 119'; out=$(preflight)
+check "the largest limit, 119, is read" 119 "$(limit)"
+
+for v in thirty 0 '1.5' '' '30 minutes' 120 999999999999999999999; do
   profile "Subagent limit: $v"; out=$(preflight)
-  check "'$v' is refused" "profile invalid: Subagent limit: $v is not a whole number of minutes, 1 or more" "$(reason)"
+  check "'$v' is refused" "profile invalid: Subagent limit: $v is not a whole number of minutes, 1 or more and at most 119" "$(reason)"
   check "'$v' leaves the limit null" null "$(limit)"
 done
 
