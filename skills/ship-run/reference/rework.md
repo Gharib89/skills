@@ -2,12 +2,12 @@
 
 `/ship-run <issue> --rework ["<feedback>"]` reworks the PR an earlier run of the
 issue, attended or unattended, left open at the merge gate. The change to make
-is its **feedback**, from three sources: the PR's unresolved review threads
-whose latest comment is not Ship's own, the PR's authoritative comments posted
+is its **feedback**, from three sources: the PR's unresolved review threads a
+writer or a `## Reviewers` login opened, the PR's authoritative comments posted
 after the **head push** (the push that put the PR's head at its sha; the pushing
 run saw older ones), less Ship's own, and the feedback text, if any. Preflight
-drops each thread Ship answered last, and it is feedback again once someone
-replies in it. A PR comment is authoritative as
+drops each thread Ship answered last (its identity's marked comment), and it is
+feedback again once someone replies. A PR comment is authoritative as
 [implement.md](implement.md#phase-1-spec-precedence) defines it, and preflight
 drops every other one. The run keeps the claim, the branch and the PR, and ends
 at a fresh merge gate. It is attended only. `--unattended` and a task-spec run

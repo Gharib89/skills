@@ -41,7 +41,7 @@ The count of open pull requests at which a fire stops before selecting anything,
 _Avoid_: throttle, rate limit, concurrency limit
 
 **Claim**:
-The assignee on a tracker issue, set by Ship before any work. An assigned issue is in flight or awaiting merge and no run takes it; the same rule in every repo, not an axis. Exclusive: one run holds it. A take that finds another identity beside its own is _contested_ and gives its own assignment back; a run started at preflight that finds its own identity already assigned yields to the run holding it.
+The assignee on a tracker issue, set by Ship before any work. An assigned issue is in flight or awaiting merge and no run takes it; the same rule in every repo, not an axis. Exclusive: one run holds it. A take that finds another identity beside its own is _contested_ and gives its own assignment back; a run started at preflight that finds its own identity already assigned yields to the run holding it. Two runs of one identity that assign together are told apart by the per-run nonce in each claim comment: the earlier claim keeps it, and only the checkout holding that nonce can release it.
 _Avoid_: lock, agent-working, in-progress label
 
 **Hand-back**:
@@ -57,7 +57,7 @@ A Ship run a cloud routine invoked through `cloud-ship`. Admits `ready-for-agent
 _Avoid_: cloud run, headless, autopilot
 
 **Rework run**:
-An attended Ship run a human starts on an issue whose earlier run left its PR open at the merge gate, attended or unattended. It takes the PR's unresolved review threads whose latest comment is not Ship's own, the authoritative comments left on its PR since the head push (less Ship's own), and any feedback the human gives at the start as the change to make, and works it on the same claim, branch and PR, ending at a fresh merge gate. It needs the claim to be the human's own and one open PR on the issue's branch; with no feedback it stops before any change.
+An attended Ship run a human starts on an issue whose earlier run left its PR open at the merge gate, attended or unattended. It takes the PR's unresolved review threads opened by a writer or a profile reviewer whose latest comment is not Ship's own, the authoritative comments left on its PR since the head push (less Ship's own), and any feedback the human gives at the start as the change to make, and works it on the same claim, branch and PR, ending at a fresh merge gate. It needs the claim to be the human's own and one open PR on the issue's branch; with no feedback it stops before any change.
 _Avoid_: resumed run (a run continuing its own record after a context loss), iteration, follow-up run
 
 **Cloud sandbox**:
