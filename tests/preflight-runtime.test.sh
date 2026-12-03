@@ -44,8 +44,8 @@ check "both runtimes' markers are refused" \
 # Each marker alone names its runtime, read from the --agent value of the skill
 # check's install line: an empty preflight output would print no agent at all.
 agents() { jq -r '[.reasons[] | select(startswith("skill missing")) | capture("--agent (?<a>[^ ]+)").a] | unique | join(" ")'; }
-for ma in CLAUDECODE=1:claude-code CLAUDE_CODE_REMOTE=true:claude-code CODEX_THREAD_ID=t:codex CODEX_CI=1:codex; do
-  check "${ma%%:*} alone tells the runtime: ${ma#*:}" "${ma#*:}" "$(pf "$repo" "${ma%%:*}" | agents)"
+for pair in CLAUDECODE=1:claude-code CLAUDE_CODE_REMOTE=true:claude-code CODEX_THREAD_ID=t:codex CODEX_CI=1:codex; do
+  check "${pair%%:*} alone tells the runtime: ${pair#*:}" "${pair#*:}" "$(pf "$repo" "${pair%%:*}" | agents)"
 done
 check "CLAUDE_CODE_REMOTE other than true is no marker" \
   "runtime unknown: no runtime's marker is set; $looked" "$(pf "$repo" CLAUDE_CODE_REMOTE=false | runtime_reasons)"

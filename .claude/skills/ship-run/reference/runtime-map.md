@@ -16,7 +16,7 @@ wrong runtime's rules. Every Codex value is labelled **measured** (on Codex
 | Project root | `ship_project_root` | git's top level (`CLAUDE_PROJECT_DIR` names the main checkout even from a worktree) | git's top level; no project-dir variable is set (measured) |
 | Cloud-sandbox marker | `ship_cloud_sandbox` | `CLAUDE_CODE_REMOTE=true` | none: Codex runs only locally, and `CODEX_CI` is set locally too (measured) |
 | Skill folder, project and personal | `ship_skill_dir` | `.claude/skills`, `~/.claude/skills` | `.agents/skills` (measured: Codex does not read `.claude/skills`); `~/.agents/skills`, and `$CODEX_HOME/skills` beside it (measured: `codex debug prompt-input` lists both) |
-| Every runtime's project skill folder, for derived-copy readers | `ship_skill_dirs`, `ship_skill_copy_dir` | `.claude/skills` and `.agents/skills` | the same on every runtime: `ship_skill_dirs` reads no runtime marker |
+| Every runtime's project skill folder, for derived-copy readers | `ship_skill_dirs`, `ship_skill_copy_dir` | `.claude/skills` and `.agents/skills` | the same on every runtime (inferred: `ship_skill_dirs` reads no runtime marker) |
 | Worktree container, under the main checkout | `ship_worktree_dir` | `.claude/worktrees`, where `EnterWorktree` enters with no prompt | `.claude/worktrees` too (measured: Codex's tool list has no worktree tool), so a worktree made under either runtime is found by the other |
 | Skills CLI `--agent` value | `ship_skills_agent` | `claude-code` | `codex` (measured: skills 1.8.1 installs it to `.agents/skills`) |
 | Project config folder | `ship_project_config_dir` | `.claude` | `.codex` (measured: its `hooks.json` is read) |
