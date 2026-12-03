@@ -176,9 +176,9 @@ misshapen one. `<text>` is the round's outcome, ending with `git diff
 
 **A stop's `<sha>` is the round's `commit_id`** off its `rounds[]` row, the
 commit the host says it reviewed: the since rule lands a round on any head, so
-a round covers what its `commit_id` covers, per ADR 0009. A null `commit_id` is
-evidence for triage, never coverage: stop `no reviewed commit` for `tree
-unchanged`, a bare `cap` for `cap at <sha>`.
+a round covers its `commit_id` and any clean base merge onto it. A null
+`commit_id` is evidence for triage, never coverage: stop `no reviewed commit`
+for `tree unchanged`, a bare `cap` for `cap at <sha>`.
 
 A finding this run declined, raised again, earns no `tree unchanged`: fix it,
 or open the round's text with `re-raised declined: <the finding>` and stop on
