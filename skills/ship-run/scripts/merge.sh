@@ -39,7 +39,7 @@
 # Then three more, each from the merge call's own reading, since a host's merge
 # endpoint admits a token that bypasses the repo's required checks and a body edit
 # after `ci-wait` re-fires a workflow on the same head (#1204). The sandbox
-# marker `CLAUDE_CODE_REMOTE=true` with no `Sandbox merge: yes` under the
+# marker (ship_cloud_sandbox) with no `Sandbox merge: yes` under the
 # profile's `## Cloud lane` is `cloud-sandbox`; every profile line here is read
 # from the main checkout, not the feature branch under the gate. A head with no admission record
 # in the Run file (`run-file gate admit`: `clean` when the clean gate read that
@@ -150,8 +150,8 @@ else
   # The profile is the main checkout's, never the feature branch's: the PR under the
   # gate must not grant its own sandbox merge or drop a leg from `Legs:`.
   profile=""; [ -f "$main/docs/agents/ship.md" ] && profile=$(cat "$main/docs/agents/ship.md")
-  if [ "${CLAUDE_CODE_REMOTE:-}" = true ] && [ "$(ship_sandbox_merge "$profile")" != yes ]; then
-    ship_fail "cloud-sandbox: CLAUDE_CODE_REMOTE=true and the profile's Cloud lane has no 'Sandbox merge: yes'; this lane does not merge, a human merges"
+  if ship_cloud_sandbox && [ "$(ship_sandbox_merge "$profile")" != yes ]; then
+    ship_fail "cloud-sandbox: $SHIP_CLOUD_SANDBOX_MARKER and the profile's Cloud lane has no 'Sandbox merge: yes'; this lane does not merge, a human merges"
   fi
   # A task-spec run has no issue to name the Run file, so `none` must say its slug.
   [ "$run_id" != none ] || ship_tooling "merge none needs --run <slug>, the Run file holding the admission record"

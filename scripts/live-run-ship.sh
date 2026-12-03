@@ -132,6 +132,8 @@ gh repo clone "$repo" "$base" -- -q || unavailable "cannot clone $repo"
 # seed's versions back, so mark the edited tracked files skip-worktree and
 # exclude the new untracked ones, locally: the tree reads clean, the switch
 # keeps the files, and Ship's commits leave them out.
+# The check reads Claude Code's skill folder whatever runtime runs this script,
+# since each scenario runs `claude -p`.
 (cd "$base" && npx -y skills@1.8.1 add "$src" --skill ship-run --agent claude-code -y) >"$tmp/install.log" 2>&1 \
   || { tail -n 40 "$tmp/install.log" >&2; unavailable "ship install from $src failed"; }
 composes=$(ship_frontmatter "$src/skills/ship-run/SKILL.md" composes)
@@ -141,8 +143,9 @@ while IFS= read -r reason; do
   # stdin from /dev/null: the reasons stream is the loop's, not the install's.
   (cd "$base" && "${cmd[@]}") </dev/null >"$tmp/install.log" 2>&1 \
     || { tail -n 40 "$tmp/install.log" >&2; unavailable "composed skill install failed: ${reason%%; run *}"; }
-done < <(ship_missing_skill_reasons "$base" "$composes")
-left=$(ship_missing_skill_reasons "$base" "$composes")
+done < <(ship_missing_skill_reasons "$base" "$composes" claude-code)
+left=$(ship_missing_skill_reasons "$base" "$composes" claude-code) \
+  || unavailable "ship's skill check could not run on the fixture clone"
 [ -z "$left" ] || unavailable "fixture clone fails ship's skill check: $(head -n 1 <<<"$left")"
 git -C "$base" ls-files -m -z | (cd "$base" && xargs -0r git update-index --skip-worktree --)
 # --untracked-files=normal: a status.showUntrackedFiles=no config would hide the

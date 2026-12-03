@@ -8,6 +8,10 @@ _Avoid_: tracker (Boards is one part of a host), provider, platform
 A third host adapter, beside the GitHub and Azure DevOps ones: `tests/host-fake.sh`, defining the same `host_*` functions and answering each call from a fixture, so a generic mechanic is tested as a script with no host behind it. Selected only by `SHIP_HOST_ADAPTER`, which `ship_load_host` reads and nothing else under `skills/` may; it lives under `tests/` and is never part of a derived copy. Its default answers carry exactly the key sets the `_lib.sh` host contract documents, which `tests/host-contract.test.sh` holds them to.
 _Avoid_: mock, stub host, `host-stub` (the stub `gh` and `az` that fail any test reaching a real host)
 
+**Agent runtime**:
+The coding-agent program a Ship run executes in: Claude Code or Codex. The skill's prose and scripts name what they need by role (a subagent, the project root, a cloud sandbox), and one runtime map inside the skill translates each role into that runtime's own tool, variable or path; a run whose runtime cannot be told apart refuses to start.
+_Avoid_: harness (that is the **Agent harness**), host (that is the **Host**), provider (that is a T3 driver), agent CLI
+
 **Fixture repo**:
 A git repo a pre-merge live run drives a skill in, to prove one path through it on real state: synthetic (a standing repo reset by branching off a seed tag) or real (reverted afterwards).
 _Avoid_: fixture (the host fake's canned answers), test repo, lab

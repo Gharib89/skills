@@ -161,6 +161,18 @@ check "an empty lock leaves the paths unknown" 'null' "$(missing)"
 git -C "$repo" checkout -q -- skills-lock.json
 g -C "$repo" checkout -q fix/thing-1
 
+# Codex's skill folder holds derived copies too (the runtime map, #1507): a
+# source's mention covers its copy in every runtime's folder, by path or basename.
+g -C "$repo" checkout -q -b fix/codex-copy-1
+mkdir -p "$repo/.agents/skills/ship-run/scripts"
+echo x > "$repo/.agents/skills/ship-run/scripts/a.sh"
+g -C "$repo" add -A && g -C "$repo" commit -q -m codex >/dev/null 2>&1
+reset; pr_body $'## Change outline\nonly skills/ship-run/scripts/a.sh, b.sh and docs/n.md\n' fix/codex-copy-1
+check "the source's mention covers its copies in both runtimes' folders" '[]' "$(missing)"
+reset; pr_body $'## Change outline\na.sh b.sh docs/n.md\n' fix/codex-copy-1
+check "a basename covers its source and both copies" '[]' "$(missing)"
+g -C "$repo" checkout -q fix/thing-1
+
 g -C "$repo" checkout -q main
 reset; pr_body "$all"
 check "a checkout on another branch is null, not a diff against nothing" 'null' "$(missing)"

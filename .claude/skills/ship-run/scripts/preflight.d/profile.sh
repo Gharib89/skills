@@ -5,7 +5,7 @@
 # Profile: presence, the fourteen headings in order, the Schema line, and the
 # Host cross-check. `ship_profile_path` carries which checkout it is read from,
 # and why.
-here=$(git rev-parse --show-toplevel)
+here=$(ship_project_root)
 profile=$(ship_profile_path)
 ship_skill="$SHIP_SCRIPTS/../SKILL.md"
 if [ ! -f "$profile" ]; then

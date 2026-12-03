@@ -14,7 +14,7 @@
 SHIP_PROFILE_REL=docs/agents/ship.md
 ship_profile_path() {
   local here
-  here=$(git rev-parse --show-toplevel 2>/dev/null) || return 1
+  here=$(ship_project_root) || return 1
   printf '%s/%s' "$here" "$SHIP_PROFILE_REL"
 }
 

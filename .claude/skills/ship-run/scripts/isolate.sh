@@ -143,9 +143,9 @@ mkdir -p "$container"
 # A last line with no newline gets one first, or the entry would join it.
 common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir) || ship_tooling "cannot resolve the git common dir"
 exclude=$common/info/exclude
-if ! grep -qxF '.claude/worktrees/' "$exclude" 2>/dev/null; then
+if ! grep -qxF "$(ship_worktree_dir)/" "$exclude" 2>/dev/null; then
   mkdir -p "$common/info" \
-    && { [ ! -s "$exclude" ] || [ -z "$(tail -c1 "$exclude")" ] || printf '\n'; printf '.claude/worktrees/\n'; } >>"$exclude" \
+    && { [ ! -s "$exclude" ] || [ -z "$(tail -c1 "$exclude")" ] || printf '\n'; printf '%s/\n' "$(ship_worktree_dir)"; } >>"$exclude" \
     || ship_tooling "cannot write $exclude"
 fi
 if ! $rework; then

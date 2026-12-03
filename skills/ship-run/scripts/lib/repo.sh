@@ -72,7 +72,7 @@ ship_run_root() {
 # whatever `permissions.allow` says (measured, Claude Code 2.1.296).
 ship_worktree_container() {
   local root; root=$(ship_main_checkout) || return 1
-  printf '%s/.claude/worktrees' "$root"
+  printf '%s/%s' "$root" "$(ship_worktree_dir)"
 }
 
 # ship_worktree_at <worktree> <branch> <sha>: whether the worktree is on the

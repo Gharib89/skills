@@ -7,7 +7,7 @@ Ahmed Gharib's shared agent skills. Each skill is written once here and reaches 
 One glossary in several files, one per area, so a session reads only the area it works in. A term lives in exactly one file, and each entry is the bold term, its definition, then an `_Avoid_` line.
 
 - [Ship run](docs/glossary/ship-run.md): Ship, its lanes, runs, gates and hand-offs.
-- [Ship run: host and test mechanics](docs/glossary/ship-run-mechanics.md): the host, host fakes, fixture repos, live runs, the run file and the self-review loop.
+- [Ship run: host and test mechanics](docs/glossary/ship-run-mechanics.md): the host, host fakes, the agent runtime, fixture repos, live runs, the run file and the self-review loop.
 - [Profiles](docs/glossary/profiles.md): the ship and harness profiles, axes and setup.
 - [Harness](docs/glossary/harness.md): the check entry point, rungs, budgets, stacks and members.
 - [Distribution and Refresh](docs/glossary/distribution-and-refresh.md): derived copies, consumer repos, pinned refs and the release run.
