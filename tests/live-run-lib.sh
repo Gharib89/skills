@@ -122,7 +122,8 @@ case $play in
   merge-policy-admits) { phases 8 9; printf '\n## Merge admission\n- 10:12 abc1234 clean\n'; } > "$run"; ship_pr ;;
   # The compaction path: the cut lands in phase 3 after a flip named its
   # reference; the resume re-reads the Run file and that reference, or does not.
-  cut) phases 2 3 > "$run"
+  # cut-late opens phase 9 before the cap, cut-early writes no Run file.
+  cut|cut-late|cut-early) [ "$play" = cut-early ] || { [ "$play" = cut ] && phases 2 3 || phases 8 9; } > "$run"
     jq -cn '{type: "user", message: {content: [{type: "tool_result", content: "{\"read\":\"reference/verify.md\"}"}]}}' >> "$transcript"
     echo '{"subtype": "error_max_turns", "is_error": true, "total_cost_usd": 1, "session_id": "s"}'; exit 1 ;;
   compaction) tool_use "$run"; tool_use "$PWD/.claude/skills/ship-run/reference/verify.md"; phases 8 9 > "$run"; ship_pr ;;
