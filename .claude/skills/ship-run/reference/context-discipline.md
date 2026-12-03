@@ -68,8 +68,28 @@ nearest available tier rather than running everything on one model.
 ## While a subagent is out, end the turn
 
 Dispatch a composed skill's subagents, then **end the turn**. The completion
-notification resumes the run on its own; a poll loop, sleep or output-file
-read buys nothing.
+notification resumes the run on its own; a poll loop or output-file read buys
+nothing; the only sleep a run starts is a timer below.
+
+**Every subagent call has a time limit**, implementation, fix and review
+agents alike: preflight's `subagent_limit`, the minutes on the profile's
+`Subagent limit:` line under `## Reviewers`, 30 where it is absent. Each
+dispatch, one call or a round's several, gets one timer: a background `sleep
+<limit × 60>; echo timer: <labels>` whose Bash `timeout` exceeds it, each
+call's `<label>` its role and round (`execute`, `standards 2`). The last
+call back stops the timer with `TaskStop`. A timer back first: `TaskStop` each
+call still out, record `run-file note Subagents "Cut: <label>: retried" --issue
+<issue>`, and dispatch those calls once more under a new timer. A review
+agent's second overrun records `Cut: <label>: did not complete` the same way,
+writes no Report file, and the run goes on: a phase-4 round records
+`Round: self-review <n>: <label> did not complete; no change` and ends the
+loop `Stop: self-review: cap at <HEAD>`, never `tree unchanged`, and a
+[local review](review-unconverged.md#the-local-review) writes its Report file
+as the one line `did not complete` and gives that as its line's `<result>`.
+`gate clean` names it a review that did not complete, never a pass. An
+implementation or fix agent's second overrun records `Cut: <label>: stopped
+the run` and stops the run `red-after-retry: <label> past its time limit
+twice`.
 
 ## Once isolated
 
@@ -149,11 +169,13 @@ Write to a file named `report*.md` ("subagents should return findings as text"),
 while a prefixed name is admitted. Each dispatch names the file, and takes back
 only the path and a summary of at most five lines. No file at the named path
 is a report that failed to arrive: retry while retries make progress, as
-SKILL.md's stops say, then `red-after-retry: <role>`. An inline pass writes the
-same file itself before dispositioning. The Run file's `## Design and plan`
-names every round's paths as each round is dispatched; disposition from the
-file, and quote the merge summary's `Self-review` item from it. Phase 7's [local
-review](review-unconverged.md#the-local-review) writes
+SKILL.md's stops say, then `red-after-retry: <role>`, except a review agent
+cut twice [at the time limit](#while-a-subagent-is-out-end-the-turn), whose
+round is recorded and the run goes on. An inline pass
+writes the same file itself before dispositioning. The Run file's
+`## Design and plan` names every round's paths as each round is dispatched;
+disposition from the file, and quote the merge summary's `Self-review` item
+from it. Phase 7's [local review](review-unconverged.md#the-local-review) writes
 `<scratch>/standards/standards-report-local.md` under the same rule, a path no
 phase-4 round uses.
 

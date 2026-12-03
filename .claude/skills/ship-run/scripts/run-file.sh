@@ -224,7 +224,9 @@
 #     a reviewer whose last stop is stamped at <S> or a descendant. So does
 #     each `## Criteria` entry that is not met or has no `Criterion <n>:`
 #     line, a numbered issue's criteria where the Run file has no `## Criteria`
-#     (an issue it cannot read exits 2), and a reviewer with a Round whose text opens `re-raised declined: `
+#     (an issue it cannot read exits 2), each `Cut: <label>: did not complete`
+#     line under `## Subagents` (`review did not complete: <label>, stopped
+#     twice at the subagent time limit`), and a reviewer with a Round whose text opens `re-raised declined: `
 #     stopping on tree unchanged: it stops on cap, which that round also keeps
 #     from owing a fallback. An ordinary deviation, a Ship-defect line or a
 #     defect draft does not hold it: a defect that breaks a gating step fails

@@ -99,7 +99,7 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
     case $p in *.base.md) continue ;; esac
     drafts=$(jq -c --arg p "${p##*/}" '. + [$p]' <<<"$drafts") || ship_tooling "cannot read draft paths"
   done
-  answer=$(jq -cn --arg text "$lines" --arg crit "$(ship_section Criteria <<<"$lines")" \
+  answer=$(jq -cn --arg text "$lines" --arg crit "$(ship_section Criteria <<<"$lines")" --arg subagents "$(ship_section Subagents <<<"$lines")" \
     --arg results "$(ship_section "Verification results" <<<"$lines")" --arg head "$head" --arg rhead "$rhead" --arg verdict "$rverdict" \
     --argjson gates "$rgates" --argjson ci "$ci" --argjson legs "$legs" --argjson reviewers "$reviewers" \
     --argjson verifications "$verifications" --argjson drafts "$drafts" --argjson no_checks "$no_checks" --argjson cover "$cover" --argjson scope "$scope" --argjson descends "$descends" \
@@ -232,6 +232,11 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
            elif $c | test("^met: .*[^ ]") then empty
            else "criterion " + $n + ": " + $c end),
        $criteria_held[],
+       # A review agent stopped twice at the time limit returned no report, so
+       # the gate names it as a review that did not complete, never a pass (#1458).
+       ([$subagents | split("\n")[] | sub("^- "; "") | sub("[ \\t\\r]+$"; "") | select(startswith("Cut: ") and endswith(": did not complete"))
+         | ltrimstr("Cut: ")][]
+         | "review did not complete: " + rtrimstr(": did not complete") + ", stopped twice at the subagent time limit"),
        (rests("Override: ")[] | select(. != "" and . != "none" and . != "None.") | "override needed: " + .),
        ($drafts[] | "Tracker draft: " + .)
       ] as $held | {clean: ($held == []), held_by: $held}
