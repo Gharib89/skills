@@ -28,8 +28,11 @@ reset() {
   printf '{"number":7,"state":"open","assignees":["me"],"labels":[]}\n' > "$SHIP_FAKE/host_issue_get.2.json"
   printf '{"number":7,"state":"open","assignees":[],"labels":[]}\n' > "$SHIP_FAKE/host_issue_get.3.json"
   printf '{"number":7,"state":"open","assignees":[],"labels":["ready-for-human"]}\n' > "$SHIP_FAKE/host_issue_get.4.json"
-  # The nonce `take` left in this checkout: the claim is this run's own.
+  # The nonce `take` left in this checkout, naming the claim of record: the
+  # claim is this run's own.
   printf '0123ab\n' > "$repo/.git/ship-claim-7"
+  jq -cn --arg m '<span data-ship=1></span>' '[{author: "me", body: ("🤖 Claimed by a ship run (claim 0123ab): implementation in progress.\n" + $m), created_at: "2026-01-01T00:00:00Z"}]' \
+    > "$SHIP_FAKE/host_issue_comments.1.json"
 }
 # The host calls made, in order, as one line.
 calls() { cut -f1 "$SHIP_FAKE/calls" | tr '\n' ' '; }
@@ -40,7 +43,7 @@ check_rc "a hand-back whose writes land exits 0" 0 "$rc"
 check "a hand-back whose writes land is handed back" true "$(jq -r .handed_back <<<"$out")"
 check "a hand-back whose writes land says nothing on stderr" "" "$(cat "$work/err")"
 check "a hand-back removes the agent label and reads it back before the unassign" \
-  'host_identity host_issue_get host_issue_remove_label host_issue_get host_issue_unassign host_issue_get host_issue_add_label host_issue_get host_issue_comment ' "$(calls)"
+  'host_identity host_issue_comments host_issue_get host_issue_remove_label host_issue_get host_issue_unassign host_issue_get host_issue_add_label host_issue_get host_issue_comment ' "$(calls)"
 check "a hand-back that lands ends released, human-marked and commented" \
   'released ready-for-human true' "$(jq -r '"\(.claim) \(.labels.added) \(.commented)"' <<<"$out")"
 
@@ -51,7 +54,7 @@ kept() { # <case> : the answer, exit and calls of a hand-back that kept the clai
   check "$1 says the claim was kept" 'held' "$(jq -r .claim <<<"$out")"
   check "$1 names the kept claim in its error" true "$(jq -r '.error | test("the claim was kept")' <<<"$out")"
   check "$1 never unassigns" 0 "$(calls | grep -c host_issue_unassign)"
-  check "$1 writes no human label or comment" 0 "$(calls | grep -c 'host_issue_add_label\|host_issue_comment')"
+  check "$1 writes no human label or comment" 0 "$(calls | grep -cwE 'host_issue_add_label|host_issue_comment')"
 }
 reset
 : > "$SHIP_FAKE/host_issue_remove_label.1.fail"
@@ -107,7 +110,7 @@ printf '{"number":7,"state":"open","assignees":[],"labels":["ready-for-agent"]}\
 out=$(run 7 release); rc=$?
 check_rc "a release exits 0" 0 "$rc"
 check "a release answers released" true "$(jq -r '.claim == "released"' <<<"$out")"
-check "a release makes no label call" 'host_identity host_issue_get host_issue_unassign host_issue_get ' "$(calls)"
+check "a release makes no label call" 'host_identity host_issue_comments host_issue_get host_issue_unassign host_issue_get ' "$(calls)"
 
 reset
 printf '{"number":7,"state":"open","assignees":["me"],"labels":[]}\n' > "$SHIP_FAKE/host_issue_get.2.json"
@@ -138,6 +141,6 @@ reset; rm "$repo/.git/ship-claim-7"
 out=$(run 7 handback "why"); rc=$?
 check_rc "a hand-back from a checkout that took no claim is refused" 1 "$rc"
 check "and answers held" held "$(jq -r .claim <<<"$out")"
-check "and writes nothing" "host_identity host_issue_get " "$(calls)"
+check "and writes nothing" "host_identity host_issue_comments host_issue_get " "$(calls)"
 
 finish

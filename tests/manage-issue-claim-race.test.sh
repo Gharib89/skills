@@ -48,7 +48,7 @@ run a 7 take --fresh > "$work/a.out" & run b 7 take --fresh > "$work/b.out" & wa
 check "two concurrent fresh takes give one taken and one held" 'held taken' \
   "$(jq -r .claim "$work/a.out" "$work/b.out" | sort | paste -sd' ')"
 check "both runs assigned and posted a claim, so the nonce decided" 2 \
-  "$(grep -c 'claim [0-9a-f]*)' "$ST/comments")"
+  "$(grep -c 'Claimed by a ship run (claim [0-9a-f]*)' "$ST/comments")"
 check "neither is contested by the login's case" 0 "$(cat "$work"/[ab].out | grep -c contested)"
 winner=a loser=b; [ "$(jq -r .claim "$work/a.out")" = taken ] || { winner=b loser=a; }
 check "the loser says another run of this identity holds it" 'held: another run of this identity holds it' \
@@ -74,5 +74,27 @@ check_rc "a bare take on a held issue answers held" 0 "$rc"
 check "and adopts the claim with a nonce" yes "$([ -f "$work/a/.git/ship-claim-7" ] && echo yes || echo no)"
 out=$(run a 7 release); rc=$?
 check_rc "the adopting checkout releases" 0 "$rc"
+
+# Two takes from one checkout share its nonce file: the loser leaves it to the
+# winner, and the winner releases (codex on #1516).
+reset
+run a 7 take --fresh > "$work/a1.out" & run a 7 take --fresh > "$work/a2.out" & wait
+check "two fresh takes in one checkout give one taken and one held" 'held taken' \
+  "$(jq -r .claim "$work/a1.out" "$work/a2.out" | sort | paste -sd' ')"
+check "the loser withdrew its claim with a yield comment" 1 "$(grep -c 'Ship run claim yielded (claim' "$ST/comments")"
+out=$(run a 7 release); rc=$?
+check_rc "the checkout releases the winner's claim" 0 "$rc"
+check "and the claim is gone" '' "$(cat "$ST/assignees")"
+
+# A stale nonce, from a claim since ended, does not release a newer claim
+# another checkout of this identity holds (codex on #1516).
+reset
+echo 5ca1e0 > "$work/a/.git/ship-claim-7"
+out=$(run b 7 take --fresh); rc=$?
+check_rc "another checkout claims the issue" 0 "$rc"
+out=$(run a 7 release); rc=$?
+check_rc "the stale checkout cannot release it" 1 "$rc"
+check "and answers held" held "$(jq -r .claim <<<"$out")"
+check "the newer claim stands" '"Me@Contoso.com"' "$(cat "$ST/assignees")"
 
 finish

@@ -58,6 +58,10 @@ reset
 printf '{"number":7,"state":"open","assignees":["me"],"labels":[]}\n' > "$SHIP_FAKE/host_issue_get.1.json"
 printf '{"number":7,"state":"open","assignees":[],"labels":[]}\n' > "$SHIP_FAKE/host_issue_get.2.json"
 printf '{"number":7,"state":"open","assignees":[],"labels":["ready-for-human"]}\n' > "$SHIP_FAKE/host_issue_get.4.json"
+# This checkout holds the claim of record, so the hand-back is its to make.
+printf '0123ab\n' > "$repo/.git/ship-claim-7"
+jq -cn --arg m "$M" '[{author: "me", body: ("🤖 Claimed by a ship run (claim 0123ab): implementation in progress.\n" + $m), created_at: "2026-01-01T00:00:00Z"}]' \
+  > "$SHIP_FAKE/host_issue_comments.1.json"
 mech manage-issue 7 handback "a reason" >/dev/null
 check "the hand-back comment carries the marker" "🤖 Handed back by a ship run: a reason\\n$M" \
   "$(last_body host_issue_comment 3)"
