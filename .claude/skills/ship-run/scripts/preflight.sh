@@ -53,11 +53,14 @@
 #   attended only · profile missing · profile invalid: <detail> · skill missing:
 #   <detail> · skill off pin: <detail> · skills lock unreadable: <detail> ·
 #   composes pin invalid: <detail> · not reworkable: <detail> · no feedback
-#   warnings[] holds one line per personal skill copy under ~/.claude/skills that
-#   shadows ship or a skill it composes and differs from the project copy or
-#   cannot be compared with it (an identical copy is not listed), and one line
-#   per merge call (`merge.sh`, `run-file.sh gate admit`) no Claude Code allow
-#   rule matches at the path ship runs it from, and one line per merged PR
+#   · runtime unknown: <detail>, the agent runtime's markers (lib/runtime.sh)
+#   naming neither runtime or both, the detail saying which markers it looked for
+#   warnings[] holds, on Claude Code outside a cloud sandbox, one line per
+#   personal skill copy that shadows ship or a skill it composes and differs
+#   from the project copy or cannot be compared with it (an identical copy is
+#   not listed), and one line per merge call (`merge.sh`, `run-file.sh gate
+#   admit`) no allow rule matches at the path ship runs it from; and, on every
+#   runtime, one line per merged PR
 #   that closes the issue (only an open one is `existing PR`): never a
 #   reason, and the exit code is unchanged. `already claimed` with no `*-<n>`
 #   branch on origin and no open closing PR says so after the assignee.
@@ -135,6 +138,10 @@ esac
 
 root=$(ship_main_checkout) || ship_tooling "not inside a git checkout"
 reasons=()
+# The agent runtime decides which skill folder, install line and warnings
+# apply, so a run whose runtime cannot be told apart stops here: a default would
+# apply the wrong runtime's rules.
+runtime=$(ship_runtime) || { reasons+=("runtime unknown: $runtime"); runtime=''; }
 reviewers='[]'
 self_review_cap=null
 subagent_limit=null
@@ -148,22 +155,25 @@ source "$(dirname "${BASH_SOURCE[0]}")/preflight.d/profile.sh"
 # A read loop, not mapfile: the mechanics run wherever a consumer repo does,
 # including macOS's Bash 3.2, where mapfile is not a builtin and, with no
 # `set -e`, preflight would collect nothing and claim the issue anyway.
-while IFS= read -r reason; do
-  reasons+=("$reason")
-done < <(ship_missing_skill_reasons "$here" "$(ship_frontmatter "$ship_skill" composes)")
+if [ -n "$runtime" ]; then
+  while IFS= read -r reason; do
+    reasons+=("$reason")
+  done < <(ship_missing_skill_reasons "$here" "$(ship_frontmatter "$ship_skill" composes)")
+fi
 
-# A personal copy of a composed skill (or of ship) wins over the project copy the
-# lock describes, and a merge call no allow rule matches falls to the auto-mode
-# classifier: report each as a warning, never a reason. A cloud sandbox has no
-# personal folder, so both are skipped there.
+# On Claude Code, a personal copy of a composed skill (or of ship) wins over the
+# project copy the lock describes, and a merge call no allow rule matches falls
+# to the auto-mode classifier: report each as a warning, never a reason. A cloud
+# sandbox has no personal folder, so both are skipped there; neither behavior is
+# Codex's, and a Codex run never merges (ADR 0024).
 warnings=()
-if [ "${CLAUDE_CODE_REMOTE:-}" != true ]; then
+if [ "$runtime" = claude-code ] && ! ship_cloud_sandbox; then
   while IFS= read -r warning; do
     warnings+=("$warning")
   done < <(ship_shadowed_skills "$here" "$(ship_frontmatter "$ship_skill" composes)" "${HOME:-/nonexistent}")
   while IFS= read -r warning; do
     warnings+=("$warning")
-  done < <(ship_merge_allow_warnings "$here" "$(cd "$SHIP_SCRIPTS" && pwd)" "${CLAUDE_CONFIG_DIR:-${HOME:-/nonexistent}/.claude}")
+  done < <(ship_merge_allow_warnings "$here" "$(cd "$SHIP_SCRIPTS" && pwd)" "$(ship_user_config_dir claude-code)")
 fi
 
 # The issue itself, unless this is a task-spec run.

@@ -19,6 +19,7 @@
 #   lib/host-pr.sh  the host adapter interface, the pull request entries
 #   lib/target.sh   --repo targeting
 #   lib/skills.sh   skill frontmatter and the composed-skill pin check
+#   lib/runtime.sh  the runtime map: the agent runtime and its folders and markers
 #   lib/body.sh     issue and PR body text, fence-aware rewrites, body checks
 #   lib/outline.sh  the Change outline check: changed paths the body names
 #   lib/jq.sh       the id list and the jq programs the review mechanics embed
@@ -49,6 +50,8 @@ source "$SHIP_SCRIPTS/lib/host.sh"
 source "$SHIP_SCRIPTS/lib/host-pr.sh"
 # shellcheck source=lib/target.sh
 source "$SHIP_SCRIPTS/lib/target.sh"
+# shellcheck source=lib/runtime.sh
+source "$SHIP_SCRIPTS/lib/runtime.sh"
 # shellcheck source=lib/skills.sh
 source "$SHIP_SCRIPTS/lib/skills.sh"
 # shellcheck source=lib/body.sh

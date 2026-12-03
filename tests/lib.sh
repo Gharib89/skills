@@ -17,6 +17,11 @@ TEST_NAME=$(basename "${BASH_SOURCE[1]:-$0}" .test.sh)
 # and a nested `scripts/check.sh` would answer over-budget once it passes. A
 # case that wants a deadline sets its own, inline.
 unset CHECK_DEADLINE
+# Ship's mechanics refuse a run whose agent runtime they cannot tell
+# (skills/ship-run/scripts/lib/runtime.sh), and CI sets no runtime's markers, so
+# every test runs as Claude Code unless a case sets its own markers.
+export CLAUDECODE=1
+unset CODEX_THREAD_ID CODEX_CI
 _failed=0
 
 check() { # <case> <expected> <actual>

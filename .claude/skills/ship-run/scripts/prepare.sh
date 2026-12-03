@@ -3,7 +3,7 @@
 # through `tooling --install`, then the profile's `## Cloud lane` `Bootstrap:`,
 # in that order. The sandbox decides preparation and the lane decides admission,
 # so this runs in every run inside a cloud sandbox, attended or unattended; the
-# sandbox marks itself with CLAUDE_CODE_REMOTE=true. `--unattended` runs it off
+# runtime marks the sandbox (ship_cloud_sandbox). `--unattended` runs it off
 # the sandbox too, so a local `/ship-run --unattended` reproduces a fire. Outside
 # both it is a no-op, so an attended run on a workstation is unchanged. The
 # bootstrap runs from the checkout root whatever directory the run is in.
@@ -31,7 +31,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-sandbox=false; [ "${CLAUDE_CODE_REMOTE:-}" = true ] && sandbox=true
+sandbox=false; ship_cloud_sandbox && sandbox=true
 steps='[]'; missing='[]'; failed=null
 
 emit() {

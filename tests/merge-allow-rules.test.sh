@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
-source skills/ship-run/scripts/lib/skills.sh
+source skills/ship-run/scripts/_lib.sh
 
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 root=$work/repo config=$work/config scripts=$work/install/ship-run/scripts
