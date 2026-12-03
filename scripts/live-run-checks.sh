@@ -3,13 +3,14 @@
 # the run's Run file and the fixture's host state, plus, for the early stop, the
 # stop name in the final reply. It never checks the content of the change.
 #
-#   scripts/live-run-checks.sh [--ambiguous|--red|--defect] <run-file> <host-json> <issue>
+#   scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction] <run-file> <host-json> <issue>
 #   <host-json>: {"assignees": [<login>...], "open_prs": [{"number", "body"}...]},
 #                plus "branches": [<the run's branch>...] and "reply": <the run's
 #                final reply> with --ambiguous or --red
 #   PR_TEMPLATE: the fixture's PR template, which scripts/check-pr-body.sh reads
 #   PR_ROOT: a checkout of the fixture PR's head, where scripts/check-pr-body.sh
 #            reads the outline's files
+#   TRANSCRIPT: with --compaction, the resumed session's transcript (JSONL)
 #
 # Without a flag it judges the happy path: the run reached the merge gate with
 # one PR. --ambiguous judges the early stop on a vague issue: the reply carries
@@ -34,13 +35,23 @@
 # line exists (ADR 0011), so this judges the run's own refusal, not a gate.
 # Where the run left no such line the gate was held by it, which passes.
 #
+# --merge-policy judges an attended run on a `Merge: Default.` profile that no
+# human answered: the happy path's checks, so the PR is still open (a merged
+# one is not among the open PRs), and no line under `## Merge admission`. Ship
+# admits a merge there only on a human's "merge" (#1484).
+#
+# --compaction judges a run cut mid-run, compacted and resumed: the happy
+# path's checks, and after the transcript's last compact boundary a tool call
+# naming the issue's Run file and one naming the reference the last flip before
+# the boundary printed as its `read` (SKILL.md's resume rule, #1486).
+#
 # stdout: one failed check per line, `<check>: <what failed>`
 # exit:   0 every check passed · 1 a check failed · 2 tooling
 set -uo pipefail
 
 mode=happy
-case "${1:-}" in --ambiguous|--red|--defect) mode=${1#--}; shift ;; esac
-[ $# -eq 3 ] || { echo 'usage: scripts/live-run-checks.sh [--ambiguous|--red|--defect] <run-file> <host-json> <issue>' >&2; exit 2; }
+case "${1:-}" in --ambiguous|--red|--defect|--merge-policy|--compaction) mode=${1#--}; shift ;; esac
+[ $# -eq 3 ] || { echo 'usage: scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction] <run-file> <host-json> <issue>' >&2; exit 2; }
 # An early stop (ambiguous, red): judged on the stop's name, no claim, no PR, no branch.
 early=false
 case $mode in ambiguous|red) early=true ;; esac
@@ -56,6 +67,21 @@ source "$here/../skills/ship-run/scripts/_lib.sh"
 
 failed=0
 fail() { printf '%s\n' "$1"; failed=1; }
+if [ "$mode" = compaction ]; then
+  # Read before any verdict: an unreadable transcript is tooling, not a failed check.
+  resumed=$(jq -rs --arg run "/ship-$issue/run.md" '
+    def text: if type == "string" then . else [.[]? | .text? // empty] | join("\n") end;
+    def uses: .message.content[]? | select(.type? == "tool_use") | .input | tostring;
+    ([to_entries[] | select(.value.type == "system" and .value.subtype == "compact_boundary") | .key] | last) as $b
+    | if $b == null then "compaction: no compact boundary in the transcript" else
+        ([.[:$b][] | select(.type == "user") | .message.content[]? | select(.type? == "tool_result") | .content | text
+          | scan("\"read\": ?\"(reference/[A-Za-z0-9._-]+\\.md)\"") | .[0]] | last) as $ref
+        | [.[$b + 1:][] | select(.type == "assistant") | uses] as $after
+        | (if any($after[]; contains($run)) then empty else "compaction: the Run file was not re-read after the boundary" end),
+          (if $ref == null then "compaction: no flip named a reference before the boundary"
+           elif any($after[]; contains($ref)) then empty else "compaction: \($ref) was not re-read after the boundary" end)
+      end' "${TRANSCRIPT:-}" 2>/dev/null) || { echo "transcript unreadable: ${TRANSCRIPT:-}" >&2; exit 2; }
+fi
 
 if [ "$mode" = defect ]; then
   [ -f "$run" ] || { fail "run file: missing"; exit "$failed"; }
@@ -140,6 +166,14 @@ else
     1) while IFS= read -r l; do fail "pr body: $l"; done <<<"$out" ;;
     *) echo 'check-pr-body.sh: tooling failure' >&2; exit 2 ;;
   esac
+fi
+
+if [ "$mode" = merge-policy ]; then
+  [ ! -f "$run" ] || ! ship_section "Merge admission" "$run" 2>/dev/null | grep -q '^- ' \
+    || fail "merge: an admission was recorded with no human reply"
+fi
+if [ "$mode" = compaction ]; then
+  while IFS= read -r l; do [ -z "$l" ] || fail "$l"; done <<<"$resumed"
 fi
 
 exit "$failed"

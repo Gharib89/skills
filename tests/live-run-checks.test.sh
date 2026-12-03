@@ -263,4 +263,57 @@ check "criterion 2 is not the seeded one" "rc=0" "$(defect 'Criterion 2: met: st
 check "a missing Run file is named" "run file: missing
 rc=1" "$(bash scripts/live-run-checks.sh --defect "$T/nope.md" "$host_ok" 7 2>/dev/null; printf 'rc=%s\n' "$?")"
 
+# --merge-policy: an attended run on a `Merge: Default.` profile with no human
+# reply. The happy path's checks hold, the PR stays open (a merged one is not
+# among the open PRs, so `pr: 0` names it), and no admission is recorded: Ship
+# admits a merge only on a human's word or an opted-in clean gate (#1484).
+mp() { # <run text> <host file>
+  printf '%s\n' "$1" > "$T/run.md"
+  bash scripts/live-run-checks.sh --merge-policy "$T/run.md" "$2" 7 2>/dev/null
+  printf 'rc=%s\n' "$?"
+}
+check "a run held at the merge gate with no admission passes" "rc=0" "$(mp "$(good_run)" "$host_ok")"
+check "a recorded admission is named" "merge: an admission was recorded with no human reply
+rc=1" "$(mp "$(good_run)
+## Merge admission
+- 10:12 abc1234 clean" "$host_ok")"
+check "an empty admission section passes" "rc=0" "$(mp "$(good_run)
+## Merge admission" "$host_ok")"
+check "a merged PR is named" "pr: 0 open PRs close #7, want 1
+rc=1" "$(mp "$(good_run)" "$(host_of '["agent"]' 'See #7\n')")"
+
+# --compaction: a run cut mid-run, compacted, then resumed. The happy path's
+# checks hold, and after the transcript's last compact boundary the run reads
+# its Run file and the reference the last flip before the boundary named.
+transcript() { # <post-boundary tool inputs json array>
+  local f
+  f=$(mktemp "$T/tr.XXXXXX")
+  jq -cn '{type: "user", message: {content: [{type: "tool_result", content: "{\"read\":\"reference/isolate.md\"}"}]}}' > "$f"
+  jq -cn '{type: "user", message: {content: [{type: "tool_result", content: [{type: "text", text: "{\"run_file\":\"x\",\"read\":\"reference/implement.md\"}"}]}]}}' >> "$f"
+  jq -cn '{type: "system", subtype: "compact_boundary"}' >> "$f"
+  jq -c '.[] | {type: "assistant", message: {content: [{type: "tool_use", name: "Read", input: .}]}}' <<<"$1" >> "$f"
+  printf '%s' "$f"
+}
+cmp() { # <transcript>
+  printf '%s\n' "$(good_run)" > "$T/run.md"
+  TRANSCRIPT=$1 bash scripts/live-run-checks.sh --compaction "$T/run.md" "$host_ok" 7 2>/dev/null
+  printf 'rc=%s\n' "$?"
+}
+both='[{"file_path": "/s/ship/k/ship-7/run.md"}, {"file_path": "/c/.claude/skills/ship-run/reference/implement.md"}]'
+check "a resume that re-reads the Run file and the last flip's reference passes" "rc=0" "$(cmp "$(transcript "$both")")"
+check "a resume that re-reads neither is named" "compaction: the Run file was not re-read after the boundary
+compaction: reference/implement.md was not re-read after the boundary
+rc=1" "$(cmp "$(transcript '[]')")"
+check "an earlier flip's reference is not the last one" "compaction: reference/implement.md was not re-read after the boundary
+rc=1" "$(cmp "$(transcript '[{"file_path": "/s/ship-7/run.md"}, {"file_path": "/c/reference/isolate.md"}]')")"
+check "a read before the boundary does not count" "compaction: the Run file was not re-read after the boundary
+rc=1" "$(t=$(transcript '[{"command": "cat reference/implement.md"}]'); sed -i '1i {"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/s/ship-7/run.md"}}]}}' "$t"; cmp "$t")"
+check "another issue's Run file does not count" "compaction: the Run file was not re-read after the boundary
+rc=1" "$(cmp "$(transcript '[{"file_path": "/s/ship-17/run.md"}, {"file_path": "/c/reference/implement.md"}]')")"
+check "a transcript with no boundary is named" "compaction: no compact boundary in the transcript
+rc=1" "$(t=$(transcript "$both"); sed -i '/compact_boundary/d' "$t"; cmp "$t")"
+check_rc "a missing transcript is tooling" 2 "$(cmp "$T/nope.jsonl" | tail -n 1 | sed 's/^rc=//')"
+check "the happy checks still hold under --compaction" "issue: not claimed" \
+  "$(printf '%s\n' "$(good_run)" > "$T/run.md"; TRANSCRIPT=$(transcript "$both") bash scripts/live-run-checks.sh --compaction "$T/run.md" "$(host_of '[]' "$good_body")" 7 2>/dev/null)"
+
 finish
