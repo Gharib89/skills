@@ -53,7 +53,7 @@ admitted() {
   jq -n '{closing: [{number: 9, state: "open"}], mentions: []}' > "$SHIP_FAKE/host_issue_linked_prs.1.json"
   jq -n --arg h "$head" '{number: 9, state: "open", head_ref: "feat/y-5", head_sha: $h}' \
     > "$SHIP_FAKE/host_pr_get.1.json"
-  jq -n '[{id: "T1", resolved: false, replied: false, ship_last: false, author: "r", path: "a", body: "x"},
+  jq -n '[{id: "T1", resolved: false, replied: false, ship_last: false, author: "r", writer: true, path: "a", body: "x"},
           {id: "T2", resolved: true, replied: true, ship_last: false, author: "r", path: "a", body: "y"}]' \
     > "$SHIP_FAKE/host_pr_threads.1.json"
 }
@@ -123,8 +123,8 @@ for origin in https://github.com/owner/repo.git https://dev.azure.com/org/proj/_
   # human, is not feedback; a reply after ship's makes it feedback again.
   threads() { # <T1 ship_last> [<T2 row too>]
     jq -n --argjson s "$1" --argjson both "${2:-false}" \
-      '[{id: "T1", resolved: false, replied: true, ship_last: $s, author: "r", path: "a", body: "x"}]
-       + if $both then [{id: "T2", resolved: false, replied: false, ship_last: false, author: "r", path: "a", body: "y"}] else [] end' \
+      '[{id: "T1", resolved: false, replied: true, ship_last: $s, author: "r", writer: true, path: "a", body: "x"}]
+       + if $both then [{id: "T2", resolved: false, replied: false, ship_last: false, author: "r", writer: true, path: "a", body: "y"}] else [] end' \
       > "$SHIP_FAKE/host_pr_threads.1.json"
   }
   admitted; threads true true
@@ -133,6 +133,33 @@ for origin in https://github.com/owner/repo.git https://dev.azure.com/org/proj/_
   check "$h: a reply after ship's makes it feedback again" '["T1","T2"]' "$(preflight 5 --rework | jq -c .rework.threads)"
   admitted; threads true
   check "$h: only threads ending on ship's comment is no feedback" '["no feedback"]' "$(rw "$(preflight 5 --rework)")"
+
+  # A thread is feedback only from a writer or a login the profile's
+  # `## Reviewers` names, a bot no push grade covers (#1485).
+  graded() { # <author> <writer>
+    jq -n --arg a "$1" --argjson w "$2" \
+      '[{id: "T1", resolved: false, replied: false, ship_last: false, author: $a, writer: $w, path: "a", body: "x"}]' \
+      > "$SHIP_FAKE/host_pr_threads.1.json"
+  }
+  admitted; graded stranger false
+  check "$h: a stranger's thread is not feedback" '["no feedback"]' "$(rw "$(preflight 5 --rework)")"
+  admitted; graded n null
+  check "$h: a thread whose author the host cannot grade is not feedback" '["no feedback"]' "$(rw "$(preflight 5 --rework)")"
+  admitted; graded w true
+  check "$h: a writer's thread is feedback" '["T1"]' "$(preflight 5 --rework | jq -c .rework.threads)"
+  mkdir -p "$work/repo/docs/agents"
+  printf '## Reviewers\n\n### claude\n\nLogin: claude[bot]\n' > "$work/repo/docs/agents/ship.md"
+  for a in claude 'claude[bot]' 'Claude[bot]'; do
+    admitted; graded "$a" null
+    check "$h: a profile reviewer's thread, spelled $a, is feedback" '["T1"]' "$(preflight 5 --rework | jq -c .rework.threads)"
+  done
+  rm -r "$work/repo/docs"
+
+  # One identity spelled in another case still holds the claim.
+  admitted
+  printf 'me@contoso.com\n' > "$SHIP_FAKE/host_identity.1.json"
+  jq '.assignees = ["Me@Contoso.com"]' "$SHIP_FAKE/host_issue_get.1.json" > "$work/i" && mv "$work/i" "$SHIP_FAKE/host_issue_get.1.json"
+  check "$h: the identity in another case holds the claim" '[]' "$(rw "$(preflight 5 --rework)")"
 
   # No feedback: the claim, the PR and the branch are as they were, since
   # preflight wrote nothing to the host.

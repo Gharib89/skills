@@ -5,6 +5,7 @@
     "replied": false,
     "ship_last": false,
     "author": "reviewer",
+    "writer": true,
     "path": "README.md",
     "body": "a finding"
   }

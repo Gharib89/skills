@@ -76,6 +76,9 @@ readonly SHIP_SUBSTANTIVE="$SHIP_BLOCKED_NOTICE"'
 # `Copilot` and `copilot[bot]` are one reviewer wherever a login is compared.
 # Prepend it to a jq program that calls `norm`.
 readonly SHIP_LOGIN_NORM='def norm: ascii_downcase | sub("\\[bot\\]$"; "");'
+# `holds($m)`: an issue row's assignees include login $m, through `norm`.
+# shellcheck disable=SC2034  # read by manage-issue, merge and preflight
+readonly SHIP_HOLDS="$SHIP_LOGIN_NORM"'def holds($m): (.assignees | map(norm) | index($m | norm)) != null;'
 
 # poll-pr's two row rules over a `host_pr_reviews` projection: `round_by(<row
 # predicate>)`, invoked with `--arg l <login>` and `--arg s <since|"">`, both
