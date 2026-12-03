@@ -23,6 +23,7 @@ reset; push_at "$A"; pr 1 open "$A"
 out=$(run 7 none "$C" 2>/dev/null); rc=$?
 check_rc "an open PR whose head moved past the gated head is refused" 1 "$rc"
 check "the refusal names the current head and the gated head" "head-moved: $A != $C" "$(jq -r .error <<<"$out")"
+check "and names its remedy: the gate re-reads the new head" true "$(jq -r .remedy <<<"$out" | grep -qF 'ci-wait <pr> --sha <new head>' && echo true)"
 check "and no merge call reaches the host" 0 "$(grep -c '^host_pr_merge' "$SHIP_FAKE/calls")"
 check "and the branch stays on origin" "$A" "$(at)"
 
@@ -109,6 +110,7 @@ printf '[{"name":"build","status":"pending"}]\n' > "$SHIP_FAKE/host_pr_checks.1.
 out=$(run 7 none "$A" 2>/dev/null); rc=$?
 check_rc "a head with a check still running is refused" 1 "$rc"
 check "the refusal names the check and its state" "checks-unsettled: build: pending" "$(jq -r .error <<<"$out")"
+check "and names its remedy: ci-wait again, a red check to the fix loop" true "$(jq -r .remedy <<<"$out" | grep -q 'ci-wait' && echo true)"
 no_merge "a running check"
 
 reset; push_at "$A"; pr 1 open "$A"
@@ -172,6 +174,7 @@ mkdir -p "$rr/ship-u"; : > "$rr/ship-u/run.md"
 out=$(runas u 7 none "$A" 2>/dev/null); rc=$?
 check_rc "a Run file with no admission record is refused" 1 "$rc"
 check "the refusal names the head and the missing record" true "$(err=$(jq -r .error <<<"$out"); grep -qF "no-gate-record: no clean gate verdict, merge word or waiver recorded for $A in " <<<"$err" && echo true)"
+check "and names its remedy: admit the head" true "$(jq -r .remedy <<<"$out" | grep -q 'gate admit' && echo true)"
 no_merge "no record"
 
 # A clean admission compared the ship profile against the default branch
@@ -182,6 +185,7 @@ printf '[{"name":"build","status":"success"}]\n' > "$SHIP_FAKE/host_pr_checks.1.
 out=$(runas k 7 none "$A" 2>/dev/null); rc=$?
 check_rc "a clean admission on a PR retargeted off the default branch is refused" 1 "$rc"
 check "the refusal names both bases" "base-retargeted: PR 7 targets release, but the clean gate compared the ship profile against main" "$(jq -r .error <<<"$out")"
+check "and names its remedy: wait for the human's merge" true "$(jq -r .remedy <<<"$out" | grep -q 'gate admit human' && echo true)"
 no_merge "a retargeted base"
 reset; push_at "$A"; pr 1 open "$A" release; pr 2 merged "$A" release
 printf '[{"name":"build","status":"success"}]\n' > "$SHIP_FAKE/host_pr_checks.1.json"
@@ -218,6 +222,7 @@ reset; push_at "$A"; pr 1 open "$A"
 out=$(sandbox 7 none "$A" 2>/dev/null); rc=$?
 check_rc "a cloud sandbox whose profile has no Sandbox merge: line is refused" 1 "$rc"
 check "the refusal names the lane" "cloud-sandbox: " "$(jq -r .error <<<"$out" | cut -c1-15)"
+check "and names its remedy: post the summary for a human" true "$(jq -r .remedy <<<"$out" | grep -q 'a human merges' && echo true)"
 no_merge "a sandbox with no line"
 profile $'## Cloud lane\n\nPR cap: 3\nSandbox merge: no\nBootstrap: None.'
 reset; push_at "$A"; pr 1 open "$A"
@@ -270,6 +275,7 @@ reset; prb 1 open "$H1" fix/s main
 out=$(run2 7 none "$H1" 2>/dev/null); rc=$?
 check_rc "a published head behind its target is refused although the checkout caught up by an unpushed commit" 1 "$rc"
 check "the refusal names the commits behind" "stale-base: behind 1 on origin/main" "$(jq -r .error <<<"$out")"
+check "and names its remedy: merge the base in" true "$(jq -r .remedy <<<"$out" | grep -q 'merge the base in' && echo true)"
 no_merge2 "a behind published head"
 check "and the branch stays on origin" "$H1" "$(git -C "$origin" rev-parse refs/heads/fix/s)"
 

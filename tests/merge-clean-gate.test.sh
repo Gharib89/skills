@@ -44,6 +44,7 @@ out=$(runas d 7 none "$H" 2>/dev/null); rc=$?
 check_rc "a clean record under a Default profile is refused" 1 "$rc"
 err=$(jq -r .error <<<"$out")
 check "the refusal names the merge policy" true "$(grep -q '^clean-gate-held: merge policy: ' <<<"$err" && echo true)"
+check "and names its remedy: settle each hold, or admit the human's word" true "$(jq -r .remedy <<<"$out" | grep -q 'gate admit human' && echo true)"
 check "no merge call reaches the host" 0 "$(merges)"
 
 # An opted-in profile admits and merges.
