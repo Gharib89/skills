@@ -14,11 +14,11 @@
 #   LIVE_RUN_REPO: the fixture repo, default Gharib89/ship-fixture. Its `main`
 #                  must sit at its `seed` tag, which carries the ship profile.
 #   LIVE_RUN_WALL_S: the wall-clock cap per run in seconds, default 1800
-#   LIVE_RUN_CUT_TURNS: the turn the compaction path cuts its run at, default 15
+#   LIVE_RUN_CUT_TURNS: the compaction path's cut, after this many of the run's
+#                   own tool-calling turns (a subagent's not counted), default 15
 #
-#   LIVE_RUN_PATHS: the paths to run, comma-separated, default every path but
-#                   compaction, which is red on main until #1532 and runs by name:
-#                   happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage
+#   LIVE_RUN_PATHS: the paths to run, comma-separated, default every path:
+#                   happy,ambiguous,defect,red,merge-policy,compaction,head-moved,reviewer-outage
 #
 # Six live paths, each on its own fresh issue and a fresh copy of the fixture:
 # the happy path, a plain issue Ship must take to the merge gate; the ambiguous
@@ -30,11 +30,12 @@
 # Two more take the happy path's issue. merge-policy runs Ship attended,
 # `/ship-run <n>`, on the seed's profile, which has no `Merge:` line and so reads
 # `Merge: Default.`, and no human answers: it must stop at the merge gate with
-# the PR open and no admission recorded. compaction cuts an unattended run with
-# `--max-turns`, runs `/compact` on the resumed session, then resumes it with
-# "Continue the run.": it must still reach the merge gate, re-reading its Run
-# file and the last flip's reference after the compaction boundary in the
-# session's transcript; a cut after the run ended is a failed check.
+# the PR open and no admission recorded. compaction runs an unattended run in one
+# stream-json process, as a cloud fire does, and in it interrupts the run,
+# sends `/compact`, then "Continue the run.": it must still reach the merge
+# gate, with one compaction boundary in the session's transcript, ship-run
+# re-injected after it, and its Run file and the last flip's reference re-read
+# after it; a cut after the run ended is a failed check.
 # Each runs `claude -p --model sonnet --permission-mode auto` with
 # `/ship-run <n> --unattended` (merge-policy without the flag), then closes the
 # issue and every PR from the run and deletes its branches, pass or fail. That
@@ -60,8 +61,8 @@
 #         failure `<path>: <check>: <what failed>`, each run {path, attempt,
 #         issue, pr, failed[], cost_usd, wall_s, session, input_tokens,
 #         output_tokens, cache_read_tokens, cache_write_tokens, turns,
-#         subagents, tool_calls}, compaction's summed over its three sessions
-#         (session the cut one's), and per_path[] {path, passed, attempts, cost_usd, and the
+#         subagents, tool_calls}, compaction's from its process's last result,
+#         turns summed over its results, and per_path[] {path, passed, attempts, cost_usd, and the
 #         same token fields summed over every attempt, failed ones included};
 #         or {result: unavailable, reason}
 #         The usage fields come from the claude JSON result: the four token
@@ -91,11 +92,11 @@ repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
 # before a PR, from 3 runs: cost $0.26 to $0.31, wall clock 40 to 59 s, so $0.65.
 # A run costing past its path's cap is a failed check, not a reason to raise it.
 # merge-policy and compaction take the happy path's cap until runs of their own
-# measure them; compaction's applies to each of its two working sessions.
+# measure them; compaction's applies to its whole process.
 budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; *) echo 2.50 ;; esac; }
 wall_cap=${LIVE_RUN_WALL_S:-1800}
 cut_turns=${LIVE_RUN_CUT_TURNS:-15}
-paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage}
+paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,compaction,head-moved,reviewer-outage}
 for p in ${paths//,/ }; do
   case $p in happy|ambiguous|defect|red|merge-policy|compaction|head-moved|reviewer-outage) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac
 done
@@ -189,26 +190,20 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction> <attempt>
   : > "$failed"
   case $1 in
     merge-policy) claude_run "$co" --max-budget-usd "$budget" "/ship-run $issue" ;;
-    compaction) claude_run "$co" --max-budget-usd "$budget" --max-turns "$cut_turns" "/ship-run $issue --unattended" ;;
+    compaction) compaction_run "$co" "$budget" "$failed" ;;
     *) claude_run "$co" --max-budget-usd "$budget" "/ship-run $issue --unattended" ;;
   esac
   rc=$?
-  if [ "$1" = compaction ]; then
-    if [ "$rc" -eq 1 ] && [ "$(subtype_of "$co.json")" = error_max_turns ]; then
-      compact_and_resume "$co" "$budget" "$failed"
-      rc=$?
-      transcript=$(find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" -name "$(jq -r .session_id "$co.json").jsonl" 2>/dev/null | head -n 1)
-    elif [ "$rc" -eq 0 ]; then
-      echo "cut: the run ended before turn $cut_turns" >> "$failed"
-      ended=true
-    fi
+  if [ -e "$co.ended" ]; then
+    echo "cut: the run ended before turn $cut_turns" >> "$failed"
+    ended=true
+  elif [ "$1" = compaction ] && [ "$rc" -eq 0 ]; then
+    transcript=$(find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" -name "$(jq -r .session_id "$co.json").jsonl" 2>/dev/null | head -n 1)
   fi
   wall=$(( $(date +%s) - start ))
   if [ "$ended" = true ]; then
     :
-  # A compaction's three sessions each finish inside their own timeout, so
-  # their summed wall clock is compared with the cap too.
-  elif [ "$rc" -eq 124 ] || { { [ "$rc" -eq 137 ] || [ "$1" = compaction ]; } && [ "$wall" -ge "$wall_cap" ]; }; then
+  elif [ "$rc" -eq 124 ] || { [ "$rc" -eq 137 ] && [ "$wall" -ge "$wall_cap" ]; }; then
     echo "cap: wall clock $wall_cap s" >> "$failed"
   elif [ "$rc" -ne 0 ] && [ "$(subtype_of "$co.json")" = error_max_budget_usd ]; then
     echo "cap: budget \$$budget" >> "$failed"

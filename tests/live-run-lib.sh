@@ -62,6 +62,45 @@ cat > "$T/bin/claude" <<'CLAUDE'
 #!/usr/bin/env bash
 # Plays the next line of $LIVE_STUB/script against the issue in its prompt.
 S=$LIVE_STUB
+# The stream-json process the compaction path runs: each user message is played
+# as one session of this stub (STUB_INNER), its result re-emitted with the
+# process's cumulative cost, as a real process reports it. A cut play emits the
+# run's tool-calling turns, each streamed as two messages under one id and
+# followed by a subagent's, then its result waits for the driver's interrupt.
+# One turn short of the cut it waits a second first, so an interrupt sent early
+# is logged with the turns it came after. Messages land in stream.log.
+if [ -z "${STUB_INNER:-}" ] && [[ " $* " == *" --input-format stream-json "* ]]; then
+  printf '%s\n' "$*" >> "$S/claude.log"
+  cost=0 turns=0 pending="" cut=${LIVE_RUN_CUT_TURNS:-15}
+  emit() { # <result json>
+    cost=$(jq -n --argjson a "$cost" --argjson b "$(jq '.total_cost_usd // 0' <<<"$1")" '$a + $b')
+    jq -c --argjson c "$cost" '. + {type: "result", total_cost_usd: $c}' <<<"$1"
+  }
+  turn() { # <i>
+    turns=$1
+    jq -cn --arg id "m$1" '{type: "assistant", parent_tool_use_id: null, message: {id: $id, content: [{type: "text", text: "x"}]}},
+      {type: "assistant", parent_tool_use_id: null, message: {id: $id, content: [{type: "tool_use", name: "Bash", input: {command: "true"}}]}},
+      {type: "assistant", parent_tool_use_id: "t", message: {id: "c\($id)", content: [{type: "tool_use", name: "Bash", input: {command: "true"}}]}}'
+  }
+  while msg=${early:-}; early=""; [ -n "$msg" ] || IFS= read -r msg; do
+    if [ "$(jq -r .type <<<"$msg")" = control_request ]; then
+      echo "interrupt after $turns turns" >> "$S/stream.log"
+      jq -cn '{type: "control_response", response: {subtype: "success", request_id: "cut"}}'
+      [ -z "$pending" ] || emit "$pending"; pending=""
+      continue
+    fi
+    c=$(jq -r .message.content <<<"$msg"); echo "$c" >> "$S/stream.log"
+    out=$(STUB_INNER=1 "$0" "$c") || exit
+    if [ "$(jq -r .subtype <<<"$out")" = cut ]; then
+      pending=$(jq -c '.subtype = "error_during_execution" | .is_error = true | .num_turns = 4' <<<"$out")
+      for i in $(seq 1 $(( cut - 1 ))); do turn "$i"; done
+      IFS= read -r -t 1 early || { turn "$cut"; for i in 1 2 3; do turn $(( cut + i )); done; turns=$cut; }
+    else
+      emit "$out"
+    fi
+  done
+  exit 0
+fi
 printf '%s\n' "$*" >> "$S/claude.log"
 # STUB_SLEEP=<s>: each session, /compact included, takes that long.
 sleep "${STUB_SLEEP:-0}"
@@ -69,15 +108,20 @@ sleep "${STUB_SLEEP:-0}"
 # whatever the config says, then find-docs' ref.
 { git status --porcelain --untracked-files=normal; jq -r '.skills["find-docs"].ref' skills-lock.json; } > "$S/clone"
 n=${*: -1}; n=${n#/ship-run }; n=${n%% *}
-# A resumed session's prompt names no issue: it is the cut run's.
-case " $* " in *" --resume "*) n=$(cat "$S/last-n") ;; *) echo "$n" > "$S/last-n" ;; esac
+# A later message names no issue: it is the cut run's.
+case ${*: -1} in /ship-run\ *) echo "$n" > "$S/last-n" ;; *) n=$(cat "$S/last-n") ;; esac
 transcript=$CLAUDE_CONFIG_DIR/projects/p/s.jsonl
 mkdir -p "${transcript%/*}"
+# A new run is a new session: an earlier attempt's transcript is not this one's.
+case ${*: -1} in /ship-run\ *) : > "$transcript" ;; esac
 tool_use() { jq -cn --arg p "$1" '{type: "assistant", message: {content: [{type: "tool_use", name: "Read", input: {file_path: $p}}]}}' >> "$transcript"; }
-# `/compact` writes the boundary and plays no line of the script.
+# `/compact` writes the boundary and the re-injected skill, unless
+# STUB_COMPACT_NO_SKILL, as a `--resume` would leave it, and plays no line of the script.
 if [ "${*: -1}" = /compact ]; then
   jq -cn '{type: "system", subtype: "compact_boundary"}' >> "$transcript"
-  jq -cn '{subtype: "success", result: "", total_cost_usd: 0.5, session_id: "s"}'; exit 0
+  [ -n "${STUB_COMPACT_NO_SKILL:-}" ] \
+    || jq -cn '{type: "attachment", attachment: {type: "invoked_skills", skills: [{name: "ship-run"}]}}' >> "$transcript"
+  jq -cn '{subtype: "success", result: "", total_cost_usd: 0.5, session_id: "s", num_turns: 0}'; exit 0
 fi
 play=$(head -n 1 "$S/script"); tail -n +2 "$S/script" > "$S/s"; mv "$S/s" "$S/script"
 run=$XDG_STATE_HOME/ship/key/ship-$n/run.md
@@ -122,13 +166,13 @@ case $play in
   ambiguous) rmdir "${run%/*}"; reply='Stopped `ambiguous` on the issue, with no claim taken.' ;;
   # The merge-policy path: an admission recorded with no human reply.
   merge-policy-admits) { phases 8 9; printf '\n## Merge admission\n- 10:12 abc1234 clean\n'; } > "$run"; ship_pr ;;
-  # The compaction path: the cut exits at the turn cap after a flip named its
+  # The compaction path: the cut runs past the cut turn after a flip named its
   # reference, in phase 3 (cut), after phase 9 opened (cut-late) or before any
-  # Run file (cut-early); the resume re-reads the Run file and that reference, or does not.
+  # Run file (cut-early); the continued run re-reads the Run file and that reference, or does not.
   cut|cut-late|cut-early)
     case $play in cut) phases 2 3 > "$run" ;; cut-late) phases 8 9 > "$run" ;; esac
     jq -cn '{type: "user", message: {content: [{type: "tool_result", content: "{\"read\":\"reference/verify.md\"}"}]}}' >> "$transcript"
-    echo '{"subtype": "error_max_turns", "is_error": true, "total_cost_usd": 1, "session_id": "s"}'; exit 1 ;;
+    echo '{"subtype": "cut", "total_cost_usd": 1, "session_id": "s"}'; exit 0 ;;
   compaction) tool_use "$run"; tool_use "$PWD/.claude/skills/ship-run/reference/verify.md"; phases 8 9 > "$run"; ship_pr ;;
   compaction-noread) phases 8 9 > "$run"; ship_pr ;;
   ambiguous-claims) phases 1 2 > "$run"; ship_pr ;;
