@@ -43,9 +43,9 @@ admitted() { check_rc "$1: exits ok" 0 "$status"; check "$1: closes the phase" c
 
 # --- close 7 ---------------------------------------------------------------------
 
-stops='cap at <sha>, cap, tree unchanged at <sha>, small lane, inline lane, auto-once, not landed, not reviewed, not invoked: <primary> reviewed'
+stops='cap at <sha>, cap, tree unchanged at <sha>, small lane, inline lane, auto-once, not landed, not reviewed, no reviewed commit, not invoked: <primary> reviewed'
 run7; held=$(cat "$rf"); close 7
-refused "phase 7 with no stop and no round" 'no Stop line for copilot: add `Stop: copilot: <cap at <sha>|cap|tree unchanged at <sha>|small lane|inline lane|auto-once|not landed|not reviewed|not invoked: <primary> reviewed>`'
+refused "phase 7 with no stop and no round" 'no Stop line for copilot: add `Stop: copilot: <cap at <sha>|cap|tree unchanged at <sha>|small lane|inline lane|auto-once|not landed|not reviewed|no reviewed commit|not invoked: <primary> reviewed>`'
 check "the same refusal names the other reviewer's stop" yes "$(has 'no Stop line for claude' "$err")"
 check "and each reviewer's missing round" yes "$(has 'no Round line for copilot: add `Round: copilot <n>: <text>`, one per round, unless it stopped `not reviewed`, `not invoked: <primary> reviewed` or `inline lane`' "$err")"
 check "and the other's" yes "$(has 'no Round line for claude' "$err")"
@@ -115,7 +115,7 @@ check "the valid one is left alone" no "$(has 'copilot' "$err")"
 
 # An unchanged tree settles a reviewer, so it names the head the round read.
 run7; add 'Round: copilot 1: clean' 'Stop: copilot: tree unchanged' 'Stop: claude: not reviewed'; held=$(cat "$rf"); close 7
-refused "a tree-unchanged stop with no head" 'Stop line for copilot has no head: write `Stop: copilot: tree unchanged at <sha>`, the head read-pr returned for the round'
+refused "a tree-unchanged stop with no head" 'Stop line for copilot has no head: write `Stop: copilot: tree unchanged at <sha>`, <sha> the round'"'"'s `commit_id` off poll-pr'"'"'s `rounds[]` row'
 run7; add 'Round: copilot 1: clean' 'Stop: copilot: tree unchanged at HEAD' 'Stop: claude: not reviewed'; held=$(cat "$rf"); close 7
 refused "a tree-unchanged stop whose head is no sha" "Stop line for copilot has reason 'tree unchanged at HEAD', whose head is not a commit sha"
 
@@ -158,8 +158,11 @@ run7 none; close 7
 admitted "no reviewers named"
 run7 'None.'; close 7
 admitted "None. as the reviewers"
-run7 'copilot (on-request), claude'; close 7
-admitted "a list that is not name-shaped skips the check"
+# A name outside the set a profile heading may carry cannot be read back (#1487).
+# claude's misshapen stop is the proof that the valid name beside it is still read.
+run7 'copilot (on-request), claude'; add 'Stop: copilot (on-request): cap' 'Stop: claude: done'; held=$(cat "$rf"); close 7
+refused "a reviewer name outside the allowed set" "reviewer name 'copilot (on-request)' on the phase 7 row is outside the allowed set ^[A-Za-z0-9][A-Za-z0-9 ._-]*\$"
+check "and the valid name is still read" yes "$(has "Stop line for claude has reason 'done', which is not one of $stops" "$err")"
 
 # --- close 7: the local review a non-converged reviewer owes (#1248) -------------
 # A cap, a docs-only end or a not-landed primary's last round left fixes no host

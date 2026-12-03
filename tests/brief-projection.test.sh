@@ -11,7 +11,7 @@ source skills/ship-run/scripts/_lib.sh
 
 rep() { printf "%${1}s" '' | tr ' ' "$2"; }
 
-round='{"id":11,"login":"copilot-pull-request-reviewer[bot]","state":"comment","substantive":true,
+round='{"id":11,"commit_id":"c0ffee1","login":"copilot-pull-request-reviewer[bot]","state":"comment","substantive":true,
         "submitted_at":"2026-09-14T03:00:00Z",
         "body":"Reviewed 4 files and found 2 comments.\n\n- merge.sh:40 misses the none case\n- poll-pr.sh:9 stale usage line\n\nThanks!"}'
 mine='{"id":12,"login":"Gharib89","state":"comment","substantive":true,
@@ -48,7 +48,7 @@ check "the head rule projects on_head without the run's own row" \
       landed_by: "head", refused_by: null, not_reviewed: null,
       done: true, pending_checks: [], stale: false, reviewer_blocked: null,
       reviewer_run: {status: "completed", conclusion: "success", url: "https://example.invalid/runs/9"},
-      rounds: [{id: 11, submitted_at: "2026-09-14T03:00:00Z", substantive: true, body: $f}],
+      rounds: [{id: 11, commit_id: "c0ffee1", submitted_at: "2026-09-14T03:00:00Z", substantive: true, body: $f}],
       threads: [{id: "t1", path: "skills/ship-run/scripts/merge.sh", lead: "nit: name the base",
                  resolved: false, replied: false}]}')" \
   "$(ship_brief "$poll" Gharib89 on_head)"
@@ -62,8 +62,8 @@ check "the since rule projects all[]" \
       landed_by: "head", refused_by: null, not_reviewed: null,
       done: true, pending_checks: [], stale: false, reviewer_blocked: null,
       reviewer_run: {status: "completed", conclusion: "success", url: "https://example.invalid/runs/9"},
-      rounds: [{id: 9, submitted_at: "2026-09-14T02:00:00Z", substantive: true, body: "- first round finding"},
-               {id: 11, submitted_at: "2026-09-14T03:00:00Z", substantive: true, body: $f}],
+      rounds: [{id: 9, commit_id: null, submitted_at: "2026-09-14T02:00:00Z", substantive: true, body: "- first round finding"},
+               {id: 11, commit_id: "c0ffee1", submitted_at: "2026-09-14T03:00:00Z", substantive: true, body: $f}],
       threads: [{id: "t1", path: "skills/ship-run/scripts/merge.sh", lead: "nit: name the base",
                  resolved: false, replied: false}]}')" \
   "$(ship_brief "$poll" Gharib89 all)"

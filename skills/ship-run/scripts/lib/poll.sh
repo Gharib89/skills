@@ -193,6 +193,13 @@ ship_reviewers() {
 # refuses an unreadable verdict: a parse that died must not come back as "the
 # blocks hold", or preflight claims the issue on the strength of a check that
 # was skipped.
+#
+# A `### ` heading outside SHIP_REVIEWER_NAME_RE is refused: the Run file's phase 7
+# row is a comma list, which `close 7` reads name by name, so a name outside the
+# set could never close the phase. The set is held here once, for preflight and
+# for `close 7` (lib/run-file-phase-gates.sh) both.
+SHIP_REVIEWER_NAME_RE='^[A-Za-z0-9][A-Za-z0-9 ._-]*$'
+SHIP_REVIEWER_NAME_SET='letters, digits, spaces, dots, underscores and hyphens, starting with a letter or digit'
 ship_reviewer_reasons() {
   # The stat runs out here and its verdict goes into jq as a list of names, so
   # every reason is worded in one place and comes out in profile order.
@@ -209,7 +216,7 @@ ship_reviewer_reasons() {
   done < <(jq -r 'if type == "array"
                   then .[].workflow | select(. != null and (startswith("native ") | not))
                   else empty end' <<<"$1" 2>/dev/null)
-  jq -rn --arg r "$1" --argjson absent "$absent" '
+  jq -rn --arg r "$1" --argjson absent "$absent" --arg name_re "$SHIP_REVIEWER_NAME_RE" --arg name_set "$SHIP_REVIEWER_NAME_SET" '
     (try ($r | fromjson) catch null) as $rows
     | if ($rows | type) != "array"
       then "profile invalid: the ## Reviewers blocks could not be parsed"
@@ -219,7 +226,10 @@ ship_reviewer_reasons() {
             | {key: $r.name, value: $r.fallback_for}] | from_entries) as $fallback
         | $rows[]
         | . as $x
-        | (if $x.name == "self-review" or ($x.name | startswith("self-review "))
+        | (if ($x.name | test($name_re) | not)
+           then "profile invalid: reviewer heading '"'"'\($x.name)'"'"' is outside the allowed set \($name_re): \($name_set)"
+           else empty end),
+          (if $x.name == "self-review" or ($x.name | startswith("self-review "))
            then "profile invalid: \($x.name) is a reviewer name the Run file reserves for phase 4'"'"'s self-review lines"
            else empty end),
           (if $x.fallback_for != null and $x.trigger != "on-request"

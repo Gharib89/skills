@@ -121,11 +121,14 @@ check "a stuck status on a request past the ceiling is still-running" '1 still-r
   "$rc $(jq -r '.not_reviewed, .status, .cursor' <<<"$out" | xargs)"
 # The ceiling's last tick, on a clock the case controls: a `date` stub whose
 # every `+%s` reads one second past the last, from the instant clock() sets.
-# The poll's third read (the call's start, the pass's start, then `now`) is the
-# one the ceiling is checked on, so clock 1796 decides at 1799 s, inside the
-# ceiling, and holds the window to the call cap, and clock 1797 decides at
+# The poll's ninth read (the call's start, the pass's start, the bound of each of
+# the six host reads of the pass, then `now`) is the one the ceiling is checked
+# on, so clock 1790 decides at 1799 s, inside the
+# ceiling, and holds the window to the call cap, and clock 1791 decides at
 # exactly 1800 s and grades the run at once. A shift in the read count breaks
-# the pair rather than passing it.
+# the pair rather than passing it. The cap is nine ticks: the pass's reads fit
+# inside it, since a read that starts on a spent cap pends, and the nap's tick
+# after the decision spends it.
 mkdir -p "$work/bin"
 cat > "$work/bin/date" <<'STUB'
 #!/usr/bin/env bash
@@ -134,17 +137,17 @@ t=$(($(cat "$CLOCK") + 1)); echo "$t" > "$CLOCK"; echo "$t"
 STUB
 chmod +x "$work/bin/date"
 clock() { echo $(($(jq -rn --arg s "$since" '$s | fromdateiso8601') + $1)) > "$work/clock"; }
-staged() { PATH="$work/bin:$PATH" CLOCK=$work/clock SHIP_CALL_CAP=3 poll; }
+staged() { PATH="$work/bin:$PATH" CLOCK=$work/clock SHIP_CALL_CAP=9 poll; }
 reset
 activity 1 "c|summary-progress.md|2026-10-07T12:28:29Z"
-clock 1796
+clock 1790
 out=$(staged); rc=$?
 check "a stuck status a second inside the ceiling still answers pending" '1 pending null' \
   "$rc $(jq -r '.status, .not_reviewed' <<<"$out" | xargs)"
 check "and carries a cursor to resume it" true "$(jq '.cursor | type == "string"' <<<"$out")"
 reset
 activity 1 "c|summary-progress.md|2026-10-07T12:28:29Z"
-clock 1797
+clock 1791
 out=$(staged); rc=$?
 check "a stuck status on the ceiling's exact tick is still-running" '1 still-running null null' \
   "$rc $(jq -r '.not_reviewed, .status, .cursor' <<<"$out" | xargs)"
@@ -162,6 +165,10 @@ check "a clean comment with no review is a landed round" '0 since null' \
   "$rc $(jq -r '.landed_by, .not_reviewed' <<<"$out" | xargs)"
 check "the clean round reads as Codex's own words" "Codex Review: Didn't find any major issues. Hooray!" \
   "$(jq -r '.rounds[0].body' <<<"$out" | head -1)"
+# A clean round names the commit it read, so a stop can be stamped at it (#1487):
+# the comment's own `Reviewed commit:` line.
+check "a clean comment's round carries the commit it says it reviewed" 7e1ab20b3c \
+  "$(jq -r '.rounds[0].commit_id' <<<"$out")"
 
 # The clean comment as #736 got it (clean-marked.md): an HTML comment marker
 # line opens it. The comment alone lands the round, before any 👍.
@@ -170,6 +177,15 @@ activity 1 "c|summary-clean.md|2026-10-07T12:36:32Z|2026-10-07T12:38:05Z" "c|cle
 out=$(poll --brief); rc=$?
 check "a clean comment opening with a marker line is a landed round" '0 since null' \
   "$rc $(jq -r '.landed_by, .not_reviewed' <<<"$out" | xargs)"
+check "its own Reviewed commit line outranks the status row's" fea8b9e3a7 \
+  "$(jq -r '.rounds[0].commit_id' <<<"$out")"
+# A clean comment with no such line takes the commit of the Completed status row.
+printf 'Codex Review: Didn'"'"'t find any major issues.\n' > "$work/clean-bare.md"
+reset "$clean_head"
+activity 1 "c|summary-clean.md|2026-10-07T12:36:32Z|2026-10-07T12:38:05Z" "c|clean-bare.md|2026-10-07T12:38:02Z"
+out=$(poll --brief); rc=$?
+check "a clean comment naming no commit takes the Completed row's" '0 7e1ab20' \
+  "$rc $(jq -r '.rounds[0].commit_id' <<<"$out")"
 # The status comment carries markers too (a second one added here). Alone, it
 # stays status, read for its row: neither a round nor a notice.
 { echo '<!-- codex-review-state:v1 {"status":"completed"} -->'; cat "$work/summary-clean.md"; } > "$work/summary-marked.md"
@@ -202,6 +218,22 @@ activity 1 "c|summary-clean.md|2026-10-07T12:36:32Z|2026-10-07T12:38:05Z" "thumb
 out=$(poll); rc=$?
 check "a 👍 on the PR with no comment is a landed round" '0 since null' \
   "$rc $(jq -r '.landed_by, .not_reviewed' <<<"$out" | xargs)"
+check "the 👍 round carries the Completed row's commit" 7e1ab20 \
+  "$(jq -r '.reviews.all[0].commit_id' <<<"$out")"
+# A 👍 with no status row this request touched names no commit: null, which
+# stops the loop on `no reviewed commit` rather than guessing the head.
+reset "$clean_head"
+activity 1 "thumbs|2026-10-07T12:38:07Z"
+out=$(poll); rc=$?
+check "a 👍 with no status row lands with a null commit" '0 since null' \
+  "$rc $(jq -c '.landed_by, .reviews.all[0].commit_id' <<<"$out" | xargs)"
+# An in-progress row names the commit a round is reading now, not the one the
+# 👍 answered.
+reset "$clean_head"
+activity 1 "c|summary-progress.md|2026-10-07T12:36:32Z|2026-10-07T12:38:05Z" "thumbs|2026-10-07T12:38:07Z"
+out=$(poll); rc=$?
+check "a 👍 beside an in-progress row lands with a null commit" '0 since null' \
+  "$rc $(jq -c '.landed_by, .reviews.all[0].commit_id' <<<"$out" | xargs)"
 # A 👍 from before the request is an older round's.
 reset "$clean_head"
 activity 1 "thumbs|2026-10-07T12:00:00Z"

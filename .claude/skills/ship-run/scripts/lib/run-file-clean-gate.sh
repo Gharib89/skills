@@ -115,20 +115,9 @@ EOGAPS
     --argjson rhead_same "$rhead_same" --argjson ci_same "$ci_same" --arg policy "$policy" --argjson lane_held "$lane_held" "$SHIP_LEGS"'
     ($text | split("\n")) as $lines
     | ($lines | map(sub("^- "; "") | sub("[ \\t\\r]+$"; ""))) as $evidence
-    | def rests($prefix): [$evidence[] | select(startswith($prefix)) | ltrimstr($prefix)];
-      # `not reviewed: <reason>` is `not reviewed` with its reason attached.
-      def stop($name): (rests("Stop: " + $name + ": ") | last // "missing stop")
-        | if startswith("not reviewed: ") then "not reviewed" else . end;
-      def reviewed($name): (rests("Round: " + $name + " ") | last // "") | test($round_re);
-      # A stamp is the head a stop or result was recorded on, `<word> at <sha>`.
-      def word: sub(" at [0-9a-f]{7,64}$"; "");
-      def stamp: [capture(" at (?<s>[0-9a-f]{7,64})$").s] | first // "";
+    | '"$SHIP_REVIEW_GRAMMAR"'
       def stale($what; $sha): $what + " at " + $sha + ", which does not cover head " + $head;
       def unstamped($what): $what + " with no head stamp to cover head " + $head;
-      # A finding declined and raised again was not answered by the next round
-      # reading an unchanged tree: declining is no cheaper than fixing, so the
-      # reviewer stops on cap.
-      def reraised($name): any(rests("Round: " + $name + " ")[]; test("^[1-9][0-9]*: re-raised declined: "));
       def settled($name): (stop($name) | word) == "tree unchanged" and reviewed($name) and (reraised($name) | not) and $cover[stop($name) | stamp] == true;
       # The `## Criteria` entries, `- <n>: <text>`, each owed a `Criterion <n>:` line,
       # and every number a `Criterion <n>:` line names without an entry, which an
@@ -136,28 +125,6 @@ EOGAPS
       def criteria: [$crit | split("\n")[] | capture("^- (?<n>[1-9][0-9]*): ").n] as $ids
         | $ids + ([rests("Criterion ")[] | capture("^(?<n>[1-9][0-9]*): ").n] | unique_by(tonumber) | map(select(IN($ids[]) | not)));
       def criterion($n): rests("Criterion " + $n + ": ") | last // "";
-      # Capped with findings: Cap: spent on a tree-changing last round, which a
-      # docs-only end before the cap, also `Stop: cap`, is not, nor is a
-      # re-raised declined finding: no fix went unread, so no fallback stands in. The dispositioned
-      # rounds must read 1..Cap exactly: a gapped, blank or overrun record is no
-      # evidence of a spent cap.
-      def rounds($name): [rests("Round: " + $name + " ")[] | select(test($round_re))
-        | capture("^(?<n>[1-9][0-9]*):").n | tonumber] | unique;
-      # The numeric Cap: of a reviewer as a one-element array, empty for `None.`.
-      def cap_of($name): [$reviewers[] | select(.name == $name) | .cap | numbers];
-      # `Stop: cap` that no re-raised declined finding caused.
-      def cap_unraised($name): (stop($name) | word) == "cap" and (reraised($name) | not);
-      def cap_spent($name): cap_unraised($name)
-        and (cap_of($name) as $cap | $cap != [] and rounds($name) == [range(1; $cap[0] + 1)]);
-      # A docs-only end: `Stop: cap` on rounds reading 1..k, k short of any Cap:.
-      def docs_only_end($name): cap_unraised($name)
-        and (rounds($name) as $rounds | ($rounds | length) as $k | cap_of($name) as $cap
-             | $k > 0 and $rounds == [range(1; $k + 1)] and ($cap == [] or $k < $cap[0]));
-      # The head the last local review of a `Past-cap` or `Docs-only` kind read
-      # with its tree unchanged: the sha, before the review part the line names.
-      def local_stamp($kind; $name): rests($kind + ": " + $name + ": tree unchanged at ") | last // ""
-        | (capture("^(?<s>[0-9a-f]{7,64})(: |$)").s // "");
-      def owes_fallback($name): (stop($name) | IN("not reviewed", "not landed")) or cap_spent($name);
       # A revocation appends its own Lane: line, so a stale inline stop holds.
       def inline_run: (rests("Lane: ") | last // "") == "inline";
       def greenleg($leg): [$ci.checks[] | select(named($leg))] as $checks
