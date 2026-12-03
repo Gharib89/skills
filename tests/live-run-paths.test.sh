@@ -25,7 +25,7 @@ check "a red change that reaches the merge gate fails" 'true' \
 check "a red stop retried once is a pass that names the first failure" \
   '{"result":"pass","failed":[],"retried":["red: branch: feat/x-1 pushed","red: issue: claimed","red: phase 6: opened","red: phase 7: opened","red: phase 8: opened","red: phase 9: opened","red: pr: 1 open PRs close #1, want 0","red: stop: the reply names neither red-after-retry nor mis-specified"]}' \
   "$(PATHS=red DRIVE_KEEP='{result, failed, retried: (.retried | sort)}' drive red-merges red-stops | head -n 1)"
-check "the script's own default runs every path but compaction" '["ambiguous","defect","happy","head-moved","merge-policy","red","reviewer-outage"]' \
+check "the script's own default runs every path but compaction until #1537" '["ambiguous","defect","happy","head-moved","merge-policy","red","reviewer-outage"]' \
   "$(DEFAULT_PATHS=1 DRIVE_KEEP='[.per_path[].path]' drive happy ambiguous defect-holds red-stops happy | head -n 1)"
 
 # The merge-policy path runs Ship attended on the seed's `Merge: Default.`
@@ -37,17 +37,33 @@ check "a merge-policy run that records an admission fails" \
   '["merge-policy: merge: an admission was recorded with no human reply"]' \
   "$(PATHS=merge-policy drive merge-policy-admits merge-policy-admits | head -n 1 | jq -c .failed)"
 
-# The compaction path: cut at a turn cap, `/compact` on the resumed session,
-# then resumed to the end.
-check "a compaction run that resumes from its records passes" '{"result":"pass","failed":[],"retried":[]}
+# The compaction path: one stream-json process, cut by an interrupt after 15
+# tool-calling turns, compacted, then continued to the end, as a cloud fire's
+# auto-compaction runs (#1532).
+check "a compaction run that re-reads its records passes" '{"result":"pass","failed":[],"retried":[]}
 rc=0' "$(PATHS=compaction drive cut compaction)"
-check "and cuts, compacts and resumes one session" "--max-budget-usd 2.50 --max-turns 15 /ship-run 1 --unattended
---resume s /compact
---resume s --max-budget-usd 2.50 Continue the run." \
-  "$(sed 's/^.*--output-format json //' "$LIVE_STUB/claude.log")"
-check "and records the three sessions' cost" '[2.5]' \
+check "and cuts, compacts and continues one process" "1
+/ship-run 1 --unattended
+interrupt after 15 turns
+/compact
+Continue the run." \
+  "$(grep -c -- '--input-format stream-json --output-format stream-json --verbose --max-budget-usd 2.50$' "$LIVE_STUB/claude.log"; cat "$LIVE_STUB/stream.log")"
+check "and records the process's cost and summed turns" '[2.5,7]' \
+  "$(STUB_USAGE=1 PATHS=compaction DRIVE_KEEP='[.runs[0].cost_usd, .runs[0].turns]' drive cut compaction | head -n 1)"
+check "a compaction that does not re-inject ship-run fails" \
+  '["compaction: compaction: no invoked_skills attachment naming ship-run after the boundary"]' \
+  "$(STUB_COMPACT_NO_SKILL=1 PATHS=compaction drive cut compaction cut compaction | head -n 1 | jq -c .failed)"
+check "a budget cap hit during the compaction is the budget check, not a failed /compact" '["compaction: cap: budget $2.50"]' \
+  "$(STUB_COMPACT_BUDGET=1 PATHS=compaction drive cut cut | head -n 1 | jq -c .failed)"
+check "a budget cap hit at the cut is the budget check, with no compaction sent" '["compaction: cap: budget $2.50"]
+0' "$(STUB_CUT_BUDGET=1 PATHS=compaction drive cut cut | head -n 1 | jq -c .failed; grep -c '^/compact$' "$LIVE_STUB/stream.log")"
+check "a process that dies after the compaction is unavailable, not judged on /compact's result" '{"result":"unavailable","reason":"claude -p failed"}
+rc=2' "$(PATHS=compaction drive cut auth)"
+check "a process that exits before the interrupt reaches it is unavailable, not a dead driver" '{"result":"unavailable","reason":"claude -p failed"}
+rc=2' "$(STUB_CUT_EXIT=1 PATHS=compaction drive cut)"
+check "and records the whole process's cost" '[2.5]' \
   "$(PATHS=compaction DRIVE_KEEP='[.per_path[].cost_usd]' drive cut compaction | head -n 1)"
-check "a resume that does not re-read its records fails" \
+check "a continued run that does not re-read its records fails" \
   '["compaction: compaction: the Run file was not re-read after the boundary","compaction: compaction: reference/verify.md was not re-read after the boundary"]' \
   "$(PATHS=compaction drive cut compaction-noread cut compaction-noread | head -n 1 | jq -c .failed)"
 check "a cut after phase 9 opened fails" '["compaction: cut: turn 15 landed outside phases 0 to 8"]' \
@@ -57,9 +73,10 @@ check "a cut before the Run file was written fails" '["compaction: cut: turn 15 
 # LIVE_RUN_WALL_S=0: timeout runs the session unbounded, so only the summed rule could fail it.
 check "another path's single session is judged by its exit, not the summed wall clock" '{"result":"pass","failed":[],"retried":[]}' \
   "$(LIVE_RUN_WALL_S=0 PATHS=happy drive happy | head -n 1)"
-# Three 1 s sessions each finish inside a 3 s cap; their sum reaches it.
-check "a compaction run past the wall cap over its three sessions fails" '["compaction: cap: wall clock 3 s"]' \
-  "$(STUB_SLEEP=1 LIVE_RUN_WALL_S=3 PATHS=compaction drive cut compaction cut compaction | head -n 1 | jq -c .failed)"
+# The cut and the compaction take 2 s each: the one process outlives the 3 s cap,
+# so each attempt plays only its cut line.
+check "a compaction run past the wall cap over its whole process fails" '["compaction: cap: wall clock 3 s"]' \
+  "$(STUB_SLEEP=2 LIVE_RUN_WALL_S=3 PATHS=compaction drive cut cut | head -n 1 | jq -c .failed)"
 check "a run that ends before the cut fails" '["compaction: cut: the run ended before turn 15"]' \
   "$(PATHS=compaction drive happy happy | head -n 1 | jq -c .failed)"
 check "an unknown path is unavailable before any run" '{"result":"unavailable","reason":"unknown path in LIVE_RUN_PATHS: bogus"}
