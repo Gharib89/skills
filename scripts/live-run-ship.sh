@@ -18,8 +18,8 @@
 #                   own tool-calling turns (a subagent's not counted), default 15
 #
 #   LIVE_RUN_PATHS: the paths to run, comma-separated, default every path but
-#                   compaction, which skips its Run file re-read about half the
-#                   time on main until #1537 and runs by name:
+#                   compaction, which runs by name until #1537 (one of its two
+#                   live runs on main skipped the Run file re-read):
 #                   happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage
 #
 # Six live paths, each on its own fresh issue and a fresh copy of the fixture:
