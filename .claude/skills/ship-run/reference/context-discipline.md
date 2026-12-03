@@ -79,15 +79,17 @@ dispatch, one call or a round's several, gets one timer: a background `sleep
 call's `<label>` its role and round (`execute`, `standards 2`). The last
 call back stops the timer with `TaskStop`. A timer back first: `TaskStop` each
 call still out, record `run-file note Subagents "Cut: <label>: retried" --issue
-<issue>`, and dispatch those calls once more under a new timer. A second
-overrun records `Cut: <label>: did not complete` the same way. A review
-agent cut twice writes no Report file and the run goes on: a phase-4 round
-records `Round: self-review <n>: <label> did not complete; no change`, and a
+<issue>`, and dispatch those calls once more under a new timer. A review
+agent's second overrun records `Cut: <label>: did not complete` the same way,
+writes no Report file, and the run goes on: a phase-4 round records
+`Round: self-review <n>: <label> did not complete; no change` and ends the
+loop `Stop: self-review: cap at <HEAD>`, never `tree unchanged`, and a
 [local review](review-unconverged.md#the-local-review) writes its Report file
 as the one line `did not complete` and gives that as its line's `<result>`.
 `gate clean` names it a review that did not complete, never a pass. An
-implementation or fix agent stops the run `red-after-retry: <label> past its
-time limit twice`.
+implementation or fix agent's second overrun records `Cut: <label>: stopped
+the run` and stops the run `red-after-retry: <label> past its time limit
+twice`.
 
 ## Once isolated
 

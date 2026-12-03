@@ -67,6 +67,12 @@ check 'each review cut twice is its own hold' \
   '[false,["review did not complete: self-review 1 spec, stopped twice at the subagent time limit","review did not complete: local review, stopped twice at the subagent time limit"]]' \
   "$(clean)"
 
+# An implementation agent cut twice stopped the run instead: on a resumed run its
+# line holds nothing, so the gate never calls it a review.
+run_file
+note 'Cut: execute: stopped the run'
+check 'an implementation agent cut twice is never held as a review' '[true,[]]' "$(clean)"
+
 # A fenced example is not evidence; nor is a label that only resembles the line.
 run_file
 printf '%s\n' '## Subagents' '```' 'Cut: example: did not complete' '```' 'Cuts: x: did not complete' \
