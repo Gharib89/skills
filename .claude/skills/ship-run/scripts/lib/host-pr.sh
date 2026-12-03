@@ -32,8 +32,12 @@
 #                                           whose attempt is 1. Always non-zero on Azure DevOps.
 #   host_pr_reviews <pr> <head_sha> [<full-ids-json>]
 #                                        -> {on_head:[REVIEW],all:[REVIEW],total}
-#                                           REVIEW = {id,login,state,submitted_at,body}
+#                                           REVIEW = {id,login,state,commit_id,submitted_at,body}
 #                                           state: approved, changes or comment.
+#                                           commit_id: the commit the host says the round reviewed,
+#                                           null where it names none: every vote, and an Azure DevOps
+#                                           thread off the latest iteration (one on it carries
+#                                           <head_sha>).
 #                                           An Azure DevOps reviewer vote is a state rather than a
 #                                           written, timed round, so a vote's row carries id null,
 #                                           body "" and submitted_at null.

@@ -26,6 +26,7 @@
 #   lib/profile.sh  the ship profile's path and lines
 #   lib/poll.sh     a poll loop's host read, cursor, stale head, reviewer rows
 #   lib/review.sh   derived reviewer rules, stale-base and PR-state reasons, brief
+#   lib/review-grammar.sh  the jq defs close 7 and the clean gate read Round and Stop lines with
 # Host detection and loading (ship_load_host) and SHIP_AWK_FENCE stay here: the
 # contract gate holds each to this one file.
 #
@@ -64,6 +65,8 @@ source "$SHIP_SCRIPTS/lib/profile.sh"
 source "$SHIP_SCRIPTS/lib/poll.sh"
 # shellcheck source=lib/review.sh
 source "$SHIP_SCRIPTS/lib/review.sh"
+# shellcheck source=lib/review-grammar.sh
+source "$SHIP_SCRIPTS/lib/review-grammar.sh"
 
 # Host detection from the origin remote. Sets SHIP_HOST and the host's
 # identifiers; no --host flag and no env var, because every Bash call is a fresh

@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.84.0 (2026-12-03)
+
+### Features
+
+- **ship-run**: A review round covers only the commit it reviewed, inside the call cap, under one
+  stop grammar ([#1531](https://github.com/Gharib89/skills/pull/1531),
+  [`4f1739c`](https://github.com/Gharib89/skills/commit/4f1739ccd265b83eb4f112f306bf673c41a53378))
+
+
 ## v0.83.0 (2026-12-03)
 
 ### Features

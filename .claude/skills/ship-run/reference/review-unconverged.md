@@ -73,10 +73,11 @@ exit first, because a fallback's only input is how its primary exited.
   `fallback for codex: not landed: blocked`, say), the only record of why a
   second reviewer was paid for.
 - Primary `reviewed` otherwise (it stopped on `tree unchanged at <sha>`, a last
-  round whose findings were all declined included, on `small lane` or
-  `auto-once`, on `cap` from a re-raised declined finding, or a docs-only
-  fix-only diff ended its loop before `Cap:` was spent): do not request it; it
-  exits `not invoked: <primary> reviewed`, so a reader sees the reviewer exists.
+  round whose findings were all declined included, on `no reviewed commit`,
+  `small lane` or `auto-once`, on `cap` from a re-raised declined finding, or a
+  docs-only fix-only diff ended its loop before `Cap:` was spent): do not
+  request it; it exits `not invoked: <primary> reviewed`, so a reader sees the
+  reviewer exists.
 - Primary `not reviewed: inline lane`: request nothing; the fallback records
   `Stop: <fallback>: inline lane` too
   ([small-lane.md](small-lane.md#the-inline-lane)).

@@ -124,4 +124,14 @@ check_rc "a check that hangs past its limit fails open: exit 0" 0 "$rc"
 check "killed: exit 143, failed open" '143 true' "$(jq -r '"\(.check.exit) \(.check.failed_open)"' <<<"$out")"
 check "and the comment posted" 'host_pr_comment' "$(cut -f1 "$SHIP_FAKE/calls" | tr '\n' ' ' | sed 's/ $//')"
 
+# The watchdog's sleep ends with the check (#1487): a check that returns at once
+# leaves no `sleep` of the request behind. 173 is a limit nothing else uses.
+reset; comment_answer; mkcheck 0 "ahead of pace"
+profile "$work/check.sh"
+SHIP_QUOTA_CHECK_SECONDS=173 run 7 --reviewer codex >/dev/null
+left=$(pgrep -f 'sleep 173' | tr '\n' ' ')
+check "no watchdog sleep outlives the request" '' "$left"
+# shellcheck disable=SC2086 # the pids, split
+[ -z "$left" ] || kill $left 2>/dev/null
+
 finish

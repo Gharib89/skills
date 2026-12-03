@@ -139,7 +139,7 @@ host_check_rerun() { _gh_write -X POST "$R/actions/jobs/$1/rerun"; } # <job_id>
 _gh_reviews_projection="$SHIP_REVIEW_CLIP"'
     def row: . as $r | {id: (.id | tostring), login: .user.login,
       state: (if .state == "APPROVED" then "approved" elif .state == "CHANGES_REQUESTED" then "changes" else "comment" end),
-      submitted_at, body: ((.body // "") | clip($r.id))};
+      commit_id: (.commit_id // null), submitted_at, body: ((.body // "") | clip($r.id))};
     {on_head: [.[] | select(.commit_id == $sha) | row], all: [.[] | row], total: length}'
 host_pr_reviews() { # <pr> <head_sha> [<full-ids-json>]
   api "$R/pulls/$1/reviews" --paginate --jq '.[]' \
