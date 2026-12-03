@@ -31,18 +31,23 @@ else
   declared=$(ship_profile_line Host Host "$profile" | tr -d ' `')
   [ "$declared" = "$SHIP_HOST" ] || reasons+=("profile invalid: Host mismatch (profile says '${declared:-nothing}', remote is $SHIP_HOST)")
 
-  # The phase-4 loop's bound, optional so a profile without the line keeps
-  # running. A value that is not a count is refused rather than read as the
-  # default: a typo there would silently change how many rounds a run spends.
-  line=$(ship_section Reviewers "$profile" | awk '/^### / { done = 1 }
-    !done && /^Self-review cap:/ { v = $0; sub(/^Self-review cap:[ \t]*/, "", v); sub(/[ \t\r]+$/, "", v); print "=" v; done = 1 }')
-  if [ -z "$line" ]; then
-    self_review_cap=3
-  elif [[ ${line#=} =~ ^[1-9][0-9]*$ ]]; then
-    self_review_cap=${line#=}
-  else
-    reasons+=("profile invalid: Self-review cap: ${line#=} is not a whole number of rounds, 1 or more")
-  fi
+  # The run-wide counts under `## Reviewers`, above its first `###` block: the
+  # phase-4 loop's bound and the minutes a subagent call may run (#1458). Each
+  # is optional so a profile without the line keeps running. A value that is
+  # not a count is refused rather than read as the default: a typo there would
+  # silently change how many rounds or minutes a run spends.
+  # reviewers_count <var> <label> <default> <unit>: sets <var> to the count, or
+  # leaves it null and adds a reason.
+  reviewers_count() {
+    local line
+    line=$(ship_section Reviewers "$profile" | awk -v l="$2:" '/^### / { done = 1 }
+      !done && index($0, l) == 1 { v = substr($0, length(l) + 1); sub(/^[ \t]+/, "", v); sub(/[ \t\r]+$/, "", v); print "=" v; done = 1 }')
+    if [ -z "$line" ]; then printf -v "$1" '%s' "$3"
+    elif [[ ${line#=} =~ ^[1-9][0-9]*$ ]]; then printf -v "$1" '%s' "${line#=}"
+    else reasons+=("profile invalid: $2: ${line#=} is not a whole number of $4, 1 or more"); fi
+  }
+  reviewers_count self_review_cap "Self-review cap" 3 rounds
+  reviewers_count subagent_limit "Subagent limit" 30 minutes
 
   # The optional cloud-lane merge line, which `merge` reads as yes or no. Any
   # other word is refused rather than read as the default no: a typo there would
