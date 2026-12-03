@@ -27,11 +27,6 @@ check "and names its remedy: the gate re-reads the new head" true "$(jq -r .reme
 check "and no merge call reaches the host" 0 "$(grep -c '^host_pr_merge' "$SHIP_FAKE/calls")"
 check "and the branch stays on origin" "$A" "$(at)"
 
-reset; push_at "$A"; pr 1 open "$A"
-out=$(cd "$repo" && bash "$mech" 7 none "$C" 2>/dev/null); rc=$?
-check_rc "merge none without --run is a usage error, even with the head moved" 2 "$rc"
-check "and names the flag it needs" "merge none needs --run <slug>, the Run file holding the admission record" "$(jq -r .error <<<"$out")"
-
 reset; push_at "$A"; pr 1 closed "$A"
 out=$(run 7 none "$A" 2>/dev/null); rc=$?
 check_rc "a closed PR is refused" 1 "$rc"
@@ -223,8 +218,9 @@ check "and the refusal names the newer head" true "$(err=$(jq -r .error <<<"$out
 check "and no merge call reaches the host" 0 "$(cat "$SHIP_FAKE/calls" 2>/dev/null | grep -c '^host_pr_merge')"
 
 reset; push_at "$A"; pr 1 open "$A"
-out=$(cd "$repo" && bash "$mech" 7 none "$A" 2>/dev/null); rc=$?
-check_rc "merge none with no --run has no Run file to read and is a usage error" 2 "$rc"
+out=$(cd "$repo" && bash "$mech" 7 none "$C" 2>/dev/null); rc=$?
+check_rc "merge none with no --run has no Run file to read and is a usage error, even with the head moved" 2 "$rc"
+check "and names the flag it needs" "merge none needs --run <slug>, the Run file holding the admission record" "$(jq -r .error <<<"$out")"
 no_merge "no --run"
 
 # The sandbox marker plus a profile that does not say the lane merges.
