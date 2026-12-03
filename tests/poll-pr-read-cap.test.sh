@@ -116,6 +116,16 @@ check_rc "a cap spent by quick reads is exit 1" 1 "$rc"
 check "and answers pending" pending "$(jq -r .status <<<"$out" 2>/dev/null)"
 check "before the pass's fifth read" true "$([ "$(wc -l < "$SHIP_FAKE/calls")" -lt 5 ] && echo true || echo false)"
 
+# A nap that sleeps out the cap pends as it wakes, carrying the pass it held: a
+# check still running. Pending at the next pass's first read instead would
+# answer the blank snapshot, with no checks at all.
+reset
+echo '[{"name": "ci", "state": "pending"}]' > "$SHIP_FAKE/host_pr_checks.1.json"
+jq -cn '{on_head: [], total: 0, all: []}' > "$SHIP_FAKE/host_pr_reviews.1.json"
+CAP=2 call --timeout 30 --since "$since" --interval 5
+check_rc "a nap that spends the cap is exit 1" 1 "$rc"
+check "the pending answer carries the pass the nap held" ci "$(jq -r '[.checks[].name] | join(" ")' <<<"$out" 2>/dev/null)"
+
 # The same read at no delay is not cut: the call answers, with no status.
 reset
 CAP=5 call --timeout 30 --since "$since"

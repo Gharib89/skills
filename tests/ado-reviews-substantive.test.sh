@@ -56,4 +56,17 @@ check "a PR-level thread after the latest iteration carries the head sha" abc123
 check "a PR-level thread before it carries null" null "$(jq -c '.all[] | select(.id == "52") | .commit_id' <<<"$out")"
 check "each on_head thread names the head" abc123 "$(jq -r '[.on_head[] | select(.id != null) | .commit_id] | unique | join(" ")' <<<"$out")"
 
+# The iteration read fails: no thread is known to be on head, so none names the
+# head sha, and an older PR-level thread is not stamped with it.
+invoke() {
+  case $3 in
+    pullRequestIterations) return 1 ;;
+    pullRequestThreads) echo '{"value": [{"id": 52, "publishedDate": "2026-09-24T08:05:00.000Z",
+      "comments": [{"content": "an older PR-level finding", "author": {"uniqueName": "other@example.com"}}]}]}' ;;
+  esac
+}
+out=$(host_pr_reviews 7 abc123)
+check "a failed iteration read leaves a PR-level thread's commit_id null" null "$(jq -c '.all[] | select(.id == "52") | .commit_id' <<<"$out")"
+check "and puts no thread on head" 0 "$(jq '[.on_head[] | select(.id != null)] | length' <<<"$out")"
+
 finish

@@ -87,10 +87,13 @@ _utc='(sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z"))'
 # `id` is the thread's own id, which is also what `poll-pr --full` names to
 # read this round whole; a vote has no thread, hence null there.
 # A thread is on the latest iteration when it compares against it, or, with no
-# iteration context (a PR-level thread), was published at or after it.
-_on_latest='((.pullRequestThreadContext.iterationContext.secondComparingIteration == $it.id)
-             or (.pullRequestThreadContext == null
-                 and (.publishedDate | '"$_utc"') >= ($it.created | '"$_utc"')))'
+# iteration context (a PR-level thread), was published at or after it. An
+# iteration read that failed (id 0) puts no thread there: a failed read is never
+# a verdict, and an empty `created` would place every PR-level thread on head.
+_on_latest='($it.id > 0
+             and ((.pullRequestThreadContext.iterationContext.secondComparingIteration == $it.id)
+                  or (.pullRequestThreadContext == null
+                      and (.publishedDate | '"$_utc"') >= ($it.created | '"$_utc"'))))'
 # `commit_id` is the head the caller passed for a thread on the latest iteration,
 # the one commit the API ties a round to; any other thread names none.
 _review_row='(. as $r | {id: (.id | tostring), login: '"$_author_login"', state: "comment",
