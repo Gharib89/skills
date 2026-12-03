@@ -33,7 +33,7 @@ host_pr_reply_thread() { # <pr> <thread-id> <body-file>
     local raw; raw=$(_thread_raw "$pr" "$thread") || return 2
     jq -e --argjson p "$root" --arg me "$me" --rawfile b "$file" \
       '[.comments[] | select(.parentCommentId == $p and .content == $b
-                 and (if (.author.uniqueName // "") != "" then .author.uniqueName else .author.displayName end) == $me)]
+                 and ((if (.author.uniqueName // "") != "" then .author.uniqueName else .author.displayName end) // "" | ascii_downcase) == ($me | ascii_downcase))]
        | length > 0' >/dev/null <<<"$raw"
   }
   local st
