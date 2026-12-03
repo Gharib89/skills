@@ -59,6 +59,8 @@ check "a budget cap hit at the cut is the budget check, with no compaction sent"
 0' "$(STUB_CUT_BUDGET=1 PATHS=compaction drive cut cut | head -n 1 | jq -c .failed; grep -c '^/compact$' "$LIVE_STUB/stream.log")"
 check "a process that dies after the compaction is unavailable, not judged on /compact's result" '{"result":"unavailable","reason":"claude -p failed"}
 rc=2' "$(PATHS=compaction drive cut auth)"
+check "a process that exits before the interrupt reaches it is unavailable, not a dead driver" '{"result":"unavailable","reason":"claude -p failed"}
+rc=2' "$(STUB_CUT_EXIT=1 PATHS=compaction drive cut)"
 check "and records the whole process's cost" '[2.5]' \
   "$(PATHS=compaction DRIVE_KEEP='[.per_path[].cost_usd]' drive cut compaction | head -n 1)"
 check "a continued run that does not re-read its records fails" \

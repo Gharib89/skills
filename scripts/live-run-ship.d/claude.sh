@@ -18,7 +18,7 @@ claude_run() { # <co> <claude args...>
 
 # One user message into a stream-json claude's input, on fd <fd>.
 say() { # <fd> <text>
-  jq -cn --arg t "$2" '{type: "user", message: {role: "user", content: $t}}' >&"$1"
+  jq -cn --arg t "$2" '{type: "user", message: {role: "user", content: $t}}' 1>&"$1" 2>/dev/null
 }
 
 # The compaction path's one claude process, compacting in-process as a cloud
@@ -42,6 +42,10 @@ compaction_run() { # <co> <budget> <failed-file>
   # are closed, or the open write end keeps claude from ever reading EOF.
   exec {out}<&"${CUT_RUN[0]}" {in}>&"${CUT_RUN[1]}"
   eval "exec ${CUT_RUN[0]}<&- ${CUT_RUN[1]}>&-"
+  # A process that exits between a message and its write closes the pipe: the
+  # write then fails instead of killing the driver, and the exit is read below.
+  # Set after the launch, since claude would inherit an ignored SIGPIPE.
+  trap '' PIPE
   say "$in" "/ship-run $issue --unattended"
   : > "$co.stream"
   while IFS= read -r line <&"$out"; do
@@ -57,7 +61,7 @@ compaction_run() { # <co> <budget> <failed-file>
         id=$(jq -r 'select(.parent_tool_use_id == null and any(.message.content[]?; .type == "tool_use")) | .message.id' <<<"$line")
         [ -z "$id" ] || [[ $ids == *" $id "* ]] || { ids+="$id " turns=$((turns + 1)); }
         if [ "$turns" -ge "$cut_turns" ]; then
-          printf '%s\n' '{"type":"control_request","request_id":"cut","request":{"subtype":"interrupt"}}' >&"$in"
+          printf '%s\n' '{"type":"control_request","request_id":"cut","request":{"subtype":"interrupt"}}' 1>&"$in" 2>/dev/null
           stage='cut'
         fi ;;
       result/run) [ "$(jq -r .is_error <<<"$line")" = true ] || touch "$co.ended"; stage='done' ;;
@@ -78,6 +82,7 @@ compaction_run() { # <co> <budget> <failed-file>
   exec {out}<&-
   [ "$stage" = 'closed' ] || exec {in}>&-
   wait "$pid"; rc=$?
+  trap - PIPE
   jq -cs '[.[] | select(.type? == "result")] | select(length > 0)
     | .[-1] + {num_turns: (map(.num_turns) | if all(type == "number") then add else null end)}' "$co.stream" > "$co.json" 2>/dev/null
   case $rc in

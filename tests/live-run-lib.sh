@@ -98,6 +98,9 @@ if [ -z "${STUB_INNER:-}" ] && [[ " $* " == *" --input-format stream-json "* ]];
       pending=$(jq -c --arg s "${STUB_CUT_BUDGET:+error_max_budget_usd}" '.subtype = (if $s == "" then "error_during_execution" else $s end)
         | .is_error = true | .num_turns = 4' <<<"$out")
       for i in $(seq 1 $(( cut - 1 ))); do turn "$i"; done
+      # STUB_CUT_EXIT: the process exits, its input closed, and only then does
+      # the cut turn reach the driver, so the interrupt meets a closed pipe.
+      if [ -n "${STUB_CUT_EXIT:-}" ]; then exec 0<&-; { sleep 1; turn "$cut"; } & exit 1; fi
       IFS= read -r -t 1 early || { turn "$cut"; for i in 1 2 3; do turn $(( cut + i )); done; turns=$cut; }
     else
       emit "$out"
