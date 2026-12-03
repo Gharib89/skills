@@ -18,10 +18,10 @@
 # `close 7` reads the reviewers from the phase's checklist row (nothing is held
 # where the row names none) and needs a `Stop: <reviewer>: <reason>` for each,
 # the last such line deciding, the reason one of cap, `cap at <sha>` (read as
-# cap), `tree unchanged at <sha>` (<sha> the PR head the round read; a bare
+# cap), `tree unchanged at <sha>` (<sha> the round's commit_id; a bare
 # `tree unchanged` is refused, and so is one beside a re-raised declined round,
 # which stops on cap), small lane, inline lane, auto-once, not landed, not
-# reviewed (also spelled `not reviewed: <reason>`, read as the same stop here and
+# reviewed (also spelled `not reviewed: <cause>`, read as the same stop here and
 # in `gate clean`), `no reviewed commit` (the last round had no commit the host
 # says it reviewed, so no stamp can be written) or `not invoked: <primary>
 # reviewed` (a fallback whose primary is a reviewer on the row that owes it no
@@ -132,7 +132,7 @@ local_review_ok() { # local_review_ok <line>: 0 in that form with its Report fil
 # grades the same lines with; bash keeps the one read jq cannot make, whether a
 # local review's Report file is non-empty, and the gap printing.
 stop_shapes="cap at <sha>|cap|tree unchanged at <sha>|small lane|inline lane|auto-once|not landed|not reviewed|no reviewed commit|not invoked: <primary> reviewed"
-stop_reasons="cap at <sha>, cap, tree unchanged at <sha>, small lane, inline lane, auto-once, not landed, not reviewed, no reviewed commit, not invoked: <primary> reviewed"
+stop_reasons=${stop_shapes//|/, }
 gate_phase7() { # gate_phase7 <phase 7 row>
   local list names profile reviewers lines out nm k r found
   case $1 in *", one bounded pass each"*) ;; *) return 0 ;; esac
@@ -164,9 +164,9 @@ gate_phase7() { # gate_phase7 <phase 7 row>
             if ($s | sub("^.* at "; "") | test("^[0-9a-f]{7,64}$") | not)
             then "Stop line for \($n) has reason \($q)\($s)\($q), whose head is not a commit sha"
             elif ($s | startswith("tree unchanged at ")) and reraised($n)
-            then "Stop line for \($n) is \($q)\($s)\($q) with a re-raised declined round, which stops on cap: write `Stop: \($n): cap`"
+            then "Stop line for \($n) is \($q)\($s)\($q) with a re-raised declined round, which stops on cap: write `Stop: \($n): cap at <sha>`"
             else empty end
-          elif $s == "tree unchanged" then "Stop line for \($n) has no head: write `Stop: \($n): tree unchanged at <sha>`, the head read-pr returned for the round"
+          elif $s == "tree unchanged" then "Stop line for \($n) has no head: write `Stop: \($n): tree unchanged at <sha>`, <sha> the round\($q)s `commit_id` off poll-pr\($q)s `rounds[]` row"
           else "Stop line for \($n) has reason \($q)\($s)\($q), which is not one of \($reasons)" end;
       # A fallback not invoked says its primary reviewed: a primary on the row that
       # did not owe it a round, the clean gate'"'"'s reading.

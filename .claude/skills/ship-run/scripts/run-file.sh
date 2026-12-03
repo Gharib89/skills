@@ -221,7 +221,7 @@
 #     lines numbered 1 through Cap) and stopped at cap, may be covered by a
 #     fallback that stopped so, and a fallback is owed its own stop only after
 #     such a primary. Other cap,
-#     small lane and auto-once stops, a deferred gate beside a non-green check
+#     small lane, auto-once and no reviewed commit stops, a deferred gate beside a non-green check
 #     outside Legs: or beside no check at all, nonblank Override evidence, tracker drafts beside the
 #     Run file (excluding .base.md), and a last `Stop: self-review: cap`
 #     where no reviewer stopped on tree unchanged at a covered head with a

@@ -71,8 +71,9 @@ with `--review` ([small-lane.md](small-lane.md#the-inline-lane)). A lint or
 flake fix after the loop ends earns no new request; an on-push reviewer re-reads
 it on its own, so disposition that round, which opens no further one. Where that
 round's dispositions change no file, append a new `Stop: <reviewer>: tree
-unchanged at <sha>` at that round's `commit_id`, so the stop covers the PR head
-again; otherwise the clean gate holds on the old stop and the human decides.
+unchanged at <sha>`, `<sha>` that round's `commit_id`, which covers the PR head
+again when the round read it; otherwise the clean gate holds on the old stop and
+the human decides.
 
 **The cap round, a docs-only round and a not-landed primary's last round each
 get a local review before the merge gate** when their fixes changed the tree:
@@ -169,15 +170,15 @@ admitted.
 ## The exit
 
 Each reviewer leaves `Round: <reviewer> <n>: <text>` per round and one `Stop:`
-line in the Run file, each through `run-file note Evidence "<line>" --issue
-<issue>`; `run-file close 7` refuses a missing or misshapen one, naming the
-shape. `<text>` is the round's outcome, ending with `git diff --shortstat <head
-the round read>..HEAD` after its push, or `no change`.
+line in the Run file (`run-file note`); `run-file close 7` refuses a missing or
+misshapen one. `<text>` is the round's outcome, ending with `git diff
+--shortstat <head the round read>..HEAD` after its push, or `no change`.
 
 **A stop's `<sha>` is the round's `commit_id`** off its `rounds[]` row, the
 commit the host says it reviewed: the since rule lands a round on any head, so
-a round of an older commit never covers the head the request went to. A null
-`commit_id` is evidence for triage, never coverage.
+an older commit's round never covers the requested head. A null `commit_id` is
+evidence for triage, never coverage: stop `no reviewed commit` for `tree
+unchanged`, a bare `cap` for `cap at <sha>`.
 
 A finding this run declined, raised again, earns no `tree unchanged`: fix it,
 or open the round's text with `re-raised declined: <the finding>` and stop on
@@ -187,26 +188,28 @@ or open the round's text with `re-raised declined: <the finding>` and stop on
 |---|---|---|---|---|
 | tree unchanged | The last dispositioned round changed no file, even at `Cap:` | `Stop: <r>: tree unchanged at <sha>` | no | clears while `<sha>` covers the head |
 | no reviewed commit | As above, its `commit_id` null | `Stop: <r>: no reviewed commit` | no | holds |
-| cap | `Cap:` spent, a docs-only fix ended the loop, or a re-raised decline | `Stop: <r>: cap at <sha>` | spent `Cap:` only | holds; a docs-only end clears on a `Docs-only:` review covering the head |
+| cap | `Cap:` spent, a docs-only fix ended the loop, or a re-raised decline | `Stop: <r>: cap at <sha>` | spent `Cap:` only | holds unless its fallback settled (spent `Cap:`) or a `Docs-only:` review covers the head (docs-only end) |
 | not landed | A round changed the tree, then the next did not land | `Stop: <r>: not landed` | yes | holds unless the fallback settled |
-| not reviewed | No round dispositioned, or its threads unreadable (its `Round:` kept) | `Stop: <r>: not reviewed: <cause>` | yes | holds unless the fallback settled |
+| not reviewed | No round dispositioned, or its threads `unreachable`: triage it off its body, answer with `comment-pr`, keep its `Round:` | `Stop: <r>: not reviewed: <cause>` | yes | holds unless the fallback settled |
 | small lane | The lane's one round changed the tree | `Stop: <r>: small lane` | no | holds |
 | inline lane | The lane requested no round | `Stop: <r>: inline lane` | no | clears for `on-request` in an inline run |
 | auto-once | The round on PR open changed the tree | `Stop: <r>: auto-once` | no | holds |
-| not invoked | A fallback whose primary owes none | `Stop: <r>: not invoked: <primary> reviewed` | n/a | any fallback clears unless its primary owes one |
+| not invoked | A fallback whose primary stopped neither `not reviewed`, `not landed` nor on a spent `Cap:` | `Stop: <r>: not invoked: <primary> reviewed` | n/a | clears |
 
 The exit word opens the reviewer's `## Review` line and its merge-summary
-line: `reviewed`, `not reviewed: <cause>` or `not invoked: <primary>
-reviewed`. `<cause>` is `not_reviewed` off the last poll (`scripts/poll-pr.sh`
-lists each; `still-running` and `stale-head` carry their URL to the merge
-gate), `never-queued` or `quota` off `request-review`'s exit 1 or 3, or `inline
+line: `reviewed` once a round landed and was dispositioned, `not reviewed:
+<cause>` when none was, or `not invoked: <primary> reviewed`. `<cause>` is
+`not_reviewed` off the last poll (`scripts/poll-pr.sh` lists each;
+`still-running` and `stale-head` carry their URL to the merge gate),
+`never-queued` or `quota` off `request-review`'s exit 1 or 3, or `inline
 lane`, never one you infer. Then what the rounds found and became of, from the
 Run file, plus a local review's finds, a fallback's reason, a later round that
 did not land, and the summed `reviewer_run.denied` with each non-zero round's
 URL; past three lines it [folds](pr-body-collapse.md#collapsing-long-sections).
 `not reviewed` proceeds on green CI. A `Gating: yes` reviewer's declined
 finding exits `reviewed` and leaves `Override: <reviewer>: <finding>,
-<evidence>` in the Run file for the human.
+<evidence>` in the Run file: it holds `gate clean`, and the merge summary cites
+it.
 
 At exit, from the Run file, rewrite each grown section with `update-pr-body <pr>
 --section <name> --body-file <path>`, rebuilt entire: `"Special things to

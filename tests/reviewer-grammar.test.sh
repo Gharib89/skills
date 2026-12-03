@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # One reviewer grammar: `close 7` and `gate clean` read a reviewer's Round and
-# Stop lines through the same jq defs (lib/review-grammar.sh), so for one Run
-# file and one profile they must agree on one reviewer. Each row is the evidence
-# lines, the profile's reviewers and the verdict wanted from both readers on one
-# named reviewer: `ok` (neither names it) or a fragment of the gap or hold that
-# does. The PR head is B, a child commit of A, so `@A` is a stamp that no longer
-# covers the head and `@B` one that does.
+# Stop lines through the same jq defs (lib/review-grammar.sh). Each row is the
+# evidence lines, the profile's reviewers and the verdict wanted from each reader
+# on one named reviewer: `ok` (it names no gap or hold) or a fragment of the one
+# it names. Each row also asserts that the two readers agree, both accepting the
+# reviewer or both refusing or holding it, unless the row is marked `diverge:
+# <reason>`: an unmarked disagreement fails, and so does a marked row whose
+# readers have come to agree. The PR head is B, a child commit of A, so `@A` is
+# a stamp that no longer covers the head and `@B` one that does.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -47,10 +49,10 @@ Cap: 2
 Fallback-for: None.')
 
 n=0
-# row <case> <profile> <phase 7 names> <reviewer> <close 7 wants> <gate clean wants> <evidence line>...
+# row <case> <profile> <phase 7 names> <reviewer> <close 7 wants> <gate clean wants> <agree | diverge: <reason>> <evidence line>...
 row() {
-  local name=$1 prof=$2 names=$3 rev=$4 want7=$5 wantg=$6 repo a b rf out err held lines ci e
-  shift 6
+  local name=$1 prof=$2 names=$3 rev=$4 want7=$5 wantg=$6 agreement=$7 repo a b rf out err held lines ci e v7 vg
+  shift 7
   n=$((n + 1)); repo=$tmp/repo$n
   mkdir -p "$repo/docs/agents"
   git init -q -b main "$repo"
@@ -79,31 +81,39 @@ row() {
   held=$(cd "$repo" && bash "$rfm" gate clean "$ci" --head "$b" --file "$rf" 2>/dev/null | jq -r --arg r "reviewer $rev: " '.held_by[] | select(startswith($r))')
   if [ "$wantg" = ok ]; then check "$name: gate clean has no hold for $rev" "" "$held"
   else check "$name: gate clean holds $rev on '$wantg'" yes "$(grep -qF -- "$wantg" <<<"$held" && echo yes || echo no)"; fi
+
+  v7=accepts; [ -z "$lines" ] || v7=refuses
+  vg=accepts; [ -z "$held" ] || vg=refuses
+  case $agreement in
+    agree) check "$name: close 7 and gate clean agree on $rev" "$v7" "$vg" ;;
+    "diverge: "?*) check "$name: the marked divergence still holds for $rev (${agreement#diverge: })" yes "$([ "$v7" != "$vg" ] && echo yes || echo no)" ;;
+    *) echo "row $name: agreement is '$agreement', not agree or diverge: <reason>" >&2; exit 2 ;;
+  esac
 }
 
-row 'a settled tree unchanged at the head' "$one" primary primary ok ok \
+row 'a settled tree unchanged at the head' "$one" primary primary ok ok agree \
   'Round: primary 1: clean' 'Stop: primary: tree unchanged at @B'
-row 'a tree unchanged at a parent of the head' "$one" primary primary ok 'does not cover head' \
+row 'a tree unchanged at a parent of the head' "$one" primary primary ok 'does not cover head' 'diverge: close 7 checks the stop is well formed, the gate whether its stamp covers the head' \
   'Round: primary 1: clean' 'Stop: primary: tree unchanged at @A'
-row 'no reviewed commit with a round' "$one" primary primary ok 'no reviewed commit' \
+row 'no reviewed commit with a round' "$one" primary primary ok 'no reviewed commit' 'diverge: a well-formed holding stop closes the phase and holds the gate for the human' \
   'Round: primary 1: 1 finding, fixed' 'Stop: primary: no reviewed commit'
-row 'no reviewed commit without a round' "$one" primary primary 'no Round line for primary' 'no reviewed commit' \
+row 'no reviewed commit without a round' "$one" primary primary 'no Round line for primary' 'no reviewed commit' agree \
   'Stop: primary: no reviewed commit'
-row 'a spent cap and a fallback never invoked' "$two" 'primary, fallback' fallback 'owes a fallback round' 'reviewer fallback: not invoked' \
+row 'a spent cap and a fallback never invoked' "$two" 'primary, fallback' fallback 'owes a fallback round' 'reviewer fallback: not invoked' agree \
   'Round: primary 1: fixed' 'Round: primary 2: fixed' 'Stop: primary: cap at @B' 'Stop: fallback: not invoked: primary reviewed' 'Past-cap: primary: tree unchanged at @B: local review @R: no findings'
-row 'a settled primary and a fallback never invoked' "$two" 'primary, fallback' fallback ok ok \
+row 'a settled primary and a fallback never invoked' "$two" 'primary, fallback' fallback ok ok agree \
   'Round: primary 1: clean' 'Stop: primary: tree unchanged at @B' 'Stop: fallback: not invoked: primary reviewed'
-row 'a not-invoked fallback of a primary with no stop' "$two" 'primary, fallback' fallback 'says primary reviewed' ok \
+row 'a not-invoked fallback of a primary with no stop' "$two" 'primary, fallback' fallback 'says primary reviewed' ok 'diverge: close 7 is stricter on a not-invoked line whose primary has no stop, inline lane or not invoked' \
   'Stop: fallback: not invoked: primary reviewed'
-row 'a primary not reviewed and its fallback settled' "$two" 'primary, fallback' fallback ok ok \
+row 'a primary not reviewed and its fallback settled' "$two" 'primary, fallback' fallback ok ok agree \
   'Stop: primary: not reviewed' 'Round: fallback 1: clean' 'Stop: fallback: tree unchanged at @B'
-row 'a re-raised declined round with tree unchanged' "$one" primary primary 're-raised declined' 're-raised declined' \
+row 'a re-raised declined round with tree unchanged' "$one" primary primary 're-raised declined' 're-raised declined' agree \
   'Round: primary 1: re-raised declined: a finding' 'Stop: primary: tree unchanged at @B'
-row 'a stop inside a fence' "$one" primary primary 'no Stop line for primary' 'reviewer primary: missing stop' \
+row 'a stop inside a fence' "$one" primary primary 'no Stop line for primary' 'reviewer primary: missing stop' agree \
   'Round: primary 1: clean' '```' 'Stop: primary: tree unchanged at @B' '```'
-row 'a last round line that is not well formed' "$one" primary primary 'no Round line for primary' 'no dispositioned round' \
+row 'a last round line that is not well formed' "$one" primary primary 'no Round line for primary' 'no dispositioned round' agree \
   'Round: primary 1: clean' 'Round: primary 2:' 'Stop: primary: tree unchanged at @B'
-row 'a reviewer name outside the allowed set' "$odd" 'Copilot (rules)' 'Copilot (rules)' '^[A-Za-z0-9][A-Za-z0-9 ._-]*$' ok \
+row 'a reviewer name outside the allowed set' "$odd" 'Copilot (rules)' 'Copilot (rules)' '^[A-Za-z0-9][A-Za-z0-9 ._-]*$' ok 'diverge: close 7 reads the row as names, the gate the profile heading preflight refuses' \
   'Round: Copilot (rules) 1: clean' 'Stop: Copilot (rules): tree unchanged at @B'
 
 finish

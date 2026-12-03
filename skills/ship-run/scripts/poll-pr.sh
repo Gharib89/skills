@@ -163,7 +163,7 @@
 # (id, commit_id, submitted_at, substantive, and the body cut to its lead line, its
 # `Findings:` line and its finding items, HTML comments and tags gone, the items
 # of a `<details>` block lifted; `commit_id` is the commit the host says the round
-# reviewed, null where it names none: the stamp a `tree unchanged` stop takes is
+# reviewed, null where it names none: the stamp a stop takes is
 # that commit, not the head the request went to, since the since rule lands a
 # round reviewed on any head) and one
 # row per OPEN thread (id, path, lead, resolved, replied). `--full` names the

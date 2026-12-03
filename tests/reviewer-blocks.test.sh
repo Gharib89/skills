@@ -104,6 +104,17 @@ check "refuses a reviewer name starting self-review and a space" \
 check "refuses a reviewer heading outside the name set" \
   "profile invalid: reviewer heading 'Copilot (rules)' is outside the allowed set ^[A-Za-z0-9][A-Za-z0-9 ._-]*\$: letters, digits, spaces, dots, underscores and hyphens, starting with a letter or digit" \
   "$(reasons "$(sed 's|^### claude$|### Copilot (rules)|' <<<"$profile")")"
+# The comma is what splits the row, so it is the character the set most needs to keep out.
+check "refuses a reviewer heading with a comma" \
+  "profile invalid: reviewer heading 'a,b' is outside the allowed set ^[A-Za-z0-9][A-Za-z0-9 ._-]*\$: letters, digits, spaces, dots, underscores and hyphens, starting with a letter or digit" \
+  "$(reasons "$(sed 's|^### claude$|### a,b|' <<<"$profile")")"
+# A heading of blanks alone trims to an empty name, which the set's first character refuses.
+check "refuses an empty reviewer heading" \
+  "profile invalid: reviewer heading '' is outside the allowed set ^[A-Za-z0-9][A-Za-z0-9 ._-]*\$: letters, digits, spaces, dots, underscores and hyphens, starting with a letter or digit" \
+  "$(reasons "$(sed 's|^### claude$|### |' <<<"$profile")")"
+check "refuses a whitespace-only reviewer heading" \
+  "profile invalid: reviewer heading '' is outside the allowed set ^[A-Za-z0-9][A-Za-z0-9 ._-]*\$: letters, digits, spaces, dots, underscores and hyphens, starting with a letter or digit" \
+  "$(reasons "$(sed 's|^### claude$|###    \t |' <<<"$profile")")"
 check "a name with a space, a dot and a hyphen is inside the set" \
   '' "$(reasons "$(sed 's|^### claude$|### Code Rabbit v1.2-b|' <<<"$profile")")"
 check "a longer word is another name" \

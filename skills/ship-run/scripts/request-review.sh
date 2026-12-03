@@ -70,7 +70,6 @@ if [ -n "$cmd" ]; then
   # A hung check must not hang phase 7, and GNU `timeout` is not on every host
   # (Bash 3.2 targets), so a background sleeper kills it past the limit: exit 143.
   out=$(mktemp) || ship_tooling "cannot write the check's output"
-  trap 'rm -f "$out"' EXIT
   (cd "$top" && exec bash -c "$cmd \"\$1\"" _ "$pr") >"$out" 2>/dev/null </dev/null &
   cpid=$!
   # The watchdog traps TERM to end its own sleep, so `kill "$wpid"` stops both
@@ -79,6 +78,9 @@ if [ -n "$cmd" ]; then
     sleep "${SHIP_QUOTA_CHECK_SECONDS:-180}" & s=$!; wait "$s"
     kill "$cpid" 2>/dev/null ) >/dev/null 2>&1 &
   wpid=$!
+  # Trapped only after both forks: a fork keeps an EXIT trap until it resets its
+  # traps, and a TERM in that window ran it, deleting $out before the read (#1409).
+  trap 'rm -f "$out"' EXIT
   wait "$cpid"; crc=$?
   kill "$wpid" 2>/dev/null; wait "$wpid" 2>/dev/null
   line=$(awk 'NF { l = $0 } END { print l }' "$out"); rm -f "$out"; trap - EXIT

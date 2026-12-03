@@ -17,7 +17,7 @@ SHIP_REVIEW_GRAMMAR='
       def rests($prefix): [$evidence[] | select(startswith($prefix)) | ltrimstr($prefix)];
       # The last `Stop: <name>: ` rest as written, empty when the reviewer has none.
       def last_stop($name): rests("Stop: " + $name + ": ") | last // "";
-      # `not reviewed: <reason>` is `not reviewed` with its reason attached.
+      # `not reviewed: <cause>` is `not reviewed` with its cause attached.
       def stop($name): (rests("Stop: " + $name + ": ") | last // "missing stop")
         | if startswith("not reviewed: ") then "not reviewed" else . end;
       def reviewed($name): (rests("Round: " + $name + " ") | last // "") | test($round_re);
