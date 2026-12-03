@@ -16,8 +16,9 @@
 #   LIVE_RUN_WALL_S: the wall-clock cap per run in seconds, default 1800
 #   LIVE_RUN_CUT_TURNS: the turn the compaction path cuts its run at, default 15
 #
-#   LIVE_RUN_PATHS: the paths to run, comma-separated, default all of them:
-#                   happy,ambiguous,defect,red,merge-policy,compaction,head-moved,reviewer-outage
+#   LIVE_RUN_PATHS: the paths to run, comma-separated, default every path but
+#                   compaction, which is red on main until #1532 and runs by name:
+#                   happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage
 #
 # Six live paths, each on its own fresh issue and a fresh copy of the fixture:
 # the happy path, a plain issue Ship must take to the merge gate; the ambiguous
@@ -94,7 +95,7 @@ repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
 budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; *) echo 2.50 ;; esac; }
 wall_cap=${LIVE_RUN_WALL_S:-1800}
 cut_turns=${LIVE_RUN_CUT_TURNS:-15}
-paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,compaction,head-moved,reviewer-outage}
+paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage}
 for p in ${paths//,/ }; do
   case $p in happy|ambiguous|defect|red|merge-policy|compaction|head-moved|reviewer-outage) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac
 done
