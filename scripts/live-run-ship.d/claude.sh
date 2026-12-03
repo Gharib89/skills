@@ -23,8 +23,8 @@ claude_run() { # <co> <claude args...>
 compact_and_resume() { # <co> <budget> <failed-file>
   local sid run_file
   run_file=$(run_file_of)
-  # A cut before the Run file, or at the merge gate, compacts nothing mid-run.
-  if [ -z "$run_file" ] || grep -qE '^- \[[ x]\] 9 · .*\(' "$run_file"; then
+  # A cut before the Run file, or after phase 9 opened (its start time stamped), compacts nothing mid-run.
+  if [ -z "$run_file" ] || grep -qE '^- \[[ x]\] 9 · .*\([0-9]{2}:[0-9]{2}→' "$run_file"; then
     echo "cut: turn $cut_turns landed outside phases 0 to 8" >> "$3"
   fi
   sid=$(jq -r '.session_id // empty' "$1.json") && [ -n "$sid" ] || unavailable "the cut session has no session_id"

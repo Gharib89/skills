@@ -86,7 +86,7 @@ phases() { # <last closed phase> <open phase>
   for p in 0 1 2 3 4 5 6 7 8 9; do
     if [ "$p" -le "$1" ]; then echo "- [x] $p · Phase: x (10:0$p→10:0$p)"
     elif [ "$p" -eq "$2" ]; then echo "- [ ] $p · Phase: x in_progress (10:0$p→)"
-    else echo "- [ ] $p · Phase: x"; fi
+    else echo "- [ ] $p · Phase: x (y)"; fi
   done
 }
 push_pr() { # <number> <branch> <calc.sh, empty for none> <body>: push the branch as refs/pull/<number>/head, open the PR
