@@ -14,7 +14,7 @@
 #   LIVE_RUN_REPO: the fixture repo, default Gharib89/ship-fixture. Its `main`
 #                  must sit at its `seed` tag, which carries the ship profile.
 #   LIVE_RUN_WALL_S: the wall-clock cap per run in seconds, default 1800
-#   LIVE_RUN_CUT_TURNS: the turn the compaction path cuts its run at, default 30
+#   LIVE_RUN_CUT_TURNS: the turn the compaction path cuts its run at, default 15
 #
 #   LIVE_RUN_PATHS: the paths to run, comma-separated, default all of them:
 #                   happy,ambiguous,defect,red,merge-policy,compaction,head-moved,reviewer-outage
@@ -93,7 +93,7 @@ repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
 # measure them; compaction's applies to each of its two working sessions.
 budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; *) echo 2.50 ;; esac; }
 wall_cap=${LIVE_RUN_WALL_S:-1800}
-cut_turns=${LIVE_RUN_CUT_TURNS:-30}
+cut_turns=${LIVE_RUN_CUT_TURNS:-15}
 paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,compaction,head-moved,reviewer-outage}
 for p in ${paths//,/ }; do
   case $p in happy|ambiguous|defect|red|merge-policy|compaction|head-moved|reviewer-outage) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac

@@ -41,7 +41,7 @@ check "a merge-policy run that records an admission fails" \
 # then resumed to the end.
 check "a compaction run that resumes from its records passes" '{"result":"pass","failed":[],"retried":[]}
 rc=0' "$(PATHS=compaction drive cut compaction)"
-check "and cuts, compacts and resumes one session" "--max-budget-usd 2.50 --max-turns 30 /ship-run 1 --unattended
+check "and cuts, compacts and resumes one session" "--max-budget-usd 2.50 --max-turns 15 /ship-run 1 --unattended
 --resume s /compact
 --resume s --max-budget-usd 2.50 Continue the run." \
   "$(sed 's/^.*--output-format json //' "$LIVE_STUB/claude.log")"
@@ -50,7 +50,7 @@ check "and records the three sessions' cost" '[2.5]' \
 check "a resume that does not re-read its records fails" \
   '["compaction: compaction: the Run file was not re-read after the boundary","compaction: compaction: reference/verify.md was not re-read after the boundary"]' \
   "$(PATHS=compaction drive cut compaction-noread cut compaction-noread | head -n 1 | jq -c .failed)"
-check "a run that ends before the cut fails" '["compaction: cut: the run ended before turn 30"]' \
+check "a run that ends before the cut fails" '["compaction: cut: the run ended before turn 15"]' \
   "$(PATHS=compaction drive happy happy | head -n 1 | jq -c .failed)"
 check "an unknown path is unavailable before any run" '{"result":"unavailable","reason":"unknown path in LIVE_RUN_PATHS: bogus"}
 rc=2' "$(PATHS=bogus drive)"
