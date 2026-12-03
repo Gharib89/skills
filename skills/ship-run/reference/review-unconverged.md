@@ -55,9 +55,10 @@ reviewer that names it, if any, is driven per [Fallbacks](#fallbacks).
 ## Fallbacks
 
 A reviewer whose `Fallback-for:` names another stands in for it on the runs the
-first bullet below names; preflight holds it to on-request, since a reviewer
-that fires on every push cannot be withheld. Drive every non-fallback reviewer
-to its exit first, because a fallback's only input is how its primary exited.
+`Primary not reviewed` bullet below names; preflight holds it to on-request,
+since a reviewer that fires on every push cannot be withheld. Drive every
+non-fallback reviewer to its exit first, because a fallback's only input is how
+its primary exited.
 
 - Primary `not reviewed` for any reason other than `inline lane`, capped with
   findings, or `Stop: <primary>: not landed`: drive the fallback as an ordinary

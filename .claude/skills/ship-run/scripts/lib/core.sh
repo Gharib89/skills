@@ -44,8 +44,9 @@ ship_mark_file() {
 ship_tooling() { jq -cn --arg e "$1" '{error: $e}'; printf '%s\n' "$1" >&2; exit 2; }
 # ship_fail <msg> [<adapter-answer>]: the exit-1 shape. SHIP_BY_HAND, set by
 # ship_reach_repo, rides every exit-1 answer as `command`, and SHIP_REMEDY, set
-# by ship_refuse, as `remedy`. The message is also written to stderr: a caller piping stdout through `jq -r .field` reads a
-# refusal as `null` and exit 0, and stderr is what still shows it.
+# by ship_refuse, as `remedy`. The message is also written to stderr: a caller
+# piping stdout through `jq -r .field` reads a refusal as `null` and exit 0, and
+# stderr is what still shows it.
 #
 # A second argument, even an empty one, marks a host call that failed (a write,
 # or a read whose answer named a reason), and adds the HTTP status of its last

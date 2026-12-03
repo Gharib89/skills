@@ -96,6 +96,9 @@ while [ $# -gt 0 ]; do
 done
 # The Run file the admission record lives in: the run's own issue or slug.
 [ -n "$run_id" ] || run_id=$issue
+# A task-spec run has no issue to name the Run file, so `none` must say its slug,
+# checked before any refusal whose remedy names the run.
+[ "$run_id" != none ] || ship_tooling "merge none needs --run <slug>, the Run file holding the admission record"
 ship_load_host
 main=$(cd "${wt:-.}" && ship_main_checkout) || ship_tooling "not inside a git checkout"
 
@@ -154,8 +157,6 @@ else
   if ship_cloud_sandbox && [ "$(ship_sandbox_merge "$profile")" != yes ]; then
     ship_refuse "cloud-sandbox: $SHIP_CLOUD_SANDBOX_MARKER and the profile's Cloud lane has no 'Sandbox merge: yes'; this lane does not merge" "post the summary and stop: a human merges"
   fi
-  # A task-spec run has no issue to name the Run file, so `none` must say its slug.
-  [ "$run_id" != none ] || ship_tooling "merge none needs --run <slug>, the Run file holding the admission record"
   root=$(cd "${wt:-.}" && ship_record_root) || ship_tooling "cannot locate the Run file root"
   record=$(ship_admission_kind "$root/ship-$run_id/run.md" "$gated")
   [ -n "$record" ] || ship_refuse "no-gate-record: no clean gate verdict, merge word or waiver recorded for $gated in $root/ship-$run_id/run.md" "record what admits this head with run-file gate admit, then merge again"
@@ -177,7 +178,7 @@ else
     held=$(cd "${wt:-.}" && bash "$SHIP_SCRIPTS/run-file.sh" gate clean - --head "$gated" --file "$root/ship-$run_id/run.md" <<<"$answer" 2>/dev/null)
     case $? in
       0) ;;
-      1) ship_refuse "clean-gate-held: $(jq -r '.held_by | join("; ")' <<<"$held")" "settle each hold, re-run ci-wait and gate admit clean, then merge again; under a Default merge policy the human's merge is recorded with gate admit human" ;;
+      1) ship_refuse "clean-gate-held: $(jq -r '.held_by | join("; ")' <<<"$held")" "settle each hold, re-run ci-wait $pr --sha $gated --save $run_id and gate admit clean, then merge again; under a Default merge policy the human's merge is recorded with gate admit human" ;;
       *) ship_tooling "cannot evaluate the clean gate on $gated: $(jq -r '.error // empty' <<<"$held" 2>/dev/null)" ;;
     esac
   else
