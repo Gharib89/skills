@@ -41,8 +41,6 @@ still a complete run. The levers, in rough order of impact:
 - **Delegate noisy verification runs** to a cheap-tier subagent returning
   `pass | fail` plus the failing lines. Mechanics project their own output:
   run them inline.
-- **One Run file** for the checklist and the design and plan. It survives a
-  mid-run context summary.
 
 **Every subagent prompt names the scratch directory that subagent writes in**,
 `<scratch>/<role>/`, `<scratch>` being the directory `run-file init` printed and
@@ -50,7 +48,7 @@ still a complete run. The levers, in rough order of impact:
 `writing`). A subagent handed nowhere to write can write over another run's
 files with no failure signal. Edits to the repo go under the worktree prefix,
 and an isolated run's prompt carries the [one plain command](#once-isolated)
-rule. Write the directory into every dispatch's prompt.
+rule.
 
 ## Model tiers
 
@@ -71,25 +69,22 @@ Dispatch a composed skill's subagents, then **end the turn**. The completion
 notification resumes the run on its own; a poll loop or output-file read buys
 nothing; the only sleep a run starts is a timer below.
 
-**Every subagent call has a time limit**, implementation, fix and review
-agents alike: preflight's `subagent_limit`, the minutes on the profile's
-`Subagent limit:` line under `## Reviewers`, 30 where it is absent. Each
-dispatch, one call or a round's several, gets one timer: a background `sleep
-<limit × 60>; echo timer: <labels>` whose Bash `timeout` exceeds it, each
-call's `<label>` its role and round (`execute`, `standards 2`). The last
-call back stops the timer with `TaskStop`. A timer back first: `TaskStop` each
-call still out, record `run-file note Subagents "Cut: <label>: retried" --issue
-<issue>`, and dispatch those calls once more under a new timer. A review
-agent's second overrun records `Cut: <label>: did not complete` the same way,
-writes no Report file, and the run goes on: a phase-4 round records
-`Round: self-review <n>: <label> did not complete; no change` and ends the
-loop `Stop: self-review: cap at <HEAD>`, never `tree unchanged`, and a
-[local review](review-unconverged.md#the-local-review) writes its Report file
-as the one line `did not complete` and gives that as its line's `<result>`.
-`gate clean` names it a review that did not complete, never a pass. An
-implementation or fix agent's second overrun records `Cut: <label>: stopped
-the run` and stops the run `red-after-retry: <label> past its time limit
-twice`.
+**Every subagent call has a time limit**, implementation, fix and review agents
+alike: preflight's `subagent_limit`, in minutes. Each dispatch, one call or a
+round's several, gets one timer: a background `sleep <limit × 60>; echo timer:
+<labels>` whose Bash `timeout` exceeds it, each call's `<label>` its role and
+round (`execute`, `standards 2`). The last call back stops the timer with
+`TaskStop`. A timer back first: `TaskStop` each call still out, record `run-file
+note Subagents "Cut: <label>: retried" --issue <issue>`, and dispatch those
+calls once more under a new timer. A review agent's second overrun records `Cut:
+<label>: did not complete` the same way, writes no Report file, and the run goes
+on: a phase-4 round records `Round: self-review <n>: <label> did not complete;
+no change` and ends the loop `Stop: self-review: cap at <HEAD>`, never `tree
+unchanged`, and a [local review](review-unconverged.md#the-local-review) writes
+its Report file as the one line `did not complete` and gives that as its line's
+`<result>`. An implementation or fix agent's second overrun records `Cut:
+<label>: stopped the run` and stops the run `red-after-retry: <label> past its
+time limit twice`.
 
 ## Once isolated
 
@@ -116,18 +111,10 @@ Where a form works only before isolation, the prose that hands it out says so.
 isolation, [implement.md](implement.md#phase-1-criteria-the-run-owes)) is the
 run's first write, placed by SKILL.md's [pipeline
 step](../SKILL.md#the-pipeline). Init reads the profile's `Tripwires:`, its
-Verification names, its reviewers and its `Legs:` into the checklist. The record
-lives at `<root>/ship-<issue>/run.md`, `<root>` being
-`${XDG_STATE_HOME:-~/.local/state}/ship/<repo key>` with the key hashed from the
-git common dir, so the main checkout and every worktree share it. It sits
-outside every checkout, so the gate never reads it and a session isolated by
-`EnterWorktree`, whose guard refuses an Edit or Bash command naming a `.git`
-path ([Once isolated](#once-isolated)), can still write it. `--scratchpad <dir>`
-overrides the root. Init also prints `scratch`, `<root>/scratch-<issue>`, the
-run's own scratch root, and opens phase 0. `cleanup` removes both after the
-merge, unless it kept work; a free-text run (`cleanup none <head_ref>`)
-leaves its `ship-<slug>/` and `scratch-<slug>/` in place, and a run that stops
-before the merge gate leaves its record.
+Verification names, its reviewers and its `Legs:` into the checklist, prints
+the record's path and the run's `scratch` root, and opens phase 0. The record
+sits outside every checkout, so the gate never reads it and an isolated session
+can still write it.
 
 The file is the run's **record**, the source of truth for where the run is and
 the home of the design and plan; it survives a mid-run context summary, so work
@@ -138,17 +125,13 @@ task list is its **display**, one harness task per item: create all ten from
 init's `items` in one parallel turn, then set phase 0 to its `mirror`, so the
 human sees the phases still ahead and not only the open one. `run-file next <n>`
 closes the open phase and opens `<n>`, and `open`, `close` and `skip` flip one
-phase, each returning the `mirror` its task takes. Phase 4 may open while phase
-3 is still open, both stamped; a phase-4 fix that touches a path a Verification
-already ran on re-runs that Verification scoped to the fix before phase 3
-closes. `close 3` refuses until each Verification named at init has a
-`--result`, `n/a` for one whose `Applies when:` you judged false. A Verification
-the PR adds to the profile owes a result too, since the merge gate judges the
+phase, each returning the `mirror` its task takes. A Verification whose
+`Applies when:` you judged false takes `close 3 --result <name>=n/a`. One the PR
+adds to the profile owes a result too, since the merge gate judges the
 profile's headings: pass it to `close 3` with the rest, never to `skip 3`, which
 settles only those init named. After phase 3 has closed or been skipped, a
 Verification heading a later phase's fix adds takes the same `close 3 --result`.
-`close 4`, `5` and `7` refuse what their phase still owes, each refusal naming
-it. A **small-lane** run keeps all ten items and `skip`s each collapsed phase,
+A **small-lane** run keeps all ten items and `skip`s each collapsed phase,
 so the record shows a decision and not a gap; re-running `skip <n> "<reason>"`
 replaces a reason a wider diff outgrew, though phase 3's settled results keep
 the first skip's reason. A harness that refuses the task tools has answered: run
@@ -169,16 +152,16 @@ survives. The `<role>-` prefix is required: Claude Code refuses a subagent's
 Write to a file named `report*.md` ("subagents should return findings as text"),
 while a prefixed name is admitted. Each dispatch names the file, and takes back
 only the path and a summary of at most five lines. No file at the named path
-is a report that failed to arrive: retry while retries make progress, as
-SKILL.md's stops say, then `red-after-retry: <role>`, except a review agent
-cut twice [at the time limit](#while-a-subagent-is-out-end-the-turn), whose
-round is recorded and the run goes on. An inline pass
-writes the same file itself before dispositioning. The Run file's
+is a report that failed to arrive, a red that SKILL.md's stops govern, except a
+review agent cut twice
+[at the time limit](#while-a-subagent-is-out-end-the-turn), whose round is
+recorded and the run goes on. An inline pass writes the same file itself before
+dispositioning. The Run file's
 `## Design and plan` names every round's paths as each round is dispatched;
 disposition from the file, and quote the merge summary's `Self-review` item
 from it. Phase 7's [local review](review-unconverged.md#the-local-review) writes
 `<scratch>/standards/standards-report-local.md` under the same rule, a path no
 phase-4 round uses.
 
-**A clobbered Run file** answers a flip with a refusal carrying its check and
-the rebuild; afterwards re-check the task mirror against the file.
+After a refusal that names a clobbered Run file and its rebuild, re-check the
+task mirror against the file.

@@ -35,11 +35,9 @@ which ship produced it.
 - Free text instead of a number: the task spec itself. No issue fetch, claim,
   `Closes` or reflect, nor the `Done when:` clauses naming them; `none` is the
   issue argument to `preflight`, `isolate`, `open-pr`, `merge` and `cleanup`.
-- `--unattended`: the **unattended run**, detailed in
-  [reference/unattended.md](reference/unattended.md). No human is present: a
-  blocked stop hands back instead of asking, the sandbox clone is the isolation,
-  and the merge gate posts the summary as a PR comment and returns. With no
-  `<issue>` it first runs the unattended lane: prepare, PR cap, select.
+- `--unattended`: the **unattended run**, no human present, detailed in
+  [reference/unattended.md](reference/unattended.md). With no `<issue>` it
+  first runs the unattended lane: prepare, PR cap, select.
 - `--inline [--review]`: the **inline lane**; before `prepare`, read
   [small-lane.md](reference/small-lane.md#the-inline-lane) for its rules.
 - `--rework ["<feedback>"]`: the **rework run**, reworking the PR an earlier
@@ -192,7 +190,7 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 | The branch fell behind its base before the merge | `stale-base: behind <n> on <base>` | attended: holds while you merge the base in; unattended: hand back |
 | The PR is closed at the merge gate | `pr-closed: <state>` | attended: ask; unattended: hand back |
 | The PR's head moved after the merge gate read it | `head-moved: <current> != <gated>` | attended: holds while the gate re-reads the new head; unattended: not reached, the lane runs no merge |
-| `merge` refused before the host call | `no-gate-record: ...`, `checks-unsettled: ...`, `clean-gate-held: ...`, `cloud-sandbox: ...`, `base-retargeted: ...` | attended: holds while the admit step or `ci-wait` is re-run (`base-retargeted`: until the human's "merge"); `cloud-sandbox` ends with the summary for a human to merge; unattended: not reached, the lane runs no merge |
+| `merge` refused before the host call | `no-gate-record: ...`, `checks-unsettled: ...`, `clean-gate-held: ...`, `cloud-sandbox: ...`, `base-retargeted: ...` | attended: holds while its `remedy` is applied; unattended: not reached, the lane runs no merge |
 | `--inline` with `--unattended` or free text | `inline refused` | no claim |
 | `prepare` failed its Cloud lane `Bootstrap:` | `bootstrap-failed` | no claim |
 | Open PRs at or above the profile's `PR cap:` | `pr-queue-full` | no claim |
@@ -239,14 +237,6 @@ Behavior change is allowed: a bugfix is one. A diff touching a guard,
 allowlist or deny rule is full lane, inline under `--review` aside. Small or
 inline: read [reference/small-lane.md](reference/small-lane.md) first.
 
-## Model tiers
-
-The tier table in
-[context-discipline.md](reference/context-discipline.md#model-tiers) is each
-subagent's default model, and its time limit is there too. Every subagent
-prompt names its scratch directory,
-which is not inherited.
-
 ## Working standards
 
 These bind every edit a run makes, in every repo, regardless of a personal
@@ -268,4 +258,4 @@ These bind every edit a run makes, in every repo, regardless of a personal
 - **Comments record the why.** Document public APIs and non-obvious
   constraints, invariants and workarounds; skip narrative comments on internals.
 - **Concise PR body, always the why.** State what changed and why; the reader
-  has the diff for the how. The merge summary is exempt: write it uncompressed.
+  has the diff for the how.

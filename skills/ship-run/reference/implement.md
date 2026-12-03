@@ -42,7 +42,7 @@ planning.
 ## Phase 1: criteria the run owes
 
 An issue's run reads the issue first, `read-issue <issue>`, a read that claims
-nothing (a failed read stops the run, `host-unreachable`), and settles the
+nothing, and settles the
 effective spec by [spec precedence](#phase-1-spec-precedence): the body's
 criteria, less each a later `writer: true` brief or comment drops or revises,
 plus the criteria it adds. `run-file init <issue> --from-profile --criteria -`
@@ -53,13 +53,12 @@ words, a form that works only before isolation: an isolated session passes
 each checkbox line, or a criteria heading's top-level list lines where it holds
 no checkbox, as a `## Criteria` entry, so pass the text with its headings and
 write each criterion a brief or comment adds under the issue's criteria heading,
-in that list's form; init warns, naming the fix, where that yields none or
-`--criteria` was left out, and `gate clean` holds until it is applied. Phase 0
-reuses this read. A free-text run has no issue, passes none, and notes criteria
-a later phase can check, each with `run-file note Criteria <text>`. A phase-1
-anchor rewrite that changes a criterion adds each replacement criterion with
-`run-file note Criteria <text>`, which writes it under the next number, owing
-its own line, and the original's `Criterion` line names them.
+in that list's form. Phase 0 reuses this read. A free-text run has no issue,
+passes none, and notes criteria a later phase can check, each with `run-file
+note Criteria <text>`. A phase-1 anchor rewrite that changes a criterion adds
+each replacement criterion with `run-file note Criteria <text>`, which writes
+it under the next number, owing its own line, and the original's `Criterion`
+line names them.
 
 Every entry is owed one line, anywhere in the file, written as the run
 settles it: `Criterion <n>: met: <proof>`, the proof a test, a
@@ -70,9 +69,8 @@ earlier `not met`. A criterion is met by what the diff and its checks show,
 never by the summary's account of them: one the run declined, deferred or
 covered with a "gap" is `not met`, and `run-file gate clean` holds the merge on
 it ([merge-gate-branches.md](merge-gate-branches.md#unmet-criteria)).
-`run-file close 5` refuses an entry with no line, or a `not met` naming no
-outstanding work, each refusal giving the form; one settling after phase 5 is
-written at that close as `not met`, and the step that settles it writes `met`.
+One settling after phase 5 is written at `close 5` as `not met`, and the step
+that settles it writes `met`.
 
 ## Phase 2: classify, then implement test-first
 
@@ -90,9 +88,9 @@ a silently skipped verification later.
   a new test file is registered wherever the runner discovers files, which the
   profile's `Small node:` syntax tells you. Where the repo has a
   parallel test runner and a selector that prints a file list, run a test
-  subset through the runner with that list, never a serial loop over the files:
-  in one measured suite, 91 files took 196 s that way against 730 to 1020 s in
-  a loop. Without both, use the repo's own way to run a subset.
+  subset through the runner with that list, never a serial loop over the files,
+  which runs several times slower. Without both, use the repo's own way to run
+  a subset.
 - **`infra`**: tooling or a refactor where a strict red-green is awkward: the
   change *is* the build, CI, a fixture or the test harness. Extract the logic
   into a testable seam and unit-test its **observable behavior** there; the
@@ -102,8 +100,7 @@ When in doubt between `code` and `docs`, treat it as `code` and write the test.
 
 Judge the lane keys and each `## Verification` entry's `Applies when:` prose
 now, and by default say which apply. Record the grade with `run-file grade`: the
-public-surface change's, under the profile's `Subject constraints:`, since
-`open-pr` and `update-pr-title` refuse a title type that grades lower. Keep the
+public-surface change's, under the profile's `Subject constraints:`. Keep the
 **deviations log** from the first edit: whenever the territory forces a
 departure from the issue, brief or plan, take the conservative option, log what
 and why, and keep going; it lands verbatim in the merge summary. A change one PR
@@ -148,44 +145,36 @@ point at the files, execute inline. Keep it inline when the issue is
 exploratory, the spec is still settling, or the change touches schema or
 architecture: a plan-implement loop across a subagent boundary loses too much.
 
-Hand the subagent the worktree path, its `execute` scratch directory, the plan,
-the test command and the conventions the edit needs. Require back a diff
-summary, the tests added or updated, and a **structured deviations list**, which
-lands verbatim in the merge summary. Its prompt carries the worktree prefix and
-the [one plain command](context-discipline.md#once-isolated) rule, and has it
-run only targeted test nodes, the phase-5 gate staying with the orchestrator: a
-guard refusal of a write is a wrong path to correct, not a form to work around.
+Hand the subagent the worktree path, the plan, the test command and the
+conventions the edit needs. Require back a diff summary, the tests added or
+updated, and a **structured deviations list**, which lands verbatim in the merge
+summary. Its prompt has it run only targeted test nodes, the phase-5 gate
+staying with the orchestrator: a guard refusal of a write is a wrong path to
+correct, not a form to work around.
 
 ## Phase 2: adjacent finds
 
 A find outside the issue is folded, filed or noted, and phases 4 and 7 send
-their own out-of-scope findings back here. A find showing the issue itself is
-wrong is the `mis-specified` stop instead.
+their own out-of-scope findings back here.
 
 - **Fold** a find that fits what this PR is about and does not raise its
   release grade (a `fix` PR that would become a `feat` files it instead). Log
   the deviation and name the fold under the PR body's `## Special things to
-  note`. Folded lines count toward the inline lane's 20-line cap.
+  note`.
 - **File** a find worth an issue that fails the fold's test through a real
   `file-issue` call made inside the run, with the profile's triage marker, and
   leave it. A find is filed when the call's answer says `filed: true`; report
-  `filed` or `refused` by quoting that answer. The mechanic
-  answers `filed: false` with candidates when an open issue's title shares three
-  or more tokens with yours, and each candidate is **read**: the same finding is
-  linked in the deviations log rather than refiled, and `comment-issue` posts
-  any evidence this run adds to it; a different one is refiled with
-  `--distinct-from`. A find citing a path this PR already changes is refused
-  with `in_diff`, since a find there folds unless it fails the fold's test;
-  one that does fail it is filed in that same call with
-  `--outside-scope "<reason>"`.
+  `filed` or `refused` by quoting that answer. Each candidate a `filed: false`
+  answer lists is **read**: the same finding is linked in the deviations log
+  rather than refiled, and `comment-issue` posts any evidence this run adds to
+  it; a different one is refiled with `--distinct-from`. An `in_diff` refusal
+  (a path this PR changes) folds the find, unless it fails the fold's test:
+  then it is filed with `--outside-scope "<reason>"`.
 - **Note** a find not worth a fold or an issue (a typo outside the diff, a
   cosmetic nit): record `Noted: <find>` in the Run file when it is met, so the
   merge summary can list it after a compaction. A filed find is recorded the
   same way, as `Filed: <issue link>: <find>`, from the `file-issue` answer's own
   link.
-
-The merge summary lists every issue filed, every candidate linked and every
-noted find.
 
 ## Consult current docs
 

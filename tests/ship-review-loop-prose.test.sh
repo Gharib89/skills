@@ -13,6 +13,7 @@ has() { grep -qiF -- "$2" <<<"$1" && echo yes || echo no; }
 loop=$(awk '/^## A window that closes with no round/{f=1; next} /^## /{f=0} f' skills/ship-run/reference/review-unconverged.md | flat)
 skill=$(flat < skills/ship-run/SKILL.md)
 round=$(awk '/^## The round/{f=1; next} /^## /{f=0} f' skills/ship-run/reference/review-loop.md | flat)
+waits=$(awk '/^## Waits past 540 s/{f=1; next} /^## /{f=0} f' skills/ship-run/reference/mechanics.md | flat)
 
 check 'review-unconverged has the closed-window section' yes "$([ -n "$loop" ] && echo yes || echo no)"
 
@@ -20,7 +21,7 @@ check 'review-unconverged has the closed-window section' yes "$([ -n "$loop" ] &
 rules=(
   "a closed window with not_reviewed set is the round's answer|loop|A window that closes with \`done: false\` and \`not_reviewed\` set is that round's answer|A window that closes with \`done: false\` and \`not_reviewed\` set is not that round's answer"
   "no second window opens for the same round|loop|no second window opens for the same round|a second window opens for the same round"
-  "a pending answer is no closed window|round|A \`status: pending\` answer is no closed window|A \`status: pending\` answer is a closed window"
+  "a pending answer is no closed window|waits|A pending answer is not a closed window|A pending answer is a closed window"
   "the stale-head re-poll needs no landed round|loop|bar \`unreachable\` with \`landed_by\` null on a \`head_sha\`|bar \`unreachable\` on a \`head_sha\`"
   "a round after a tree-changing fix stops not landed|loop|\`Stop: <reviewer>: not landed\`|\`Stop: <reviewer>: tree unchanged\`"
   "the stop is final|loop|that exit is final|that exit is not final"
@@ -31,7 +32,7 @@ rules=(
 )
 for r in "${rules[@]}"; do
   IFS='|' read -r name where clause negated <<<"$r"
-  case $where in loop) text=$loop ;; skill) text=$skill ;; round) text=$round ;; esac
+  case $where in loop) text=$loop ;; skill) text=$skill ;; round) text=$round ;; waits) text=$waits ;; esac
   check "$name" yes "$(has "$text" "$clause")"
   check "$name: the negated clause is refused" no "$(has "$negated" "$clause")"
 done
