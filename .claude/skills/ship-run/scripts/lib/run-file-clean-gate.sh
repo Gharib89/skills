@@ -92,20 +92,10 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
   main=$(ship_main_checkout) || ship_tooling "cannot locate the main checkout"
   policy=$(ship_profile_line PR Merge "$main/$SHIP_PROFILE_REL") \
     || ship_tooling "cannot read the merge policy in $main/$SHIP_PROFILE_REL"
-  # Phase 4 closed, not skipped, with its self-review loop recorded: what
-  # `close 4` reads, so no lane reaches a clean merge without the review.
-  local p4
-  p4=$(phase_row 4 "$lines") && p4=${p4#*:}
-  case $p4 in
-    "") lane_held='["phase 4: no checklist row"]' ;;
-    *" skipped ("*) lane_held='["phase 4: skipped"]' ;;
-    "- [x] "*) ;;
-    *) lane_held='["phase 4: not closed"]' ;;
-  esac
   while IFS= read -r sr_gap; do
     [ -n "$sr_gap" ] && lane_held=$(jq -c --arg g "phase 4: $sr_gap" '. + [$g]' <<<"$lane_held")
   done <<EOGAPS
-$(self_review_gaps "$lines")
+$(phase4_held "$lines")
 EOGAPS
   # Here so clean, summary and admit all hold on it (#1341).
   local criteria_held
@@ -117,7 +107,7 @@ EOGAPS
     case $p in *.base.md) continue ;; esac
     drafts=$(jq -c --arg p "${p##*/}" '. + [$p]' <<<"$drafts") || ship_tooling "cannot read draft paths"
   done
-  answer=$(jq -cn --arg text "$lines" --arg crit "$(ship_section Criteria <<<"$lines")" \
+  answer=$(jq -cn --arg text "$lines" --arg crit "$(ship_section Criteria <<<"$lines")" --arg subagents "$(ship_section Subagents <<<"$lines")" \
     --arg results "$(ship_section "Verification results" <<<"$lines")" --arg head "$head" --arg rhead "$rhead" --arg verdict "$rverdict" \
     --argjson gates "$rgates" --argjson ci "$ci" --argjson legs "$legs" --argjson reviewers "$reviewers" \
     --argjson verifications "$verifications" --argjson drafts "$drafts" --argjson no_checks "$no_checks" --argjson cover "$cover" --argjson scope "$scope" --argjson descends "$descends" \
@@ -251,6 +241,11 @@ EOGAPS
            elif $c | test("^met: .*[^ ]") then empty
            else "criterion " + $n + ": " + $c end),
        $criteria_held[],
+       # A review agent stopped twice at the time limit returned no report, so
+       # the gate names it as a review that did not complete, never a pass (#1458).
+       ([$subagents | split("\n")[] | sub("^- "; "") | sub("[ \\t\\r]+$"; "") | select(startswith("Cut: ") and endswith(": did not complete"))
+         | ltrimstr("Cut: ")][]
+         | "review did not complete: " + rtrimstr(": did not complete") + ", stopped twice at the subagent time limit"),
        (rests("Override: ")[] | select(. != "" and . != "none" and . != "None.") | "override needed: " + .),
        ($drafts[] | "Tracker draft: " + .)
       ] as $held | {clean: ($held == []), held_by: $held}

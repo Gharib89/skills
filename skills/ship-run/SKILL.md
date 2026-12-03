@@ -9,7 +9,7 @@ hooks:
         - type: command
           command: 'g="$CLAUDE_PROJECT_DIR/.claude/skills/ship-run/hooks/merge-form-guard.sh"; [ -f "$g" ] || g="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/ship-run/hooks/merge-form-guard.sh"; [ -f "$g" ] || exit 0; exec bash "$g"'
 metadata:
-  version: 0.81.2
+  version: 0.82.0
   profile-schema: "5"
   composes: mattpocock/skills#f3fc5632f401156837ee3872f14fe33ccf1024ea:tdd mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa:codebase-design mattpocock/skills#c55ee46073ed923f86ce59a5eb3b6d895095d1b7:writing-for-agents mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa:code-review upstash/context7#9169e8b29fd744758e1fe2d3a2e826177b61b7a9:find-docs humanlayer/skills#ca7c8088db69e315a8b2deea43820270457f8f3c:show-me
 ---
@@ -129,8 +129,9 @@ skipped it.
 then the self-review loop, per
 [implement.md](reference/implement.md#phase-4-docs-sync-and-the-writing-pass).
 **Done when:** every report that fired has its Report file on disk and its path
-in the Run file, every finding carries a disposition, `close 4` took the
-evidence lines, and docs-sync landed or is skipped in one line.
+in the Run file (a review agent cut twice at its time limit aside), every
+finding carries a disposition, `close 4` took the evidence lines, and docs-sync
+landed or is skipped in one line.
 
 **5 · Local gate.** `base-fresh`, `carry-check`, then the gate, per
 [phase-steps.md](reference/phase-steps.md#phase-5-local-gate).
@@ -242,7 +243,8 @@ inline: read [reference/small-lane.md](reference/small-lane.md) first.
 
 The tier table in
 [context-discipline.md](reference/context-discipline.md#model-tiers) is each
-subagent's default model. Every subagent prompt names its scratch directory,
+subagent's default model, and its time limit is there too. Every subagent
+prompt names its scratch directory,
 which is not inherited.
 
 ## Working standards

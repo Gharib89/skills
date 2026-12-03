@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.36.0 (2026-12-03)
+
+### Features
+
+- **ship-run**: Stop and retry once a subagent call past its time limit
+  ([#1517](https://github.com/Gharib89/skills/pull/1517),
+  [`785eb4f`](https://github.com/Gharib89/skills/commit/785eb4fa3aed885aa7ee446cba0a85a46de75b68))
+
+
 ## v0.35.0 (2026-12-02)
 
 ### Features

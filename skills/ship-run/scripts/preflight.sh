@@ -46,7 +46,7 @@
 # `isolate` refuses the exact path instead.
 #
 # stdout: {host, repo, identity, profile, ok, reasons[], mentions[], mentioned_by[],
-#          reviewers[], self_review_cap, rework, warnings[], version}
+#          reviewers[], self_review_cap, subagent_limit, rework, warnings[], version}
 #   reasons use the stop names verbatim, detail after a colon:
 #   issue #<n> not found or unreadable · closed · is a pull request · already claimed · existing PR · existing branch
 #   · worktree exists · not triaged: run /triage first · ready-for-human:
@@ -76,7 +76,10 @@
 #   allows, read at column 0 under `## Reviewers` above its first `###` block
 #   and outside a fence, 3 when the line is absent, and null with a
 #   `profile invalid:` reason when its value is not a whole number of at least
-#   1, or when there is no profile to read. rework is null on a plain run, and on
+#   1, or when there is no profile to read. subagent_limit is the minutes a
+#   subagent call may run before the run stops it and dispatches it once more,
+#   from the `Subagent limit:` line read the same way, 30 when it is absent,
+#   null on the same terms or above 119. rework is null on a plain run, and on
 #   a rework run {pr, branch, head_sha, worktree, threads[], comments[]}: the PR
 #   being reworked, its head branch and sha, the reusable worktree's path or
 #   null, the ids of its feedback threads, and its feedback comments
@@ -134,6 +137,7 @@ root=$(ship_main_checkout) || ship_tooling "not inside a git checkout"
 reasons=()
 reviewers='[]'
 self_review_cap=null
+subagent_limit=null
 
 # shellcheck source=preflight.d/profile.sh
 source "$(dirname "${BASH_SOURCE[0]}")/preflight.d/profile.sh"
@@ -290,10 +294,10 @@ ok=true; [ "${#reasons[@]}" -eq 0 ] || ok=false
 printf '%s\n' "${reasons[@]+"${reasons[@]}"}" | jq -cRs --arg h "$SHIP_HOST" --arg r "$SHIP_REPO_SLUG" \
   --argjson id "$identity" --arg p "$profile" --argjson ok "$ok" --argjson m "$mentions" \
   --argjson mb "$mentioned_by" --argjson rv "$reviewers" \
-  --argjson sc "$self_review_cap" --argjson rw "$rework_json" --arg v "$shipv" \
+  --argjson sc "$self_review_cap" --argjson sl "$subagent_limit" --argjson rw "$rework_json" --arg v "$shipv" \
   --arg w "$(printf '%s\n' "${warnings[@]+"${warnings[@]}"}")" \
   '{host: $h, repo: $r, identity: $id, profile: $p, ok: $ok,
     reasons: (split("\n") | map(select(. != ""))), mentions: $m, mentioned_by: $mb,
-    reviewers: $rv, self_review_cap: $sc, rework: $rw,
+    reviewers: $rv, self_review_cap: $sc, subagent_limit: $sl, rework: $rw,
     warnings: ($w | split("\n") | map(select(. != ""))), version: $v}'
 $ok
