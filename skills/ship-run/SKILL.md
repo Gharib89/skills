@@ -127,14 +127,14 @@ skipped it.
 
 **4 · Sync docs, then self-review.** Docs-sync, the `writing-for-agents` pass,
 then the self-review loop, per
-[implement.md](reference/implement.md#phase-4-docs-sync-and-the-writing-pass).
+[self-review.md](reference/self-review.md).
 **Done when:** every report that fired has its Report file on disk and its path
 in the Run file (a review agent cut twice at its time limit aside), every
 finding carries a disposition, `close 4` took the evidence lines, and docs-sync
 landed or is skipped in one line.
 
 **5 · Local gate.** `base-fresh`, `carry-check`, then the gate, per
-[phase-steps.md](reference/phase-steps.md#phase-5-local-gate).
+[verify.md](reference/verify.md#phase-5-the-local-gate).
 **Done when:** `base-fresh` answered `fresh: true` and `fetched: true` (`false`:
 the fetch failed; re-run), `carry-check` `ok: true`, and the recorded verdict
 reads `verdict: pass` with `gates.secrets` present.
@@ -154,7 +154,7 @@ line recorded where one applies), `close 7` took each reviewer's
 `Round:` and `Stop:` lines, and `read-pr` shows a `## Review` line per reviewer.
 
 **8 · CI.** `ci-wait <pr> --save <issue|slug>`, overlapping phase 7, per
-[phase-steps.md](reference/phase-steps.md#phase-8-ci).
+[verify.md](reference/verify.md#phase-8-ci).
 **Done when:** `ci-wait` answered `green`, each `missing_legs` entry one
 `No-checks legal:` admits, or `no-checks` where it admits that.
 
@@ -179,10 +179,7 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 
 | Stop | Reason | Claim |
 |---|---|---|
-| Profile missing or invalid, host unreachable | `profile missing`, `profile invalid: <detail>`, `host-unreachable` | no claim |
-| The agent runtime cannot be told from its markers ([runtime-map.md](reference/runtime-map.md)) | `runtime unknown: <detail>` | no claim |
-| A skill ship composes is not installed at its pin, or its pin is malformed | `skill missing: <skill>; run <install line>`, `skill off pin: <skill> at <ref>, pinned <sha>; run <install line>`, `skills lock unreadable: skills-lock.json; repair it, then re-run preflight`, `composes pin invalid: <entry>; want <form>` | no claim |
-| Preflight not actionable | `issue #<n> not found or unreadable`, `closed`, `is a pull request`, `already claimed`, `existing PR`, `existing branch`, `worktree exists`, `not triaged: run /triage first`, `ready-for-human: attended only` | no claim |
+| `preflight` refused: its `reasons` ([runtime-map.md](reference/runtime-map.md) for `runtime unknown`), or `read-issue` failed | each reason, verbatim (`host-unreachable` for a failed read) | no claim |
 | Issue too vague to plan | `ambiguous` | no claim |
 | Another run claimed it after preflight | `contested: <others>`, `held: another run of this identity holds it` | `contested`: no claim; `held`: the other run's |
 | A `--rework` run not admitted, or with nothing to rework | `not reworkable: <detail>`, `no feedback` | unchanged |
@@ -203,8 +200,10 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 | The host's blocker or sub-issue query exists and failed | `blockers-unavailable` | no claim |
 | Merge gate reached | none: the run's success | holds until merge |
 
-Hand-back is `manage-issue <issue> handback "<reason>"`; rules:
-[phase-steps.md](reference/phase-steps.md#hand-back).
+Hand-back is `manage-issue <issue> handback "<reason>"`, which moves the issue
+to `ready-for-human`, unassigned, with the reason as a comment. Attended, stop
+and ask, and hand back only when the human says stop: never to the agent queue,
+which loops forever.
 
 ## The run contract
 

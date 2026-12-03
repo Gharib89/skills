@@ -102,7 +102,8 @@ orchestrator and in every subagent prompt it writes: **once isolated, each Bash
 call is one plain command run with the worktree as its cwd**, naming no `.git`
 path, with no chain, loop, substitution, variable as the command or heredoc. Its
 one exception is a `run-file prove` test command passed as one quoted `bash -c`
-argument ([evidence-lines.md](evidence-lines.md)), which the guard admitted.
+argument ([self-review.md](self-review.md#evidence-lines)), which the guard
+admitted.
 `run-file note` takes one line per call, naming no `bash -c` or other nested
 shell in its text (say "the prove recipe", not its command); a plain command
 named as a `Criterion` proof was admitted. Text a script reads (criteria, a
@@ -162,7 +163,7 @@ draws a guard refusal.
 **A phase-4 report is written to a Report file before one of its findings is
 dispositioned**, `<scratch>/<role>/<role>-report.md`, or
 `<scratch>/standards/standards-report-<n>.md` for round `<n>` of the
-[self-review loop](implement.md#phase-4-the-self-review-loop) from round 2 on,
+[self-review loop](self-review.md#the-self-review-loop) from round 2 on,
 because a report held in context alone is lost to a compaction the Run file
 survives. The `<role>-` prefix is required: Claude Code refuses a subagent's
 Write to a file named `report*.md` ("subagents should return findings as text"),

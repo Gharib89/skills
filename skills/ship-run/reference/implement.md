@@ -1,4 +1,4 @@
-# Phases 1, 2 and 4: understand, implement, self-review
+# Phases 1 and 2: understand, implement
 
 ## Contents
 
@@ -9,9 +9,6 @@
 - [Phase 2: verify the spec's external-system claims before building on them](#phase-2-verify-the-specs-external-system-claims-before-building-on-them)
 - [Phase 2: delegate execution, keep judgment](#phase-2-delegate-execution-keep-judgment)
 - [Phase 2: adjacent finds](#phase-2-adjacent-finds)
-- [Phase 4: docs-sync and the writing pass](#phase-4-docs-sync-and-the-writing-pass)
-- [Phase 4: triage and depth checks](#phase-4-triage-and-depth-checks)
-- [Phase 4: the self-review loop](#phase-4-the-self-review-loop)
 - [Consult current docs](#consult-current-docs)
 
 ## Phase 1: spec precedence
@@ -189,84 +186,6 @@ wrong is the `mis-specified` stop instead.
 
 The merge summary lists every issue filed, every candidate linked and every
 noted find.
-
-## Phase 4: docs-sync and the writing pass
-
-Docs first, so the review reads their edits in the diff. **Docs-sync fires only
-when the public surface or observable behavior changed**: bring the profile's
-`Targets:` in line, folding the edits into this change, a tracker issue's as a
-[drafted section](tracker-targets.md). Skip it for internal refactors, a bugfix
-restoring documented behavior, test-only or tooling changes, and comments, and
-say so in one line at the merge gate.
-
-**The `writing-for-agents` pass has a trigger of its own**, firing even where
-docs-sync is skipped: the diff touches a target on the profile's
-`Agent-facing:` line. It reads every agent-facing file in the diff; human
-prose takes the mechanical pass. With docs-sync's edits landed, dispatch this
-pass with [round 1](#phase-4-the-self-review-loop) in one turn.
-
-## Phase 4: triage and depth checks
-
-**Auto-triage** every finding: harden rather than rip out capability, verify
-nits against the pinned versions, reject known non-issues, fix the valid ones,
-and record a one-line disposition per finding. A finding that amounts to another
-approach, a rare case or a small cost is a nit whatever severity the reviewer
-wrote, and rarity alone never demotes a consequential defect. A decline whose
-reason asserts how the code behaves ("the caller already guards it") is worth a
-probe before it stands: `run-file probe <ref> --issue <issue> -- <command>...`,
-`<ref>` naming the finding (no `: ` in it), runs the command at the checkout top
-and writes what it printed as a `Probe:` line under `## Evidence`, and output
-that does not bear the claim out turns the decline into a fix. Two rails on
-rejecting: an assertion about **what exists in the repo** is checked against
-`origin/HEAD` rather than the worktree, which may predate a merge; and a
-finding's **evidence and its claim are separate**, so a reviewer citing the
-wrong commit for a real primitive is still right.
-
-Then read the diff against the depth checks in the coding-standards
-file the Standards axis reads, and the sub-files it routes to, by their leading
-words: a vocabulary the change extends, a rule-shaped prose change, new
-pattern-matching code, a new test run with its fix reverted, removed lines with
-no new home, a fix landed after review, a diff that lowers the bar,
-a contract the change alters, a dependency the change adds, and any the repo
-adds beside them. How deep each goes is judgment. Two aids: `dropped-lines`
-lists removed blocks with no matching added line, and a new pattern matcher is
-worth cases that must be refused (a near-miss token, quoted, indented,
-unbalanced and unreadable input).
-
-## Phase 4: the self-review loop
-
-Refactoring belongs to review, not the red-to-green loop, so the self-review
-repeats while it finds work. The bound is preflight's `self_review_cap`, the
-profile's `Self-review cap:`, 3 where the line is absent; after a compaction,
-`preflight none` answers it again, `none` skipping the issue's own checks.
-Every lane runs the same loop.
-
-- **Round 1** is the phase's first dispatch: `code-review`'s two axes over the
-  diff since `origin/HEAD`, Standards reading the profile's `## Coding
-  standards` path and Spec the issue, each prompt saying the local gate runs
-  the suite later; the `writing-for-agents` pass where it fired; and the depth
-  checks above. Every fix any of them leads to is round 1's. The Spec axis,
-  the pass and the depth checks run in round 1 only.
-- **Round 2 and up** is one `code-review` subagent, Standards axis only, over
-  the previous round's **fix-only diff**: write the head into the Run file
-  before triaging round `<n>`, where a compaction cannot lose it, commit its
-  fixes, and hand the next round `git diff <head>..HEAD`. It
-  is dispatched with round 1's Standards prompt, only its diff and
-  [Report file](context-discipline.md#the-run-file) changing, and triaged as
-  round 1 is.
-- **The loop stops** at the first round whose fix-only diff is empty (no
-  finding fixed: each declined, filed or linked, or none raised), or at the
-  round the cap allows, its findings dispositioned in full. A cap of 1 is the
-  single round, which a clean round 1 also ends at.
-
-Each round leaves `Round: self-review <n>: <text>`, its outcome ending with its
-fix-only diff's `--shortstat`, or `no change`, and the loop leaves
-`Stop: self-review: <tree unchanged|cap at <sha>>`: `tree unchanged` when the
-last round changed no file, even at the cap, and `cap at <sha>` when the rounds
-reached it with the last fixes unread, `<sha>` the HEAD right after committing
-the last round's fixes. That holds `run-file gate clean` until a host reviewer
-read them: one stopped `tree unchanged` at a head covering the final head, or
-any whose last stop is stamped at that commit or a descendant of it.
 
 ## Consult current docs
 

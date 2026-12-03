@@ -1,4 +1,4 @@
-# Phase 3: verify where it failed
+# Phases 3, 5 and 8: verify, the local gate and CI
 
 You judged each `## Verification` entry's `Applies when:` at classification;
 here you run the applicable entries. Skip the phase (`run-file skip 3`) only
@@ -47,3 +47,24 @@ when none applies, whatever the class.
   detection (`Without it:` owns that), a path the run **skipped** (an unrun
   verification), and a verification where **at least one applicable path ran**:
   the paths that ran give the result and `<what ran>` names the unexercised one.
+
+## Phase 5: the local gate
+
+Run `base-fresh` first: CI tests the merge ref, so a branch that predates a
+merge goes green while every "does this exist?" answer taken from the worktree
+was pre-merge; behind, follow its advice and re-run. Run `carry-check` on the
+`Carry:` files: one `differs` or `missing` is `carried file modified`. Then run
+the gate at the profile's `Location:` from the worktree, inline, and `run-file
+gate record` its JSON. Verdict `fail`: fix loop. Gate `deferred-to-ci`: proceed,
+the merge summary naming each deferred gate. `unavailable`: stop `local gate
+unavailable`, the PR unopened.
+
+## Phase 8: CI
+
+CI runs from PR-open and overlaps phase 7; `ci-wait <pr> --save <issue|slug>`
+covers it, reading the profile's `Legs:`. On `conflict`, its stderr carries the
+recovery. `no-checks` is fine only where `No-checks legal:` says so. A red leg
+named on a verification's `Also proven by CI:` line is that verification
+failing: back to phase 2. Red after the reviewers exited: fix, push, proceed on
+green. Honour `Push policy:`: a push spends CI minutes and review quota, so push
+when the tree changed.

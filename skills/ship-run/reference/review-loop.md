@@ -126,7 +126,7 @@ admitted.
 ## Triage, fix, reply
 
 - **Triage, don't apply**, at the judgment tier, with [phase 4's definition and
-  its two rejection rails](implement.md#phase-4-triage-and-depth-checks). Check
+  its two rejection rails](self-review.md#triage-and-depth-checks). Check
   the reviewer's `Instructions:` file when a finding contradicts it, and cite it
   when declining.
 - **Batch fixes into one push per round.** A fix to a rule goes to every copy of
@@ -136,10 +136,10 @@ admitted.
   the repo's edit rung, the per-file check its harness runs after each edit
   (`check.sh edit <file>...`), over the files it touched, or the local gate
   where the repo has no harness; a fix carrying a test is also proven red with
-  `--fix <fix commit>` ([evidence-lines.md](evidence-lines.md)). The local gate
-  is not re-run per round: the merge gate's [final head's
-  gate](merge-gate.md#attended-post-then-wait) covers it, never run while a
-  `code-review` is out.
+  `--fix <fix commit>` ([self-review.md](self-review.md#evidence-lines)); the
+  local gate waits for the [final head's
+  gate](merge-gate.md#attended-post-then-wait), never run while a `code-review`
+  is out.
 - **Reply in the thread**: `reply-thread <pr> <thread> --body-file` for every
   `replied: false` thread, `fixed in <sha>` or the decline and its reason. Once
   every thread carries a reply, run the block's `Resolve:` per thread; `Resolve:
