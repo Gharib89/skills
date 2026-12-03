@@ -7,6 +7,8 @@
 #
 # Driven over the Host fake, whose <fn>.<n>.delay makes a read slow. The cap is
 # one second and the delay three, so a read that is not cut costs the call three.
+# A call meant to answer runs under a five-second cap: the clock counts whole
+# seconds, so under a one-second cap any call that ticks over a second pends.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -46,12 +48,12 @@ reset() {
     submitted_at: "2026-09-17T12:00:00Z", body: "- a finding"}]}' > "$SHIP_FAKE/host_pr_reviews.1.json"
   printf '%s\n' "$since" > "$SHIP_FAKE/host_pr_requested_at.1.json"
 }
-# call <flag>...: one poll-pr call under a one-second cap; $out, $rc and the
-# call's wall time in milliseconds in $ms
+# call <flag>...: one poll-pr call under a cap of CAP seconds (1); $out, $rc
+# and the call's wall time in milliseconds in $ms
 call() {
   local t0 t1
   t0=$(date +%s%N) # clock-exception: elapsed bound proving a slow read is cut at the cap
-  out=$(cd "$repo" && SHIP_CALL_CAP=1 bash "$mech" 7 --reviewer plain --interval 1 "$@" 2>/dev/null); rc=$?
+  out=$(cd "$repo" && SHIP_CALL_CAP=${CAP:-1} bash "$mech" 7 --reviewer plain --interval 1 "$@" 2>/dev/null); rc=$?
   t1=$(date +%s%N) # clock-exception: elapsed bound proving a slow read is cut at the cap
   ms=$(( (t1 - t0) / 1000000 ))
 }
@@ -83,7 +85,7 @@ cut_case() { # <fn> [<flag>...: the flags the resumed call repeats]; FIRST holds
   check "$fn: it keeps the original deadline" "$d" "$(jq -r .cursor <<<"$out" 2>/dev/null | base64 -d 2>/dev/null | jq -r .deadline)"
   check "$fn: and the original start" "$s" "$(jq -r .cursor <<<"$out" 2>/dev/null | base64 -d 2>/dev/null | jq -r .start)"
   rm -f "$SHIP_FAKE/$fn.1.delay"
-  call --cursor "$cur" "$@"
+  CAP=5 call --cursor "$cur" "$@"
   check_rc "$fn: with the read quick again the window answers" 0 "$rc"
   # The brief shape carries no waited_s; its answer is done instead.
   check "$fn: the window counts from the first call's start" true \
@@ -102,9 +104,21 @@ cut_case host_pr_requested_at
 FIRST="--since $since --brief"
 cut_case host_identity --brief
 
+# Reads that each end inside the cap but together spend it: the read that
+# starts with no time left answers pending, rather than being granted a second
+# of its own past the cap, five times over.
+reset
+for fn in host_pr_get host_pr_checks host_pr_reviews host_pr_threads host_pr_reviewer_blocked; do
+  echo 0.7 > "$SHIP_FAKE/$fn.1.delay"
+done
+CAP=2 call --timeout 30 --since "$since"
+check_rc "a cap spent by quick reads is exit 1" 1 "$rc"
+check "and answers pending" pending "$(jq -r .status <<<"$out" 2>/dev/null)"
+check "before the pass's fifth read" true "$([ "$(wc -l < "$SHIP_FAKE/calls")" -lt 5 ] && echo true || echo false)"
+
 # The same read at no delay is not cut: the call answers, with no status.
 reset
-call --timeout 30 --since "$since"
+CAP=5 call --timeout 30 --since "$since"
 check_rc "a quick read set is not cut" 0 "$rc"
 check "and carries no status" false "$(jq 'has("status")' <<<"$out" 2>/dev/null)"
 

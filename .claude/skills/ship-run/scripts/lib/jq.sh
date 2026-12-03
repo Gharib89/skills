@@ -145,7 +145,11 @@ readonly SHIP_REVIEWER_RUN='
 # `<!-- codex-review-receipt:v1 -->`. Answers {run, rounds, notice}:
 #   rounds  each clean delivery at or after <since> as a REVIEW row, so the
 #           landing rule lands a clean round like any other; the 👍 counts only
-#           where no clean comment does.
+#           where no clean comment does. Each names the commit it read as
+#           `commit_id` (#1487): a clean comment's own `Reviewed commit:` sha,
+#           else the status row's, but only a Completed row this request
+#           touched, since an in-progress or older row names another round's;
+#           null where neither names one.
 #   notice  {line, at} for the first comment by the login at or after <since>
 #           that is neither the status comment nor a clean one: a refusal of a
 #           shape not yet observed (quota, access, a missing environment), whose
@@ -176,10 +180,12 @@ readonly SHIP_NATIVE_CODEX="$SHIP_LOGIN_NORM"'
   | (($st.body // "") | [splits("\n") | select(test("\\*\\*Code Review\\*\\*"))] | first // "") as $row
   | (($row | capture("`(?<sha>[0-9a-f]{7,40})`").sha) // null) as $sha
   | ($st != null and ($st.updated_at | utc) >= $s) as $touched
+  | (if $touched and ($row | test("Completed")) then $sha else null end) as $done
   | [$c[] | select(is_clean and (.created_at | utc) >= $s)
-     | {id: (.id | tostring), login, state: "comment", submitted_at: .created_at, body}] as $clean
+     | {id: (.id | tostring), login, state: "comment", submitted_at: .created_at, body,
+        commit_id: (((.body // "") | capture("Reviewed commit:\\*\\* *`(?<sha>[0-9a-f]{7,40})`").sha) // $done)}] as $clean
   | [.pr_reactions[] | select(mine and .content == "+1" and (.created_at | utc) >= $s)
-     | {id: null, login, state: "comment", submitted_at: .created_at,
+     | {id: null, login, state: "comment", commit_id: $done, submitted_at: .created_at,
         body: "Codex Review: reacted 👍 to the PR, posting no findings."}] as $thumbs
   | (if $clean != [] then $clean else $thumbs end) as $rounds
   | ([$c[] | select((is_status | not) and (is_clean | not) and (.created_at | utc) >= $s)] | first) as $reply

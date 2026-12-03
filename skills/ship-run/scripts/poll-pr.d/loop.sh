@@ -20,10 +20,14 @@ blank
 
 # Every host read is cut off at what is left of this call's cap (#1487): a read
 # that outlasts it has spent the time the call answers in. The window's deadline
-# is not the bound, since the last pass at or after it is still graded.
+# is not the bound, since the last pass at or after it is still graded. A cap
+# already spent answers pending before the read: quick reads that each end inside
+# it can spend it together, and a second granted to each would overrun it once
+# per read. The clock counts whole seconds, so this pends up to a second early,
+# never late, and at a call's start only under a cap of a second or less.
 bread() { # <out-file> <fn> <args...>
   local SHIP_READ_LIMIT left=$((SHIP_CALL_CAP - ($(date +%s) - call_start)))
-  [ "$left" -ge 1 ] || left=1
+  [ "$left" -gt 0 ] || pend
   SHIP_READ_LIMIT=$left
   ship_poll_read "$@"
 }
@@ -94,11 +98,13 @@ pend() {
   exit 1
 }
 # Sleep one interval, but never past the call cap: at the cap the call answers
-# pending instead of sleeping on.
+# pending instead of sleeping on. A nap that sleeps out the cap pends as it
+# wakes, with the pass it holds, since the next pass's first read would pend
+# on a spent cap with nothing read.
 nap() {
   local left=$((SHIP_CALL_CAP - ($(date +%s) - call_start)))
   [ "$left" -gt 0 ] || pend
-  if [ "$interval" -lt "$left" ]; then sleep "$interval"; else sleep "$left"; fi
+  if [ "$interval" -lt "$left" ]; then sleep "$interval"; else sleep "$left"; pend; fi
 }
 # A read got no answer: the third in a row, or one past the window's deadline,
 # is exit 2 naming it; otherwise the loop reads again after a nap.
