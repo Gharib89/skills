@@ -95,10 +95,10 @@ gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
   # Phase 4 closed, not skipped, with its self-review loop recorded: what
   # `close 4` reads, so no lane reaches a clean merge without the review.
   local p4
-  p4=$(grep -m 1 -E '^- \[.\] 4 · ' <<<"$lines")
+  p4=$(phase_row 4 "$lines") && p4=${p4#*:}
   case $p4 in
     "") lane_held='["phase 4: no checklist row"]' ;;
-    *" skipped ("*")") lane_held='["phase 4: skipped"]' ;;
+    *" skipped ("*) lane_held='["phase 4: skipped"]' ;;
     "- [x] "*) ;;
     *) lane_held='["phase 4: not closed"]' ;;
   esac

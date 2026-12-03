@@ -26,7 +26,9 @@ ITEMS
 # One phase, one line: the first line carrying that number, so a flip and
 # `timing` always mean the same line even where the design and plan below the
 # checklist carry a line of the same shape.
-phase_row()  { grep -n "^- \[.\] $1 · " "$file" | head -1; }
+phase_row()  { # phase_row <n> [<text>]: reads the Run file, or <text> where given
+  { if [ $# -gt 1 ]; then printf '%s\n' "$2"; else cat "$file"; fi; } | grep -n "^- \[.\] $1 · " | head -1
+}
 # The item text: the line without its marker and without the suffixes a flip
 # owns. Ranges stay, because a re-open appends its own after them.
 item()       { printf '%s' "$1" | sed 's/^- \[.\] //; s/ in_progress ([0-9][0-9]:[0-9][0-9]→)$//; s/ skipped (.*)$//'; }
