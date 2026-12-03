@@ -8,6 +8,14 @@ ship_branch() { printf '%s/%s-%s' "$1" "$2" "$3"; }
 # host's worktree on and cleanup removes, so a run never adopts what it leaves.
 ship_branch_shape() { printf '^[^/]+/.+-%s$' "$1"; }
 
+# ship_claim_nonce_file <issue> [<dir>]: where the checkout at <dir> (default .)
+# keeps the claim's nonce (manage-issue), its own git dir, so every worktree and
+# clone has its own. Fails outside a git checkout.
+ship_claim_nonce_file() {
+  local g; g=$(git -C "${2:-.}" rev-parse --absolute-git-dir 2>/dev/null) || return 1
+  printf '%s/ship-claim-%s' "$g" "$1"
+}
+
 # The main checkout, even when run from inside a worktree: --git-common-dir
 # points at the primary .git, so a run started in a worktree lands the new one
 # in the main checkout's container, not its own.

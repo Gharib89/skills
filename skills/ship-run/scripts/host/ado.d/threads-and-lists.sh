@@ -32,8 +32,8 @@ host_pr_reply_thread() { # <pr> <thread-id> <body-file>
   _reply_landed() {
     local raw; raw=$(_thread_raw "$pr" "$thread") || return 2
     jq -e --argjson p "$root" --arg me "$me" --rawfile b "$file" \
-      '[.comments[] | select(.parentCommentId == $p and .content == $b
-                 and (if (.author.uniqueName // "") != "" then .author.uniqueName else .author.displayName end) == $me)]
+      "$SHIP_LOGIN_NORM"'[.comments[] | select(.parentCommentId == $p and .content == $b
+                 and ((if (.author.uniqueName // "") != "" then .author.uniqueName else .author.displayName end) // "" | norm) == ($me | norm))]
        | length > 0' >/dev/null <<<"$raw"
   }
   local st

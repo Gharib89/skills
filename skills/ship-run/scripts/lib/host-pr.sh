@@ -49,15 +49,19 @@
 #                                           all: every round across heads, for poll-pr --since.
 #                                           submitted_at: one UTC spelling, or null for a vote, which
 #                                           the --since rule therefore cannot admit.
-#   host_pr_threads <pr>                 -> [{id,resolved,replied,ship_last,author,path,body}]; non-zero
+#   host_pr_threads <pr>                 -> [{id,resolved,replied,ship_last,author,writer,path,body}]; non-zero
 #                                           exit = unavailable. replied: this identity has a comment in
 #                                           the thread, which is how phase 7 skips a thread it already
 #                                           dispositioned in an earlier round.
 #                                           ship_last: the thread's latest comment (system and deleted
-#                                           comments aside) carries SHIP_COMMENT_MARKER, so a
-#                                           rework's preflight skips a thread ship declined until
-#                                           someone replies.
+#                                           comments aside) was written by this identity and carries
+#                                           SHIP_COMMENT_MARKER, so a rework's preflight skips a
+#                                           thread ship declined until someone replies, and a
+#                                           stranger pasting the marker does not hide one.
 #                                           `replied` cannot serve: ship posts as its owner's identity.
+#                                           writer: the thread author's write grade, as
+#                                           host_issue_comments grades a comment (null on Azure
+#                                           DevOps).
 #                                           id: poll-pr --full names ids from here too, to read
 #                                           that thread's first comment whole under --brief.
 #                                           GitHub rows also carry comment_id, outdated and url,

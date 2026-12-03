@@ -28,7 +28,8 @@ reset() {
   printf '{"number":7,"state":"open","assignees":%s,"labels":[]}\n' "$1" > "$SHIP_FAKE/host_issue_get.1.json"
   [ -z "${2:-}" ] || printf '{"number":7,"state":"open","assignees":%s,"labels":[]}\n' "$2" > "$SHIP_FAKE/host_issue_get.2.json"
 }
-calls() { grep -c "^$1" "$SHIP_FAKE/calls"; }
+# A name ends at the tab or line end, so host_issue_comment is not host_issue_comments.
+calls() { grep -c "^$1\($T\|\$\)" "$SHIP_FAKE/calls"; }
 
 reset '[]' '["me"]'
 out=$(run 7 take); rc=$?

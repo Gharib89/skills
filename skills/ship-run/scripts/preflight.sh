@@ -29,8 +29,12 @@
 # head, is the one an ended attended run left: reused, not `worktree exists`.
 # Admitted with no feedback thread and no feedback comment is `no feedback`,
 # unless `--feedback` says the human gave the run text of its own. A feedback
-# thread is an unresolved review thread whose latest comment is not Ship's own
-# (`ship_last` false), so a decline left open for the human is not one. A
+# thread is an unresolved review thread opened by a writer (`writer: true`) or
+# a login the profile's `## Reviewers` names (compared through
+# `SHIP_LOGIN_NORM`; a reviewer bot holds no push grade), whose latest comment
+# is not Ship's own (`ship_last` false), so a decline left open for the human
+# is not one. Azure DevOps grades no writer (`writer: null`), so there only a
+# `## Reviewers` login's thread is feedback. A
 # feedback comment is an authoritative one (`writer: true`) with no Ship marker,
 # posted after the head push: the push that put the PR's head at its sha.
 #
@@ -175,7 +179,8 @@ else
     [ -z "$assignees" ] || reasons+=("already claimed: $assignees")
   elif [ -z "$assignees" ]; then
     reasons+=("not reworkable: not claimed")
-  elif [ "$assignees" != "$me" ]; then
+  # Through `norm`: `az` and the tracker can spell one Entra login in different case.
+  elif ! jq -e --arg m "$me" "$SHIP_HOLDS"'holds($m) and (.assignees | length) == 1' <<<"$issue" >/dev/null; then
     reasons+=("not reworkable: claimed by $assignees")
   fi
 
@@ -244,7 +249,11 @@ if $rework && [ -n "${open_prs:-}" ]; then
        elif [ "$head" != "${br:-}" ]; then
          reasons+=("not reworkable: branch mismatch: PR #$num heads $head, origin has ${br:-no *-$n branch}")
        elif ! threads=$(host_pr_threads "$num") \
-         || ! open_threads=$(jq -c '[.[] | select((.resolved | not) and (.ship_last | not)) | .id]' <<<"$threads"); then
+         || ! open_threads=$(jq -c --argjson rv "${rows:-[]}" "$SHIP_LOGIN_NORM"'
+              ([$rv[].login | strings | norm]) as $bots
+              | [.[] | select((.resolved | not) and (.ship_last | not)
+                  and (.writer == true or ((.author // "" | norm) as $a | $bots | index($a))))
+              | .id]' <<<"$threads"); then
          reasons+=("not reworkable: review threads unreadable")
        elif ! comments=$(host_pr_comments "$num") \
          || ! comments=$(jq -c --arg m "$SHIP_COMMENT_MARKER" "$strict_utc"'[.[]

@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.81.2 (2026-12-03)
+
+### Bug Fixes
+
+- **ship-run**: Grade PR threads and claims by author, not a pasted marker
+  ([#1516](https://github.com/Gharib89/skills/pull/1516),
+  [`64b5abf`](https://github.com/Gharib89/skills/commit/64b5abfc3c817d75185f536c7144f664f195054d))
+
+
 ## v0.81.1 (2026-12-03)
 
 ### Documentation
