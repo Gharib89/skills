@@ -298,7 +298,7 @@ transcript() { # <post-boundary tool inputs json array>
   jq -cn '{type: "user", message: {content: [{type: "tool_result", content: "{\"read\":\"reference/isolate.md\"}"}]}}' > "$f"
   jq -cn '{type: "user", message: {content: [{type: "tool_result", content: [{type: "text", text: "{\"run_file\":\"x\",\"read\":\"reference/implement.md\"}"}]}]}}' >> "$f"
   jq -cn '{type: "system", subtype: "compact_boundary"}' >> "$f"
-  jq -c '.[] | {type: "assistant", message: {content: [{type: "tool_use", name: "Read", input: .}]}}' <<<"$1" >> "$f"
+  jq -c '.[] | {type: "assistant", message: {content: [{type: "tool_use", name: (if has("command") then "Bash" else "Read" end), input: .}]}}' <<<"$1" >> "$f"
   printf '%s' "$f"
 }
 cmp() { # <transcript>
@@ -319,6 +319,13 @@ check "another skill's reference of the same name does not count" "compaction: r
 rc=1" "$(cmp "$(transcript '[{"file_path": "/s/ship-7/run.md"}, {"file_path": "/c/.claude/skills/tdd/reference/implement.md"}]')")"
 check "another issue's Run file does not count" "compaction: the Run file was not re-read after the boundary
 rc=1" "$(cmp "$(transcript '[{"file_path": "/s/ship-17/run.md"}, {"file_path": "/c/ship-run/reference/implement.md"}]')")"
+check "a Bash command that reads the records counts" "rc=0" \
+  "$(cmp "$(transcript '[{"command": "sed -n 1,40p /s/ship-7/run.md"}, {"command": "sed -n \u0027/^## Phase 4/,/^## Phase 5/p\u0027 .claude/skills/ship-run/reference/implement.md | head"}]')")"
+check "a Bash command that only names the records does not count" "compaction: the Run file was not re-read after the boundary
+compaction: reference/implement.md was not re-read after the boundary
+rc=1" "$(cmp "$(transcript '[{"command": "echo /s/ship-7/run.md .claude/skills/ship-run/reference/implement.md"}]')")"
+check "a mechanic handed the Run file path does not count" "compaction: the Run file was not re-read after the boundary
+rc=1" "$(cmp "$(transcript '[{"command": "run-file.sh note Evidence x --file /s/ship-7/run.md"}, {"file_path": "/c/ship-run/reference/implement.md"}]')")"
 check "a transcript with no boundary is named" "compaction: no compact boundary in the transcript
 rc=1" "$(t=$(transcript "$both"); sed -i '/compact_boundary/d' "$t"; cmp "$t")"
 check_rc "a missing transcript is tooling" 2 "$(cmp "$T/nope.jsonl" | tail -n 1 | sed 's/^rc=//')"

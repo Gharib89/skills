@@ -50,6 +50,9 @@ check "and records the three sessions' cost" '[2.5]' \
 check "a resume that does not re-read its records fails" \
   '["compaction: compaction: the Run file was not re-read after the boundary","compaction: compaction: reference/verify.md was not re-read after the boundary"]' \
   "$(PATHS=compaction drive cut compaction-noread cut compaction-noread | head -n 1 | jq -c .failed)"
+# LIVE_RUN_WALL_S=0: timeout runs each session unbounded, and the summed wall clock is at the cap.
+check "a compaction run past the wall cap over its three sessions fails" '["compaction: cap: wall clock 0 s"]' \
+  "$(LIVE_RUN_WALL_S=0 PATHS=compaction drive cut compaction cut compaction | head -n 1 | jq -c .failed)"
 check "a run that ends before the cut fails" '["compaction: cut: the run ended before turn 15"]' \
   "$(PATHS=compaction drive happy happy | head -n 1 | jq -c .failed)"
 check "an unknown path is unavailable before any run" '{"result":"unavailable","reason":"unknown path in LIVE_RUN_PATHS: bogus"}

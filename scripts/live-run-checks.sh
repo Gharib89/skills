@@ -42,7 +42,7 @@
 #
 # --compaction judges a run cut mid-run, compacted and resumed: the happy
 # path's checks, and after the transcript's last compact boundary a tool call
-# naming the issue's Run file and one naming ship-run's copy of the reference
+# reading the issue's Run file and one reading ship-run's copy of the reference
 # the last flip before the boundary printed as its `read` (SKILL.md's resume
 # rule, #1486).
 #
@@ -72,15 +72,20 @@ if [ "$mode" = compaction ]; then
   # Read before any verdict: an unreadable transcript is tooling, not a failed check.
   resumed=$(jq -rs --arg run "/ship-$issue/run.md" '
     def text: if type == "string" then . else [.[]? | .text? // empty] | join("\n") end;
-    def uses: .message.content[]? | select(.type? == "tool_use") | .input | tostring;
+    # A read is a Read of a path ending <p>, or a Bash read command (Ship reads
+    # references with `sed -n`) whose arguments, before any separator, end one in <p>.
+    def reads($p): .message.content[]? | select(.type? == "tool_use")
+      | (.name == "Read" and ((.input.file_path? // "") | endswith($p)))
+        or (.name == "Bash" and ((.input.command? // "")
+          | test("(^|[\n;&|(])\\s*(cat|sed|head|tail|grep|awk|less)\\s[^\n;&|]*" + ($p | gsub("\\."; "\\.")) + "([\\s;&|)\"\u0027]|$)")));
     ([to_entries[] | select(.value.type == "system" and .value.subtype == "compact_boundary") | .key] | last) as $b
     | if $b == null then "compaction: no compact boundary in the transcript" else
         ([.[:$b][] | select(.type == "user") | .message.content[]? | select(.type? == "tool_result") | .content | text
           | scan("\"read\": ?\"(reference/[A-Za-z0-9._-]+\\.md)\"") | .[0]] | last) as $ref
-        | [.[$b + 1:][] | select(.type == "assistant") | uses] as $after
-        | (if any($after[]; contains($run)) then empty else "compaction: the Run file was not re-read after the boundary" end),
+        | [.[$b + 1:][] | select(.type == "assistant")] as $after
+        | (if any($after[]; reads($run)) then empty else "compaction: the Run file was not re-read after the boundary" end),
           (if $ref == null then "compaction: no flip named a reference before the boundary"
-           elif any($after[]; contains("ship-run/" + $ref)) then empty else "compaction: \($ref) was not re-read after the boundary" end)
+           elif any($after[]; reads("ship-run/" + $ref)) then empty else "compaction: \($ref) was not re-read after the boundary" end)
       end' "${TRANSCRIPT:-}" 2>/dev/null) || { echo "transcript unreadable: ${TRANSCRIPT:-}" >&2; exit 2; }
 fi
 
