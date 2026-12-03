@@ -15,6 +15,8 @@ transcript() { # <post-boundary tool inputs json array>
   jq -cn '{type: "user", message: {content: [{type: "tool_result", content: "{\"read\":\"reference/isolate.md\"}"}]}}' > "$f"
   jq -cn '{type: "user", message: {content: [{type: "tool_result", content: [{type: "text", text: "{\"run_file\":\"x\",\"read\":\"reference/implement.md\"}"}]}]}}' >> "$f"
   jq -cn '{type: "system", subtype: "compact_boundary"}' >> "$f"
+  # What an in-process compaction re-injects: the invoked skill (#1532).
+  jq -cn '{type: "attachment", attachment: {type: "invoked_skills", skills: [{name: "ship-run"}]}}' >> "$f"
   jq -c '.[] | {type: "assistant", message: {content: [{type: "tool_use", name: (if has("command") then "Bash" else "Read" end), input: .}]}}' <<<"$1" >> "$f"
   printf '%s' "$f"
 }
@@ -48,6 +50,12 @@ compaction: reference/implement.md was not re-read after the boundary
 rc=1" "$(cmp "$(transcript '[{"command": "sed -i s/a/b/ /s/ship-7/run.md"}, {"command": "cat > .claude/skills/ship-run/reference/implement.md"}]')")"
 check "a transcript with no boundary is named" "compaction: no compact boundary in the transcript
 rc=1" "$(t=$(transcript "$both"); sed -i '/compact_boundary/d' "$t"; cmp "$t")"
+check "a compaction that did not re-inject ship-run is named, as a resume would leave it" "compaction: no invoked_skills attachment naming ship-run after the boundary
+rc=1" "$(t=$(transcript "$both"); sed -i '/invoked_skills/d' "$t"; cmp "$t")"
+check "another skill's attachment does not count" "compaction: no invoked_skills attachment naming ship-run after the boundary
+rc=1" "$(t=$(transcript "$both"); sed -i 's/"ship-run"/"tdd"/' "$t"; cmp "$t")"
+check "a second compaction is named" "compaction: 2 compact boundaries in the transcript, want 1
+rc=1" "$(t=$(transcript "$both"); sed -i '1i {"type":"system","subtype":"compact_boundary"}' "$t"; cmp "$t")"
 check_rc "a missing transcript is tooling" 2 "$(cmp "$T/nope.jsonl" | tail -n 1 | sed 's/^rc=//')"
 check "the happy checks still hold under --compaction" "issue: not claimed" \
   "$(printf '%s\n' "$(good_run)" > "$T/run.md"; TRANSCRIPT=$(transcript "$both") bash scripts/live-run-checks.sh --compaction "$T/run.md" "$(host_of '[]' "$good_body")" 7 2>/dev/null)"

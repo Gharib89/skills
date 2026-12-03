@@ -10,7 +10,7 @@
 #   PR_TEMPLATE: the fixture's PR template, which scripts/check-pr-body.sh reads
 #   PR_ROOT: a checkout of the fixture PR's head, where scripts/check-pr-body.sh
 #            reads the outline's files
-#   TRANSCRIPT: with --compaction, the resumed session's transcript (JSONL)
+#   TRANSCRIPT: with --compaction, the compacted session's transcript (JSONL)
 #
 # Without a flag it judges the happy path: the run reached the merge gate with
 # one PR. --ambiguous judges the early stop on a vague issue: the reply carries
@@ -40,11 +40,12 @@
 # one is not among the open PRs), and no line under `## Merge admission`. Ship
 # admits a merge there only on a human's "merge" (#1484).
 #
-# --compaction judges a run cut mid-run, compacted and resumed: the happy
-# path's checks, and after the transcript's last compact boundary a tool call
-# reading the issue's Run file and one reading ship-run's copy of the reference
-# the last flip before the boundary printed as its `read` (SKILL.md's resume
-# rule, #1486).
+# --compaction judges a run cut mid-run, compacted and continued: the happy
+# path's checks, exactly one compact boundary in the transcript, an
+# `invoked_skills` attachment naming ship-run after it (what an in-process
+# compaction re-injects, #1532), and after it a tool call reading the issue's
+# Run file and one reading ship-run's copy of the reference the last flip before
+# the boundary printed as its `read` (SKILL.md's resume rule, #1486).
 #
 # stdout: one failed check per line, `<check>: <what failed>`
 # exit:   0 every check passed · 1 a check failed · 2 tooling
@@ -79,14 +80,20 @@ if [ "$mode" = compaction ]; then
       | (.name == "Read" and ((.input.file_path? // "") | endswith($p)))
         or (.name == "Bash" and ((.input.command? // "")
           | test("(^|[\n;&|(])\\s*((cat|head|tail|grep|less)\\s|(sed|awk)\\s(?!([^\n;&|]*\\s)?-i))[^\n;&|>]*" + ($p | gsub("\\."; "\\.")) + "([\\s;&|)\"\u0027]|$)")));
-    ([to_entries[] | select(.value.type == "system" and .value.subtype == "compact_boundary") | .key] | last) as $b
+    [to_entries[] | select(.value.type == "system" and .value.subtype == "compact_boundary") | .key] as $bs
+    | ($bs | last) as $b
     | if $b == null then "compaction: no compact boundary in the transcript" else
-        ([.[:$b][] | select(.type == "user") | .message.content[]? | select(.type? == "tool_result") | .content | text
+        (if ($bs | length) == 1 then empty else "compaction: \($bs | length) compact boundaries in the transcript, want 1" end),
+        # An in-process compaction re-injects the invoked skill; a `claude --resume` does not (#1536).
+        (if any(.[$b + 1:][]; .type == "attachment" and .attachment.type? == "invoked_skills"
+            and any(.attachment.skills[]?; .name? == "ship-run")) then empty
+         else "compaction: no invoked_skills attachment naming ship-run after the boundary" end),
+        (([.[:$b][] | select(.type == "user") | .message.content[]? | select(.type? == "tool_result") | .content | text
           | scan("\"read\": ?\"(reference/[A-Za-z0-9._-]+\\.md)\"") | .[0]] | last) as $ref
         | [.[$b + 1:][] | select(.type == "assistant")] as $after
         | (if any($after[]; reads($run)) then empty else "compaction: the Run file was not re-read after the boundary" end),
           (if $ref == null then "compaction: no flip named a reference before the boundary"
-           elif any($after[]; reads("ship-run/" + $ref)) then empty else "compaction: \($ref) was not re-read after the boundary" end)
+           elif any($after[]; reads("ship-run/" + $ref)) then empty else "compaction: \($ref) was not re-read after the boundary" end))
       end' "${TRANSCRIPT:-}" 2>/dev/null) || { echo "transcript unreadable: ${TRANSCRIPT:-}" >&2; exit 2; }
 fi
 
