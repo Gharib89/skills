@@ -6,14 +6,19 @@ run_file_of() { find "$tmp/state" -path "*/ship-$issue/run.md" 2>/dev/null | hea
 # A claude JSON result's subtype, nothing where it has none or is not JSON.
 subtype_of() { jq -r '.subtype? // empty' "$1" 2>/dev/null; }
 
-# One claude -p session in the fixture copy <co>, under the wall-clock cap: its
-# JSON result to <co>.json, its stderr to <co>.err; returns claude's exit.
-# -k: a claude that outlives SIGTERM by a minute is killed, and timeout then
-# exits 137 instead of 124; a 137 before the cap is claude killed by another hand.
+# Becomes claude -p in the fixture copy <co>, under the wall-clock cap; every
+# live claude launches through it, so each path runs one configuration. Run it
+# in a subshell. -k: a claude that outlives SIGTERM by a minute is killed, and
+# timeout then exits 137 instead of 124; a 137 before the cap is claude killed
+# by another hand.
+claude_exec() { # <co> <claude args...>
+  cd "$1" && XDG_STATE_HOME=$tmp/state exec timeout -k 60 "$wall_cap" claude -p --model sonnet --permission-mode auto "${@:2}"
+}
+
+# One claude -p session in <co>: its JSON result to <co>.json, its stderr to
+# <co>.err; returns claude's exit.
 claude_run() { # <co> <claude args...>
-  local co=$1; shift
-  (cd "$co" && XDG_STATE_HOME=$tmp/state timeout -k 60 "$wall_cap" claude -p --model sonnet --permission-mode auto \
-    --output-format json "$@") >"$co.json" 2>"$co.err"
+  (claude_exec "$1" --output-format json "${@:2}") >"$1.json" 2>"$1.err"
 }
 
 # One user message into a stream-json claude's input, on fd <fd>.
@@ -35,8 +40,7 @@ say() { # <fd> <text>
 # any stage ends the run with its result last. A failed `/compact` is unavailable.
 compaction_run() { # <co> <budget> <failed-file>
   local co=$1 stage='run' turns=0 ids=" " line kind id rc in out pid run_file
-  coproc CUT_RUN { cd "$co" && XDG_STATE_HOME=$tmp/state exec timeout -k 60 "$wall_cap" claude -p --model sonnet \
-    --permission-mode auto --input-format stream-json --output-format stream-json --verbose --max-budget-usd "$2" 2>"$co.err"; }
+  coproc CUT_RUN { claude_exec "$co" --input-format stream-json --output-format stream-json --verbose --max-budget-usd "$2" 2>"$co.err"; }
   pid=$CUT_RUN_PID
   # Copies, since bash closes CUT_RUN's once the process exits; the originals
   # are closed, or the open write end keeps claude from ever reading EOF.
