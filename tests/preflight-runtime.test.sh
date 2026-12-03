@@ -41,8 +41,11 @@ check "both runtimes' markers are refused" \
   "runtime unknown: both runtimes' markers are set; $looked" \
   "$(pf "$repo" CLAUDECODE=1 CODEX_CI=1 | runtime_reasons)"
 
-for m in CLAUDECODE=1 CLAUDE_CODE_REMOTE=true CODEX_THREAD_ID=t CODEX_CI=1; do
-  check "$m alone tells the runtime" "" "$(pf "$repo" "$m" | runtime_reasons)"
+# Each marker alone names its runtime, read from the --agent value of the skill
+# check's install line: an empty preflight output would print no agent at all.
+agents() { jq -r '[.reasons[] | select(startswith("skill missing")) | capture("--agent (?<a>[^ ]+)").a] | unique | join(" ")'; }
+for ma in CLAUDECODE=1:claude-code CLAUDE_CODE_REMOTE=true:claude-code CODEX_THREAD_ID=t:codex CODEX_CI=1:codex; do
+  check "${ma%%:*} alone tells the runtime: ${ma#*:}" "${ma#*:}" "$(pf "$repo" "${ma%%:*}" | agents)"
 done
 check "CLAUDE_CODE_REMOTE other than true is no marker" \
   "runtime unknown: no runtime's marker is set; $looked" "$(pf "$repo" CLAUDE_CODE_REMOTE=false | runtime_reasons)"
@@ -53,11 +56,6 @@ check "on Codex, the root of the checkout run from a subdirectory" \
   "$root/docs/agents/ship.md" "$(pf "$repo/sub/dir" CODEX_THREAD_ID=t | jq -r .profile)"
 check "on Codex, a linked worktree is its own root" \
   "$wt/docs/agents/ship.md" "$(pf "$wt/sub/dir" CODEX_THREAD_ID=t | jq -r .profile)"
-
-# The composed-skill check installs for the detected runtime.
-agents() { jq -r '[.reasons[] | select(startswith("skill missing")) | capture("--agent (?<a>[^ ]+)").a] | unique | join(" ")'; }
-check "on Codex, a missing skill installs for Codex" codex "$(pf "$repo" CODEX_CI=1 | agents)"
-check "on Claude Code, a missing skill installs for Claude Code" claude-code "$(pf "$repo" CLAUDECODE=1 | agents)"
 
 # The helpers themselves, with no runtime marker set.
 lib() { ( source "$scripts/_lib.sh" && "$@" ); }
