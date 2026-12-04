@@ -44,4 +44,4 @@ wrong runtime's rules. Every Codex value is labelled **measured** (on Codex
 | Automatic approvals | the auto-mode classifier, which refuses a merge call not in the bare form | auto-review (measured: without it, commit and `gh` fail) |
 | A personal skill over the project's copy | the personal copy wins | neither wins: the skill list shows every copy, project and personal, each with its path (measured: `codex debug prompt-input`) |
 | Personal instructions a run's standards bind over | `~/.claude/CLAUDE.md`, `~/.claude/rules/` | `~/.codex/AGENTS.md` (inferred) |
-| A headless run for a live run | `claude -p` | `codex exec` (not measured: usage and exit codes) |
+| A headless run for a live run | `claude -p` | `codex exec --json --approve-for-me` (measured on 0.174.0: exit 0 on a completed turn, 1 with `turn.failed`; token usage and no cost, and no budget flag; each auto-review verdict sits in a guardian rollout under `$CODEX_HOME/sessions`) |
