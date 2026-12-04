@@ -92,11 +92,22 @@ check "a glob character stays literal" \
 
 # The printed line is run through a shell, so what it prints must arrive at npx as
 # the same words: a skill named `*` is one argument, never the directory's files.
-run_dir=$(mktemp -d); mkdir -p "$run_dir/bin" "$run_dir/work"; touch "$run_dir/work/file-a"
+run_dir=$(mktemp -d) || exit 2
+trap 'rm -rf "$root" "$run_dir"' EXIT
+mkdir -p "$run_dir/bin" "$run_dir/work"; touch "$run_dir/work/file-a"
 printf '#!/bin/sh\nfor a in "$@"; do printf "[%%s]" "$a"; done; echo\n' > "$run_dir/bin/npx"; chmod +x "$run_dir/bin/npx"
 line=$(ship_missing_skill_reasons "$root" "o/r#$A:*" claude-code | sed 's/^[^;]*; run //')
 check "the printed line passes a glob skill name to npx as one word" \
   "[skills@1.8.1][add][o/r#$A][--skill][*][--agent][claude-code][codex][-y]" \
+  "$(cd "$run_dir/work" && PATH="$run_dir/bin:$PATH" bash -c "$line")"
+
+# Free text too: a single quote, `$` and a backtick in the source and the skill must
+# reach npx unchanged (the pin regex and the skill name both admit them).
+hostile_skill='a$b`c'"'"'d'
+hostile_src="o'x/r#$A"
+line=$(ship_missing_skill_reasons "$root" "$hostile_src:$hostile_skill" claude-code | sed 's/^[^;]*; run //')
+check "quote, dollar and backtick in source and skill arrive unchanged" \
+  "[skills@1.8.1][add][$hostile_src][--skill][$hostile_skill][--agent][claude-code][codex][-y]" \
   "$(cd "$run_dir/work" && PATH="$run_dir/bin:$PATH" bash -c "$line")"
 rm -rf "$run_dir"
 
@@ -114,7 +125,7 @@ done
 # ship_frontmatter reads the line preflight passes in. A body line that looks
 # like the key is past the closing `---` and must not be read as one.
 fm=$(mktemp) || exit 2
-trap 'rm -rf "$root"; rm -f "$fm"' EXIT
+trap 'rm -rf "$root" "$run_dir"; rm -f "$fm"' EXIT
 cat > "$fm" <<'MD'
 ---
 name: ship
@@ -138,7 +149,7 @@ check "a key the frontmatter lacks"   ''      "$(ship_frontmatter "$fm" missing-
 # or not a copy exists, an identical copy prints nothing, and a line carries
 # `~/.claude/skills/<name>`, never the home path.
 home=$(mktemp -d) || exit 2
-trap 'rm -rf "$root" "$home"; rm -f "$fm"' EXIT
+trap 'rm -rf "$root" "$home" "$run_dir"; rm -f "$fm"' EXIT
 install tdd; install find-docs; install ship-run
 shadow() { ship_shadowed_skills "$root" "$composes" "$home"; }
 out=$(shadow); rc=$?
