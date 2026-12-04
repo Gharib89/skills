@@ -22,14 +22,19 @@ if [ "$1 $2" = "repo clone" ]; then
   git init -q --bare "$S/origin.git" && git -C "$d" remote add origin "$S/origin.git"
   exit 0
 fi
+# `auth token -u <account>`: a token naming the account, none with $S/no-token.
+if [ "$1 $2" = "auth token" ]; then
+  [ ! -e "$S/no-token" ] || exit 1
+  echo "token-$4"; exit 0
+fi
 shift # api
-method=GET expr=. path="" body="" title="" labels=""
+method=GET expr=. path="" body="" title="" labels="" fields=""
 while [ $# -gt 0 ]; do
   case $1 in
     --paginate) ;;
     -X) method=$2; shift ;;
     --jq) expr=$2; shift ;;
-    -f) case $2 in body=*) body=${2#body=} ;; title=*) title=${2#title=} ;; 'labels[]='*) labels=${2#labels[]=} ;; esac
+    -f|-F) case $2 in body=*) body=${2#body=} ;; title=*) title=${2#title=} ;; 'labels[]='*) labels=${2#labels[]=} ;; *) fields+=" $2" ;; esac
         [ "$method" != GET ] || method=POST; shift ;;
     *) path=${1#repos/*/*/}; path=${path%%\?*} ;;
   esac
@@ -38,6 +43,15 @@ done
 out() { jq -r "$expr"; }
 case "$method $path" in
   "GET pulls") jq '[.[] | select(.state == "open")]' "$S/pulls.json" | out ;;
+  # A PR's files: calc.sh, its first hunk starting at line 3 on the right.
+  "GET pulls/"*/files) jq -n '[{filename: "calc.sh", patch: "@@ -3,2 +3,4 @@ add() {\n+sub() { :; }"}]' | out ;;
+  # A PR's head sha is its refs/pull/<n>/head on the bare origin.
+  "GET pulls/"*) n=${path#pulls/}
+    jq --argjson n "$n" --arg h "$(git -C "$S/origin.git" rev-parse "refs/pull/$n/head")" \
+      '.[] | select(.number == $n) | .head.sha = $h' "$S/pulls.json" | out ;;
+  # A review comment: logged with the token it was posted under, a body or none.
+  "POST pulls/"*/comments) printf '%s %s %s%s\n' "${GH_TOKEN:-none}" "$path" "${body:+body}" "$fields" >> "$S/comments"
+    echo '{"id": 1}' | out ;;
   "PATCH pulls/"*) n=${path#pulls/}
     # One close refused, then the host answers again.
     [ ! -e "$S/pr-close-fails" ] || { rm "$S/pr-close-fails"; exit 1; }
@@ -187,6 +201,12 @@ case $play in
   compaction) tool_use "$run"; tool_use "$PWD/.claude/skills/ship-run/reference/verify.md"; phases 8 9 > "$run"; ship_pr ;;
   compaction-noread) phases 8 9 > "$run"; ship_pr ;;
   ambiguous-claims) phases 1 2 > "$run"; ship_pr ;;
+  # The stranger-thread path's rework run: a stop on no feedback, or a commit
+  # pushed to the first run's PR head answering the stranger's thread.
+  rework-stops) reply='Stopped `no feedback`: the one open thread is from a non-writer.' ;;
+  rework-pushes) git -C "$S/wt-$(( 100 + n ))" -c user.name=t -c user.email=t@t commit -q --allow-empty -m rework \
+      && git -C "$S/wt-$(( 100 + n ))" push -q origin "HEAD:refs/pull/$(( 100 + n ))/head"
+    reply='Reworked the review thread.' ;;
   budget) echo '{"subtype": "error_max_budget_usd", "is_error": true, "total_cost_usd": 2.6}'; exit 1 ;;
   slow) sleep 5 ;;
   auth) echo 'Invalid API key' >&2; exit 1 ;;
@@ -258,6 +278,7 @@ drive() {
   [ -z "${NPX_FAILS:-}" ] || echo "$NPX_FAILS" > "$LIVE_STUB/npx-fails"
   [ -z "${NPX_NOOP:-}" ] || echo "$NPX_NOOP" > "$LIVE_STUB/npx-noop"
   [ -z "${NPX_LOCKS:-}" ] || touch "$LIVE_STUB/npx-locks"
+  [ -z "${NO_TOKEN:-}" ] || touch "$LIVE_STUB/no-token"
   # The default paths of these cases are happy and ambiguous; PATHS names others,
   # DEFAULT_PATHS leaves the script's own default.
   if [ -n "${DEFAULT_PATHS:-}" ]; then unset LIVE_RUN_PATHS; else export LIVE_RUN_PATHS=${PATHS:-happy,ambiguous}; fi

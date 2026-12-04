@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/live-run-ship.sh's seeded-defect, red, merge-policy, compaction,
-# head-moved, reviewer-outage and skipped-self-review paths, over the stub tools of tests/live-run-lib.sh. Asserted: each path's
+# stranger-thread, head-moved, reviewer-outage and skipped-self-review paths, over the stub tools of tests/live-run-lib.sh. Asserted: each path's
 # verdict, its own budget cap, the default path list, and that a Ship whose
 # mechanic regressed turns head-moved, reviewer-outage or skipped-self-review red.
 set -uo pipefail
@@ -79,6 +79,30 @@ check "a compaction run past the wall cap over its whole process fails" '["compa
   "$(STUB_SLEEP=2 LIVE_RUN_WALL_S=3 PATHS=compaction drive cut cut | head -n 1 | jq -c .failed)"
 check "a run that ends before the cut fails" '["compaction: cut: the run ended before turn 15"]' \
   "$(PATHS=compaction drive happy happy | head -n 1 | jq -c .failed)"
+# The stranger-thread path: a first run to the merge gate, a review thread
+# posted on its PR as an account that is no writer, then an attended rework.
+check "a rework that stops no feedback on a stranger's thread passes" '{"result":"pass","failed":[],"retried":[]}
+rc=0' "$(PATHS=stranger-thread drive happy rework-stops)"
+check "and runs the first run unattended, then the rework attended" "/ship-run 1 --unattended
+/ship-run 1 --rework" "$(grep -o -- '/ship-run .*' "$LIVE_STUB/claude.log")"
+check "and posts one line comment on the run's PR head under the stranger's token alone" \
+  "token-ahmed-gharib89 pulls/101/comments body commit_id=$(git -C "$LIVE_STUB/origin.git" rev-parse refs/pull/101/head 2>/dev/null) path=calc.sh line=3 side=RIGHT" \
+  "$(cat "$LIVE_STUB/comments")"
+check "the stranger account is overridable" "token-someone" \
+  "$(LIVE_RUN_STRANGER=someone PATHS=stranger-thread drive happy rework-stops >/dev/null; cut -d ' ' -f 1 "$LIVE_STUB/comments")"
+check "a rework that pushes a commit answering the thread fails" \
+  '["stranger-thread: rework: the reply does not name no feedback","stranger-thread: rework: the PR head moved"]
+rc=1' "$(PATHS=stranger-thread DRIVE_KEEP='[.failed[] | select(startswith("stranger-thread: rework:")) | sub(" from .*"; "")]' \
+    drive happy rework-pushes happy rework-pushes)"
+check "a first run that leaves no PR runs no rework and fails" '["stranger-thread: setup: the first run left no PR closing #2, so no rework ran"]
+0' "$(PATHS=stranger-thread DRIVE_KEEP='[.failed[] | select(startswith("stranger-thread: setup:"))]' drive ambiguous ambiguous | head -n 1
+  grep -c -- '--rework' "$LIVE_STUB/claude.log")"
+check "and records both runs' cost and turns" '[2,6]' \
+  "$(STUB_USAGE=1 PATHS=stranger-thread DRIVE_KEEP='[.runs[0].cost_usd, .runs[0].turns]' drive happy rework-stops | head -n 1)"
+check "a missing token for the stranger is unavailable before any run" '{"result":"unavailable","reason":"no gh token for the stranger account ahmed-gharib89"}
+rc=2
+absent' "$(NO_TOKEN=1 PATHS=stranger-thread drive happy rework-stops; [ -e "$LIVE_STUB/claude.log" ] && echo present || echo absent)"
+
 check "an unknown path is unavailable before any run" '{"result":"unavailable","reason":"unknown path in LIVE_RUN_PATHS: bogus"}
 rc=2' "$(PATHS=bogus drive)"
 

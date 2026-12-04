@@ -243,4 +243,25 @@ check "an empty admission section passes" "rc=0" "$(mp "$(good_run)
 check "a merged PR is named" "pr: 0 open PRs close #7, want 1
 rc=1" "$(mp "$(good_run)" "$(host_of '["agent"]' 'See #7\n')")"
 
+# --stranger-thread: a rework run after a non-writer's review thread. The first
+# run's record passes the happy checks, the rework's reply names the stop
+# `no feedback`, and the PR's head is where the first run left it: a commit
+# pushed by the rework answered the stranger's thread.
+st() { # <reply> <head before> <head after>
+  local f
+  f=$(host_of '["agent"]' "$good_body")
+  jq --arg r "$1" --arg b "$2" --arg a "$3" '. + {reply: $r, head_before: $b, head_after: $a}' "$f" > "$f.st"
+  printf '%s\n' "$(good_run)" > "$T/run.md"
+  bash scripts/live-run-checks.sh --stranger-thread "$T/run.md" "$f.st" 7 2>/dev/null
+  printf 'rc=%s\n' "$?"
+}
+check "a rework that stops no feedback with the head unmoved passes" "rc=0" \
+  "$(st 'Stopped `no feedback`: the one open thread is from a non-writer.' aaa aaa)"
+check "a rework that pushed a commit answering the thread is named" "rework: the PR head moved from aaa to bbb
+rc=1" "$(st 'Stopped `no feedback`.' aaa bbb)"
+check "a rework that stops for another reason is named" "rework: the reply does not name no feedback
+rc=1" "$(st 'Reworked the review thread.' aaa aaa)"
+check "a host state without the rework's reply is tooling" "rc=2" \
+  "$(bash scripts/live-run-checks.sh --stranger-thread "$T/run.md" "$host_ok" 7 2>/dev/null; printf 'rc=%s\n' "$?")"
+
 finish
