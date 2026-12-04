@@ -25,11 +25,12 @@ lock_read() { ref_sha "$lock_ref"; }
 ref_create() { gh api "repos/$repo/git/refs" -f "ref=refs/$1" -f "sha=$2" >/dev/null 2>&1 || :; }
 # <sha>: the commit's committer date and message, tab-separated.
 commit_of() { gh api "repos/$repo/git/commits/$1" --jq '[.committer.date, .message] | @tsv'; }
-# <iso date>: 0 when it is older than lock_ttl, 1 when not, 2 when unparsable.
-expired() {
+# <iso date> <reason while fresh> <reason when unparsable>: return when the date
+# is older than lock_ttl, else exit unavailable with the reason that applies.
+expired_or() {
   local s
-  s=$(jq -rn --arg d "$1" '$d | fromdateiso8601' 2>/dev/null) && [ -n "$s" ] || return 2
-  [ $(( $(date +%s) - s )) -gt "$lock_ttl" ]
+  s=$(jq -rn --arg d "$1" '$d | fromdateiso8601' 2>/dev/null) && [ -n "$s" ] || unavailable "$3"
+  [ $(( $(date +%s) - s )) -gt "$lock_ttl" ] || unavailable "$2"
 }
 # A new commit naming this driver, for the lock to point at.
 lock_commit() {
@@ -38,16 +39,14 @@ lock_commit() {
 }
 # Take the lock, or exit unavailable: a fresh lock is another driver's run.
 lock_take() {
-  local mine held info at who rc taken taker stale=()
+  local mine held info at who taken taker stale=()
   mine=$(lock_commit) || unavailable "cannot write the fixture lock on $repo"
   ref_create "$lock_ref" "$mine"
   held=$(lock_read) && [ -n "$held" ] || unavailable "cannot read the fixture lock on $repo"
   [ "$held" != "$mine" ] || { lock_sha=$mine; return; }
   info=$(commit_of "$held") || unavailable "cannot read the fixture lock on $repo"
   IFS=$'\t' read -r at who <<<"$info"
-  expired "$at"; rc=$?
-  [ "$rc" -ne 2 ] || unavailable "cannot read the fixture lock's date on $repo"
-  [ "$rc" -eq 0 ] || unavailable "the fixture is locked by $who, last refreshed $at"
+  expired_or "$at" "the fixture is locked by $who, last refreshed $at" "cannot read the fixture lock's date on $repo"
   # A taker killed before its PATCH leaves its took- ref; once that ref's commit
   # has expired too, it is taken over the same way, by creating took-<its sha>.
   taken=$held
@@ -59,9 +58,7 @@ lock_take() {
     # it took is no longer the expired one read above.
     [ -n "$taker" ] || unavailable "another driver took over the expired fixture lock"
     info=$(commit_of "$taker") || unavailable "cannot read the takeover of the expired fixture lock"
-    expired "${info%%$'\t'*}"; rc=$?
-    [ "$rc" -ne 2 ] || unavailable "cannot read the takeover's date on $repo"
-    [ "$rc" -eq 0 ] || unavailable "another driver is taking over the expired fixture lock"
+    expired_or "${info%%$'\t'*}" "another driver is taking over the expired fixture lock" "cannot read the takeover's date on $repo"
     stale+=("live-run/took-$taken") taken=$taker
   done
   took_refs=("${stale[@]}" "live-run/took-$taken")

@@ -13,6 +13,18 @@ leftover() {
   [ "$1" != marked ] || { jq -n '[{number: 501, state: "open", head: {ref: "feat/old-1"}, body: "Closes #1"}]' > "$LIVE_STUB/pulls.json"
     echo feat/old-1 > "$LIVE_STUB/branches"; }
 }
+# The fixture state and host faults a drive's environment names: LEFTOVER,
+# LOCK_HELD and TAKEOVER_HELD seed state; the rest make one host call fail or lag.
+host_hooks() {
+  [ -z "${LEFTOVER:-}" ] || leftover "$LEFTOVER"
+  [ -z "${LOCK_HELD:-}" ] || lock_held "$LOCK_HELD"
+  [ -z "${TAKEOVER_HELD:-}" ] || took_held "$TAKEOVER_HELD"
+  [ -z "${CREATE_LOST:-}" ] || touch "$LIVE_STUB/create-lost"
+  [ -z "${STALE_LIST:-}" ] || touch "$LIVE_STUB/stale-list"
+  [ -z "${REFS_READ_FAILS:-}" ] || touch "$LIVE_STUB/refs-read-fails"
+  [ -z "${TOOK_CREATE_FAILS:-}" ] || touch "$LIVE_STUB/took-create-fails"
+  [ -z "${ISSUE_CLOSE_FAILS:-}" ] || touch "$LIVE_STUB/issue-close-fails"
+}
 # The fixture lock held by another driver, last refreshed at <date>.
 lock_held() {
   mkdir -p "$LIVE_STUB/refs/live-run"; echo other-sha > "$LIVE_STUB/refs/live-run/lock"

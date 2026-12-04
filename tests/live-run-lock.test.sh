@@ -41,6 +41,16 @@ check "and its took- ref is released on exit" "" "$(find "$LIVE_STUB/refs" -type
 check "a lock whose date cannot be read is unavailable for that, not taken for a fresh lock" \
   '{"result":"unavailable","reason":"cannot read the fixture lock'"'"'s date on Gharib89/ship-fixture"}
 rc=2' "$(LOCK_HELD=yesterday drive happy ambiguous)"
+check "a takeover whose date cannot be read is unavailable for that" \
+  '{"result":"unavailable","reason":"cannot read the takeover'"'"'s date on Gharib89/ship-fixture"}
+rc=2' "$(TAKEOVER_HELD=yesterday LOCK_HELD=2000-01-01T00:00:00Z drive happy ambiguous)"
+check "a lock that cannot be read back after its create is unavailable, nothing filed" \
+  '{"result":"unavailable","reason":"cannot read the fixture lock on Gharib89/ship-fixture"}
+rc=2
+0' "$(REFS_READ_FAILS=1 drive happy ambiguous; ls "$LIVE_STUB/issues" | wc -l)"
+check "a takeover ref gone by the time it is read back is another driver's takeover" \
+  '{"result":"unavailable","reason":"another driver took over the expired fixture lock"}
+rc=2' "$(TOOK_CREATE_FAILS=1 LOCK_HELD=2000-01-01T00:00:00Z drive happy ambiguous)"
 
 check "a driver takes the lock before it files and releases it on exit" \
   "POST git/refs

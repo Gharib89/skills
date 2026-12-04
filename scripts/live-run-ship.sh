@@ -107,14 +107,15 @@
 #         tool_calls is null. A field the result omits is null, never a guess; per_path is null for a field any attempt lacked.
 #         Three repetitions per scenario are an engineering screen, not a
 #         statistical comparison.
-# exit:   0 pass · 1 a check failed · 2 unavailable, or a usage error, no jq or a Bash before 4.1,
+# exit:   0 pass · 1 a check failed · 2 unavailable, or a usage error, no jq or a Bash before 4.4,
 #         which print on stderr only
 set -uo pipefail
 
 [ $# -eq 1 ] || { echo 'usage: scripts/live-run-ship.sh <ship-source>' >&2; exit 2; }
 command -v jq >/dev/null || { echo 'jq not installed' >&2; exit 2; }
-# The compaction path's coproc and {fd} redirections need Bash 4.1.
-[ $(( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] )) -ge 401 ] || { echo 'needs Bash 4.1 or later' >&2; exit 2; }
+# The compaction path's coproc and {fd} redirections need Bash 4.1, and the
+# lock's empty arrays under set -u need 4.4.
+[ $(( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] )) -ge 404 ] || { echo 'needs Bash 4.4 or later' >&2; exit 2; }
 unavailable() { jq -cn --arg r "$1" '{result: "unavailable", reason: $r}'; exit 2; }
 src=$(cd "$1" 2>/dev/null && pwd) || src=""
 [ -f "$src/skills/ship-run/SKILL.md" ] || unavailable "not a ship source: $1 (no skills/ship-run/SKILL.md)"
@@ -127,13 +128,13 @@ repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
 # 189 s, under the 30 minutes the Verification allows. The defect path, from 4
 # runs: cost $1.09 to $1.32, wall clock 195 to 220 s, so $2.65. The red path stops
 # before a PR, from 3 runs: cost $0.26 to $0.31, wall clock 40 to 59 s, so $0.65.
-# The no-issue path, from 4 runs on main (2026-12-04): cost $0.60 to $0.77, wall
-# clock 118 to 161 s, so $1.55.
+# The no-issue path, from 5 runs on main (2026-12-04): cost $0.60 to $1.10, wall
+# clock 118 to 220 s, so $2.20.
 # A run costing past its path's cap is a failed check, not a reason to raise it.
 # merge-policy, compaction and stranger-thread take the happy path's cap until
 # runs of their own measure them; compaction's applies to its whole process,
 # stranger-thread's to each of its two sessions.
-budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; no-issue) echo 1.55 ;; *) echo 2.50 ;; esac; }
+budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; no-issue) echo 2.20 ;; *) echo 2.50 ;; esac; }
 wall_cap=${LIVE_RUN_WALL_S:-1800}
 cut_turns=${LIVE_RUN_CUT_TURNS:-15}
 paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,no-issue,head-moved,reviewer-outage,skipped-self-review}

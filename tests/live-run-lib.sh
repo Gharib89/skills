@@ -48,17 +48,18 @@ field() { sed -n "s/.* $1=\([^ ]*\).*/\1/p" <<<"$fields "; } # <name>: a -f or -
 case "$method $path" in
   # The fixture lock's refs, one file per ref under refs/, holding its sha; a
   # create of an existing ref fails as GitHub's 422 does.
-  "GET git/matching-refs/"*) p=${path#git/matching-refs/}
+  "GET git/matching-refs/"*) p=${path#git/matching-refs/}; [ ! -e "$S/refs-read-fails" ] || exit 1
     (cd "$S/refs" && find . -type f | sed 's|^\./||' | sort | while read -r r; do
       case $r in "$p"*) jq -n --arg r "refs/$r" --arg s "$(cat "$r")" '{ref: $r, object: {sha: $s}}' ;; esac; done) | jq -s . | out ;;
   "POST git/refs") r=$(field ref); r=${r#refs/}
+    case $r in live-run/took-*) [ ! -e "$S/took-create-fails" ] || exit 1 ;; esac
     [ ! -e "$S/refs/$r" ] || { echo 'Reference already exists (HTTP 422)' >&2; exit 1; }
     mkdir -p "$S/refs/${r%/*}" && field sha > "$S/refs/$r"
     [ ! -e "$S/create-lost" ] || exit 1 ;; # the create lands, its answer is lost
   "PATCH git/refs/"*) r=${path#git/refs/}; [ -e "$S/refs/$r" ] || exit 1; field sha > "$S/refs/$r" ;;
   "DELETE git/refs/live-run/"*) r=${path#git/refs/}; [ -e "$S/refs/$r" ] || exit 1; rm "$S/refs/$r" ;;
-  # A commit, its sha from a count so each is new, dated as GitHub dates one made
-  # now: in the future, so never expired whatever the clock reads.
+  # A commit, its sha from a count so each is new. GitHub dates it now; 2999
+  # stands in for now, never expired whatever the test's clock reads.
   "POST git/commits") c=$(printf '%s %s' "$message" "$(ls "$S/commits" | wc -l)" | sha1sum | cut -c1-40)
     jq -n --arg c "$c" --arg m "$message" --arg d 2999-01-01T00:00:00Z \
       '{sha: $c, message: $m, committer: {date: $d}}' > "$S/commits/$c.json"
@@ -314,12 +315,7 @@ source tests/live-run-host-lib.sh
 drive() {
   rm -rf "$LIVE_STUB"; mkdir -p "$LIVE_STUB/issues" "$LIVE_STUB/refs" "$LIVE_STUB/commits"; seed
   echo '[]' > "$LIVE_STUB/pulls.json"; : > "$LIVE_STUB/branches"
-  [ -z "${LEFTOVER:-}" ] || leftover "$LEFTOVER"
-  [ -z "${LOCK_HELD:-}" ] || lock_held "$LOCK_HELD"
-  [ -z "${TAKEOVER_HELD:-}" ] || took_held "$TAKEOVER_HELD"
-  [ -z "${CREATE_LOST:-}" ] || touch "$LIVE_STUB/create-lost"
-  [ -z "${STALE_LIST:-}" ] || touch "$LIVE_STUB/stale-list"
-  [ -z "${ISSUE_CLOSE_FAILS:-}" ] || touch "$LIVE_STUB/issue-close-fails"
+  host_hooks
   printf '%s\n' "$@" > "$LIVE_STUB/script"
   [ -z "${CLONE_FAILS:-}" ] || touch "$LIVE_STUB/clone-fails"
   [ -z "${PR_CLOSE_FAILS:-}" ] || touch "$LIVE_STUB/pr-close-fails"
