@@ -55,7 +55,9 @@ resume_json=null
 if $resume; then
   if ! wt_list=$(git -C "$root" worktree list --porcelain 2>/dev/null); then
     reasons+=("not resumable: worktrees unreadable")
-  elif ! rr=$(ship_record_root) || [ ! -f "$rr/ship-$n/run.md" ]; then
+  elif ! rr=$(ship_record_root); then
+    reasons+=("not resumable: Run file unreadable")
+  elif [ ! -f "$rr/ship-$n/run.md" ]; then
     reasons+=("not resumable: no Run file")
   elif ! wts=$(ship_worktree_branches "$root" <<<"$wt_list" \
     | awk -F'\t' -v pat="$(ship_branch_shape "$n")" '$2 ~ pat' | sort); then

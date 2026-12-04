@@ -16,8 +16,9 @@ Climb the **stall ladder**, keyed on the entry's `stalls` after reconcile:
    run's `completed` does not mean the ticket is done. A `/ship-run` thread's
    nudge, and the first message to one after a T3 or machine restart, is
    `/ship-run <n> --resume`: only a fresh invocation reloads ship's text and
-   merge-form guard. Its `not resumable: not claimed` or `no Run file` means the
-   run stopped before its claim: send `/ship-run <n>` instead.
+   merge-form guard. Its `not resumable: not claimed` means the run stopped
+   before its claim: send `/ship-run <n>` instead. Any other `not resumable`
+   with the claim held is a step-in for the owner.
 2. Send the same thread the missing fact: read its last messages first, then
    send only what they show it lacks, never the launch message or a rule again
    ([step-ins](step-ins.md#the-step-ins)).

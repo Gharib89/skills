@@ -119,6 +119,12 @@ check "the run's own worktree is still the one named" "$wt" "$(jq -r .resume.wor
 "$real_git" -C "$work/repo" worktree remove --force "$work/d15"
 "$real_git" -C "$work/repo" worktree remove --force "$work/dx5"
 
+# A record root that cannot be named is unreadable, not "no Run file".
+in_flight
+printf '#!/bin/sh\nexit 1\n' > "$work/bin/cksum"; chmod +x "$work/bin/cksum"
+check "Run file unreadable" '["not resumable: Run file unreadable"]' "$(rs "$(preflight 5 --resume)")"
+rm "$work/bin/cksum"
+
 # A worktree list git cannot give is unreadable, not "no worktree".
 in_flight
 shim '[ "$3 $4" = "worktree list" ] && exit 128'
