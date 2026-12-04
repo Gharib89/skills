@@ -131,8 +131,10 @@ check_rc "unreadable input never blocks" 0 "$(printf 'not json' | bash "$guard" 
 # The frontmatter hook finds the guard from the project copy, else passes.
 hook=$(sed -n "s/^ *command: '\(.*\)'\$/\1/p" skills/ship-run/SKILL.md)
 check "SKILL.md declares one hook command" 1 "$(grep -c . <<<"$hook")"
-mkdir -p "$work/proj/.claude/skills/ship-run/hooks" "$work/home"
+# The guard reads the skill folder from the runtime map beside it, as an install has.
+mkdir -p "$work/proj/.claude/skills/ship-run/hooks" "$work/proj/.claude/skills/ship-run/scripts/lib" "$work/home"
 cp "$guard" "$work/proj/.claude/skills/ship-run/hooks/"
+cp skills/ship-run/scripts/lib/runtime.sh "$work/proj/.claude/skills/ship-run/scripts/lib/"
 fire() { # <project dir>
   CLAUDE_PROJECT_DIR=$1 HOME=$work/home CLAUDE_CONFIG_DIR='' bash -c "$hook" >/dev/null 2>&1 \
     <<<"$(jq -n --arg c "cd /x && $P/merge.sh 1 2 abc" '{cwd: "/x", tool_input: {command: $c}}')"

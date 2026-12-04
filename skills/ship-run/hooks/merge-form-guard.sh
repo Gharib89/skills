@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # merge-form-guard: ship-run's PreToolUse hook on Bash, declared in its SKILL.md
 # frontmatter. A call to `merge.sh` or `run-file.sh gate admit` passes only in
-# the bare form: the script path (`.claude/skills/ship-run/scripts/...`, or the
+# the bare form: the script path (the project skill folder's
+# `ship-run/scripts/...`, from lib/runtime.sh, or the
 # absolute path of an install with no project copy) and literal arguments,
 # nothing else in the command. That is the form the owner's allow rules match;
 # any other form (a `cd` prefix, a variable, `;`, `&&`, a pipe, a redirect, a
@@ -25,6 +26,8 @@ set -uo pipefail
 input=$(cat) || exit 0
 case $input in *merge.sh* | *run-file.sh*) ;; *) exit 0 ;; esac
 command -v jq >/dev/null 2>&1 || exit 0
+# shellcheck source=../scripts/lib/runtime.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../scripts/lib/runtime.sh" 2>/dev/null || exit 0
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null) || exit 0
 cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null) || cwd=
 case $cmd in *merge.sh* | *run-file.sh*) ;; *) exit 0 ;; esac
@@ -144,7 +147,7 @@ while [ "$si" -lt "${#segs[@]}" ]; do
   [ -n "$call" ] || continue
   # An absolute path is bare only with no project copy where the call runs: the
   # allow rule names the relative path, which an absolute one never matches.
-  line=.claude/skills/ship-run/scripts/$base
+  line=$(ship_skill_dir claude-code)/ship-run/scripts/$base
   case $call in /*/ship-run/scripts/"$base") [ -f "${cdir:-$cwd}/$line" ] || line=$call ;; esac
   has_wt=0 skip=0
   for a in "${ws[@]:j+1}"; do
@@ -166,7 +169,7 @@ done
 [ "${#segs[@]}" = 1 ] && [ "${#bare[@]}" = 1 ] && [ "$sep$redir$dollar" = 000 ] && [ "${bare[0]}" = "${raw[0]}" ] && exit 0
 
 {
-  echo "ship-run: this merge call is not in the bare form, so it misses the owner's allow rule and falls to the auto-mode classifier. The allow rule already exists (preflight warns when it does not): do not propose a new one. Run each line below as its own Bash call from the worktree root, with nothing before or after it (no cd, variable, ;, &&, |, redirect or newline):"
+  echo "ship-run: this merge call is not in the bare form, so it misses the owner's allow rule and falls to the auto-mode classifier. The allow rule already exists (preflight warns when it does not): do not propose a new one. Run each line below as its own shell call from the worktree root, with nothing before or after it (no cd, variable, ;, &&, |, redirect or newline):"
   printf '  %s\n' "${bare[@]}"
   echo "Each prints one compact JSON object that needs no trimming."
   [ "$unresolved" = 0 ] || echo "Replace each \$NAME, \$(...) or backtick still in a line with its literal value."

@@ -166,8 +166,8 @@ merge policy alone, so the human's "merge" on otherwise clean evidence is
 admitted `human`, never `clean`. Then `merge <pr> <issue|none> <head>
 [--worktree <path>] [--run <slug>]`, landing only `<head>`, this gate's
 `read-pr` `head_sha`. Run each of `run-file.sh gate admit` and `merge.sh` bare,
-as its own Bash call from the worktree root:
-`.claude/skills/ship-run/scripts/...` (the absolute base-directory path for an
+as its own shell call from the worktree root: the project skill folder's
+`ship-run/scripts/...` (the absolute base-directory path for an
 install with no project copy) and literal arguments; ship's hook refuses any
 other form, printing the bare one. A `none` run names its Run file's slug with
 `--run`. A refusal merges nothing, even after a clean-gate decision, and its
@@ -178,7 +178,7 @@ Then each drafted tracker section ([tracker-targets.md](tracker-targets.md)). An
 unfiled Ship defect draft goes into the closing message, as the [unattended
 lane](unattended.md#the-merge-gate-post-to-the-pr-then-return) does, since
 `cleanup` deletes it. Then `run-file close 9` and set the task to the returned
-`mirror`, then `ExitWorktree` with `action: "keep"` (skip it if
+`mirror`, then leave the worktree, keeping it on disk (skip it if
 [adopted](isolate.md#adopting-the-launched-worktree); `cleanup` owns the
 removal), and last `cleanup <issue>`, or `cleanup none <head_ref>` (`read-pr`'s)
 for a free-text run. A nonzero exit, or a `false` in `merge`'s or `cleanup`'s

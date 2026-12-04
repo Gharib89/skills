@@ -36,7 +36,7 @@ host_pr_create_body() { # <body-file> <issue>
 # The create is REST, `gh api -X POST .../pulls --input <payload>`, not
 # `gh pr create`: that one goes through GraphQL, which the cloud sandbox's proxy
 # refuses, and the REST form counted in claude_code.pull_request.count when run
-# as the Bash command (#1239, session B). The payload is written beside the
+# as the shell command (#1239, session B). The payload is written beside the
 # body file, so the command line stays one short word per field.
 host_pr_create_cmd() { # <head> <base> <title> <body-file> <issue>
   local payload=${4%.md}.json c

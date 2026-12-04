@@ -22,3 +22,7 @@ The first slice (#1507) bears out these; the slices of #1493 that land the rest 
 - Codex Cloud is out of scope, so only Claude Code's cloud-sandbox marker is read; `CODEX_CI` could not serve as a Codex one, since it is set locally too.
 - On Codex the composed-skills check reads the project's `.agents/skills` folder, which Codex reads instead of `.claude/skills` (measured), and its install lines name the `codex` agent. Preflight's personal-skill shadow and merge allow-rule warnings run only on Claude Code.
 - Parity on Claude Code is proved by the existing preflight, merge and cleanup tests run under a faked Claude Code environment, and the Codex branch by tests that fake Codex's markers.
+
+## Amended by #1508
+
+The second slice bears out the enforcing test: `tests/runtime-names.test.sh` fails on a runtime tool name, a Claude Code or Codex environment variable, or a runtime's own folder anywhere under the skill outside `reference/runtime-map.md` and `scripts/lib/runtime.sh`. The changelog and retired-terms files are exempt as history, and so is `SKILL.md`'s frontmatter, since its merge-form-guard hook is Claude Code's own declaration and must name Claude Code's project-directory variable and folders. The prose names each tool by role, the runtime behaviour it once described (the edit guard, the language server's root, the report-file name a subagent may write, the PR a session counts) sits in the map under each runtime's column, and the merge-form guard reads the project skill folder from `lib/runtime.sh`.

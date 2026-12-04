@@ -11,7 +11,7 @@ ship_frontmatter() {
 }
 
 # ship_missing_skill_reasons <root> <composes> [<runtime>]: the skills ship loads through
-# the Skill tool, checked against a checkout before the claim. <composes> is
+# the runtime's skill load, checked against a checkout before the claim. <composes> is
 # ship's `metadata.composes` line: space-separated `<source-repo>#<sha>:<skill>`
 # entries, the single place the list lives, each pinned at the upstream commit
 # the source repo tested. Prints one reason per entry whose pin is not a 40-hex

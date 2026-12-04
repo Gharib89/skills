@@ -7,7 +7,7 @@
 #                                           means it has the link, which `open-pr --verify` reads.
 #   host_pr_create_cmd <head> <base> <title> <body-file> <issue> -> {command} one shell line, the
 #                                           host's create first, opening a non-draft PR when the
-#                                           agent runs it as its own Bash call (#1239). Reaches no
+#                                           agent runs it as its own shell call (#1239). Reaches no
 #                                           host; may write a payload beside <body-file>.
 #   host_pr_get <pr>                     -> {number,url,title,body,head_sha,head_ref,base_ref,draft,state,mergeable,created_at}
 #   host_pr_for_branch <branch>          -> {number,state,head_sha} of the newest PR whose head branch is <branch>, or null

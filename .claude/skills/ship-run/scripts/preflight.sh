@@ -148,7 +148,7 @@ subagent_limit=null
 # shellcheck source=preflight.d/profile.sh
 source "$(dirname "${BASH_SOURCE[0]}")/preflight.d/profile.sh"
 
-# The skills ship loads through the Skill tool, from ship's own frontmatter:
+# The skills ship loads as skills, from ship's own frontmatter:
 # nothing else proves they are installed at their pins, so without this a run claims the
 # issue and only discovers the absence at the phase that needs the skill.
 # A read loop, not mapfile: the mechanics run wherever a consumer repo does,

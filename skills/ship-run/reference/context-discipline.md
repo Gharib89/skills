@@ -72,9 +72,9 @@ nothing; the only sleep a run starts is a timer below.
 **Every subagent call has a time limit**, implementation, fix and review agents
 alike: preflight's `subagent_limit`, in minutes. Each dispatch, one call or a
 round's several, gets one timer: a background `sleep <limit × 60>; echo timer:
-<labels>` whose Bash `timeout` exceeds it, each call's `<label>` its role and
-round (`execute`, `standards 2`). The last call back stops the timer with
-`TaskStop`. A timer back first: `TaskStop` each call still out, record `run-file
+<labels>` whose command time limit exceeds it, each call's `<label>` its role
+and round (`execute`, `standards 2`). The last call back stops the timer. A
+timer back first: stop each call still out, record `run-file
 note Subagents "Cut: <label>: retried" --issue <issue>`, and dispatch those
 calls once more under a new timer. A review agent's second overrun records `Cut:
 <label>: did not complete` the same way, writes no Report file, and the run goes
@@ -88,22 +88,23 @@ time limit twice`.
 
 ## Once isolated
 
-After `EnterWorktree`, Claude Code guards the session, and every subagent it
-dispatches inherits the guard. It refuses an Edit or Write to a path in the main
-checkout, and any Bash command running git that it cannot prove targets this
-worktree. So Edit and Write paths stay under the
-worktree, and one Bash rule, stricter than the guard on purpose, holds for the
-orchestrator and in every subagent prompt it writes: **once isolated, each Bash
-call is one plain command run with the worktree as its cwd**, naming no `.git`
-path, with no chain, loop, substitution, variable as the command or heredoc. Its
-one exception is a `run-file prove` test command passed as one quoted `bash -c`
-argument ([self-review.md](self-review.md#evidence-lines)), which the guard
-admitted.
+Once in the worktree, the session runs under the runtime's edit guard
+([runtime-map.md](runtime-map.md)), and every subagent it dispatches inherits
+the guard. It refuses a file edit to a path in the main checkout, and any shell
+command running git that it cannot prove targets this worktree. So file edits
+stay under the worktree, and one shell rule, stricter than the guard on purpose,
+holds for the orchestrator and in every subagent prompt it writes: **once
+isolated, each shell call is one plain command run with the worktree as its
+cwd**, naming no `.git` path, with no chain, loop, substitution, variable as the
+command or heredoc. Its one exception is a `run-file prove` test command passed
+as one quoted `bash -c` argument
+([self-review.md](self-review.md#evidence-lines)), which the guard admitted.
 `run-file note` takes one line per call, naming no `bash -c` or other nested
 shell in its text (say "the prove recipe", not its command); a plain command
 named as a `Criterion` proof was admitted. Text a script reads (criteria, a
-body, a reply) goes into a file written with the Write tool and passes by path.
-Where a form works only before isolation, the prose that hands it out says so.
+body, a reply) goes into a file written with the file-write tool and passes by
+path. Where a form works only before isolation, the prose that hands it out says
+so.
 
 ## The Run file
 
@@ -148,9 +149,9 @@ dispositioned**, `<scratch>/<role>/<role>-report.md`, or
 `<scratch>/standards/standards-report-<n>.md` for round `<n>` of the
 [self-review loop](self-review.md#the-self-review-loop) from round 2 on,
 because a report held in context alone is lost to a compaction the Run file
-survives. The `<role>-` prefix is required: Claude Code refuses a subagent's
-Write to a file named `report*.md` ("subagents should return findings as text"),
-while a prefixed name is admitted. Each dispatch names the file, and takes back
+survives. The `<role>-` prefix is required, since a runtime can refuse a
+subagent's write to a file named `report*.md`
+([runtime-map.md](runtime-map.md)). Each dispatch names the file, and takes back
 only the path and a summary of at most five lines. No file at the named path
 is a report that failed to arrive, a red that SKILL.md's stops govern, except a
 review agent cut twice

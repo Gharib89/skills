@@ -18,9 +18,12 @@ metadata:
 
 This skill is **generic**: it knows how to ship and nothing about the repo, and
 every repo fact comes from the **ship profile**, `docs/agents/ship.md`. The copy
-under `.claude/skills/ship-run` is a **derived copy**, changed in its source
+in the project's skill folder is a **derived copy**, changed in its source
 repo `Gharib89/skills` and refreshed through the command the repo's `### Ship`
-block in CLAUDE.md carries.
+block in CLAUDE.md carries. The prose names each tool by role (a subagent, a
+skill load, entering the worktree), and
+[runtime-map.md](reference/runtime-map.md) names each role's tool, variable or
+folder in each agent runtime.
 
 **Version.** `preflight` prints ship's version as `version`; by default print
 `ship <version>` in the first reply and the merge summary, so the PR records
@@ -47,7 +50,7 @@ which ship produced it.
 Without `--unattended` the run is **attended**: any needed human action stops
 and asks, and the claim holds while it waits. **Preparation**, before `run-file
 init` in every run but the no-issue lane's inner one: `prepare` (`--unattended`
-in that lane). In a **cloud sandbox** (`CLAUDE_CODE_REMOTE=true`), or with that
+in that lane). In a **cloud sandbox**, or with that
 flag, it runs `tooling --install` then the profile's `## Cloud lane`
 `Bootstrap:`, elsewhere a no-op. A `failed` step stops the run, no claim, with
 its tail: `tooling` as `host-unreachable`, `bootstrap` as `bootstrap-failed`.
@@ -57,7 +60,7 @@ its tail: `tooling` as `host-unreachable`, `bootstrap` as `bootstrap-failed`.
 Load `tdd` (phase 2), `writing-for-agents` (phase 4, agent-facing docs),
 `code-review` (phase 4) and `find-docs` (any API claim, the profile's `Pinned:`
 libraries included: [implement.md](reference/implement.md#consult-current-docs))
-through the Skill tool, and tell any composed skill with an unattended mode that
+as skills, and tell any composed skill with an unattended mode that
 the run is unattended: it has no other way to know. **Read**
 `show-me` (phase 6, the Change outline) instead;
 [pr-body.md](reference/pr-body.md) says why.
@@ -97,7 +100,7 @@ and their shared contract, `--help` included.
 [isolate.md](reference/isolate.md).
 **Done when:** `preflight` answered `ok: true`, `isolate` printed its path, any
 `## Worktree` `Bootstrap:` ran green, and, attended, the session is in that path
-(`EnterWorktree`, or
+(entered, or
 [adopted](reference/isolate.md#adopting-the-launched-worktree)).
 
 **1 · Understand.** Too vague to plan from the `read-issue` result: stop
@@ -159,7 +162,7 @@ line recorded where one applies), `close 7` took each reviewer's
 **9 · Merge gate.** The summary, then the merge or the return, per
 [merge-gate.md](reference/merge-gate.md).
 **Done when:** attended, `merge` and every `update-issue-body` exited 0 with no
-`false`, then `close 9`, then `ExitWorktree` unless adopted, then `cleanup
+`false`, then `close 9`, then leave the worktree unless adopted, then `cleanup
 <issue|none>` exited 0 with no `false`; unattended, `comment-pr` posted.
 
 ## The stops
@@ -237,8 +240,8 @@ inline: read [reference/small-lane.md](reference/small-lane.md) first.
 
 ## Working standards
 
-These bind every edit a run makes, in every repo, regardless of a personal
-`~/.claude/CLAUDE.md`, `~/.claude/rules/` or personal skills:
+These bind every edit a run makes, in every repo, regardless of the runtime's
+personal instructions or personal skills:
 
 - **Simplest shape that solves the problem.** No speculative features,
   configurability or abstraction for single-use code; if the diff could be a

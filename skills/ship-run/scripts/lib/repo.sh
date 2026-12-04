@@ -30,9 +30,9 @@ ship_main_checkout() {
 # `cksum` of the physical git common dir path. Keyed on the common dir, the main
 # checkout and every worktree of it resolve the same directory and two clones
 # get different ones, short of a CRC collision among one user's clones. It sits
-# outside every checkout because a session isolated by `EnterWorktree` refuses
-# an Edit, or a Bash command, that names a `.git` path (measured, Claude Code
-# 2.1.296), so the run could not write its own record there; the key is digits
+# outside every checkout because a session under the runtime's edit guard
+# refuses a file edit, or a shell command, that names a `.git` path (measured,
+# Claude Code 2.1.296), so the run could not write its own record there; the key is digits
 # for the same reason, since digits never spell `git`. A relative
 # XDG_STATE_HOME is ignored, as the XDG spec requires, since it would resolve
 # under each worktree's own cwd. `cksum` because POSIX requires it, so no
@@ -67,9 +67,8 @@ ship_run_root() {
   esac
 }
 
-# Container inside the main checkout: <main>/.claude/worktrees. `EnterWorktree`
-# enters a worktree there with no permission prompt and prompts everywhere else,
-# whatever `permissions.allow` says (measured, Claude Code 2.1.296).
+# Container inside the main checkout: <main>/<ship_worktree_dir>, where the
+# runtime's worktree tool enters with no permission prompt (lib/runtime.sh).
 ship_worktree_container() {
   local root; root=$(ship_main_checkout) || return 1
   printf '%s/%s' "$root" "$(ship_worktree_dir)"
