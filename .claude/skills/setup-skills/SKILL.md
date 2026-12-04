@@ -156,7 +156,7 @@ Ship calls `merge` and `gate admit` by the relative path an allow rule matches, 
 
 ### 7. Done
 
-Tell the user: the profile is at `docs/agents/ship.md`, the first `/ship-run <issue>` can run, and `cloud-ship` is installed: a cloud routine on this repo fires it with the one-line prompt `Run the cloud-ship skill.` (it selects its own issue; the prompt names no repo). The routine itself is one operator's schedule and not written here. They can edit `docs/agents/ship.md` directly later. Codex runs the hook in `.codex/hooks.json` only once it is trusted: before the first ship run on Codex, they open Codex in the repo and trust it with `/hooks`, or that run stops at its canary with `guard not live`.
+Tell the user: the profile is at `docs/agents/ship.md`, the first `/ship-run <issue>` can run, and `cloud-ship` is installed: a cloud routine on this repo fires it with the one-line prompt `Run the cloud-ship skill.` (it selects its own issue; the prompt names no repo). The routine itself is one operator's schedule and not written here. They can edit `docs/agents/ship.md` directly later. Codex runs the hook in `.codex/hooks.json` only once it is trusted: before the first ship run on Codex, they open Codex in the repo and trust it, at the "Hooks need review" prompt Codex shows at session start or later with `/hooks`, or that run stops at its canary with `guard not live`.
 
 ## Re-run
 
