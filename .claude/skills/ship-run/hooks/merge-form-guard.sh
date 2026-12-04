@@ -155,7 +155,8 @@ while [ "$si" -lt "${#segs[@]}" ]; do
   [ "$base" = preflight.sh ] && { canary=1; continue; }
   # An absolute path is bare only with no project copy where the call runs: the
   # allow rule names the relative path, which an absolute one never matches.
-  line=$(ship_skill_dir claude-code)/ship-run/scripts/$base
+  # The running runtime's skill folder; Claude Code's when the runtime is unknown.
+  line=$(ship_skill_dir || ship_skill_dir claude-code)/ship-run/scripts/$base
   case $call in /*/ship-run/scripts/"$base") [ -f "${cdir:-$cwd}/$line" ] || line=$call ;; esac
   has_wt=0 skip=0
   for a in "${ws[@]:j+1}"; do
