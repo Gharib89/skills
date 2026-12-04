@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.92.1 (2026-12-04)
+
+### Bug Fixes
+
+- **ship-run**: Preflight's skill repair line links .agents/skills and installs for both agents
+  ([#1555](https://github.com/Gharib89/skills/pull/1555),
+  [`0779ce7`](https://github.com/Gharib89/skills/commit/0779ce79f2567bb7f4d2f5e5dd1dc521bb64e6fe))
+
+
 ## v0.92.0 (2026-12-04)
 
 ### Features
