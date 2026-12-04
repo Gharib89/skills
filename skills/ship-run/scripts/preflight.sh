@@ -19,6 +19,15 @@
 #
 #   preflight <issue|none> [--unattended]
 #   preflight <issue> --rework [--feedback]
+#   preflight canary
+#
+# `canary` is the guard's proof, run as its own shell call before the run's
+# first preflight: the merge-form guard refuses it in every form, so a refusal
+# is the pass, and a canary that runs means the guard did not fire. It then
+# prints {ok: false, reasons: ["guard not live: <detail>"]} and exits 1, the
+# detail naming where this runtime wires the guard and how to make it fire
+# (lib/runtime.sh), or `runtime unknown: <detail>` where the runtime cannot be
+# told. It reads nothing and calls no host.
 #
 # `--rework` is the Rework run's admission, attended only and never on `none`
 # (both a usage error). In place of the plain run's `already claimed`,
@@ -53,7 +62,8 @@
 #   attended only · profile missing · profile invalid: <detail> · skill missing:
 #   <detail> · skill off pin: <detail> · skills lock unreadable: <detail> ·
 #   composes pin invalid: <detail> · not reworkable: <detail> · no feedback
-#   · runtime unknown: <detail> (lib/runtime.sh)
+#   · runtime unknown: <detail> (lib/runtime.sh) · guard not live: <detail>
+#   (the canary only)
 #   warnings[] holds, on Claude Code outside a cloud sandbox, one line per
 #   personal skill copy that shadows ship or a skill it composes and differs
 #   from the project copy or cannot be compared with it (an identical copy is
@@ -92,8 +102,15 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: preflight <issue|none> [--unattended] | preflight <issue> --rework [--feedback]'
+usage='usage: preflight <issue|none> [--unattended] | preflight <issue> --rework [--feedback] | preflight canary'
 ship_help "$usage" "$@"
+if [ "${1:-}" = canary ]; then
+  [ $# = 1 ] || ship_tooling "$usage"
+  if g=$(ship_guard_home); then r="guard not live: $g"; else r="runtime unknown: $(ship_runtime)"; fi
+  jq -cn --arg r "$r" '{ok: false, reasons: [$r]}'
+  printf '%s\n' "$r" >&2
+  exit 1
+fi
 ship_args "$usage" "issue|none" "$@"
 n=$1; shift
 unattended=false rework=false feedback=false

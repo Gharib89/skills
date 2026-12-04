@@ -13,13 +13,22 @@ guard=$root/skills/ship-run/hooks/merge-form-guard.sh
 P=.claude/skills/ship-run/scripts
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 
-# run <command> [<cwd>]: the hook's stdin as Claude Code sends it; prints the
-# exit code, then stderr.
+# run <command> [<cwd>]: the hook's stdin as Claude Code sends it, then as
+# Codex sends it (its PreToolUse payload carries the same fields, plus a turn
+# id and a model); prints the exit code, with stderr in $work/err, or
+# `runtimes differ` when the two payloads get different answers.
 run() {
+  local rc cx
   jq -n --arg c "$1" --arg d "${2:-/w/tree}" \
     '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $d, tool_input: {command: $c}}' \
     | bash "$guard" 2>"$work/err" >/dev/null
-  echo "$?"
+  rc=$?
+  jq -n --arg c "$1" --arg d "${2:-/w/tree}" \
+    '{session_id: "s", turn_id: "t", model: "m", hook_event_name: "PreToolUse",
+      tool_name: "Bash", tool_use_id: "u", cwd: $d, tool_input: {command: $c}}' \
+    | bash "$guard" 2>"$work/err-codex" >/dev/null
+  cx=$?
+  if [ "$rc" = "$cx" ] && cmp -s "$work/err" "$work/err-codex"; then echo "$rc"; else echo 'runtimes differ'; fi
 }
 err() { cat "$work/err"; }
 has() { grep -qxF -- "  $1" "$work/err" && echo yes || echo no; }
@@ -142,5 +151,38 @@ fire() { # <project dir>
 }
 check_rc "the hook runs the project copy's guard" 2 "$(fire "$work/proj")"
 check_rc "with no guard anywhere the hook passes" 0 "$(fire "$work/none")"
+
+# On Codex the guard runs from the project's Codex hook file, on shell calls,
+# from Codex's skill folder at the checkout the hook runs in.
+codex_hook=$(jq -r '.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[].command' .codex/hooks.json)
+check "the Codex hook file declares one shell hook" 1 "$(grep -c . <<<"$codex_hook")"
+mkdir -p "$work/cx/.agents/skills/ship-run/hooks" "$work/cx/.agents/skills/ship-run/scripts/lib" "$work/cx/sub" "$work/cxnone"
+git -C "$work/cx" init -q && git -C "$work/cxnone" init -q
+cp "$guard" "$work/cx/.agents/skills/ship-run/hooks/"
+cp skills/ship-run/scripts/lib/runtime.sh "$work/cx/.agents/skills/ship-run/scripts/lib/"
+fire_codex() { # <dir the hook runs in>
+  (cd "$1" && CODEX_THREAD_ID=t bash -c "$codex_hook" >/dev/null 2>&1 \
+    <<<"$(jq -n --arg c "cd /x && $P/merge.sh 1 2 abc" --arg d "$1" \
+      '{turn_id: "t", hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $d, tool_input: {command: $c}}')")
+  echo "$?"
+}
+check_rc "the Codex hook runs the project copy's guard" 2 "$(fire_codex "$work/cx")"
+check_rc "and from a subdirectory of the checkout" 2 "$(fire_codex "$work/cx/sub")"
+check_rc "with no guard in the checkout the Codex hook passes" 0 "$(fire_codex "$work/cxnone")"
+
+# The canary: preflight's `canary` verb is refused in every form, bare too, so
+# a canary that runs proves the guard did not fire; the message says the
+# refusal is the expected answer, so the run goes on rather than retrying it.
+for c in "cd . && $P/preflight.sh canary" "$P/preflight.sh canary" \
+  "/home/u/.claude/skills/ship-run/scripts/preflight.sh canary" "$P/preflight.sh \"canary\"" \
+  "\"$P/preflight.sh\" 'canary'" "bash -c '$P/preflight.sh canary'" \
+  "sh -c \"cd . && $P/preflight.sh canary\"" "eval '$P/preflight.sh canary'"; do
+  check_rc "the canary is refused: $c" 2 "$(run "$c")"
+  check "and the refusal says the guard is live: $c" 1 "$(grep -c 'merge-form guard is live' "$work/err")"
+done
+for c in "$P/preflight.sh 5" "$P/preflight.sh none | jq ." "grep -n canary $P/preflight.sh" \
+  "/opt/other/scripts/preflight.sh canary"; do
+  check_rc "passes: $c" 0 "$(run "$c")"
+done
 
 finish

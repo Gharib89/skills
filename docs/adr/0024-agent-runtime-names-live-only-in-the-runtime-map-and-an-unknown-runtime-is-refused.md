@@ -22,6 +22,9 @@ The first slice (#1507) bears out these; the slices of #1493 that land the rest 
 - Codex Cloud is out of scope, so only Claude Code's cloud-sandbox marker is read; `CODEX_CI` could not serve as a Codex one, since it is set locally too.
 - On Codex the composed-skills check reads the project's `.agents/skills` folder, which Codex reads instead of `.claude/skills` (measured), and its install lines name the `codex` agent. Preflight's personal-skill shadow and merge allow-rule warnings run only on Claude Code.
 - Parity on Claude Code is proved by the existing preflight, merge and cleanup tests run under a faked Claude Code environment, and the Codex branch by tests that fake Codex's markers.
+- The repo's refresh line and each release build command install every skill for Codex as well (#1509). The Codex skill folder `.agents/skills` is the tracked link to `.claude/skills` (#1494), so both runtimes load one derived tree.
+- On Codex the merge-form guard is a project hook in `.codex/hooks.json` running the same guard script; Codex's payload and exit-2 refusal match Claude Code's (measured).
+- Preflight's canary proves the guard fires on either runtime: the guard refuses `preflight canary` in every form, and a canary that runs stops the run with `guard not live`, naming where the runtime wires the guard. Codex skips an untrusted hook without a warning, so on Codex that names its `/hooks` trust step.
 
 ## Amended by #1508
 

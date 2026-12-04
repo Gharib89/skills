@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.87.0 (2026-12-04)
+
+### Features
+
+- **ship-run**: Ship-run installs for Codex and its merge-form guard runs there
+  ([#1542](https://github.com/Gharib89/skills/pull/1542),
+  [`1a913d0`](https://github.com/Gharib89/skills/commit/1a913d0e495cdfc1fd28dc3fee2f2000eb3b8276))
+
+
 ## v0.86.0 (2026-12-04)
 
 ### Features

@@ -9,7 +9,7 @@ hooks:
         - type: command
           command: 'g="$CLAUDE_PROJECT_DIR/.claude/skills/ship-run/hooks/merge-form-guard.sh"; [ -f "$g" ] || g="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/ship-run/hooks/merge-form-guard.sh"; [ -f "$g" ] || exit 0; exec bash "$g"'
 metadata:
-  version: 0.86.0
+  version: 0.87.0
   profile-schema: "5"
   composes: mattpocock/skills#f3fc5632f401156837ee3872f14fe33ccf1024ea:tdd mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa:codebase-design mattpocock/skills#c55ee46073ed923f86ce59a5eb3b6d895095d1b7:writing-for-agents mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa:code-review upstash/context7#9169e8b29fd744758e1fe2d3a2e826177b61b7a9:find-docs humanlayer/skills#ca7c8088db69e315a8b2deea43820270457f8f3c:show-me
 ---
@@ -20,8 +20,7 @@ This skill is **generic**: it knows how to ship and nothing about the repo, and
 every repo fact comes from the **ship profile**, `docs/agents/ship.md`. The copy
 in the project skill folder is a **derived copy**, changed in its source
 repo `Gharib89/skills` and refreshed through the command the repo's `### Ship`
-block in CLAUDE.md carries. The prose names each tool by role (a subagent, a
-skill load, entering the worktree), and
+block in CLAUDE.md carries. The prose names each tool by role, and
 [runtime-map.md](reference/runtime-map.md) names each role's tool, variable or
 folder in each agent runtime.
 
@@ -96,11 +95,12 @@ rest`, logged first with `run-file call`; worked-around friction is a **Ship
 note**. [reference/mechanics.md](reference/mechanics.md) lists the gating calls
 and their shared contract, `--help` included.
 
-**0 · Isolate.** `preflight <issue>`, then `isolate`, per
+**0 · Isolate.** The canary, then `preflight <issue>`, then `isolate`, per
 [isolate.md](reference/isolate.md).
-**Done when:** `preflight` answered `ok: true`, `isolate` printed its path, any
-`## Worktree` `Bootstrap:` ran green, and, attended, the session is in that path
-(entered with the runtime's worktree tool, or
+**Done when:** the guard refused the canary, `preflight` answered `ok: true`,
+`isolate` printed its path, any `## Worktree` `Bootstrap:` ran green, and,
+attended, the session is in that path (entered with the runtime's worktree
+tool, or
 [adopted](reference/isolate.md#adopting-the-launched-worktree)).
 
 **1 · Understand.** Too vague to plan from the `read-issue` result: stop
@@ -180,7 +180,7 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 
 | Stop | Reason | Claim |
 |---|---|---|
-| `preflight` refused: its `reasons` ([runtime-map.md](reference/runtime-map.md) for `runtime unknown`), or `read-issue` failed | each reason, verbatim (`host-unreachable` for a failed read) | no claim |
+| `preflight` refused: its `reasons` (the canary's `guard not live` among them; [runtime-map.md](reference/runtime-map.md) for `runtime unknown`), or `read-issue` failed | each reason, verbatim (`host-unreachable` for a failed read) | no claim |
 | Issue too vague to plan | `ambiguous` | no claim |
 | Another run claimed it after preflight | `contested: <others>`, `held: another run of this identity holds it` | `contested`: no claim; `held`: the other run's |
 | A `--rework` run not admitted, or with nothing to rework | `not reworkable: <detail>`, `no feedback` | unchanged |
