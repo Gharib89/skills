@@ -35,7 +35,10 @@ check "and leaves the file byte-identical" same "$(cmp -s "$f" "$work/b.first" &
 
 # An older guard entry is replaced, not duplicated.
 jq '.hooks.PreToolUse[1].hooks[0].command = "old ship-run/hooks/merge-form-guard.sh call"' "$work/b.first" > "$f"
+chmod 640 "$f"
 check "a stale guard entry is merged over" merged "$(bash "$hook" "$work/b" | jq -r .action)"
+check "the merge leaves no temporary file" '' "$(find "$work/b/.codex" -name 'hooks.json.*')"
+check "and keeps the file's mode" 640 "$(stat -c %a "$f" 2>/dev/null || stat -f %Lp "$f")"
 check "and leaves one guard entry" 1 "$(jq '[.. | .command? // empty | select(test("merge-form-guard"))] | length' "$f")"
 
 # A file that is not JSON is never overwritten.
@@ -49,7 +52,10 @@ printf '{"hooks": []}' > "$work/c/.codex/hooks.json"
 out=$(bash "$hook" "$work/c" 2>/dev/null); rc=$?
 check_rc "a hooks field that is no object exits 1" 1 "$rc"
 check "its error names the field" yes "$(jq -r .error <<<"$out" | grep -q 'hooks.PreToolUse' && echo yes || echo no)"
-check "and no temporary file is left" '' "$(find "$work/c/.codex" -name 'hooks.json.*')"
+printf '{"hooks": {"PreToolUse": [{"hooks": 1}]}}' > "$work/c/.codex/hooks.json"
+out=$(bash "$hook" "$work/c" 2>/dev/null); rc=$?
+check_rc "a group whose hooks is no array exits 1" 1 "$rc"
+check "its error names the groups' hooks" yes "$(jq -r .error <<<"$out" | grep -q 'each with a hooks array' && echo yes || echo no)"
 
 # A guard hook sharing a group with the owner's own hook: the owner's stays.
 mkdir -p "$work/d/.codex"
