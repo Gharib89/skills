@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.62.0 (2026-12-04)
+
+### Features
+
+- **ship-run**: A resumed run re-enters through /ship-run <n> --resume
+  ([#1547](https://github.com/Gharib89/skills/pull/1547),
+  [`eecb03f`](https://github.com/Gharib89/skills/commit/eecb03f9725b07f968c5c451282b0ac6fdeafd35))
+
+
 ## v0.61.1 (2026-12-02)
 
 ### Performance Improvements
