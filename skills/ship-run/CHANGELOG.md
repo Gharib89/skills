@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.89.0 (2026-12-04)
+
+### Features
+
+- **ship-run**: A Codex run stops at the merge gate and checks its sandbox first
+  ([#1544](https://github.com/Gharib89/skills/pull/1544),
+  [`9cc9d7f`](https://github.com/Gharib89/skills/commit/9cc9d7f4f80aeb85f4aa007c3fb2fb2f51d47f9c))
+
+
 ## v0.88.0 (2026-12-04)
 
 ### Features
