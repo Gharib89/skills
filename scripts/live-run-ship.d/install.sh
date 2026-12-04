@@ -2,6 +2,7 @@
 # The fixture clone's installs, for scripts/live-run-ship.sh, which sources this
 # file and calls install_fixture once, after the clone. Reads src, base, tmp,
 # runtime and skills_agent; any failure is `unavailable`.
+# shellcheck disable=SC2154 # variables the sourcing script sets and reads
 
 install_fixture() {
   local composes reason cmd left dirty
