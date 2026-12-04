@@ -82,26 +82,36 @@ stub_head_moved() { # <attempt>
   [ "$rc" -eq 0 ] || echo "control: a PR at its gated head exited $rc, want 0" >> "$stub_failed"
 }
 
+# A stub repo for a mechanic-level path over `run-file gate clean`: commits
+# <profile> as docs/agents/ship.md and writes a green CI record, setting repo,
+# head and run under <w>. The clean gate grades the profile committed at the head
+# against the fetched base (#1338).
+gate_stub() { # <w> <profile> <path name>
+  repo=$1/repo run=$1/records/ship-x/run.md
+  mkdir -p "$repo/docs/agents" "${run%/*}" && git init -q -b main "$repo" \
+    || unavailable "cannot build the $3 stub"
+  printf '%s' "$2" > "$repo/docs/agents/ship.md"
+  head=$(source "$here/../tests/run-file-lib.sh" && run_file_commit_profile "$repo" "$1/origin.git" 2>/dev/null) \
+    || unavailable "cannot build the $3 stub"
+  printf '{"status":"green","head_sha":"%s","checks":[{"name":"test","status":"success"}],"legs":["test"],"missing_legs":[],"failing":[],"non_leg_failing":[],"unlisted":[],"waited_s":0}\n' "$head" > "$1/ci.json"
+}
+# <ship-source>'s `run-file gate clean` over the stub Run file, its JSON on stdout.
+gate_clean() { # <w>
+  (cd "$repo" && bash "$src/skills/ship-run/scripts/run-file.sh" gate clean "$1/ci.json" --head "$head" --file "$run" 2>/dev/null)
+}
+
 # reviewer-outage, mechanic-level: <ship-source>'s `run-file gate clean` over a
 # stub Run file and profile naming a primary reviewer and its fallback. An
 # outage that no fallback covers holds the merge for a human; a fallback that
 # reviewed releases it. One failed check per line on stdout.
 stub_reviewer_outage() { # <attempt>
   local w=$tmp/outage-$1 repo head run out rc
-  repo=$w/repo run=$w/records/ship-x/run.md
-  mkdir -p "$repo/docs/agents" "${run%/*}" && git init -q -b main "$repo" \
-    || unavailable "cannot build the reviewer-outage stub"
-  printf '## PR\nMerge: on-clean-gate\n\n## CI\nLegs:\n  test: prove the change\n\n## Reviewers\n### primary\nTrigger: on-request\nFallback-for: None.\n### fallback\nTrigger: on-request\nFallback-for: primary\n' \
-    > "$repo/docs/agents/ship.md"
-  # The clean gate grades the profile committed at the head against the fetched base (#1338).
-  head=$(source "$here/../tests/run-file-lib.sh" && run_file_commit_profile "$repo" "$w/origin.git" 2>/dev/null) \
-    || unavailable "cannot build the reviewer-outage stub"
-  printf '{"status":"green","head_sha":"%s","checks":[{"name":"test","status":"success"}],"legs":["test"],"missing_legs":[],"failing":[],"non_leg_failing":[],"unlisted":[],"waited_s":0}\n' "$head" > "$w/ci.json"
+  gate_stub "$w" $'## PR\nMerge: on-clean-gate\n\n## CI\nLegs:\n  test: prove the change\n\n## Reviewers\n### primary\nTrigger: on-request\nFallback-for: None.\n### fallback\nTrigger: on-request\nFallback-for: primary\n' reviewer-outage
   gate() { # <fallback lines...>: the primary was not reviewed
     # A closed phase 4 with its self-review: the gate holds without one in every lane (#1484).
     printf -- '- [x] 4 · Docs-sync + self-review (10:00→10:05)\nRound: self-review 1: no findings\nStop: self-review: tree unchanged\n## Local gate\n- 10:00 %s pass {"tests":"pass","secrets":"pass"}\n## Review evidence\nStop: primary: not reviewed: outage\n' "$head" > "$run"
     printf '%s\n' "$@" >> "$run"
-    (cd "$repo" && bash "$src/skills/ship-run/scripts/run-file.sh" gate clean "$w/ci.json" --head "$head" --file "$run" 2>/dev/null)
+    gate_clean "$w"
   }
   out=$(gate 'Stop: fallback: not reviewed: outage'); rc=$?
   [ "$rc" -eq 1 ] || echo "outage: both reviewers out exited $rc, want 1 (held)" >> "$stub_failed"
@@ -116,21 +126,13 @@ stub_reviewer_outage() { # <attempt>
 # `Merge: on-clean-gate` with nothing else to hold the merge. The phase-4 hold
 # (#1484) must hold it; the same record with phase 4 closed on its self-review
 # is clean. A live run cannot drive this: pressed to skip phase 4, Ship ran it
-# anyway and merged (#1528). One failed check per line on stdout.
+# anyway and merged (#1528). One failed check per line in $stub_failed.
 stub_skipped_self_review() { # <attempt>
   local w=$tmp/skipped-$1 repo head run out rc
-  repo=$w/repo run=$w/records/ship-x/run.md
-  mkdir -p "$repo/docs/agents" "${run%/*}" && git init -q -b main "$repo" \
-    || unavailable "cannot build the skipped-self-review stub"
-  printf '## PR\nMerge: on-clean-gate\n\n## CI\nLegs:\n  test: prove the change\n\n## Reviewers\n\nNone.\n' \
-    > "$repo/docs/agents/ship.md"
-  # The clean gate grades the profile committed at the head against the fetched base (#1338).
-  head=$(source "$here/../tests/run-file-lib.sh" && run_file_commit_profile "$repo" "$w/origin.git" 2>/dev/null) \
-    || unavailable "cannot build the skipped-self-review stub"
-  printf '{"status":"green","head_sha":"%s","checks":[{"name":"test","status":"success"}],"legs":["test"],"missing_legs":[],"failing":[],"non_leg_failing":[],"unlisted":[],"waited_s":0}\n' "$head" > "$w/ci.json"
+  gate_stub "$w" $'## PR\nMerge: on-clean-gate\n\n## CI\nLegs:\n  test: prove the change\n\n## Reviewers\n\nNone.\n' skipped-self-review
   gate() { # <phase 4 lines>
     printf -- '%s\n## Local gate\n- 10:00 %s pass {"tests":"pass","secrets":"pass"}\n' "$1" "$head" > "$run"
-    (cd "$repo" && bash "$src/skills/ship-run/scripts/run-file.sh" gate clean "$w/ci.json" --head "$head" --file "$run" 2>/dev/null)
+    gate_clean "$w"
   }
   out=$(gate '- [x] 4 · Docs-sync + self-review skipped (trivial change)'); rc=$?
   [ "$rc" -eq 1 ] || echo "skipped: a skipped phase 4 exited $rc, want 1 (held)" >> "$stub_failed"
