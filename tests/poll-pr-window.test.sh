@@ -102,7 +102,9 @@ reset
 printf '%s\n' "$empty" > "$SHIP_FAKE/host_pr_reviews.1.json"
 jq -cn '[{status: "in_progress", conclusion: null, created_at: "2026-09-17T11:59:00Z",
           url: "https://example.invalid/runs/10", title: "t"}]' > "$SHIP_FAKE/host_workflow_runs.1.json"
-out=$(WHO=claude CAP=1 poll --since "$since" --timeout 60); rc=$?
+# --interval past the cap bounds this call by one pass, not the clock: a
+# one-second cap alone cuts a slow pass before it reads the run.
+out=$(WHO=claude CAP=3 poll --since "$since" --timeout 60 --interval 60); rc=$?
 check "a pending answer beside an in-progress run" "pending in_progress null" \
   "$(jq -r '[.status, .reviewer_run.status, (.not_reviewed | tojson)] | join(" ")' <<<"$out")"
 out=$(WHO=claude CAP=1 poll --since "$since" --timeout 60 --brief)
