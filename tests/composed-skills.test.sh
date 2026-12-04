@@ -87,8 +87,18 @@ check "an empty composes line checks nothing" '' "$(ship_missing_skill_reasons "
 # The split is on spaces only: an entry is never expanded against the working
 # directory, whatever it happens to contain.
 check "a glob character stays literal" \
-  "skill missing: *; run $LINK && npx skills@1.8.1 add o/r#$A --skill * --agent claude-code codex -y" \
+  "skill missing: *; run $LINK && npx skills@1.8.1 add o/r#$A --skill \\* --agent claude-code codex -y" \
   "$(cd / && ship_missing_skill_reasons "$root" "o/r#$A:*")"
+
+# The printed line is run through a shell, so what it prints must arrive at npx as
+# the same words: a skill named `*` is one argument, never the directory's files.
+run_dir=$(mktemp -d); mkdir -p "$run_dir/bin" "$run_dir/work"; touch "$run_dir/work/file-a"
+printf '#!/bin/sh\nfor a in "$@"; do printf "[%%s]" "$a"; done; echo\n' > "$run_dir/bin/npx"; chmod +x "$run_dir/bin/npx"
+line=$(ship_missing_skill_reasons "$root" "o/r#$A:*" claude-code | sed 's/^[^;]*; run //')
+check "the printed line passes a glob skill name to npx as one word" \
+  "[skills@1.8.1][add][o/r#$A][--skill][*][--agent][claude-code][codex][-y]" \
+  "$(cd "$run_dir/work" && PATH="$run_dir/bin:$PATH" bash -c "$line")"
+rm -rf "$run_dir"
 
 # A pin that is not a 40-hex sha installs whatever the upstream holds today, so
 # it is refused whether or not the skill is present: the installed copy proves

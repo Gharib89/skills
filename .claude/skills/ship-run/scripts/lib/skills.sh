@@ -21,7 +21,8 @@ ship_frontmatter() {
 # none, each of the last two carrying the pinned line that installs it: the
 # link step (ship_skills_link_step) chained before the install for both agents,
 # the same under either runtime, so the repair never writes a second, untracked
-# copy of a skill. Prints
+# copy of a skill. The source and skill are shell-escaped (`%q`) since the line
+# is run through a shell, by hand or by the live-run driver. Prints
 # nothing when every one is well pinned, there and at its pin. An absent
 # lock records no ref, so every copy reads as off its pin; a lock that is not one
 # JSON object prints one `skills lock unreadable` reason and nothing else.
@@ -54,13 +55,13 @@ ship_missing_skill_reasons() {
       continue
     fi
     if ! [ -f "$root/$dir/$skill/SKILL.md" ]; then
-      printf 'skill missing: %s; run %s && npx skills@1.8.1 add %s --skill %s --agent claude-code codex -y\n' \
+      printf 'skill missing: %s; run %s && npx skills@1.8.1 add %q --skill %q --agent claude-code codex -y\n' \
         "$skill" "$link" "$source" "$skill"
       continue
     fi
     ref=$(jq -r --arg k "$skill" '(.skills[$k]?.ref? | select(type == "string" and . != "")) // "none"' <<<"$lock")
     [ "$ref" = "${source#*#}" ] && continue
-    printf 'skill off pin: %s at %s, pinned %s; run %s && npx skills@1.8.1 add %s --skill %s --agent claude-code codex -y\n' \
+    printf 'skill off pin: %s at %s, pinned %s; run %s && npx skills@1.8.1 add %q --skill %q --agent claude-code codex -y\n' \
       "$skill" "$ref" "${source#*#}" "$link" "$source" "$skill"
   done
 }
