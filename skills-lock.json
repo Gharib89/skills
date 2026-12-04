@@ -130,17 +130,17 @@
     "setup-project": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "c38e66922bcd2d46596c04a9d2317f13b3fffbb4a9063572b6c73de2bb8b90ef"
+      "computedHash": "dbbb1746f76c702a40a41fa62e5694dcf231ea12414fb1ef13600a176ebd930a"
     },
     "setup-skills": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "d3801e1e1f21eed98614af4be6dc9c05465538723376910480c8ee7abbb0a7f2"
+      "computedHash": "cae9c5ec962b50d2beed0a217df503fac496a14833b90229411cc606222e38f9"
     },
     "ship-run": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "b965074c8e0a4b3fbbc9c62da5f7d20ea01be76be70814ab7aefae7306df6bb4"
+      "computedHash": "ef4667eea2d22c693c071fa5b32accdd4ff5abde9ef9fa9964f112950efa0de5"
     },
     "show-me": {
       "source": "humanlayer/skills",
@@ -185,7 +185,7 @@
     "update-skills": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "9d927c8904802664bc4e53b16fb3d81bf76d600c4654de3e328196a848e388fd"
+      "computedHash": "f804a122a42d92e5d977059bf0fce90998ac939517d87318c57071eaeee6f056"
     },
     "wayfinder": {
       "source": "mattpocock/skills",
