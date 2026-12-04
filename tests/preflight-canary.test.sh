@@ -33,12 +33,16 @@ check "naming the unknown runtime" yes "$(grep -q '^runtime unknown: ' <<<"$(rea
 check_rc "the canary takes no other argument" 2 \
   "$(CLAUDECODE=1 bash "$scripts/preflight.sh" canary --unattended >/dev/null 2>&1; echo $?)"
 
-# A project carrying both runtimes' hook wiring, its guard copies in place.
+# A project carrying both runtimes' hook wiring, its guard copies in place, each
+# with the runtime map's script half it sources.
 proj=$work/proj
-mkdir -p "$proj/.claude/skills/ship-run/hooks" "$proj/.agents/skills/ship-run/hooks" "$proj/.codex"
+mkdir -p "$proj/.codex"
 git -C "$proj" init -q
-cp skills/ship-run/hooks/merge-form-guard.sh "$proj/.claude/skills/ship-run/hooks/"
-cp skills/ship-run/hooks/merge-form-guard.sh "$proj/.agents/skills/ship-run/hooks/"
+for d in .claude .agents; do
+  mkdir -p "$proj/$d/skills/ship-run/hooks" "$proj/$d/skills/ship-run/scripts/lib"
+  cp skills/ship-run/hooks/merge-form-guard.sh "$proj/$d/skills/ship-run/hooks/"
+  cp skills/ship-run/scripts/lib/runtime.sh "$proj/$d/skills/ship-run/scripts/lib/"
+done
 cp .codex/hooks.json "$proj/.codex/"
 cc_hook=$(sed -n "s/^ *command: '\(.*\)'\$/\1/p" skills/ship-run/SKILL.md)
 cx_hook=$(jq -r '.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[].command' "$proj/.codex/hooks.json")

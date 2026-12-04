@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ship phase 0: a fresh branch off origin's default, in a worktree under
-# the main checkout's .claude/worktrees/ (attended) or in the current
+# the main checkout's worktree container, ship_worktree_dir (attended) or in the current
 # checkout (unattended, --in-place).
 #
 #   isolate <issue|none> <type> <slug> [--carry <file>...] [--in-place]
@@ -19,8 +19,8 @@
 # as it found them. Carried files are gitignored
 # files copied IN one way; nothing is ever copied back.
 #
-# Run from a linked worktree a host made (not the main checkout, not one under
-# .claude/worktrees/) on a `<type>/<slug>-<n>` branch, whatever its slug, isolate
+# Run from a linked worktree a host made (not the main checkout, not one in
+# the worktree container) on a `<type>/<slug>-<n>` branch, whatever its slug, isolate
 # adopts it rather than refuse `existing branch`: it fast-forwards the branch to
 # origin/HEAD and prints that worktree and branch with `reused: true`, with or
 # without --in-place. --carry copies in as for a new worktree, since the host's

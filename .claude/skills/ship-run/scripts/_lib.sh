@@ -72,7 +72,7 @@ source "$SHIP_SCRIPTS/lib/review.sh"
 source "$SHIP_SCRIPTS/lib/review-grammar.sh"
 
 # Host detection from the origin remote. Sets SHIP_HOST and the host's
-# identifiers; no --host flag and no env var, because every Bash call is a fresh
+# identifiers; no --host flag and no env var, because every shell call is a fresh
 # shell and a per-call flag is one more thing prose can get wrong.
 ship_detect_host() {
   local url

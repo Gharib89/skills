@@ -2,7 +2,7 @@
 # Do the worktree's `Carry:` files still match the main checkout's copies? Phase 5
 # owes that check because ship never edits untracked secrets. It is a script, not
 # an inline `cmp .env <main>/.env`, because a consumer that denies `Read(.env)`
-# makes Claude Code refuse an inline Bash command naming that path, while the
+# makes Claude Code refuse an inline shell command naming that path, while the
 # same comparison inside a script passes (measured, Claude Code 2.1.327). Pure
 # git and `cmp -s`, host-neutral, no host call, and it never prints a file's
 # contents, a diff or a hash: only names.

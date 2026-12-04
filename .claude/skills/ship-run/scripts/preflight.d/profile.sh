@@ -47,7 +47,7 @@ else
     else reasons+=("profile invalid: $2: ${line#=} is not a whole number of $4, 1 or more${5:+ and at most $5}"); fi
   }
   reviewers_count self_review_cap "Self-review cap" 3 rounds
-  # At most 119: the background Bash call that times it runs 120 minutes at most.
+  # At most 119: the background shell call that times it runs 120 minutes at most.
   reviewers_count subagent_limit "Subagent limit" 30 minutes 119
 
   # The optional cloud-lane merge line, which `merge` reads as yes or no. Any

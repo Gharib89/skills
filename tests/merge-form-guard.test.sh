@@ -140,8 +140,10 @@ check_rc "unreadable input never blocks" 0 "$(printf 'not json' | bash "$guard" 
 # The frontmatter hook finds the guard from the project copy, else passes.
 hook=$(sed -n "s/^ *command: '\(.*\)'\$/\1/p" skills/ship-run/SKILL.md)
 check "SKILL.md declares one hook command" 1 "$(grep -c . <<<"$hook")"
-mkdir -p "$work/proj/.claude/skills/ship-run/hooks" "$work/home"
+# The guard reads the skill folder from the runtime map beside it, as an install has.
+mkdir -p "$work/proj/.claude/skills/ship-run/hooks" "$work/proj/.claude/skills/ship-run/scripts/lib" "$work/home"
 cp "$guard" "$work/proj/.claude/skills/ship-run/hooks/"
+cp skills/ship-run/scripts/lib/runtime.sh "$work/proj/.claude/skills/ship-run/scripts/lib/"
 fire() { # <project dir>
   CLAUDE_PROJECT_DIR=$1 HOME=$work/home CLAUDE_CONFIG_DIR='' bash -c "$hook" >/dev/null 2>&1 \
     <<<"$(jq -n --arg c "cd /x && $P/merge.sh 1 2 abc" '{cwd: "/x", tool_input: {command: $c}}')"
@@ -154,9 +156,10 @@ check_rc "with no guard anywhere the hook passes" 0 "$(fire "$work/none")"
 # from Codex's skill folder at the checkout the hook runs in.
 codex_hook=$(jq -r '.hooks.PreToolUse[] | select(.matcher == "Bash") | .hooks[].command' .codex/hooks.json)
 check "the Codex hook file declares one shell hook" 1 "$(grep -c . <<<"$codex_hook")"
-mkdir -p "$work/cx/.agents/skills/ship-run/hooks" "$work/cx/sub" "$work/cxnone"
+mkdir -p "$work/cx/.agents/skills/ship-run/hooks" "$work/cx/.agents/skills/ship-run/scripts/lib" "$work/cx/sub" "$work/cxnone"
 git -C "$work/cx" init -q && git -C "$work/cxnone" init -q
 cp "$guard" "$work/cx/.agents/skills/ship-run/hooks/"
+cp skills/ship-run/scripts/lib/runtime.sh "$work/cx/.agents/skills/ship-run/scripts/lib/"
 fire_codex() { # <dir the hook runs in>
   (cd "$1" && CODEX_THREAD_ID=t bash -c "$codex_hook" >/dev/null 2>&1 \
     <<<"$(jq -n --arg c "cd /x && $P/merge.sh 1 2 abc" --arg d "$1" \
