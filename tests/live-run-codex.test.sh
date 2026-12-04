@@ -12,11 +12,15 @@ source tests/lib.sh
 source tests/live-run-lib.sh
 
 export LIVE_RUN_RUNTIME=codex
+# A table the driver must keep: only the trust entries its runs add go.
+mkdir -p "$CODEX_HOME" && printf '[projects."/kept"]\ntrust_level = "trusted"\n' > "$CODEX_HOME/config.toml"
 # The driver usually runs inside Claude Code; its markers must not reach codex.
 check "codex happy and ambiguous pass, the result naming its runtime" '["codex","pass"]' \
   "$(DRIVE_KEEP='[.runtime, .result]' drive happy ambiguous | head -n 1)"
 check "the codex run takes no budget cap and no model, and the skill is a mention" "2 0 0" \
-  "$(grep -c -- 'exec --json --approve-for-me --dangerously-bypass-hook-trust \$ship-run [0-9]* --unattended$' "$LIVE_STUB/codex.log") $(grep -c -- '--max-budget-usd' "$LIVE_STUB/codex.log") $(grep -c -- ' -m ' "$LIVE_STUB/codex.log")"
+  "$(grep -c -- 'exec --json --approve-for-me --trust --dangerously-bypass-hook-trust \$ship-run [0-9]* --unattended$' "$LIVE_STUB/codex.log") $(grep -c -- '--max-budget-usd' "$LIVE_STUB/codex.log") $(grep -c -- ' -m ' "$LIVE_STUB/codex.log")"
+check "codex reads no stdin, and each trust entry it adds is removed after its run" "0 [projects.\"/kept\"]
+trust_level = \"trusted\"" "$(cat "$LIVE_STUB/codex-stdin" 2>/dev/null | wc -l) $(cat "$CODEX_HOME/config.toml")"
 check "the codex child sees none of Claude Code's markers" "0" "$(cat "$LIVE_STUB/codex-env" 2>/dev/null | wc -l)"
 check "the clone codex runs in holds .codex/hooks.json" "2" "$(wc -l < "$LIVE_STUB/codex-hooks")"
 check "every install names the codex agent" "$(wc -l < "$LIVE_STUB/npx.log")" "$(grep -c -- '--agent codex -y$' "$LIVE_STUB/npx.log")"
@@ -29,6 +33,11 @@ check "a run's usage is the mapped sum over its rollouts, cost null, approvals l
 check "a run with no rollout records null usage and approvals, never a guess" \
   '[{"input_tokens":null,"turns":null,"subagents":null,"tool_calls":null,"approvals":null,"refused":null}]' \
   "$(CODEX_NO_ROLLOUTS=1 DRIVE_KEEP='[.runs[0] | {input_tokens, turns, subagents, tool_calls, approvals, refused}]' drive happy ambiguous | head -n 1)"
+
+root=$(mktemp -d /tmp/live-run-codex.XXXXXX)
+check "a Run file under a scratchpad codex picked in /tmp is still read" '["codex","pass"]' \
+  "$(STUB_RUN_ROOT=$root DRIVE_KEEP='[.runtime, .result]' drive happy ambiguous | head -n 1)"
+rm -rf "$root"
 
 check "a codex turn.failed is unavailable, naming codex" '{"result":"unavailable","reason":"codex exec failed"}
 rc=2' "$(drive auth)"

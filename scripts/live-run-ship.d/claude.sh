@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # live-run-ship: the claude sessions a live path runs. Sourced by ../live-run-ship.sh, never run.
 # shellcheck disable=SC2154 # variables the sourcing script sets and reads
-# The run's Run file, under the XDG_STATE_HOME the driver points into $tmp; nothing where none was written.
-run_file_of() { find "$tmp/state" -path "*/ship-$issue/run.md" 2>/dev/null | head -n 1; }
+# The run's Run file, under the XDG_STATE_HOME the driver points into $tmp;
+# else one this attempt wrote under /tmp, where a Codex session may pass its own
+# `--scratchpad` (seen on 0.174.0); nothing where none was written.
+run_file_of() {
+  { find "$tmp/state" -path "*/ship-$issue/run.md" 2>/dev/null
+    find /tmp -maxdepth 3 -path "/tmp/*/ship-$issue/run.md" -newer "$co.start" 2>/dev/null; } | head -n 1
+}
 # A claude JSON result's subtype, nothing where it has none or is not JSON.
 subtype_of() { jq -r '.subtype? // empty' "$1" 2>/dev/null; }
 
@@ -26,13 +31,27 @@ claude_run() { # <co> <claude args...>
 
 # Becomes `codex exec` in <co> under the wall-clock cap, as claude_exec does.
 # --approve-for-me: workspace-write sandbox, approvals judged by auto-review.
-# --dangerously-bypass-hook-trust: the copy is a fresh path each attempt, so its
-# .codex/hooks.json is never trusted otherwise. No -m (the account's default
-# model) and no budget flag: Codex has none. CLAUDECODE, CLAUDE_CODE_ENTRYPOINT
-# and CLAUDE_CODE_REMOTE unset, for the reason claude_exec unsets Codex's.
+# --trust and --dangerously-bypass-hook-trust, both: the copy is a fresh path
+# each attempt, and without both its .codex/hooks.json never fires, so Ship's
+# canary stops `guard not live` (measured on 0.174.0). --trust writes the path
+# into config.toml; codex_untrust takes it out. stdin is /dev/null: `codex exec`
+# otherwise waits on it. No -m (the account's default model) and no budget flag:
+# Codex has none. CLAUDECODE, CLAUDE_CODE_ENTRYPOINT and CLAUDE_CODE_REMOTE
+# unset, for the reason claude_exec unsets Codex's.
 codex_exec() { # <co> <prompt>
   cd "$1" && XDG_STATE_HOME=$tmp/state exec env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_CODE_REMOTE \
-    timeout -k 60 "$wall_cap" codex exec --json --approve-for-me --dangerously-bypass-hook-trust "$2"
+    timeout -k 60 "$wall_cap" codex exec --json --approve-for-me --trust --dangerously-bypass-hook-trust "$2" </dev/null
+}
+
+# Removes the `[projects."<dir>"]` table `--trust` added to Codex's config.toml,
+# so live runs leave no trusted path behind; other tables are kept byte for byte.
+codex_untrust() { # <dir>
+  local cfg=${CODEX_HOME:-$HOME/.codex}/config.toml
+  [ -f "$cfg" ] || return 0
+  awk -v h="[projects.\"$1\"]" '
+    $0 == h { skip = 1; next }
+    skip && /^\[/ { skip = 0 }
+    !skip' "$cfg" > "$cfg.live-run" && mv "$cfg.live-run" "$cfg"
 }
 
 # jq program over one rollout file (slurped): its label (parent, subagent or
@@ -98,6 +117,7 @@ codex_result() { # <jsonl file> <sessions dir> <since file>
 codex_run() { # <co> <prompt>
   local rc
   (codex_exec "$1" "$2") >"$1.jsonl" 2>"$1.err"; rc=$?
+  codex_untrust "$(cd "$1" && pwd -P)"
   codex_result "$1.jsonl" "${CODEX_HOME:-$HOME/.codex}/sessions" "$1.start" >"$1.json" 2>/dev/null || : >"$1.json"
   return "$rc"
 }

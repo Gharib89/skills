@@ -8,7 +8,7 @@ export LIVE_STUB=$T/stub
 # Where the stub claude writes a session's transcript, as Claude Code does.
 export CLAUDE_CONFIG_DIR=$LIVE_STUB/claude
 # Where the stub codex writes a session's rollout files, as Codex does.
-export CODEX_HOME=$LIVE_STUB/codex
+export CODEX_HOME=$T/codex
 
 cat > "$T/bin/gh" <<'GH'
 #!/usr/bin/env bash
@@ -185,7 +185,9 @@ if [ "${*: -1}" = /compact ]; then
   jq -cn '{subtype: "success", result: "", total_cost_usd: 0.5, session_id: "s", num_turns: 0}'; exit 0
 fi
 play=$(head -n 1 "$S/script"); tail -n +2 "$S/script" > "$S/s"; mv "$S/s" "$S/script"
-run=$XDG_STATE_HOME/ship/key/ship-$n/run.md
+# STUB_RUN_ROOT: the Run file goes there instead, as a Codex session passing
+# its own `--scratchpad` leaves it.
+run=${STUB_RUN_ROOT:-$XDG_STATE_HOME/ship/key}/ship-$n/run.md
 mkdir -p "${run%/*}"
 phases() { # <last closed phase> <open phase>
   local p
@@ -305,6 +307,9 @@ S=$LIVE_STUB
 printf '%s\n' "$*" >> "$S/codex.log"
 [ ! -f .codex/hooks.json ] || echo hooks >> "$S/codex-hooks"
 [ -z "${CLAUDECODE:-}${CLAUDE_CODE_ENTRYPOINT:-}${CLAUDE_CODE_REMOTE:-}" ] || echo leaked >> "$S/codex-env"
+[ "$(readlink /proc/self/fd/0)" = /dev/null ] || echo stdin >> "$S/codex-stdin"
+# --trust records the folder in config.toml, as Codex does.
+[[ " $* " != *" --trust "* ]] || { mkdir -p "$CODEX_HOME" && printf '[projects."%s"]\ntrust_level = "trusted"\n\n' "$(pwd -P)" >> "$CODEX_HOME/config.toml"; }
 prompt=${*: -1}; prompt=${prompt/#\$ship-run//ship-run}
 out=$(claude -p "$prompt"); rc=$?
 if [ "$rc" -ne 0 ]; then
