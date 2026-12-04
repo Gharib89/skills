@@ -189,9 +189,10 @@ gh repo clone "$repo" "$base" -- -q || unavailable "cannot clone $repo"
 composes=$(ship_frontmatter "$src/skills/ship-run/SKILL.md" composes)
 while IFS= read -r reason; do
   case $reason in *'; run '*) ;; *) continue ;; esac
-  read -ra cmd <<<"${reason##*; run }"
-  # stdin from /dev/null: the reasons stream is the loop's, not the install's.
-  (cd "$base" && "${cmd[@]}") </dev/null >"$tmp/install.log" 2>&1 \
+  # The repair line is a shell line (a link step chained before the install), so
+  # it runs through bash -c. stdin from /dev/null: the reasons stream is the
+  # loop's, not the install's.
+  (cd "$base" && bash -c "${reason##*; run }") </dev/null >"$tmp/install.log" 2>&1 \
     || { tail -n 40 "$tmp/install.log" >&2; unavailable "composed skill install failed: ${reason%%; run *}"; }
 done < <(ship_missing_skill_reasons "$base" "$composes" claude-code)
 left=$(ship_missing_skill_reasons "$base" "$composes" claude-code) \

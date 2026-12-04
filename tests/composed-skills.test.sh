@@ -22,6 +22,9 @@ lock() {
 
 # Pinned refs: a composed skill installs at the commit the source repo tested.
 A=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; B=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+# setup-skills' link line, chained before the install so the CLI never writes a
+# second, untracked copy into .agents/skills.
+LINK='mkdir -p .claude/skills .agents && { [ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills; } && [ "$(readlink .agents/skills)" = ../.claude/skills ]'
 composes="mattpocock/skills#$A:tdd upstash/context7#$B:find-docs"
 reasons() { ship_missing_skill_reasons "$root" "$composes"; }
 
@@ -32,15 +35,15 @@ check "every composed skill present at its pin" '' "$(reasons)"
 # or from upstream HEAD (no ref), is not the one the source repo tested.
 lock tdd "$B" find-docs "$B"
 check "a copy the lock records at another ref is off its pin" \
-  "skill off pin: tdd at $B, pinned $A; run npx skills@1.8.1 add mattpocock/skills#$A --skill tdd --agent claude-code -y" \
+  "skill off pin: tdd at $B, pinned $A; run $LINK && npx skills@1.8.1 add mattpocock/skills#$A --skill tdd --agent claude-code codex -y" \
   "$(reasons)"
 lock tdd "" find-docs "$B"
 check "a copy the lock records with no ref is off its pin" \
-  "skill off pin: tdd at none, pinned $A; run npx skills@1.8.1 add mattpocock/skills#$A --skill tdd --agent claude-code -y" \
+  "skill off pin: tdd at none, pinned $A; run $LINK && npx skills@1.8.1 add mattpocock/skills#$A --skill tdd --agent claude-code codex -y" \
   "$(reasons)"
 lock tdd "" find-docs "$B"; jq '.skills.tdd.ref = ""' "$root/skills-lock.json" > "$root/l" && mv "$root/l" "$root/skills-lock.json"
 check "an empty ref reads as none" \
-  "skill off pin: tdd at none, pinned $A; run npx skills@1.8.1 add mattpocock/skills#$A --skill tdd --agent claude-code -y" \
+  "skill off pin: tdd at none, pinned $A; run $LINK && npx skills@1.8.1 add mattpocock/skills#$A --skill tdd --agent claude-code codex -y" \
   "$(reasons)"
 
 # The CLI reads a lock it cannot parse as empty and rewrites it holding only the
@@ -53,30 +56,30 @@ for bad in '{"skills":' '{"skills":{}} {"skills":{}}' '[]'; do
 done
 rm -f "$root/skills-lock.json"
 check "with no lock every present copy is off its pin" \
-  "skill off pin: tdd at none, pinned $A; run npx skills@1.8.1 add mattpocock/skills#$A --skill tdd --agent claude-code -y
-skill off pin: find-docs at none, pinned $B; run npx skills@1.8.1 add upstash/context7#$B --skill find-docs --agent claude-code -y" \
+  "skill off pin: tdd at none, pinned $A; run $LINK && npx skills@1.8.1 add mattpocock/skills#$A --skill tdd --agent claude-code codex -y
+skill off pin: find-docs at none, pinned $B; run $LINK && npx skills@1.8.1 add upstash/context7#$B --skill find-docs --agent claude-code codex -y" \
   "$(reasons)"
 lock tdd "$A" find-docs "$B"
 
 rm -rf "$root/.claude/skills/tdd"
 check "one absent skill names its install line" \
-  "skill missing: tdd; run npx skills@1.8.1 add mattpocock/skills#$A --skill tdd --agent claude-code -y" \
+  "skill missing: tdd; run $LINK && npx skills@1.8.1 add mattpocock/skills#$A --skill tdd --agent claude-code codex -y" \
   "$(reasons)"
 
 # One report, not one stop per skill: preflight collects these alongside its
 # other reasons, so a human fixes every missing skill in one pass.
 rm -rf "$root/.claude/skills/find-docs"
 check "two absent skills give two reasons, in frontmatter order" \
-  "skill missing: tdd; run npx skills@1.8.1 add mattpocock/skills#$A --skill tdd --agent claude-code -y
-skill missing: find-docs; run npx skills@1.8.1 add upstash/context7#$B --skill find-docs --agent claude-code -y" \
+  "skill missing: tdd; run $LINK && npx skills@1.8.1 add mattpocock/skills#$A --skill tdd --agent claude-code codex -y
+skill missing: find-docs; run $LINK && npx skills@1.8.1 add upstash/context7#$B --skill find-docs --agent claude-code codex -y" \
   "$(reasons)"
 
 # A directory without SKILL.md is not an installed skill: `skills add` writes
 # the file, so its absence is a half-installed copy the Skill tool cannot load.
 mkdir -p "$root/.claude/skills/tdd"
 check "a skill directory without SKILL.md is absent" \
-  "skill missing: tdd; run npx skills@1.8.1 add mattpocock/skills#$A --skill tdd --agent claude-code -y
-skill missing: find-docs; run npx skills@1.8.1 add upstash/context7#$B --skill find-docs --agent claude-code -y" \
+  "skill missing: tdd; run $LINK && npx skills@1.8.1 add mattpocock/skills#$A --skill tdd --agent claude-code codex -y
+skill missing: find-docs; run $LINK && npx skills@1.8.1 add upstash/context7#$B --skill find-docs --agent claude-code codex -y" \
   "$(reasons)"
 
 check "an empty composes line checks nothing" '' "$(ship_missing_skill_reasons "$root" '')"
@@ -84,8 +87,29 @@ check "an empty composes line checks nothing" '' "$(ship_missing_skill_reasons "
 # The split is on spaces only: an entry is never expanded against the working
 # directory, whatever it happens to contain.
 check "a glob character stays literal" \
-  "skill missing: *; run npx skills@1.8.1 add o/r#$A --skill * --agent claude-code -y" \
+  "skill missing: *; run $LINK && npx skills@1.8.1 add o/r#$A --skill \\* --agent claude-code codex -y" \
   "$(cd / && ship_missing_skill_reasons "$root" "o/r#$A:*")"
+
+# The printed line is run through a shell, so what it prints must arrive at npx as
+# the same words: a skill named `*` is one argument, never the directory's files.
+run_dir=$(mktemp -d) || exit 2
+trap 'rm -rf "$root" "$run_dir"' EXIT
+mkdir -p "$run_dir/bin" "$run_dir/work"; touch "$run_dir/work/file-a"
+printf '#!/bin/sh\nfor a in "$@"; do printf "[%%s]" "$a"; done; echo\n' > "$run_dir/bin/npx"; chmod +x "$run_dir/bin/npx"
+line=$(ship_missing_skill_reasons "$root" "o/r#$A:*" claude-code | sed 's/^[^;]*; run //')
+check "the printed line passes a glob skill name to npx as one word" \
+  "[skills@1.8.1][add][o/r#$A][--skill][*][--agent][claude-code][codex][-y]" \
+  "$(cd "$run_dir/work" && PATH="$run_dir/bin:$PATH" bash -c "$line")"
+
+# Free text too: a single quote, `$` and a backtick in the source and the skill must
+# reach npx unchanged (the pin regex and the skill name both admit them).
+hostile_skill='a$b`c'"'"'d'
+hostile_src="o'x/r#$A"
+line=$(ship_missing_skill_reasons "$root" "$hostile_src:$hostile_skill" claude-code | sed 's/^[^;]*; run //')
+check "quote, dollar and backtick in source and skill arrive unchanged" \
+  "[skills@1.8.1][add][$hostile_src][--skill][$hostile_skill][--agent][claude-code][codex][-y]" \
+  "$(cd "$run_dir/work" && PATH="$run_dir/bin:$PATH" bash -c "$line")"
+rm -rf "$run_dir"
 
 # A pin that is not a 40-hex sha installs whatever the upstream holds today, so
 # it is refused whether or not the skill is present: the installed copy proves
@@ -101,7 +125,7 @@ done
 # ship_frontmatter reads the line preflight passes in. A body line that looks
 # like the key is past the closing `---` and must not be read as one.
 fm=$(mktemp) || exit 2
-trap 'rm -rf "$root"; rm -f "$fm"' EXIT
+trap 'rm -rf "$root" "$run_dir"; rm -f "$fm"' EXIT
 cat > "$fm" <<'MD'
 ---
 name: ship
@@ -125,7 +149,7 @@ check "a key the frontmatter lacks"   ''      "$(ship_frontmatter "$fm" missing-
 # or not a copy exists, an identical copy prints nothing, and a line carries
 # `~/.claude/skills/<name>`, never the home path.
 home=$(mktemp -d) || exit 2
-trap 'rm -rf "$root" "$home"; rm -f "$fm"' EXIT
+trap 'rm -rf "$root" "$home" "$run_dir"; rm -f "$fm"' EXIT
 install tdd; install find-docs; install ship-run
 shadow() { ship_shadowed_skills "$root" "$composes" "$home"; }
 out=$(shadow); rc=$?
