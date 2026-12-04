@@ -160,7 +160,7 @@ else
   if ship_cloud_sandbox && [ "$(ship_sandbox_merge "$profile")" != yes ]; then
     ship_refuse "cloud-sandbox: $SHIP_CLOUD_SANDBOX_MARKER and the profile's Cloud lane has no 'Sandbox merge: yes'; this lane does not merge" "post the summary and stop: a human merges"
   fi
-  ship_runtime_merges || ship_refuse "codex-runtime: a Codex run stops at the merge gate; the PR is ready to merge" "post the summary and stop: a human, or a Claude Code thread the super agent routes, merges"
+  ship_runtime_merges || ship_refuse "codex-runtime: a Codex run stops at the merge gate; the PR is ready to merge" "post the summary and stop: a human, or a Claude Code session the owner hands the PR to, merges"
   root=$(cd "${wt:-.}" && ship_record_root) || ship_tooling "cannot locate the Run file root"
   record=$(ship_admission_kind "$root/ship-$run_id/run.md" "$gated")
   [ -n "$record" ] || ship_refuse "no-gate-record: no clean gate verdict, merge word or waiver recorded for $gated in $root/ship-$run_id/run.md" "record what admits this head with run-file gate admit, then merge again"

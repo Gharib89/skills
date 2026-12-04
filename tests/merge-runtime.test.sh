@@ -13,8 +13,8 @@ reset; push_at "$A"; pr 1 open "$A"
 out=$(codex 7 none "$A" 2>/dev/null); rc=$?
 check_rc "a Codex run is refused at the merge" 1 "$rc"
 check "the refusal names the runtime" "codex-runtime: " "$(jq -r .error <<<"$out" | cut -c1-15)"
-check "and hands the merge to a human or a Claude Code thread" true \
-  "$(grep -q 'Claude Code thread' <<<"$(jq -r .remedy <<<"$out")" && echo true)"
+check "and hands the merge to a human or a Claude Code session" true \
+  "$(grep -q 'Claude Code session' <<<"$(jq -r .remedy <<<"$out")" && echo true)"
 no_merge "a Codex run"
 
 reset; push_at "$A"; pr 1 open "$A"; pr 2 merged "$A"

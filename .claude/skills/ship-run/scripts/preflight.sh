@@ -63,10 +63,10 @@
 #   <detail> · skill off pin: <detail> · skills lock unreadable: <detail> ·
 #   composes pin invalid: <detail> · not reworkable: <detail> · no feedback
 #   · runtime unknown: <detail> (lib/runtime.sh) · guard not live: <detail>
-#   (the canary only) · sandbox mode: cannot write <git dir>; <mode> (a
-#   runtime with a sandbox mode to set, lib/runtime.sh, whose git directory a
-#   probe write fails; a failed host call there is host-unreachable with the
-#   same <mode> after its detail)
+#   (the canary only) · sandbox mode: cannot write <git dir>; <mode> (only on a
+#   runtime that names a sandbox mode in lib/runtime.sh, when a probe write into
+#   a git directory fails. On that runtime a failed host call is
+#   host-unreachable, with <mode> after its detail)
 #   warnings[] holds, on Claude Code outside a cloud sandbox, one line per
 #   personal skill copy that shadows ship or a skill it composes and differs
 #   from the project copy or cannot be compared with it (an identical copy is
@@ -169,6 +169,7 @@ runtime=$(ship_runtime) || { reasons+=("runtime unknown: $runtime"); runtime='';
 # worktree's own and the common one, since a commit writes both: a sandbox that
 # leaves them read-only fails the run's first commit, after the claim.
 if [ -n "$mode" ]; then
+  t=''; trap 'rm -f "$t"' EXIT
   for d in "$(git rev-parse --absolute-git-dir 2>/dev/null)" "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; do
     if ! t=$(mktemp "$d/ship-write-probe.XXXXXX" 2>/dev/null); then
       reasons+=("sandbox mode: cannot write $d; $mode"); break

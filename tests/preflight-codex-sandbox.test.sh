@@ -31,21 +31,26 @@ host_ok
 check "on Codex, a writable git directory and a working host call raise no sandbox reason" 0 \
   "$(pf "$repo" CODEX_THREAD_ID=t | mode_reasons)"
 
-# The git directory read-only, as Codex's default sandbox leaves it: the main
-# checkout's, then a linked worktree's own git directory.
-chmod a-w "$repo/.git"
-out=$(pf "$repo" CODEX_THREAD_ID=t); rc=$?
-check "on Codex, a read-only git directory stops the run naming auto-review mode" 1 "$(mode_reasons <<<"$out")"
-check "and the reason names the git directory" true \
-  "$(jq -r '.reasons[]' <<<"$out" | grep -q "^sandbox mode: cannot write $repo/.git;" && echo true)"
-check_rc "and the run is not actionable" 1 "$rc"
-check "on Claude Code the same git directory is not probed" 0 "$(pf "$repo" CLAUDECODE=1 | mode_reasons)"
-chmod u+w "$repo/.git"
-wtgit=$(git -C "$work/wt" rev-parse --absolute-git-dir)
-chmod a-w "$wtgit"
-check "on Codex, a linked worktree's read-only git directory is caught too" 1 \
-  "$(pf "$work/wt" CODEX_THREAD_ID=t | mode_reasons)"
-chmod u+w "$wtgit"
+# The git directory read-only, as Codex's workspace-write sandbox leaves it: the
+# main checkout's, then a linked worktree's own. Root writes through a-w, so the
+# cases skip there.
+if [ "$(id -u)" -ne 0 ]; then
+  chmod a-w "$repo/.git"
+  out=$(pf "$repo" CODEX_THREAD_ID=t); rc=$?
+  check "on Codex, a read-only git directory stops the run naming auto-review mode" 1 "$(mode_reasons <<<"$out")"
+  check "and the reason names the git directory" true \
+    "$(jq -r '.reasons[]' <<<"$out" | grep -q "^sandbox mode: cannot write $repo/.git;" && echo true)"
+  check_rc "and the run is not actionable" 1 "$rc"
+  check "on Claude Code the same git directory is not probed" 0 "$(pf "$repo" CLAUDECODE=1 | mode_reasons)"
+  chmod u+w "$repo/.git"
+  wtgit=$(git -C "$work/wt" rev-parse --absolute-git-dir)
+  chmod a-w "$wtgit"
+  check "on Codex, a linked worktree's read-only git directory is caught too" 1 \
+    "$(pf "$work/wt" CODEX_THREAD_ID=t | mode_reasons)"
+  chmod u+w "$wtgit"
+else
+  skipped "read-only git directories: root writes through a-w"
+fi
 
 # The host call failing, as `gh` with no network does.
 rm -rf "$SHIP_FAKE"; mkdir -p "$SHIP_FAKE"; : > "$SHIP_FAKE/host_identity.1.fail"
