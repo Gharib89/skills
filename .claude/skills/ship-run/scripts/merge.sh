@@ -40,7 +40,9 @@
 # endpoint admits a token that bypasses the repo's required checks and a body edit
 # after `ci-wait` re-fires a workflow on the same head (#1204). The sandbox
 # marker (ship_cloud_sandbox) with no `Sandbox merge: yes` under the
-# profile's `## Cloud lane` is `cloud-sandbox`; every profile line here is read
+# profile's `## Cloud lane` is `cloud-sandbox`, and a Codex run
+# (ship_runtime_merges) is `codex-runtime`, both handing the ready PR to whoever
+# merges (#1510); every profile line here is read
 # from the main checkout, not the feature branch under the gate. A head with no admission record
 # in the Run file (`run-file gate admit`: `clean` when the clean gate read that
 # head, `human` when the human said "merge", `waiver` with the ruling text when
@@ -73,7 +75,8 @@
 #       head moved (`{"error": "head-moved: <current> != <gated>"}`), the base
 #       moved
 #       (`{"error": "stale-base: behind <n> on <base>"}`), or a #1204 refusal
-#       (`cloud-sandbox: ...`, `no-gate-record: ...`, `base-retargeted: ...`,
+#       (`cloud-sandbox: ...`, `codex-runtime: ...`, `no-gate-record: ...`,
+#       `base-retargeted: ...`,
 #       `checks-unsettled: ...`, `clean-gate-held: ...`);
 #       none merges anything, and each carries `remedy`, how the run comes back
 #       to the merge gate
@@ -157,6 +160,7 @@ else
   if ship_cloud_sandbox && [ "$(ship_sandbox_merge "$profile")" != yes ]; then
     ship_refuse "cloud-sandbox: $SHIP_CLOUD_SANDBOX_MARKER and the profile's Cloud lane has no 'Sandbox merge: yes'; this lane does not merge" "post the summary and stop: a human merges"
   fi
+  ship_runtime_merges || ship_refuse "codex-runtime: a Codex run stops at the merge gate; the PR is ready to merge" "post the summary and stop: a human, or a Claude Code session the owner hands the PR to, merges"
   root=$(cd "${wt:-.}" && ship_record_root) || ship_tooling "cannot locate the Run file root"
   record=$(ship_admission_kind "$root/ship-$run_id/run.md" "$gated")
   [ -n "$record" ] || ship_refuse "no-gate-record: no clean gate verdict, merge word or waiver recorded for $gated in $root/ship-$run_id/run.md" "record what admits this head with run-file gate admit, then merge again"
