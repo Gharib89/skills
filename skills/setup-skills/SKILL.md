@@ -23,7 +23,7 @@ Check all three before exploring. On any failure print the exact command, then "
 2. **Composed skills as derived copies.** `.claude/skills/` holds `code-review`, `tdd`, `codebase-design`, `writing-for-agents`, `triage`, `find-docs` and `show-me`, each recorded in the repo's `skills-lock.json` (the skills CLI writes it at install) with the `ref` its line below pins, the upstream commit the source repo tested. A copy the lock records at another `ref`, or none, is off its pin: print its line. A copy present but absent from the lock is hand-maintained: report it as "will be replaced by the derived copy", confirm, then refresh it with the same line. A global copy under `~/.claude/skills` leaves this check unmet: a personal skill silently shadows a repo's, so ship's composed skills must live in the repo. Else print:
 
    ```sh
-   mkdir -p .claude/skills .agents && { [ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills; }
+   mkdir -p .claude/skills .agents && { [ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills; } && [ "$(readlink .agents/skills)" = ../.claude/skills ]
    npx skills@1.8.1 add mattpocock/skills#58af1d77d729302e277e034758973e42561a63f8 --skill code-review --agent claude-code codex -y
    npx skills@1.8.1 add mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa --skill codebase-design --agent claude-code codex -y
    npx skills@1.8.1 add mattpocock/skills#f3fc5632f401156837ee3872f14fe33ccf1024ea --skill tdd --agent claude-code codex -y
@@ -33,12 +33,12 @@ Check all three before exploring. On any failure print the exact command, then "
    npx skills@1.8.1 add humanlayer/skills#ca7c8088db69e315a8b2deea43820270457f8f3c --skill show-me --agent claude-code codex -y
    ```
 
-   Each line installs for both Claude Code and Codex, whose skill folder is `.agents/skills`. The first line links that folder to `.claude/skills`, so the repo commits one tree plus the link. Without the link, the skills CLI moves every copy into `.agents/skills` and leaves only symlinks under `.claude/skills`. Every install line this skill prints starts with the link line.
+   Each line installs for Claude Code and Codex, whose skill folder is `.agents/skills`. The first line links that folder to `.claude/skills`, so the repo commits one tree plus the link; without it the skills CLI moves every copy into `.agents/skills`. That line fails on a real `.agents/skills` folder: report it and install nothing until the owner moves its skills into `.claude/skills` and removes it. Every install line this skill prints starts with the link line.
 
 3. **`ship-run`, `cloud-ship` and `setup-skills`.** `.claude/skills/ship-run`, `.claude/skills/cloud-ship` and `.claude/skills/setup-skills` exist and are in the lock, and `.agents/skills` is a link to `.claude/skills`. A `ship-run` folder with no `metadata.version` in its frontmatter is a hand-maintained copy: report "will be replaced by the derived copy", confirm, refresh. `setup-skills` gets step 1.2's treatment; the copy running this check is not evidence, so read `skills-lock.json`. Else print:
 
    ```sh
-   mkdir -p .claude/skills .agents && { [ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills; }
+   mkdir -p .claude/skills .agents && { [ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills; } && [ "$(readlink .agents/skills)" = ../.claude/skills ]
    npx skills@1.8.1 add Gharib89/skills --skill ship-run --skill cloud-ship --skill setup-skills --skill update-skills --agent claude-code codex -y
    ```
 
@@ -156,7 +156,7 @@ Ship calls `merge` and `gate admit` by the relative path an allow rule matches, 
 
 ### 7. Done
 
-Tell the user: the profile is at `docs/agents/ship.md`, the first `/ship-run <issue>` can run, and `cloud-ship` is installed: a cloud routine on this repo fires it with the one-line prompt `Run the cloud-ship skill.` (it selects its own issue; the prompt names no repo). The routine itself is one operator's schedule and not written here. They can edit `docs/agents/ship.md` directly later. Codex runs `.codex/hooks.json` only after it is trusted. Before the first ship run on Codex, they open Codex in the repo and trust the hook at the "Hooks need review" prompt at session start, or later with `/hooks`. An untrusted hook stops that run at its canary with `guard not live`.
+Tell the user: the profile is at `docs/agents/ship.md`, the first `/ship-run <issue>` can run, and `cloud-ship` is installed: a cloud routine on this repo fires it with the one-line prompt `Run the cloud-ship skill.` (it selects its own issue; the prompt names no repo). The routine itself is one operator's schedule and not written here. They can edit `docs/agents/ship.md` directly later. Codex runs `.codex/hooks.json` only once trusted: before the first ship run on Codex, they trust it at Codex's session-start "Hooks need review" prompt or with `/hooks`. Untrusted, the run's canary stops it with `guard not live`.
 
 ## Re-run
 

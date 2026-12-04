@@ -194,7 +194,7 @@ is handed to another session.
   chosen extras.
 
   ```sh
-  mkdir -p .claude/skills .agents && { [ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills; }
+  mkdir -p .claude/skills .agents && { [ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills; } && [ "$(readlink .agents/skills)" = ../.claude/skills ]
   npx skills@1.8.1 add Gharib89/skills --skill ship-run --skill cloud-ship --skill setup-skills --skill update-skills --skill setup-harness --agent claude-code codex -y
   npx skills@1.8.1 add mattpocock/skills#58af1d77d729302e277e034758973e42561a63f8 --skill setup-matt-pocock-skills --agent claude-code codex -y
   npx skills@1.8.1 add mattpocock/skills#58af1d77d729302e277e034758973e42561a63f8 --skill code-review --agent claude-code codex -y
@@ -206,9 +206,11 @@ is handed to another session.
   npx skills@1.8.1 add humanlayer/skills#ca7c8088db69e315a8b2deea43820270457f8f3c --skill show-me --agent claude-code codex -y
   ```
 
-  Each extra installs at the ref the source lock records, after the block's
-  first line has linked `.agents/skills`; this prints its line, `<name>` being
-  the extra:
+  When the block's first line fails, `.agents/skills` is a real folder: report
+  it, and run no install line until the owner moves its skills into
+  `.claude/skills` and removes it. Each extra installs at the ref the source
+  lock records, after the block's first line has linked `.agents/skills`; this
+  prints its line, `<name>` being the extra:
 
   ```sh
   jq -r --arg k "<name>" '.skills[$k] | "npx skills@1.8.1 add \(.source)\(if .ref then "#" + .ref else "" end) --skill \($k) --agent claude-code codex -y"' "${TMPDIR:-/tmp}/setup-project-source-lock.json"

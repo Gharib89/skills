@@ -52,14 +52,16 @@ skill the lock records from `Gharib89/skills`, in any case: one left out keeps
 its old version, and step 3 then reads it as unmoved.
 
 ```sh
-mkdir -p .claude/skills .agents && { [ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills; }
-flags=$(jq -er '[.skills | to_entries[] | select(.value.source | ascii_downcase == "gharib89/skills") | .key | select(. != "ship")] + ["ship-run", "cloud-ship", "setup-skills", "update-skills"] | unique | map("--skill " + @sh) | join(" ")' skills-lock.json) && eval "npx skills@1.8.1 add Gharib89/skills $flags --agent claude-code codex -y" \
+mkdir -p .claude/skills .agents && { [ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills; } && [ "$(readlink .agents/skills)" = ../.claude/skills ] \
+  && flags=$(jq -er '[.skills | to_entries[] | select(.value.source | ascii_downcase == "gharib89/skills") | .key | select(. != "ship")] + ["ship-run", "cloud-ship", "setup-skills", "update-skills"] | unique | map("--skill " + @sh) | join(" ")' skills-lock.json) && eval "npx skills@1.8.1 add Gharib89/skills $flags --agent claude-code codex -y" \
   && { ! jq -e '.skills.ship' skills-lock.json >/dev/null || npx skills@1.8.1 remove --skill ship --agent claude-code codex -y; }
 ```
 
 The first line links `.agents/skills`, Codex's skill folder, to
 `.claude/skills`, so the install for both agents writes the one tree the repo
 commits; without the link the skills CLI moves every copy into `.agents/skills`.
+The line fails on a real `.agents/skills` folder: report it and install nothing
+until the owner moves its skills into `.claude/skills` and removes it.
 The last clause removes a pre-rename `ship` copy and its lock entry, since
 `ship-run` replaces it and the CLI ignores a `--skill` the source no longer has.
 When it removed one, rewrite each `.claude/skills/ship/` path in an allow rule

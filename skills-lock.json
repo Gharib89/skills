@@ -130,12 +130,12 @@
     "setup-project": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "00d41a285d10cfebfea7c805cd6132c4d842d37ae014356579b1d32d2e748de5"
+      "computedHash": "8cb4d1aff53da97c1d8434af2d6457b37a8f29686ae91b0d4b4da2782b6459d5"
     },
     "setup-skills": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "f25356f918425b85d360308a10945cc33241d1568be6445a1731d87d37954e7f"
+      "computedHash": "12859dfdf86b6434ada860bcb2c0e9354ca6f201bdb98dc86f0cf7378bb7e6eb"
     },
     "ship-run": {
       "source": ".",
@@ -185,7 +185,7 @@
     "update-skills": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "c09ada3551b06ad612dd26249dc162d01774955e698e98205b67523a5c0d3e5a"
+      "computedHash": "f751854cb751c1c0c618ed1061782ae17d35c7b10b91bb7fff6c7257338cb929"
     },
     "wayfinder": {
       "source": "mattpocock/skills",
