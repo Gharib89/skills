@@ -33,14 +33,7 @@ mkdir -p "$work/bin"
 head=$(git -C "$work/repo" rev-parse HEAD)
 cd - >/dev/null || exit 2
 
-shim() { # <origin url>
-  cat > "$work/bin/git" <<SHIM
-#!/usr/bin/env bash
-[ "\$*" = "remote get-url origin" ] && { echo $1; exit 0; }
-exec "$real_git" "\$@"
-SHIM
-  chmod +x "$work/bin/git"
-}
+shim() { git_shim "$work/bin/git" "$real_git" "$@"; } # <origin url> [<line>]
 
 # The fixtures of an admitted rework: claimed by `me`, one open closing PR
 # whose head is feat/y-5 at the branch's tip, one unresolved thread.
@@ -228,12 +221,7 @@ done
 # An origin that cannot be listed is one reason, not a plain run's beside a
 # branch mismatch.
 admitted
-cat > "$work/bin/git" <<SHIM
-#!/usr/bin/env bash
-[ "\$*" = "remote get-url origin" ] && { echo https://github.com/owner/repo.git; exit 0; }
-[ "\$1 \$2" = "-C $work/repo" ] && [ "\$3" = ls-remote ] && exit 128
-exec "$real_git" "\$@"
-SHIM
+shim https://github.com/owner/repo.git "[ \"\$1 \$2\" = \"-C $work/repo\" ] && [ \"\$3\" = ls-remote ] && exit 128"
 check "origin unreadable" '["not reworkable: remote unreadable"]' "$(rw "$(preflight 5 --rework)")"
 
 # The plain run's stops are unchanged for the same issue.
@@ -254,7 +242,7 @@ check "a dirty worktree still stops" "[\"worktree exists: $work/repo/.claude/wor
 
 # --rework has no unattended and no free-text form.
 check_rc "--rework --unattended is a usage error" 2 "$(preflight 5 --rework --unattended >/dev/null; echo $?)"
-check "--rework --unattended names the usage line" 'usage: preflight <issue|none> [--unattended] | preflight <issue> --rework [--feedback] | preflight canary' \
+check "--rework --unattended names the usage line" 'usage: preflight <issue|none> [--unattended] | preflight <issue> --rework [--feedback] | preflight <issue> --resume | preflight canary' \
   "$(preflight 5 --rework --unattended | jq -r .error)"
 check_rc "--rework on a free-text run is a usage error" 2 "$(preflight none --rework >/dev/null; echo $?)"
 check_rc "--rework with free text in place of the issue is a usage error" 2 \

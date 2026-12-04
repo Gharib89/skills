@@ -33,12 +33,7 @@ mkdir -p "$SHIP_FAKE" "$work/bin"
   printf '.claude/worktrees/\nscratch.log\n' > .gitignore
   g add -A && g commit -q -m init && g push -q origin main
 } >/dev/null 2>&1 || { echo "fixture setup failed" >&2; exit 2; }
-cat > "$work/bin/git" <<SHIM
-#!/usr/bin/env bash
-[ "\$*" = "remote get-url origin" ] && { echo https://github.com/owner/repo.git; exit 0; }
-exec "$real_git" "\$@"
-SHIM
-chmod +x "$work/bin/git"
+git_shim "$work/bin/git" "$real_git" https://github.com/owner/repo.git
 
 repo=$work/repo
 wt=$repo/.claude/worktrees/old-9
