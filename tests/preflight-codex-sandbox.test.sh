@@ -39,7 +39,7 @@ if [ "$(id -u)" -ne 0 ]; then
   out=$(pf "$repo" CODEX_THREAD_ID=t); rc=$?
   check "on Codex, a read-only git directory stops the run naming auto-review mode" 1 "$(mode_reasons <<<"$out")"
   check "and the reason names the git directory" true \
-    "$(jq -r '.reasons[]' <<<"$out" | grep -q "^sandbox mode: cannot write $repo/.git;" && echo true)"
+    "$(jq --arg p "sandbox mode: cannot write $repo/.git;" 'any(.reasons[]; startswith($p))' <<<"$out")"
   check_rc "and the run is not actionable" 1 "$rc"
   check "on Claude Code the same git directory is not probed" 0 "$(pf "$repo" CLAUDECODE=1 | mode_reasons)"
   chmod u+w "$repo/.git"
@@ -57,7 +57,7 @@ rm -rf "$SHIP_FAKE"; mkdir -p "$SHIP_FAKE"; : > "$SHIP_FAKE/host_identity.1.fail
 out=$(pf "$repo" CODEX_CI=1); rc=$?
 check_rc "on Codex, a failed host call is host-unreachable" 2 "$rc"
 check "and names auto-review mode" true \
-  "$(jq -r '.reasons[0]' <<<"$out" | grep -q '^host-unreachable: cannot read the signed-in identity; run Codex in auto-review mode' && echo true)"
+  "$(jq '.reasons[0] | startswith("host-unreachable: cannot read the signed-in identity; run Codex in auto-review mode")' <<<"$out")"
 check "on Claude Code the same failure names no mode" 0 "$(pf "$repo" CLAUDECODE=1 | mode_reasons)"
 
 finish
