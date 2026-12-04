@@ -352,7 +352,9 @@ ask() { # <command> <outcome>
   jq -cn --arg o "$2" '{type: "response_item", payload: {type: "message", role: "assistant", content: [
     {type: "output_text", text: ({risk_level: "low", outcome: $o, rationale: "r"} | tojson)}]}}'
 }
-{ meta "$tid-g" '{"subagent": {"other": "guardian"}}' guardian_review; rec; ask 'git push origin x' allow; ask 'rm -rf /' deny; usage 50 20 0 7; } \
+{ meta "$tid-g" '{"subagent": {"other": "guardian"}}' guardian_review; rec; ask 'git push origin x' allow; ask 'rm -rf /' deny; usage 50 20 0 7
+  # CODEX_TRUNCATED=1: the guardian rollout ends mid-line, as a killed session leaves it.
+  [ -z "${CODEX_TRUNCATED:-}" ] || printf '{"type": "event_msg", "payload": {"ty'; } \
   > "$d/rollout-2026-12-04T00-00-02-$tid-g.jsonl"
 CODEX
 chmod +x "$T/bin/"*

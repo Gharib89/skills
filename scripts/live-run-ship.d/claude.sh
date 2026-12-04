@@ -89,10 +89,10 @@ codex_rollout_jq='
 # rollouts are the files under <sessions dir> newer than <since file> whose first
 # line names the thread as its session_id; with none found modelUsage,
 # num_turns, subagent_stats.spawned, tool_calls and approvals are null, never a
-# guess. approvals holds only what Codex escalated to auto-review: a command
+# guess, and so do they where any of those rollouts is unreadable. approvals holds only what Codex escalated to auto-review: a command
 # that ran inside the sandbox is never assessed.
 codex_result() { # <jsonl file> <sessions dir> <since file>
-  local tid f
+  local tid f rollouts=""
   local -a found=()
   tid=$(jq -Rr 'fromjson? | select(.type == "thread.started") | .thread_id' "$1" 2>/dev/null | head -n 1)
   if [ -n "$tid" ] && [ -d "$2" ]; then
@@ -100,8 +100,13 @@ codex_result() { # <jsonl file> <sessions dir> <since file>
       [ "$(head -n 1 "$f" | jq -r '.payload.session_id? // empty' 2>/dev/null)" = "$tid" ] && found+=("$f")
     done < <(find "$2" -name 'rollout-*.jsonl' -newer "$3" 2>/dev/null | sort)
   fi
+  # One unreadable rollout (truncated, not JSON) leaves every rollout field null:
+  # a partial sum would read as the whole usage, and missing assessments as none.
+  for f in ${found[@]+"${found[@]}"}; do
+    rollouts+=$(jq -cs "$codex_rollout_jq" "$f")$'\n' || { rollouts=""; break; }
+  done
   jq -n --arg tid "$tid" --slurpfile ev <(jq -cR 'fromjson?' "$1" 2>/dev/null) \
-    --slurpfile r <(for f in ${found[@]+"${found[@]}"}; do jq -cs "$codex_rollout_jq" "$f"; done) '
+    --slurpfile r <(printf '%s' "$rollouts") '
     ($r | length > 0) as $has
     | ([$r[] | select(.label == "parent")][0]) as $parent
     | {result: ([$ev[] | select(.type == "item.completed" and .item.type == "agent_message") | .item.text] | last),

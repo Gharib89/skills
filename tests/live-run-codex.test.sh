@@ -39,6 +39,10 @@ check "a string subagent source and usage lacking its cached count still read, t
   '[{"input_tokens":null,"output_tokens":32,"subagents":1,"tool_calls":3}]' \
   "$(CODEX_SPARSE=1 DRIVE_KEEP='[.runs[0] | {input_tokens, output_tokens, subagents, tool_calls}]' drive happy ambiguous | head -n 1)"
 
+check "one truncated rollout leaves the usage and approvals null, not a partial sum" \
+  '[{"input_tokens":null,"tool_calls":null,"approvals":null,"refused":null}]' \
+  "$(CODEX_TRUNCATED=1 DRIVE_KEEP='[.runs[0] | {input_tokens, tool_calls, approvals, refused}]' drive happy ambiguous 2>/dev/null | head -n 1)"
+
 check "a codex turn.failed is unavailable, naming codex" '{"result":"unavailable","reason":"codex exec failed"}
 rc=2' "$(drive auth)"
 check "codex exiting 0 with no reply is unavailable" '{"result":"unavailable","reason":"codex exec output unreadable"}
