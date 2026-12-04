@@ -7,6 +7,8 @@ mkdir "$T/bin"
 export LIVE_STUB=$T/stub
 # Where the stub claude writes a session's transcript, as Claude Code does.
 export CLAUDE_CONFIG_DIR=$LIVE_STUB/claude
+# Where the stub codex writes a session's rollout files, as Codex does.
+export CODEX_HOME=$LIVE_STUB/codex
 
 cat > "$T/bin/gh" <<'GH'
 #!/usr/bin/env bash
@@ -285,10 +287,63 @@ printf '%s\n' "$*" >> "$S/npx.log"
 src=$3 k=$5
 ! grep -qxF "$k" "$S/npx-fails" 2>/dev/null || { echo "install of $k failed"; exit 1; }
 ! grep -qxF "$k" "$S/npx-noop" 2>/dev/null || exit 0
-mkdir -p ".claude/skills/$k" && echo "$src" > ".claude/skills/$k/SKILL.md"
+dir=.claude/skills
+[[ " $* " != *" --agent codex "* ]] || dir=.agents/skills
+mkdir -p "$dir/$k" && echo "$src" > "$dir/$k/SKILL.md"
 jq --arg k "$k" --arg r "${src##*#}" '.skills[$k] = {ref: $r}' skills-lock.json > lock && mv lock skills-lock.json
 [ ! -e "$S/npx-locks" ] || touch .git/index.lock
 NPX
+cat > "$T/bin/codex" <<'CODEX'
+#!/usr/bin/env bash
+# `codex exec ... "<prompt>"`: logs its arguments, plays the prompt (its leading
+# `$ship-run` read as `/ship-run`) through the stub claude for the next line of
+# the script, and reports that session as Codex does: JSONL on stdout, and
+# rollout files under $CODEX_HOME/sessions of a parent, a subagent and a guardian
+# with two assessments, one allowed and one denied. A session claude fails is a
+# turn.failed and exit 1. CODEX_NO_ROLLOUTS=1 writes no rollout.
+S=$LIVE_STUB
+printf '%s\n' "$*" >> "$S/codex.log"
+[ ! -f .codex/hooks.json ] || echo hooks >> "$S/codex-hooks"
+[ -z "${CLAUDECODE:-}${CLAUDE_CODE_ENTRYPOINT:-}${CLAUDE_CODE_REMOTE:-}" ] || echo leaked >> "$S/codex-env"
+prompt=${*: -1}; prompt=${prompt/#\$ship-run//ship-run}
+out=$(claude -p "$prompt"); rc=$?
+if [ "$rc" -ne 0 ]; then
+  jq -cn '{type: "turn.failed", error: {message: "credits exhausted"}}'; exit 1
+fi
+tid=thread-$(date +%s%N)
+jq -cn --arg t "$tid" '{type: "thread.started", thread_id: $t}'
+jq -cn '{type: "item.completed", item: {type: "error", message: "a warning"}}'
+if reply=$(jq -er '.result | strings' <<<"$out" 2>/dev/null); then
+  jq -cn --arg r "$reply" '{type: "item.completed", item: {type: "agent_message", text: $r}}'
+fi
+jq -cn '{type: "turn.completed", usage: {}}'
+[ -z "${CODEX_NO_ROLLOUTS:-}" ] || exit 0
+d=$CODEX_HOME/sessions/2026/12/04; mkdir -p "$d"
+meta() { # <id> <source json> <thread_source>
+  jq -cn --arg i "$1" --arg t "$tid" --argjson s "$2" --arg ts "$3" \
+    '{type: "session_meta", payload: {id: $i, session_id: $t, parent_thread_id: null, source: $s, thread_source: $ts}}'
+}
+rec() { jq -cn '{type: "token_usage_record", payload: {model: "gpt-x"}}'; }
+usage() { # <input> <cached> <write> <output>
+  jq -cn --argjson a "$1" --argjson b "$2" --argjson c "$3" --argjson o "$4" \
+    '{type: "event_msg", payload: {type: "token_count", info: {total_token_usage: {input_tokens: $a, cached_input_tokens: $b,
+      cache_write_input_tokens: $c, output_tokens: $o, reasoning_output_tokens: 0, total_tokens: ($a + $o)}}}}'
+}
+call() { jq -cn --arg k "$1" '{type: "response_item", payload: {type: $k}}'; }
+{ meta "$tid" '"exec"' user; rec; usage 1 0 0 1; rec; call custom_tool_call; usage 100 60 5 20; } \
+  > "$d/rollout-2026-12-04T00-00-00-$tid.jsonl"
+{ meta "$tid-sub" '{"subagent": {"thread_spawn": {}}}' user; rec; call function_call; call function_call; usage 10 4 0 5; } \
+  > "$d/rollout-2026-12-04T00-00-01-$tid-sub.jsonl"
+ask() { # <command> <outcome>
+  jq -cn --arg c "$1" '{type: "response_item", payload: {type: "message", role: "user", content: [
+    {type: "input_text", text: "context"}, {type: "input_text", text: "Planned action JSON:\n"},
+    {type: "input_text", text: ({command: ["/usr/bin/zsh", "-lc", $c], cwd: "/x", sandbox_permissions: "require_escalated"} | tojson)}]}}'
+  jq -cn --arg o "$2" '{type: "response_item", payload: {type: "message", role: "assistant", content: [
+    {type: "output_text", text: ({risk_level: "low", outcome: $o, rationale: "r"} | tojson)}]}}'
+}
+{ meta "$tid-g" '{"subagent": {"other": "guardian"}}' guardian_review; rec; ask 'git push origin x' allow; ask 'rm -rf /' deny; usage 50 20 0 7; } \
+  > "$d/rollout-2026-12-04T00-00-02-$tid-g.jsonl"
+CODEX
 chmod +x "$T/bin/"*
 export PATH="$T/bin:$PATH"
 
@@ -326,6 +381,6 @@ drive() {
   # The default paths of these cases are happy and ambiguous; PATHS names others,
   # DEFAULT_PATHS leaves the script's own default.
   if [ -n "${DEFAULT_PATHS:-}" ]; then unset LIVE_RUN_PATHS; else export LIVE_RUN_PATHS=${PATHS:-happy,ambiguous}; fi
-  bash scripts/live-run-ship.sh "${SRC:-$PWD}" 2>/dev/null | jq -c "${DRIVE_KEEP:-del(.runs, .per_path)}"
+  bash scripts/live-run-ship.sh "${SRC:-$PWD}" 2>/dev/null | jq -c "${DRIVE_KEEP:-del(.runs, .per_path, .runtime)}"
   printf 'rc=%s\n' "${PIPESTATUS[0]}"
 }

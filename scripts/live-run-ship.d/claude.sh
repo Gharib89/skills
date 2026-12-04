@@ -12,13 +12,104 @@ subtype_of() { jq -r '.subtype? // empty' "$1" 2>/dev/null; }
 # timeout then exits 137 instead of 124; a 137 before the cap is claude killed
 # by another hand.
 claude_exec() { # <co> <claude args...>
-  cd "$1" && XDG_STATE_HOME=$tmp/state exec timeout -k 60 "$wall_cap" claude -p --model sonnet --permission-mode auto "${@:2}"
+  # CODEX_THREAD_ID and CODEX_CI unset: ship's runtime detection refuses a
+  # process carrying both runtimes' markers, and the driver may run inside Codex.
+  cd "$1" && XDG_STATE_HOME=$tmp/state exec env -u CODEX_THREAD_ID -u CODEX_CI \
+    timeout -k 60 "$wall_cap" claude -p --model sonnet --permission-mode auto "${@:2}"
 }
 
 # One claude -p session in <co>: its JSON result to <co>.json, its stderr to
 # <co>.err; returns claude's exit.
 claude_run() { # <co> <claude args...>
   (claude_exec "$1" --output-format json "${@:2}") >"$1.json" 2>"$1.err"
+}
+
+# Becomes `codex exec` in <co> under the wall-clock cap, as claude_exec does.
+# --approve-for-me: workspace-write sandbox, approvals judged by auto-review.
+# --dangerously-bypass-hook-trust: the copy is a fresh path each attempt, so its
+# .codex/hooks.json is never trusted otherwise. No -m (the account's default
+# model) and no budget flag: Codex has none. CLAUDECODE, CLAUDE_CODE_ENTRYPOINT
+# and CLAUDE_CODE_REMOTE unset, for the reason claude_exec unsets Codex's.
+codex_exec() { # <co> <prompt>
+  cd "$1" && XDG_STATE_HOME=$tmp/state exec env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_CODE_REMOTE \
+    timeout -k 60 "$wall_cap" codex exec --json --approve-for-me --dangerously-bypass-hook-trust "$2"
+}
+
+# jq program over one rollout file (slurped): its label (parent, subagent or
+# guardian), id, last cumulative token usage, model responses, tool calls and the
+# auto-review assessments it holds, each {command, outcome}.
+codex_rollout_jq='
+  def planned: [.payload.content[]?.text? // empty] as $t
+    | ([range(0; $t | length)] | map(select($t[.] | contains("Planned action JSON:"))) | first // null) as $i
+    | if $i == null then empty else ($t[$i + 1] | fromjson? | .command[-1]) end;
+  .[0].payload as $m
+  | {id: $m.id,
+     label: (if ($m.source | type) == "object" and ($m.source.subagent? != null)
+             then (if $m.source.subagent.other? == "guardian" then "guardian" else "subagent" end) else "parent" end),
+     usage: ([.[] | select(.type == "event_msg" and .payload.type == "token_count")] | last | .payload.info.total_token_usage // null),
+     responses: ([.[] | select(.type == "token_usage_record")] | length),
+     tools: ([.[] | select(.type == "response_item" and (.payload.type == "custom_tool_call" or .payload.type == "function_call"))] | length),
+     approvals: (reduce (.[] | select(.type == "response_item" and .payload.type == "message")) as $x ({p: null, a: []};
+       if $x.payload.role == "user" then (([$x | planned] | first // null) as $c | if $c != null then .p = $c else . end)
+       elif $x.payload.role == "assistant" and .p != null
+         then .a += [{command: .p, outcome: (($x.payload.content[0].text | fromjson? | .outcome) // "unknown")}] | .p = null
+       else . end) | .a)}'
+
+# A `codex exec --json` run in claude -p's JSON result shape, on stdout: `result`
+# the last agent_message, `session_id` the thread id, `total_cost_usd` null (Codex
+# reports none), `modelUsage` one entry per rollout of the session (key `<label>
+# <rollout id>`; input_tokens less its cached part, since Codex counts those in),
+# `num_turns` the parent's model responses, `subagent_stats.spawned` its
+# subagent rollouts, plus `tool_calls` (parent and subagents, not guardians) and
+# `approvals` [{command, outcome}] over every auto-review assessment. The
+# rollouts are the files under <sessions dir> newer than <since file> whose first
+# line names the thread as its session_id; with none found the usage fields and
+# approvals are null, never a guess.
+codex_result() { # <jsonl file> <sessions dir> <since file>
+  local tid f
+  local -a found=()
+  tid=$(jq -Rr 'fromjson? | select(.type == "thread.started") | .thread_id' "$1" 2>/dev/null | head -n 1)
+  if [ -n "$tid" ] && [ -d "$2" ]; then
+    while IFS= read -r f; do
+      [ "$(head -n 1 "$f" | jq -r '.payload.session_id? // empty' 2>/dev/null)" = "$tid" ] && found+=("$f")
+    done < <(find "$2" -name 'rollout-*.jsonl' -newer "$3" 2>/dev/null | sort)
+  fi
+  jq -n --arg tid "$tid" --slurpfile ev <(jq -cR 'fromjson?' "$1" 2>/dev/null) \
+    --slurpfile r <(for f in ${found[@]+"${found[@]}"}; do jq -cs "$codex_rollout_jq" "$f"; done) '
+    ($r | length > 0) as $has
+    | ([$r[] | select(.label == "parent")][0]) as $parent
+    | {result: ([$ev[] | select(.type == "item.completed" and .item.type == "agent_message") | .item.text] | last),
+       subtype: (if any($ev[]; .type == "turn.failed") then "error_during_execution" else "success" end),
+       is_error: any($ev[]; .type == "turn.failed"),
+       total_cost_usd: null,
+       session_id: (if $tid == "" then null else $tid end),
+       num_turns: ($parent.responses // null),
+       subagent_stats: {spawned: (if $has then [$r[] | select(.label == "subagent")] | length else null end)},
+       modelUsage: (if $has then $r | map({key: "\(.label) \(.id)", value: (.usage | if . == null then null else
+           {inputTokens: (.input_tokens - .cached_input_tokens), cacheReadInputTokens: .cached_input_tokens,
+            cacheCreationInputTokens: .cache_write_input_tokens, outputTokens: .output_tokens} end)}) | from_entries else null end),
+       tool_calls: (if $has then [$r[] | select(.label != "guardian") | .tools] | add else null end),
+       approvals: (if $has then [$r[] | select(.label == "guardian") | .approvals[]] else null end)}'
+}
+
+# One codex exec session in <co>, left as claude_run leaves a claude one: the
+# result in claude -p's shape in <co>.json (the raw JSONL in <co>.jsonl), stderr
+# in <co>.err; returns codex's exit.
+codex_run() { # <co> <prompt>
+  local rc
+  (codex_exec "$1" "$2") >"$1.jsonl" 2>"$1.err"; rc=$?
+  codex_result "$1.jsonl" "${CODEX_HOME:-$HOME/.codex}/sessions" "$1.start" >"$1.json" 2>/dev/null || : >"$1.json"
+  return "$rc"
+}
+
+# One plain session of the configured runtime in <co>: `/ship-run ...` as claude
+# takes it, `$ship-run ...` as Codex's mention form. <budget> caps a claude run
+# in dollars; Codex has no such cap. Returns the runtime's exit.
+agent_run() { # <co> <budget> <prompt>
+  case $runtime in
+    codex) codex_run "$1" "\$ship-run${3#/ship-run}" ;;
+    *) claude_run "$1" --max-budget-usd "$2" "$3" ;;
+  esac
 }
 
 # The no-issue path's records, added to <co>.host.json: the issue of each Run

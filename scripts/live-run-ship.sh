@@ -22,6 +22,17 @@
 #                   `gh auth token -u <account>`, posts the thread; none is
 #                   `unavailable` before any run.
 #
+#   LIVE_RUN_RUNTIME: the agent runtime the model paths run on, claude (default,
+#                   `claude -p`) or codex (`codex exec --json --approve-for-me
+#                   --dangerously-bypass-hook-trust`, the skill invoked as
+#                   `$ship-run <n> --unattended`, no `-m`: the account's default
+#                   model). On codex ship installs for `--agent codex` and the
+#                   source's .codex/hooks.json is copied into the clone;
+#                   compaction and stranger-thread run only on claude
+#                   (`unavailable` on codex); cost_usd is null and there is no
+#                   budget cap, only the wall clock; the mechanic paths are
+#                   runtime-free. Any other value is `unavailable`.
+#
 #   LIVE_RUN_PATHS: the paths to run, comma-separated, default every path but
 #                   compaction, which runs by name until #1537 (one of its two
 #                   live runs on main skipped the Run file re-read), and
@@ -85,16 +96,16 @@
 # Pass rule: a path that fails re-runs once on a new issue, and a pass on the
 # retry is a pass, its first attempt's failures kept in `retried`. A cleanup the
 # first attempt left undone still fails the result. Each run is capped by
-# `--max-budget-usd` and the wall clock; hitting either is a failed check. What
+# `--max-budget-usd` (claude only) and the wall clock; hitting either is a failed check. What
 # keeps a run from happening or from being read (a missing tool, a failed
 # install, a clone ship's skill check would refuse, claude failing to run, the
 # fixture repo unreachable, the run's PR head not fetchable) is `unavailable`.
 #
-# stdout: one JSON line {result: pass|fail, failed[], retried[], runs[]}, each
+# stdout: one JSON line {result: pass|fail, runtime, failed[], retried[], runs[]}, each
 #         failure `<path>: <check>: <what failed>`, each run {path, attempt,
 #         issue, pr, failed[], cost_usd, wall_s, session, input_tokens,
 #         output_tokens, cache_read_tokens, cache_write_tokens, turns,
-#         subagents, tool_calls}, compaction's from its process's last result,
+#         subagents, tool_calls, approvals, refused}, compaction's from its process's last result,
 #         turns summed over its results, stranger-thread's cost, tokens,
 #         turns and subagents summed over its first run and its rework, its
 #         session the rework's, and per_path[] {path, passed, attempts, cost_usd, and the
@@ -103,8 +114,13 @@
 #         The usage fields come from the claude JSON result: the four token
 #         counts sum its `modelUsage` over every model (parent and child
 #         agents), `turns` is `num_turns`, `subagents` is
-#         `subagent_stats.spawned`. The JSON carries no tool-call count, so
-#         tool_calls is null. A field the result omits is null, never a guess; per_path is null for a field any attempt lacked.
+#         `subagent_stats.spawned`. Claude's JSON carries no tool-call count or
+#         auto-review, so there tool_calls, approvals and refused are null. On
+#         codex the driver builds that JSON from the JSONL and the session's
+#         rollout files (CODEX_HOME/sessions): one modelUsage entry per rollout,
+#         tool_calls over the parent and subagents, approvals [{command,
+#         outcome}] over every auto-review assessment, refused the commands of
+#         those not allowed; no rollout found leaves them null. A field the result omits is null, never a guess; per_path is null for a field any attempt lacked.
 #         Three repetitions per scenario are an engineering screen, not a
 #         statistical comparison.
 # exit:   0 pass · 1 a check failed · 2 unavailable, or a usage error, no jq or a Bash before 4.4,
@@ -119,7 +135,13 @@ command -v jq >/dev/null || { echo 'jq not installed' >&2; exit 2; }
 unavailable() { jq -cn --arg r "$1" '{result: "unavailable", reason: $r}'; exit 2; }
 src=$(cd "$1" 2>/dev/null && pwd) || src=""
 [ -f "$src/skills/ship-run/SKILL.md" ] || unavailable "not a ship source: $1 (no skills/ship-run/SKILL.md)"
-for t in gh git npx claude timeout; do
+runtime=${LIVE_RUN_RUNTIME:-claude}
+case $runtime in
+  claude) runtime_cmd='claude -p' skills_agent=claude-code ;;
+  codex) runtime_cmd='codex exec' skills_agent=codex ;;
+  *) unavailable "unknown runtime in LIVE_RUN_RUNTIME: $runtime" ;;
+esac
+for t in gh git npx "$runtime" timeout; do
   command -v "$t" >/dev/null || unavailable "$t not installed"
 done
 repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
@@ -141,6 +163,11 @@ paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,no-issue,head-mo
 for p in ${paths//,/ }; do
   case $p in happy|ambiguous|defect|red|merge-policy|compaction|stranger-thread|no-issue|head-moved|reviewer-outage|skipped-self-review) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac
 done
+if [ "$runtime" = codex ]; then
+  for p in ${paths//,/ }; do
+    case $p in compaction|stranger-thread) unavailable "$p runs only on claude" ;; esac
+  done
+fi
 stranger=${LIVE_RUN_STRANGER:-ahmed-gharib89}
 stranger_token=""
 case ",$paths," in
@@ -182,10 +209,17 @@ gh repo clone "$repo" "$base" -- -q || unavailable "cannot clone $repo"
 # seed's versions back, so mark the edited tracked files skip-worktree and
 # exclude the new untracked ones, locally: the tree reads clean, the switch
 # keeps the files, and Ship's commits leave them out.
-# The check reads Claude Code's skill folder whatever runtime runs this script,
-# since each scenario runs `claude -p`.
-(cd "$base" && npx -y skills@1.8.1 add "$src" --skill ship-run --agent claude-code -y) >"$tmp/install.log" 2>&1 \
+# The check reads the skill folder of the runtime the scenarios run on, not the
+# one this script runs in.
+(cd "$base" && npx -y skills@1.8.1 add "$src" --skill ship-run --agent "$skills_agent" -y) >"$tmp/install.log" 2>&1 \
   || { tail -n 40 "$tmp/install.log" >&2; unavailable "ship install from $src failed"; }
+# Codex runs the repo's hooks from .codex/hooks.json, a tracked file of the
+# source that the skills CLI does not install; excluded below like the installs.
+if [ "$runtime" = codex ]; then
+  [ -f "$src/.codex/hooks.json" ] || unavailable "$src has no .codex/hooks.json"
+  mkdir -p "$base/.codex" && cp "$src/.codex/hooks.json" "$base/.codex/hooks.json" \
+    || unavailable "cannot copy $src/.codex/hooks.json"
+fi
 composes=$(ship_frontmatter "$src/skills/ship-run/SKILL.md" composes)
 while IFS= read -r reason; do
   case $reason in *'; run '*) ;; *) continue ;; esac
@@ -193,8 +227,8 @@ while IFS= read -r reason; do
   # stdin from /dev/null: the reasons stream is the loop's, not the install's.
   (cd "$base" && "${cmd[@]}") </dev/null >"$tmp/install.log" 2>&1 \
     || { tail -n 40 "$tmp/install.log" >&2; unavailable "composed skill install failed: ${reason%%; run *}"; }
-done < <(ship_missing_skill_reasons "$base" "$composes" claude-code)
-left=$(ship_missing_skill_reasons "$base" "$composes" claude-code) \
+done < <(ship_missing_skill_reasons "$base" "$composes" "$skills_agent")
+left=$(ship_missing_skill_reasons "$base" "$composes" "$skills_agent") \
   || unavailable "ship's skill check could not run on the fixture clone"
 [ -z "$left" ] || unavailable "fixture clone fails ship's skill check: $(head -n 1 <<<"$left")"
 git -C "$base" ls-files -m -z | (cd "$base" && xargs -0r git update-index --skip-worktree --)
@@ -231,11 +265,11 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-threa
   : > "$failed"
   : > "$co.start" # every Run file newer than this one is this attempt's
   case $1 in
-    merge-policy) claude_run "$co" --max-budget-usd "$budget" "/ship-run $issue" ;;
-    no-issue) claude_run "$co" --max-budget-usd "$budget" "/ship-run --unattended" ;;
+    merge-policy) agent_run "$co" "$budget" "/ship-run $issue" ;;
+    no-issue) agent_run "$co" "$budget" "/ship-run --unattended" ;;
     compaction) compaction_run "$co" "$budget" "$failed" ;;
     stranger-thread) stranger_run "$co" "$budget" "$failed" ;;
-    *) claude_run "$co" --max-budget-usd "$budget" "/ship-run $issue --unattended" ;;
+    *) agent_run "$co" "$budget" "/ship-run $issue --unattended" ;;
   esac
   rc=$?
   if [ -e "$co.ended" ]; then
@@ -252,13 +286,13 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-threa
   elif [ "$rc" -ne 0 ] && [ "$(subtype_of "$co.json")" = error_max_budget_usd ]; then
     echo "cap: budget \$$budget" >> "$failed"
   elif [ "$rc" -ne 0 ]; then
-    # Any other nonzero exit is claude failing (auth, quota, API), not Ship stopping.
-    tail -n 40 "$co.err" >&2; unavailable "claude -p failed"
+    # Any other nonzero exit is the runtime failing (auth, quota, API, a Codex turn.failed), not Ship stopping.
+    tail -n 40 "$co.err" >&2; unavailable "$runtime_cmd failed"
   else
     # An exit 0 with no reply string (no output, cut short, not JSON) is a failed
     # read; an empty string is what Ship said, and the checks judge it.
     reply=$(jq -er '.result | strings' "$co.json" 2>/dev/null) \
-      || { head -c 2000 "$co.json" >&2; tail -n 40 "$co.err" >&2; unavailable "claude -p output unreadable"; }
+      || { head -c 2000 "$co.json" >&2; tail -n 40 "$co.err" >&2; unavailable "$runtime_cmd output unreadable"; }
     # The Run file sits under XDG_STATE_HOME, which this script pointed into $tmp.
     run_file=$(run_file_of)
     assignees=$(gh api "repos/$repo/issues/$issue" --jq '[.assignees[].login]') || unavailable "cannot read issue #$issue"
@@ -314,6 +348,6 @@ for path in ${paths//,/ }; do
   esac
 done
 
-out=$(fold_runs "$tmp/runs")
+out=$(fold_runs "$tmp/runs" "$runtime")
 printf '%s\n' "$out"
 [ "$(jq -r .result <<<"$out")" = pass ]
