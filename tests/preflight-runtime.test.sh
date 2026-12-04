@@ -41,12 +41,15 @@ check "both runtimes' markers are refused" \
   "runtime unknown: both runtimes' markers are set; $looked" \
   "$(pf "$repo" CLAUDECODE=1 CODEX_CI=1 | runtime_reasons)"
 
-# Each marker alone names its runtime, read from the --agent value of the skill
-# check's install line: an empty preflight output would print no agent at all.
-agents() { jq -r '[.reasons[] | select(startswith("skill missing")) | capture("--agent (?<a>[^ ]+)").a] | unique | join(" ")'; }
-for pair in CLAUDECODE=1:claude-code CLAUDE_CODE_REMOTE=true:claude-code CODEX_THREAD_ID=t:codex CODEX_CI=1:codex; do
-  check "${pair%%:*} alone tells the runtime: ${pair#*:}" "${pair#*:}" "$(pf "$repo" "${pair%%:*}" | agents)"
+# Each marker alone names its runtime, read from the skill folder the skill check
+# looks in: tdd, which ship composes, is installed under .agents/skills only, so
+# Codex finds it and Claude Code reports it missing.
+mkdir -p "$repo/.agents/skills/tdd" && touch "$repo/.agents/skills/tdd/SKILL.md"
+tdd_missing() { jq -r '[.reasons[] | select(startswith("skill missing: tdd;"))] | length'; }
+for pair in CLAUDECODE=1:1 CLAUDE_CODE_REMOTE=true:1 CODEX_THREAD_ID=t:0 CODEX_CI=1:0; do
+  check "${pair%%:*} alone tells the runtime: tdd missing x${pair#*:}" "${pair#*:}" "$(pf "$repo" "${pair%%:*}" | tdd_missing)"
 done
+rm -r "$repo/.agents"
 check "CLAUDE_CODE_REMOTE other than true is no marker" \
   "runtime unknown: no runtime's marker is set; $looked" "$(pf "$repo" CLAUDE_CODE_REMOTE=false | runtime_reasons)"
 
@@ -65,14 +68,18 @@ done
 for p in .agents/skillsX/a .claude/skills-old/a skills/a/.claude/skills/b .claude/skills; do
   check "$p sits under no skill folder" "" "$(lib ship_skill_copy_dir "$p")"
 done
+LINK='mkdir -p .claude/skills .agents && { [ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills; } && [ "$(readlink .agents/skills)" = ../.claude/skills ]'
 pinned="o/r#$(printf '%040d' 0):x"
 out=$(lib ship_missing_skill_reasons "$repo" "$pinned"); rc=$?
 check_rc "with no runtime, the skill check fails rather than reading as all present" 1 "$rc"
 check "with no runtime, the skill check prints nothing" "" "$out"
 check_rc "a runtime with no column fails the skill check" 1 \
   "$(lib ship_missing_skill_reasons "$repo" "$pinned" gemini >/dev/null; echo $?)"
+check "the repair line is the same under Codex as under Claude Code" \
+  "skill missing: x; run $LINK && npx skills@1.8.1 add ${pinned%:x} --skill x --agent claude-code codex -y" \
+  "$(lib ship_missing_skill_reasons "$repo" "$pinned" codex)"
 check "a runtime passed in needs no marker" \
-  "skill missing: x; run npx skills@1.8.1 add ${pinned%:x} --skill x --agent claude-code -y" \
+  "skill missing: x; run $LINK && npx skills@1.8.1 add ${pinned%:x} --skill x --agent claude-code codex -y" \
   "$(lib ship_missing_skill_reasons "$repo" "$pinned" claude-code)"
 
 finish

@@ -110,10 +110,6 @@ ship_skill_copy_dir() {
 # and a worktree made under either is found by the other.
 ship_worktree_dir() { echo .claude/worktrees; }
 
-# ship_skills_agent [<runtime>]: the `--agent` value the skills CLI installs a
-# skill for <runtime> (default: this run's) under.
-ship_skills_agent() { _ship_by_runtime "${1:-}" claude-code codex; }
-
 # ship_project_config_dir [<runtime>]: the folder, relative to a project root,
 # holding <runtime>'s project settings.
 ship_project_config_dir() { _ship_by_runtime "${1:-}" .claude .codex; }

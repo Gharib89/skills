@@ -18,8 +18,12 @@ ship_frontmatter() {
 # sha, one per skill whose `<root>/<skill folder>/<skill>/SKILL.md` is absent,
 # the skill folder being <runtime>'s (default: this run's, ship_skill_dir), and
 # one per present skill `<root>/skills-lock.json` records at another `ref` or
-# none, each of the last two carrying the pinned line that installs it for that
-# runtime; prints nothing when every one is well pinned, there and at its pin. An absent
+# none, each of the last two carrying the pinned line that installs it. That
+# line is the consumer recipe setup-skills prints, the same under either runtime:
+# link `.agents/skills` to `.claude/skills` first, since without the link the CLI
+# writes a second, untracked copy into `.agents/skills` and leaves the tracked
+# tree stale (measured, skills 1.8.1), then install for both agents. Prints
+# nothing when every one is well pinned, there and at its pin. An absent
 # lock records no ref, so every copy reads as off its pin; a lock that is not one
 # JSON object prints one `skills lock unreadable` reason and nothing else.
 #
@@ -28,9 +32,10 @@ ship_frontmatter() {
 # setup-skills. Returns 1, printing nothing, when the runtime cannot be told
 # (ship_runtime) or <runtime> has no column in the runtime map.
 ship_missing_skill_reasons() {
-  local root=$1 entry source skill ref lock='{}' pin='^[^/#:]+/[^/#:]+#[0-9a-f]{40}$' dir agent
+  local root=$1 entry source skill ref lock='{}' pin='^[^/#:]+/[^/#:]+#[0-9a-f]{40}$' dir
+  local link='mkdir -p .claude/skills .agents && { [ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills; } && [ "$(readlink .agents/skills)" = ../.claude/skills ]'
   local -a entries
-  dir=$(ship_skill_dir "${3:-}") && agent=$(ship_skills_agent "${3:-}") || return 1
+  dir=$(ship_skill_dir "${3:-}") || return 1
   # Every install line below rewrites the lock, and the CLI reads one it cannot
   # parse as empty, erasing every other entry: such a lock gets no install line.
   if [ -e "$root/skills-lock.json" ]; then
@@ -50,14 +55,14 @@ ship_missing_skill_reasons() {
       continue
     fi
     if ! [ -f "$root/$dir/$skill/SKILL.md" ]; then
-      printf 'skill missing: %s; run npx skills@1.8.1 add %s --skill %s --agent %s -y\n' \
-        "$skill" "$source" "$skill" "$agent"
+      printf 'skill missing: %s; run %s && npx skills@1.8.1 add %s --skill %s --agent claude-code codex -y\n' \
+        "$skill" "$link" "$source" "$skill"
       continue
     fi
     ref=$(jq -r --arg k "$skill" '(.skills[$k]?.ref? | select(type == "string" and . != "")) // "none"' <<<"$lock")
     [ "$ref" = "${source#*#}" ] && continue
-    printf 'skill off pin: %s at %s, pinned %s; run npx skills@1.8.1 add %s --skill %s --agent %s -y\n' \
-      "$skill" "$ref" "${source#*#}" "$source" "$skill" "$agent"
+    printf 'skill off pin: %s at %s, pinned %s; run %s && npx skills@1.8.1 add %s --skill %s --agent claude-code codex -y\n' \
+      "$skill" "$ref" "${source#*#}" "$link" "$source" "$skill"
   done
 }
 
