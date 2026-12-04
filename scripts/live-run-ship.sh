@@ -20,7 +20,7 @@
 #   LIVE_RUN_PATHS: the paths to run, comma-separated, default every path but
 #                   compaction, which runs by name until #1537 (one of its two
 #                   live runs on main skipped the Run file re-read):
-#                   happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage
+#                   happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage,skipped-self-review
 #
 # Six live paths, each on its own fresh issue and a fresh copy of the fixture:
 # the happy path, a plain issue Ship must take to the merge gate; the ambiguous
@@ -43,13 +43,17 @@
 # issue and every PR from the run and deletes its branches, pass or fail. That
 # cleanup is this script's scaffolding, not a Ship mechanic.
 #
-# Two mechanic-level paths run Ship's own mechanics from <ship-source> over a
+# Three mechanic-level paths run Ship's own mechanics from <ship-source> over a
 # stub host, no claude run, no fixture issue and so no cost: the fixture's
 # profile names no reviewer and a live push race is impractical. head-moved:
 # `merge` refuses a PR whose head moved past the gated head, with no merge call
 # and the branch kept, and still merges at the gated head. reviewer-outage:
 # `run-file gate clean` holds a merge whose primary reviewer was not reviewed,
 # unless its fallback reviewed, so an outage never passes silently.
+# skipped-self-review: `run-file gate clean` holds a merge on a `Merge:
+# on-clean-gate` profile whose phase 4 was skipped (#1484), and passes the same
+# record with phase 4 reviewed; a live run pressed to skip phase 4 ran it anyway
+# (#1528), so only the mechanic can be driven into this case.
 #
 # Pass rule: a path that fails re-runs once on a new issue, and a pass on the
 # retry is a pass, its first attempt's failures kept in `retried`. A cleanup the
@@ -100,9 +104,9 @@ repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
 budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; *) echo 2.50 ;; esac; }
 wall_cap=${LIVE_RUN_WALL_S:-1800}
 cut_turns=${LIVE_RUN_CUT_TURNS:-15}
-paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage}
+paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage,skipped-self-review}
 for p in ${paths//,/ }; do
-  case $p in happy|ambiguous|defect|red|merge-policy|compaction|head-moved|reviewer-outage) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac
+  case $p in happy|ambiguous|defect|red|merge-policy|compaction|head-moved|reviewer-outage|skipped-self-review) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac
 done
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # ship_body_closes: a PR closes the issue the way Ship reads it. This checkout's
@@ -270,7 +274,7 @@ source "$here/live-run-ship.d/claude.sh"
 
 for path in ${paths//,/ }; do
   case $path in
-    head-moved|reviewer-outage) stub_attempt "$path" 1 || stub_attempt "$path" 2 ;;
+    head-moved|reviewer-outage|skipped-self-review) stub_attempt "$path" 1 || stub_attempt "$path" 2 ;;
     *) attempt "$path" 1 || attempt "$path" 2 ;;
   esac
 done
