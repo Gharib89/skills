@@ -1,7 +1,7 @@
 ---
 name: ship-run
 description: Drive one tracker issue to a merge-ready PR in a single run, reaching the merge gate or merging when the repo opts in and the gate is clean. Use when the user wants to ship an issue, or to run the unattended lane.
-argument-hint: "[issue-number] [--unattended | [--rework [\"<feedback>\"]] [--inline [--review]]]"
+argument-hint: "[issue-number] [--unattended | --resume | [--rework [\"<feedback>\"]] [--inline [--review]]]"
 hooks:
   PreToolUse:
     - matcher: Bash
@@ -45,6 +45,8 @@ which ship produced it.
 - `--rework ["<feedback>"]`: the **rework run**, reworking the PR an earlier
   run left at the merge gate; before `run-file init`, read
   [rework.md](reference/rework.md). Attended only; `--inline` composes.
+- `--resume`: **the only way to continue a run**, never "continue": a resumed
+  session lacks this text and its hooks. Read [resume.md](reference/resume.md).
 
 Without `--unattended` the run is **attended**: any needed human action stops
 and asks, and the claim holds while it waits. **Preparation**, before `run-file
@@ -105,9 +107,8 @@ tool, or
 
 **1 · Understand.** Too vague to plan from the `read-issue` result: stop
 `ambiguous`, with no claim taken. Otherwise **claim before any work**:
-`manage-issue <issue> take --fresh` (bare in a rework or resumed run, holding
-it already), held until merge; later stops follow the stop table. Then grep
-each anchor the issue cites and settle the criteria, per
+`manage-issue <issue> take --fresh`, held until merge; later stops follow the
+stop table. Then grep each anchor the issue cites and settle the criteria, per
 [implement.md](reference/implement.md#phase-1-spec-precedence).
 **Done when:** `claim: taken`, anchors grepped, the Run file holds the criteria.
 
@@ -183,7 +184,7 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 | `preflight` refused: its `reasons` (the canary's `guard not live` among them; [runtime-map.md](reference/runtime-map.md) for `runtime unknown`), or `read-issue` failed | each reason, verbatim (`host-unreachable` for a failed read) | no claim |
 | Issue too vague to plan | `ambiguous` | no claim |
 | Another run claimed it after preflight | `contested: <others>`, `held: another run of this identity holds it` | `contested`: no claim; `held`: the other run's |
-| A `--rework` run not admitted, or with nothing to rework | `not reworkable: <detail>`, `no feedback` | unchanged |
+| A `--rework` or `--resume` run refused by preflight | `not reworkable: <detail>`, `not resumable: <detail>`, `no feedback` | unchanged |
 | Change outgrows one PR, or needs a redesign the issue did not scope | `needs-split` | attended: ask; unattended: hand back |
 | A find shows the issue is mis-specified | `mis-specified` | attended: ask; unattended: hand back |
 | Verification prerequisite missing | `hand-off` (attended waits, claim holds) / `blocked-verification` | attended: hold; unattended: hand back |

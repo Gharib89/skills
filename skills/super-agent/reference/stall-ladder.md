@@ -13,7 +13,10 @@
 Climb the **stall ladder**, keyed on the entry's `stalls` after reconcile:
 
 1. Nudge the same thread with `t3_thread_send`: it keeps its context, and a
-   run's `completed` does not mean the ticket is done.
+   run's `completed` does not mean the ticket is done. A `/ship-run` thread's
+   nudge, like any message continuing one you did not see finish (after a T3 or
+   machine restart), is `/ship-run <n> --resume`, never "continue": only a
+   fresh invocation reloads ship's text and its merge-form guard.
 2. Send the same thread the missing fact: read its last messages first, then
    send only what they show it lacks, never the launch message or a rule again
    ([step-ins](step-ins.md#the-step-ins)).

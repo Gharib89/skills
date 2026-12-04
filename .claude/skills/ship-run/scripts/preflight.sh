@@ -19,6 +19,7 @@
 #
 #   preflight <issue|none> [--unattended]
 #   preflight <issue> --rework [--feedback]
+#   preflight <issue> --resume
 #   preflight canary
 #
 # `canary` is the guard's proof, run as its own shell call before the run's
@@ -47,6 +48,17 @@
 # feedback comment is an authoritative one (`writer: true`) with no Ship marker,
 # posted after the head push: the push that put the PR's head at its sha.
 #
+# `--resume` re-admits the caller's own in-flight run, so a resumed or restarted
+# session re-enters through a fresh skill invocation, the one way it gets the
+# skill text and its frontmatter hooks back (#1536). Attended only, never on
+# `none`, and not with `--rework` or `--feedback` (each a usage error). In place
+# of `already claimed`, `existing PR`, `existing branch` and `worktree exists`
+# it admits the run only when the claim is the signed-in identity's alone, the
+# issue's Run file exists, and exactly one worktree of this repo is on a
+# `*-<n>` branch, in ship's container or a host's worktree the run adopted,
+# clean or not: its uncommitted work is the run's own. Every other shape is one
+# `not resumable: <detail>` reason. Origin is not read for the branch, since a
+# run resumed before its first push has none there.
 # `none` as the issue argument is the task-spec run: there is no issue to read,
 # so the issue block is skipped and `none` is the literal branch and worktree
 # suffix. Every other check runs unchanged, bar the existing-branch one (two
@@ -55,14 +67,14 @@
 # `isolate` refuses the exact path instead.
 #
 # stdout: {host, repo, identity, profile, ok, reasons[], mentions[], mentioned_by[],
-#          reviewers[], self_review_cap, subagent_limit, rework, warnings[], version}
+#          reviewers[], self_review_cap, subagent_limit, rework, resume, warnings[], version}
 #   reasons use the stop names verbatim, detail after a colon:
 #   issue #<n> not found or unreadable · closed · is a pull request · already claimed · existing PR · existing branch
 #   · worktree exists · not triaged: run /triage first · ready-for-human:
 #   attended only · profile missing · profile invalid: <detail> · skill missing:
 #   <detail> · skill off pin: <detail> · skills lock unreadable: <detail> ·
 #   composes pin invalid: <detail> · not reworkable: <detail> · no feedback
-#   · runtime unknown: <detail> (lib/runtime.sh) · guard not live: <detail>
+#   · not resumable: <detail> · runtime unknown: <detail> (lib/runtime.sh) · guard not live: <detail>
 #   (the canary only) · sandbox mode: cannot write <git dir>; <mode> (only on a
 #   runtime that names a sandbox mode in lib/runtime.sh, when a probe write into
 #   a git directory fails. On that runtime a failed host call is
@@ -100,12 +112,15 @@
 #   null, the ids of its feedback threads, and its feedback comments
 #   as {author, created_at, body}; null where no one PR was admitted: none or
 #   several open, one unreadable or on another branch, origin, its threads, its
-#   comments or its head push unreadable.
+#   comments or its head push unreadable. resume is null on every other run,
+#   and on an admitted resume {run_file, worktree, branch, pr}: the Run file's
+#   path, the worktree's path and branch, and the one open PR closing the issue,
+#   null when there is none.
 # exit: 0 actionable · 1 not actionable · 2 tooling, or host-unreachable
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: preflight <issue|none> [--unattended] | preflight <issue> --rework [--feedback] | preflight canary'
+usage='usage: preflight <issue|none> [--unattended] | preflight <issue> --rework [--feedback] | preflight <issue> --resume | preflight canary'
 ship_help "$usage" "$@"
 if [ "${1:-}" = canary ]; then
   [ $# = 1 ] || ship_tooling "$usage"
@@ -116,16 +131,24 @@ if [ "${1:-}" = canary ]; then
 fi
 ship_args "$usage" "issue|none" "$@"
 n=$1; shift
-unattended=false rework=false feedback=false
+unattended=false rework=false feedback=false resume=false
 while [ $# -gt 0 ]; do
   case $1 in
     --unattended) unattended=true; shift ;;
     --rework) rework=true; shift ;;
     --feedback) feedback=true; shift ;;
+    --resume) resume=true; shift ;;
     *) ship_tooling "unknown flag: $1" ;;
   esac
 done
-if $rework; then
+# The admission a run asked for names its own reasons in place of a plain run's
+# claim, PR and branch reasons: empty on a plain run.
+adm=''
+if $resume; then
+  { [ "$n" = none ] || $unattended || $rework || $feedback; } && ship_tooling "$usage"
+  adm='not resumable'
+elif $rework; then
+  adm='not reworkable'
   { [ "$n" = none ] || $unattended; } && ship_tooling "$usage"
 elif $feedback; then
   ship_tooling "$usage"
@@ -221,13 +244,13 @@ else
   [ "$(jq -r .state <<<"$issue")" = open ] || reasons+=("closed")
   [ "$(jq -r .is_pr <<<"$issue")" = false ] || reasons+=("is a pull request")
   assignees=$(jq -r '.assignees | join(", ")' <<<"$issue")
-  if ! $rework; then
+  if [ -z "$adm" ]; then
     [ -z "$assignees" ] || reasons+=("already claimed: $assignees")
   elif [ -z "$assignees" ]; then
-    reasons+=("not reworkable: not claimed")
+    reasons+=("$adm: not claimed")
   # Through `norm`: `az` and the tracker can spell one Entra login in different case.
   elif ! jq -e --arg m "$me" "$SHIP_HOLDS"'holds($m) and (.assignees | length) == 1' <<<"$issue" >/dev/null; then
-    reasons+=("not reworkable: claimed by $assignees")
+    reasons+=("$adm: claimed by $assignees")
   fi
 
   rfa=$(ship_triage_label ready-for-agent); rfh=$(ship_triage_label ready-for-human)
@@ -241,15 +264,15 @@ else
   if linked=$(host_issue_linked_prs "$n") && jq -e '.closing and .mentions' >/dev/null 2>&1 <<<"$linked"; then
     # A merged closing PR on a reopened issue is history, not competing work.
     closing=$(jq -r '[.closing[] | select(.state == "open") | "#\(.number) (open)"] | join(", ")' <<<"$linked")
-    $rework || [ -z "$closing" ] || reasons+=("existing PR: $closing")
+    [ -n "$adm" ] || [ -z "$closing" ] || reasons+=("existing PR: $closing")
     while IFS= read -r warning; do
       [ -z "$warning" ] || warnings+=("$warning")
     done < <(jq -r '.closing[] | select(.state != "open") | "closing PR #\(.number) (\(.state)) is not open: history, not competing work"' <<<"$linked")
     open_prs=$(jq -c '[.closing[] | select(.state == "open") | .number]' <<<"$linked")
     mentions=$(jq -c '[.mentions[] | select(.kind == "pr") | .number]' <<<"$linked")
     mentioned_by=$(jq -c '.mentions' <<<"$linked")
-  elif $rework; then
-    reasons+=("not reworkable: cross-references unreadable")
+  elif [ -n "$adm" ]; then
+    reasons+=("$adm: cross-references unreadable")
   else
     reasons+=("existing PR: cross-references unreadable, cannot prove none")
   fi
@@ -263,12 +286,12 @@ if [ "$n" != none ]; then
     if $rework; then
       reasons+=("not reworkable: remote unreadable")
       open_prs=""
-    else
+    elif ! $resume; then
       reasons+=("existing branch: remote unreadable, cannot prove none")
       br_read=false
     fi
   fi
-  $rework || [ -z "$br" ] || reasons+=("existing branch: $br")
+  [ -n "$adm" ] || [ -z "$br" ] || reasons+=("existing branch: $br")
   # A bare claim still stops (a run claims before it pushes), but says it is bare.
   if ! $rework && [ -n "${assignees:-}" ] && $br_read && [ -z "$br" ] && [ "${open_prs:-}" = '[]' ]; then
     for i in "${!reasons[@]}"; do
@@ -278,55 +301,14 @@ if [ "$n" != none ]; then
   fi
 fi
 
-# The Rework run's admission: the one open PR closing the issue, its head the one
-# `*-<n>` branch on origin, and something to rework it from.
-rework_json=null
-# Both sides of the head-push compare pass this one check: the adapters owe the
-# one UTC spelling, and a time spelled any other way would compare as text, so
-# it is unreadable. `\z`, since `$` also matches before a trailing newline.
-strict_utc='def strict_utc: if type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\\z")
-  then . else error("not a UTC time") end; '
-if $rework && [ -n "${open_prs:-}" ]; then
-  case $(jq length <<<"$open_prs") in
-    0) reasons+=("not reworkable: no open PR") ;;
-    1) num=$(jq '.[0]' <<<"$open_prs")
-       if ! pr=$(host_pr_get "$num") || ! head=$(jq -er .head_ref <<<"$pr"); then
-         reasons+=("not reworkable: PR #$num unreadable")
-       elif [ "$head" != "${br:-}" ]; then
-         reasons+=("not reworkable: branch mismatch: PR #$num heads $head, origin has ${br:-no *-$n branch}")
-       elif ! threads=$(host_pr_threads "$num") \
-         || ! open_threads=$(jq -c --argjson rv "${rows:-[]}" "$SHIP_LOGIN_NORM"'
-              ([$rv[].login | strings | norm]) as $bots
-              | [.[] | select((.resolved | not) and (.ship_last | not)
-                  and (.writer == true or ((.author // "" | norm) as $a | $bots | index($a))))
-              | .id]' <<<"$threads"); then
-         reasons+=("not reworkable: review threads unreadable")
-       elif ! comments=$(host_pr_comments "$num") \
-         || ! comments=$(jq -c --arg m "$SHIP_COMMENT_MARKER" "$strict_utc"'[.[]
-              | select(.writer == true and ((.body // "") | contains($m) | not))
-              | {author, created_at: (.created_at | strict_utc), body}]' <<<"$comments"); then
-         reasons+=("not reworkable: PR comments unreadable")
-       elif [ "$comments" != '[]' ] && ! pushed=$(host_pr_pushed_at "$num" "$head" "$(jq -r .head_sha <<<"$pr")" \
-         | jq -Rre "$strict_utc"'strict_utc'); then
-         reasons+=("not reworkable: head push unreadable")
-       else
-         # The head push is the cut-off: a comment older than it was already in
-         # front of the run that pushed. Both sides count whole seconds, and a
-         # comment stamped in the push's own second may predate it, so the
-         # compare is strict.
-         [ "$comments" = '[]' ] || comments=$(jq -c --arg p "$pushed" 'map(select(.created_at > $p))' <<<"$comments")
-         [ "$open_threads$comments" != '[][]' ] || $feedback || reasons+=("no feedback")
-         rework_json=$(jq -c --argjson t "$open_threads" --argjson c "$comments" \
-           '{pr: .number, branch: .head_ref, head_sha, worktree: null, threads: $t, comments: $c}' <<<"$pr")
-       fi ;;
-    *) reasons+=("not reworkable: several open PRs: $(jq -r 'map("#\(.)") | join(", ")' <<<"$open_prs")") ;;
-  esac
-fi
+# shellcheck source=preflight.d/admit.sh
+source "$(dirname "${BASH_SOURCE[0]}")/preflight.d/admit.sh"
 
 container=$(ship_worktree_container)
 for wt in "$container"/*-"$n"/; do
   # A no-issue run has no slug here; isolate checks its exact path instead.
-  [ "$n" != none ] || break
+  # A resume checks the worktrees itself, in preflight.d/admit.sh.
+  [ "$n" != none ] && ! $resume || break
   [ -d "$wt" ] || continue
   wt=${wt%/}
   if [ "$rework_json" != null ] && ship_worktree_at "$wt" "$(jq -r .branch <<<"$rework_json")" "$(jq -r .head_sha <<<"$rework_json")"; then
@@ -341,9 +323,9 @@ printf '%s\n' "${reasons[@]+"${reasons[@]}"}" | jq -cRs --arg h "$SHIP_HOST" --a
   --argjson id "$identity" --arg p "$profile" --argjson ok "$ok" --argjson m "$mentions" \
   --argjson mb "$mentioned_by" --argjson rv "$reviewers" \
   --argjson sc "$self_review_cap" --argjson sl "$subagent_limit" --argjson rw "$rework_json" --arg v "$shipv" \
-  --arg w "$(printf '%s\n' "${warnings[@]+"${warnings[@]}"}")" \
+  --argjson rs "$resume_json" --arg w "$(printf '%s\n' "${warnings[@]+"${warnings[@]}"}")" \
   '{host: $h, repo: $r, identity: $id, profile: $p, ok: $ok,
     reasons: (split("\n") | map(select(. != ""))), mentions: $m, mentioned_by: $mb,
-    reviewers: $rv, self_review_cap: $sc, subagent_limit: $sl, rework: $rw,
+    reviewers: $rv, self_review_cap: $sc, subagent_limit: $sl, rework: $rw, resume: $rs,
     warnings: ($w | split("\n") | map(select(. != ""))), version: $v}'
 $ok
