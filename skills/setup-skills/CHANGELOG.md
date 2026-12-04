@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.38.0 (2026-12-04)
+
+### Features
+
+- **ship-run**: Move code-review to 58af1d7 and setup-matt-pocock-skills to the same head
+  ([#1546](https://github.com/Gharib89/skills/pull/1546),
+  [`15a01bd`](https://github.com/Gharib89/skills/commit/15a01bd5e3656549b5bd862ab98afcc69f989835))
+
+
 ## v0.37.0 (2026-12-03)
 
 ### Features
