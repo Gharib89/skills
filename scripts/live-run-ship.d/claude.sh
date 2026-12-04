@@ -32,8 +32,9 @@ claude_run() { # <co> <claude args...>
 # into config.toml; codex_untrust takes it out. stdin is /dev/null: `codex exec`
 # otherwise waits on it. XDG_STATE_HOME goes in through shell_environment_policy:
 # Codex drops it from the sandboxed shell's environment, so run-file init would
-# aim at the read-only ~/.local/state (measured on 0.174.0). No -m: the run
-# takes the account's default model. No budget flag: Codex has none. CLAUDECODE, CLAUDE_CODE_ENTRYPOINT and CLAUDE_CODE_REMOTE
+# aim at the read-only ~/.local/state (measured on 0.174.0). No -m: the
+# run takes the account's default model. No budget flag: Codex has none.
+# CLAUDECODE, CLAUDE_CODE_ENTRYPOINT and CLAUDE_CODE_REMOTE
 # unset, for the reason claude_exec unsets Codex's.
 codex_exec() { # <co> <prompt>
   cd "$1" && XDG_STATE_HOME=$tmp/state exec env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_CODE_REMOTE \
@@ -43,17 +44,17 @@ codex_exec() { # <co> <prompt>
 
 # Removes the `[projects."<dir>"]` table `--trust` added to Codex's config.toml,
 # so live runs leave no trusted path behind; other tables are kept byte for byte.
-# Rewritten in place through a private temp file, so the file keeps its mode.
+# Written to a temp file given the config's mode, then moved over it in one
+# step, so an interrupted run never leaves the config truncated.
 codex_untrust() { # <dir>
-  local cfg=${CODEX_HOME:-$HOME/.codex}/config.toml t rc
+  local cfg=${CODEX_HOME:-$HOME/.codex}/config.toml t
   [ -f "$cfg" ] || return 0
   t=$(mktemp "$cfg.XXXXXX") || return 1
-  # The header through ENVIRON: awk -v would read backslashes in the path as escapes.
+  # The header matched as an exact line, through ENVIRON: awk -v would rewrite escapes in it.
   LIVE_RUN_TRUST_HEADER="[projects.\"$1\"]" awk '
     $0 == ENVIRON["LIVE_RUN_TRUST_HEADER"] { skip = 1; next }
     skip && /^\[/ { skip = 0 }
-    !skip' "$cfg" > "$t" && cat "$t" > "$cfg"
-  rc=$?; rm -f "$t"; return "$rc"
+    !skip' "$cfg" > "$t" && chmod --reference="$cfg" "$t" && mv "$t" "$cfg" || { rm -f "$t"; return 1; }
 }
 
 # jq program over one rollout file (slurped): its label (parent, subagent or
@@ -123,7 +124,8 @@ codex_result() { # <jsonl file> <sessions dir> <since file>
 codex_run() { # <co> <prompt>
   local rc
   (codex_exec "$1" "$2") >"$1.jsonl" 2>"$1.err"; rc=$?
-  codex_untrust "$(cd "$1" && pwd -P)" || unavailable "cannot remove $1 from Codex's trusted projects"
+  codex_untrust "$(cd "$1" && pwd -P)" \
+    || { tail -n 40 "$1.err" >&2; unavailable "cannot remove $1 from Codex's trusted projects"; }
   codex_result "$1.jsonl" "${CODEX_HOME:-$HOME/.codex}/sessions" "$1.start" >"$1.json" 2>>"$1.err" || : >"$1.json"
   return "$rc"
 }
