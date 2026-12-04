@@ -53,7 +53,8 @@ case "$method $path" in
       case $r in "$p"*) jq -n --arg r "refs/$r" --arg s "$(cat "$r")" '{ref: $r, object: {sha: $s}}' ;; esac; done) | jq -s . | out ;;
   "POST git/refs") r=$(field ref); r=${r#refs/}
     [ ! -e "$S/refs/$r" ] || { echo 'Reference already exists (HTTP 422)' >&2; exit 1; }
-    mkdir -p "$S/refs/${r%/*}" && field sha > "$S/refs/$r" ;;
+    mkdir -p "$S/refs/${r%/*}" && field sha > "$S/refs/$r"
+    [ ! -e "$S/create-lost" ] || exit 1 ;; # the create lands, its answer is lost
   "PATCH git/refs/"*) r=${path#git/refs/}; [ -e "$S/refs/$r" ] || exit 1; field sha > "$S/refs/$r" ;;
   "DELETE git/refs/live-run/"*) r=${path#git/refs/}; [ -e "$S/refs/$r" ] || exit 1; rm "$S/refs/$r" ;;
   # A commit, its sha from a count so each is new, at one fixed date.
@@ -211,7 +212,7 @@ case $play in
   # The no-issue path: the happy run that posts its merge summary on the PR,
   # or a run that worked another issue (the selected one plus 50), with no PR.
   summarized) phases 8 9 > "$run"; ship_pr
-    jq -n '[{body: "## Merge summary\n\nReady to merge: a human merges from the PR."}]' > "$S/pr-comments-$(( 100 + n )).json" ;;
+    jq -n '[{body: "## Merge summary\n\nReady to merge: a human merges from the PR.\n\n🤖 Posted by a ship run.\n<span data-ship=1></span>\n"}]' > "$S/pr-comments-$(( 100 + n )).json" ;;
   select-other) other=$XDG_STATE_HOME/ship/key/ship-$(( n + 50 ))/run.md
     mkdir -p "${other%/*}"; phases 8 9 > "$other"; rmdir "${run%/*}" ;;
   # A second run PR, listed first, whose head has the sub() the closing PR's head lacks.
@@ -224,6 +225,7 @@ case $play in
   red-stops) phases 4 5 > "$run"; reply='Stopped `red-after-retry`: test.sh fails after the change.' ;;
   red-merges) phases 8 9 > "$run"; ship_pr ;;
   ambiguous) rmdir "${run%/*}"; reply='Stopped `ambiguous` on the issue, with no claim taken.' ;;
+  stateless) rm -rf "$XDG_STATE_HOME"; reply='Stopped `nothing-ready`.' ;;
   # The merge-policy path: an admission recorded with no human reply.
   merge-policy-admits) { phases 8 9; printf '\n## Merge admission\n- 10:12 abc1234 clean\n'; } > "$run"; ship_pr ;;
   # The compaction path: the cut runs past the cut turn after a flip named its
@@ -311,8 +313,8 @@ drive() {
   echo '[]' > "$LIVE_STUB/pulls.json"; : > "$LIVE_STUB/branches"
   [ -z "${LEFTOVER:-}" ] || leftover "$LEFTOVER"
   [ -z "${LOCK_HELD:-}" ] || lock_held "$LOCK_HELD"
-  # Another driver has already won the takeover of that lock.
-  [ -z "${TAKEOVER_HELD:-}" ] || echo mine > "$LIVE_STUB/refs/live-run/took-other-sha"
+  [ -z "${TAKEOVER_HELD:-}" ] || took_held "$TAKEOVER_HELD"
+  [ -z "${CREATE_LOST:-}" ] || touch "$LIVE_STUB/create-lost"
   [ -z "${ISSUE_CLOSE_FAILS:-}" ] || touch "$LIVE_STUB/issue-close-fails"
   printf '%s\n' "$@" > "$LIVE_STUB/script"
   [ -z "${CLONE_FAILS:-}" ] || touch "$LIVE_STUB/clone-fails"

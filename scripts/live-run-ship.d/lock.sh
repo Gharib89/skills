@@ -6,17 +6,28 @@
 # ref refs/live-run/lock, at a commit on main's tree whose message names the
 # holder and whose committer date, set by GitHub, is when it was last taken or
 # refreshed. Creating a ref that exists fails, so of two drivers starting
-# together one wins. A PATCH is no compare-and-swap (one moved this ref to an
-# unrelated commit with force=false, measured 2026-12-04), so an expired lock
+# together one wins. A PATCH is no compare-and-swap (a PATCH with force=false
+# moved this ref to an unrelated commit, measured 2026-12-04), so an expired lock
 # goes to the one driver that creates refs/live-run/took-<its sha>. A lock not
-# refreshed for two attempts' wall clock plus ten minutes has outlived any
-# attempt, stranger-thread's two sessions included, and is expired.
-lock_ref=live-run/lock lock_sha="" took_ref=""
+# refreshed for lock_ttl (two attempts' wall cap, each plus a minute, and ten
+# minutes) has outlived any attempt, stranger-thread's two sessions included,
+# and is expired.
+lock_ref=live-run/lock lock_sha="" took_refs=""
 lock_ttl=$(( 2 * (wall_cap + 60) + 600 ))
-# The lock's sha, nothing where no lock is held; returns 2 when the read fails.
-lock_read() {
-  gh api "repos/$repo/git/matching-refs/$lock_ref" --jq ".[] | select(.ref == \"refs/$lock_ref\") | .object.sha" || return 2
+# <ref>: its sha, nothing where it is absent; returns 2 when the read fails.
+ref_sha() {
+  gh api "repos/$repo/git/matching-refs/$1" --jq ".[] | select(.ref == \"refs/$1\") | .object.sha" || return 2
 }
+lock_read() { ref_sha "$lock_ref"; }
+# <ref> <sha>: create the ref, true when it is then at <sha>, a create whose
+# answer was lost included (shell.md's create-then-verify).
+ref_claim() {
+  gh api "repos/$repo/git/refs" -f "ref=refs/$1" -f "sha=$2" >/dev/null 2>&1 || [ "$(ref_sha "$1")" = "$2" ]
+}
+# <sha>: the commit's committer date and message, tab-separated.
+commit_of() { gh api "repos/$repo/git/commits/$1" --jq '[.committer.date, .message] | @tsv'; }
+# <iso date>: true when it is older than lock_ttl.
+expired() { [ $(( $(date +%s) - $(jq -rn --arg d "$1" '$d | fromdateiso8601') )) -gt "$lock_ttl" ]; }
 # A new commit naming this driver, for the lock to point at.
 lock_commit() {
   gh api "repos/$repo/git/commits" -f "message=live-run lock: ${tmp##*/} on $(hostname)" \
@@ -24,23 +35,28 @@ lock_commit() {
 }
 # Take the lock, or exit unavailable: a fresh lock is another driver's run.
 lock_take() {
-  local c held date who
+  local c held info at who t old stale=""
   c=$(lock_commit) || unavailable "cannot write the fixture lock on $repo"
-  if gh api "repos/$repo/git/refs" -f "ref=refs/$lock_ref" -f "sha=$c" >/dev/null 2>&1; then lock_sha=$c; return; fi
-  held=$(lock_read) && [ -n "$held" ] || unavailable "cannot take the fixture lock on $repo"
-  IFS=$'\t' read -r date who < <(gh api "repos/$repo/git/commits/$held" --jq '[.committer.date, .message] | @tsv')
-  [ -n "${who:-}" ] || unavailable "cannot read the fixture lock on $repo"
-  [ $(( $(date +%s) - $(jq -rn --arg d "$date" '$d | fromdateiso8601') )) -gt "$lock_ttl" ] \
-    || unavailable "the fixture is locked by $who, last refreshed $date"
-  gh api "repos/$repo/git/refs" -f "ref=refs/live-run/took-$held" -f "sha=$c" >/dev/null 2>&1 \
-    || unavailable "another driver is taking over the expired fixture lock"
-  took_ref=live-run/took-$held
+  if ref_claim "$lock_ref" "$c"; then lock_sha=$c; return; fi
+  held=$(lock_read) && [ -n "$held" ] && info=$(commit_of "$held") || unavailable "cannot read the fixture lock on $repo"
+  IFS=$'\t' read -r at who <<<"$info"
+  expired "$at" || unavailable "the fixture is locked by $who, last refreshed $at"
+  # A taker killed before its PATCH leaves its took- ref; once that ref's commit
+  # has expired too, it is taken over the same way, by creating took-<its sha>.
+  t=$held
+  until ref_claim "live-run/took-$t" "$c"; do
+    old=$(ref_sha "live-run/took-$t") && [ -n "$old" ] && info=$(commit_of "$old") \
+      || unavailable "cannot read the takeover of the expired fixture lock"
+    expired "${info%%$'\t'*}" || unavailable "another driver is taking over the expired fixture lock"
+    stale+=" live-run/took-$t" t=$old
+  done
+  took_refs="$stale live-run/took-$t"
   # Re-read: a driver that read the same expired lock may have taken it over
   # and released it since, freeing the took- ref for this one.
   [ "$(lock_read)" = "$held" ] && gh api -X PATCH "repos/$repo/git/refs/$lock_ref" -f "sha=$c" -F force=true >/dev/null \
     || unavailable "cannot take over the expired fixture lock"
   lock_sha=$c
-  echo "live-run: took over the fixture lock from $who, last refreshed $date" >&2
+  echo "live-run: took over the fixture lock from $who, last refreshed $at" >&2
 }
 # Before each attempt: the lock still this driver's, its date moved to now.
 lock_refresh() {
@@ -50,11 +66,13 @@ lock_refresh() {
     || unavailable "cannot refresh the fixture lock on $repo"
   lock_sha=$c
 }
-# On exit: delete the lock where it is still this driver's, and its took- ref.
+# On exit: delete the lock where it is still this driver's, and its took- refs.
 # A failure is said on stderr; the lock then expires on its own.
 lock_release() {
-  [ -z "$took_ref" ] || gh api -X DELETE "repos/$repo/git/refs/$took_ref" >/dev/null \
-    || echo "live-run: refs/$took_ref not deleted" >&2
+  local r
+  for r in $took_refs; do
+    gh api -X DELETE "repos/$repo/git/refs/$r" >/dev/null || echo "live-run: refs/$r not deleted" >&2
+  done
   [ -n "$lock_sha" ] || return 0
   if [ "$(lock_read)" != "$lock_sha" ]; then
     echo "live-run: the fixture lock is unread or no longer this driver's; left in place" >&2

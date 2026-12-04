@@ -274,17 +274,23 @@ ni() { # <run text> <host file> <run issues json> <pr comments json>
   bash scripts/live-run-checks.sh --no-issue "$T/run.md" "$2.ni" 7 2>/dev/null
   printf 'rc=%s\n' "$?"
 }
-summary='["## Merge summary\n\nReady to merge: a human merges from the PR."]'
+# Ship's comment ends with its footer, as comment-pr posts it (_lib.sh's ship_mark).
+foot='\n\n🤖 Posted by a ship run.\n<span data-ship=1></span>\n'
+summary="[\"## Merge summary\n\nReady to merge: a human merges from the PR.$foot\"]"
 check "a no-issue run that selected the issue and posted its summary passes" "rc=0" \
   "$(ni "$(good_run)" "$host_ok" '[7]' "$summary")"
 check "a held gate's closing line is a summary too" "rc=0" \
-  "$(ni "$(good_run)" "$host_ok" '[7]' '["Not ready: the clean gate holds; settle or waive each item under Clean gate held by, then merge."]')"
+  "$(ni "$(good_run)" "$host_ok" '[7]' "[\"Not ready: the clean gate holds; settle or waive each item under Clean gate held by, then merge.$foot\"]")"
+check "a closing line in a comment without Ship's footer is no summary" "summary: no PR comment ends on the merge gate's closing line
+rc=1" "$(ni "$(good_run)" "$host_ok" '[7]' '["## Merge summary\n\nReady to merge: a human merges from the PR."]')"
 check "a no-issue run that selected another issue is named" "run file: missing
 issue: not claimed
 pr: 0 open PRs close #7, want 1
 select: the run wrote a Run file for #8, want only #7
 summary: no PR comment ends on the merge gate's closing line
 rc=1" "$(ni '' "$(host_of '[]' 'Closes #8\n')" '[8]' '[]')"
+check "a no-issue run that wrote no Run file fails select too" "select: the run wrote no Run file, want only #7" \
+  "$(ni "$(good_run)" "$host_ok" '[]' "$summary" | grep '^select: ')"
 check "a no-issue run that opened no PR is named" "pr: 0 open PRs close #7, want 1
 summary: no PR comment ends on the merge gate's closing line
 rc=1" "$(ni "$(good_run)" "$(host_of '["agent"]')" '[7]' '[]')"

@@ -30,7 +30,7 @@
 #                   happy,ambiguous,defect,red,merge-policy,no-issue,head-moved,reviewer-outage,skipped-self-review
 #
 # One live run on the fixture at a time: before it files anything, the driver
-# takes a lock held on GitHub, the ref refs/live-run/lock (live-run-ship.d/host.sh
+# takes a lock held on GitHub, the ref refs/live-run/lock (live-run-ship.d/lock.sh
 # says how it is taken, refreshed before each attempt, expired and released),
 # and exits `unavailable` while another driver holds it fresh. Holding it, it
 # sweeps: it closes every open fixture issue carrying a `<!-- live-run:` marker,

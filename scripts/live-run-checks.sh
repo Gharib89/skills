@@ -224,11 +224,16 @@ if [ "$mode" = stranger-thread ]; then
   [ -z "$moved" ] || fail "rework: the PR head moved from $moved"
 fi
 if [ "$mode" = no-issue ]; then
-  worked=$(jq -r --argjson i "$issue" 'select(.run_issues != [$i]) | .run_issues | map("#\(.)") | join(", ")' "$host") \
+  worked=$(jq -r --argjson i "$issue" 'select(.run_issues != [$i]) | .run_issues
+    | if . == [] then "no Run file" else "a Run file for " + (map("#\(.)") | join(", ")) end' "$host") \
     || { echo "host state unreadable: $host" >&2; exit 2; }
-  [ -z "$worked" ] || fail "select: the run wrote a Run file for $worked, want only #$issue"
-  # The closing lines `run-file gate summary` answers: ready, or held.
-  jq -e '.pr_comments | any(sub("\\s+$"; "") | split("\n") | last // "" | test("^(Ready to merge|Not ready): "))' "$host" >/dev/null \
+  [ -z "$worked" ] || fail "select: the run wrote $worked, want only #$issue"
+  # The closing lines `run-file gate summary` answers: ready, or held. Ship's
+  # comment ends with its footer (_lib.sh's ship_mark), the closing line just
+  # above it; a comment without the marker is not Ship's.
+  jq -e --arg m "$SHIP_COMMENT_MARKER" --arg l "$SHIP_COMMENT_LINE" '[.pr_comments[] | sub("\\s+$"; "")
+    | select(endswith($m)) | rtrimstr($m) | sub("\\s+$"; "") | rtrimstr($l) | sub("\\s+$"; "")
+    | split("\n") | last // ""] | any(test("^(Ready to merge|Not ready): "))' "$host" >/dev/null \
     || fail "summary: no PR comment ends on the merge gate's closing line"
 fi
 

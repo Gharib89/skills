@@ -26,7 +26,8 @@ claude_run() { # <co> <claude args...>
 # (none where no single PR does).
 no_issue_state() { # <co> [<closing pr>...]
   local issues comments='[]'
-  issues=$(find "$tmp/state" -path '*/ship-*/run.md' -newer "$1.start" | sed -E 's|.*/ship-([^/]+)/run\.md$|\1|' \
+  # No state folder: Ship stopped before its first write, so no Run file.
+  issues=$(if [ -d "$tmp/state" ]; then find "$tmp/state" -path '*/ship-*/run.md' -newer "$1.start"; fi | sed -E 's|.*/ship-([^/]+)/run\.md$|\1|' \
     | jq -Rs 'split("\n") | map(select(. != "") | tonumber? // .)') || unavailable "cannot read the no-issue run's Run files"
   if [ "$#" -eq 2 ]; then
     comments=$(gh api --paginate "repos/$repo/issues/$2/comments" --jq '[.[].body]' | jq -s 'add // []') \

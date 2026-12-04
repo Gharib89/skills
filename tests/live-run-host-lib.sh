@@ -19,3 +19,10 @@ lock_held() {
   jq -n --arg d "$1" '{sha: "other-sha", message: "live-run lock: tmp.other on elsewhere", committer: {date: $d}}' \
     > "$LIVE_STUB/commits/other-sha.json"
 }
+# Another driver's takeover of that lock, its took- ref created at <date>: under
+# way while fresh, left by a taker killed before its PATCH once expired.
+took_held() {
+  echo taker-sha > "$LIVE_STUB/refs/live-run/took-other-sha"
+  jq -n --arg d "$1" '{sha: "taker-sha", message: "live-run lock: tmp.taker on elsewhere", committer: {date: $d}}' \
+    > "$LIVE_STUB/commits/taker-sha.json"
+}

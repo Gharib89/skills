@@ -25,7 +25,19 @@ check "and the lock and its takeover ref are released on exit" "" "$(find "$LIVE
 check "an expired lock another driver is taking over is unavailable" \
   '{"result":"unavailable","reason":"another driver is taking over the expired fixture lock"}
 rc=2
-other-sha' "$(TAKEOVER_HELD=1 LOCK_HELD=2000-01-01T00:00:00Z drive happy ambiguous; cat "$LIVE_STUB/refs/live-run/lock")"
+other-sha' "$(TAKEOVER_HELD=$fresh LOCK_HELD=2000-01-01T00:00:00Z drive happy ambiguous; cat "$LIVE_STUB/refs/live-run/lock")"
+check "a takeover left by a taker killed before its PATCH expires and is taken over" '{"result":"pass","failed":[],"retried":[]}
+rc=0' "$(TAKEOVER_HELD=2000-01-01T00:00:00Z LOCK_HELD=2000-01-01T00:00:00Z drive happy ambiguous)"
+check "and the lock and both takeover refs are released on exit" "" "$(find "$LIVE_STUB/refs" -type f)"
+
+# A create whose answer is lost has still landed: the driver reads its own
+# commit back and holds the lock, rather than taking itself for another driver.
+check "a lock create whose answer is lost is this driver's lock" '{"result":"pass","failed":[],"retried":[]}
+rc=0' "$(CREATE_LOST=1 drive happy ambiguous)"
+check "and is released on exit" "" "$(find "$LIVE_STUB/refs" -type f)"
+check "a takeover create whose answer is lost is this driver's takeover" '{"result":"pass","failed":[],"retried":[]}
+rc=0' "$(CREATE_LOST=1 LOCK_HELD=2000-01-01T00:00:00Z drive happy ambiguous)"
+check "and its took- ref is released on exit" "" "$(find "$LIVE_STUB/refs" -type f)"
 
 check "a driver takes the lock before it files and releases it on exit" \
   "POST git/refs
@@ -58,7 +70,7 @@ check "an issue no live run marked is not swept" "open" \
 check "a no-issue run that selects the driver's issue and posts its summary passes" '{"result":"pass","failed":[],"retried":[]}
 rc=0' "$(PATHS=no-issue drive summarized)"
 check "and runs unattended with no issue number" "/ship-run --unattended" "$(grep -o -- '/ship-run .*' "$LIVE_STUB/claude.log")"
-check "a no-issue run that selects a marked leftover's successor still selects the driver's issue" '{"result":"pass","failed":[],"retried":[]}
+check "a no-issue run after the sweep closed a marked ready issue passes on the driver's issue" '{"result":"pass","failed":[],"retried":[]}
 rc=0' "$(LEFTOVER=marked PATHS=no-issue drive summarized)"
 check "a ready issue the sweep leaves open is unavailable before the no-issue run files" \
   '{"result":"unavailable","reason":"an open unassigned ready-for-agent issue would be selected first: #1"}
@@ -67,6 +79,8 @@ rc=2
 check "a no-issue run that selects another issue fails" \
   '["no-issue: run file: missing","no-issue: select: the run wrote a Run file for #52, want only #2"]' \
   "$(PATHS=no-issue DRIVE_KEEP='[.failed[] | select(test(": (run file|select): "))]' drive select-other select-other | head -n 1)"
+check "a no-issue run that writes no state is judged, not unavailable" '["no-issue: run file: missing","no-issue: select: the run wrote no Run file, want only #2"]' \
+  "$(PATHS=no-issue DRIVE_KEEP='[.failed[] | select(test(": (run file|select): "))]' drive stateless stateless | head -n 1)"
 check "a no-issue run that posts no summary fails" '["no-issue: summary: no PR comment ends on the merge gate'"'"'s closing line"]' \
   "$(PATHS=no-issue drive happy happy | head -n 1 | jq -c .failed)"
 
