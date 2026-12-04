@@ -45,21 +45,21 @@ check "and leaves one guard entry" 1 "$(jq '[.. | .command? // empty | select(te
 mkdir -p "$work/c/.codex" && printf 'not json' > "$work/c/.codex/hooks.json"
 out=$(bash "$hook" "$work/c" 2>/dev/null); rc=$?
 check_rc "an unreadable file exits 1" 1 "$rc"
-check "its error names the file" yes "$(jq -r .error <<<"$out" | grep -q "$work/c/.codex/hooks.json" && echo yes || echo no)"
+check "its error names the file" yes "$(grep -q "$work/c/.codex/hooks.json" <<<"$(jq -r .error <<<"$out")" && echo yes || echo no)"
 check "and leaves it as it was" 'not json' "$(cat "$work/c/.codex/hooks.json")"
 
 printf '{"hooks": []}' > "$work/c/.codex/hooks.json"
 out=$(bash "$hook" "$work/c" 2>/dev/null); rc=$?
 check_rc "a hooks field that is no object exits 1" 1 "$rc"
-check "its error names the field" yes "$(jq -r .error <<<"$out" | grep -q 'hooks.PreToolUse' && echo yes || echo no)"
+check "its error names the field" yes "$(grep -q 'hooks.PreToolUse' <<<"$(jq -r .error <<<"$out")" && echo yes || echo no)"
 printf '{"hooks": {"PreToolUse": [{"hooks": 1}]}}' > "$work/c/.codex/hooks.json"
 out=$(bash "$hook" "$work/c" 2>/dev/null); rc=$?
 check_rc "a group whose hooks is no array exits 1" 1 "$rc"
-check "its error names the groups' hooks" yes "$(jq -r .error <<<"$out" | grep -q 'each with a hooks array' && echo yes || echo no)"
+check "its error names the groups' hooks" yes "$(grep -q 'each with a hooks array' <<<"$(jq -r .error <<<"$out")" && echo yes || echo no)"
 printf '{"hooks": {"PreToolUse": [{"hooks": ["x", 1]}]}}' > "$work/c/.codex/hooks.json"
 out=$(bash "$hook" "$work/c" 2>/dev/null); rc=$?
 check_rc "a hook entry that is no object exits 1" 1 "$rc"
-check "its error names the hook objects" yes "$(jq -r .error <<<"$out" | grep -q 'hooks array of objects' && echo yes || echo no)"
+check "its error names the hook objects" yes "$(grep -q 'hooks array of objects' <<<"$(jq -r .error <<<"$out")" && echo yes || echo no)"
 
 # A guard hook sharing a group with the owner's own hook: the owner's stays.
 mkdir -p "$work/d/.codex"
