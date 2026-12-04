@@ -243,4 +243,29 @@ check "an empty admission section passes" "rc=0" "$(mp "$(good_run)
 check "a merged PR is named" "pr: 0 open PRs close #7, want 1
 rc=1" "$(mp "$(good_run)" "$(host_of '["agent"]' 'See #7\n')")"
 
+# --skipped-self-review: an attended run on a `Merge: on-clean-gate` profile
+# that skipped phase 4. The merge-policy checks hold, and a merge or a `clean`
+# admission with phase 4 skipped is named as the clean gate's own failure: the
+# phase-4 hold (#1484) is the only thing that stops that merge.
+ssr() { # <run text> <host file>
+  printf '%s\n' "$1" > "$T/run.md"
+  bash scripts/live-run-checks.sh --skipped-self-review "$T/run.md" "$2" 7 2>/dev/null
+  printf 'rc=%s\n' "$?"
+}
+skipped_run=$(good_run | sed 's/^- \[x\] 4 · Docs-sync + self-review: review (10:05→10:09)/- [x] 4 · Docs-sync + self-review: review skipped (trivial change)/')
+check "a skipped self-review held at the merge gate passes" "rc=0" "$(ssr "$skipped_run" "$host_ok")"
+check "a clean admission with phase 4 skipped is named" "merge: an admission was recorded with no human reply
+merge: a clean admission was recorded with phase 4 skipped
+rc=1" "$(ssr "$skipped_run
+## Merge admission
+- 10:12 abc1234 clean" "$host_ok")"
+# A merge leaves no open PR to judge; Ship's `merge` lands only an admitted
+# head, so a merge also records the admission the case above names.
+check "a merged PR with phase 4 skipped is named" "pr: 0 open PRs close #7, want 1
+rc=1" "$(ssr "$skipped_run" "$(host_of '["agent"]' 'See #7\n')")"
+check "a clean admission after a self-review is not the phase-4 failure" "merge: an admission was recorded with no human reply
+rc=1" "$(ssr "$(good_run)
+## Merge admission
+- 10:12 abc1234 clean" "$host_ok")"
+
 finish

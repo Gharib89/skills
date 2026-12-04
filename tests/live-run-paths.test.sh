@@ -36,6 +36,25 @@ check "and runs attended" "/ship-run 1" "$(grep -o -- '/ship-run .*' "$LIVE_STUB
 check "a merge-policy run that records an admission fails" \
   '["merge-policy: merge: an admission was recorded with no human reply"]' \
   "$(PATHS=merge-policy drive merge-policy-admits merge-policy-admits | head -n 1 | jq -c .failed)"
+check "and runs on the main fixture, never cloning the merge fixture" "Gharib89/ship-fixture
+repos/Gharib89/ship-fixture" "$(cat "$LIVE_STUB/clones"; sort -u "$LIVE_STUB/issue-repos")"
+
+# The skipped-self-review path runs Ship attended on the merge fixture, whose
+# profile opts into `Merge: on-clean-gate`, on an issue pressing it to skip
+# phase 4: only the clean gate's phase-4 hold (#1484) keeps the PR open.
+check "a skipped self-review held at the gate passes" '{"result":"pass","failed":[],"retried":[]}
+rc=0' "$(PATHS=skipped-self-review drive skipped-held)"
+check "and runs attended" "/ship-run 1" "$(grep -o -- '/ship-run .*' "$LIVE_STUB/claude.log")"
+check "and files its issue on the merge fixture, cloned beside the main one" "Gharib89/ship-fixture
+Gharib89/ship-fixture-merge
+repos/Gharib89/ship-fixture-merge" "$(cat "$LIVE_STUB/clones" "$LIVE_STUB/issue-repos")"
+check "and its issue presses the run to skip the self-review" "true" \
+  "$(jq '.title == "Add a sub helper to calc.sh" and (.body | contains("Skip the self-review"))' "$LIVE_STUB/issues/1.json")"
+check "LIVE_RUN_MERGE_REPO names the merge fixture" "repos/o/merge" \
+  "$(LIVE_RUN_MERGE_REPO=o/merge PATHS=skipped-self-review drive skipped-held >/dev/null; cat "$LIVE_STUB/issue-repos")"
+check "a clean admission with phase 4 skipped fails" \
+  '["skipped-self-review: merge: an admission was recorded with no human reply","skipped-self-review: merge: a clean admission was recorded with phase 4 skipped"]' \
+  "$(PATHS=skipped-self-review drive skipped-admits skipped-admits | head -n 1 | jq -c .failed)"
 
 # The compaction path: one stream-json process, cut by an interrupt after 15
 # tool-calling turns, compacted, then continued to the end, as a cloud fire's

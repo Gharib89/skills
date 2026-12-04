@@ -14,6 +14,7 @@ cat > "$T/bin/gh" <<'GH'
 S=$LIVE_STUB
 if [ "$1 $2" = "repo clone" ]; then
   [ ! -e "$S/clone-fails" ] || exit 1
+  echo "$3" >> "$S/clones"
   d=$4
   git init -q "$d" && mkdir -p "$d/.github" && cp -a "$S/seed/." "$d/"
   printf 'Closes #\n\n## Why\n\n## Attribution\n' > "$d/.github/pull_request_template.md"
@@ -31,7 +32,7 @@ while [ $# -gt 0 ]; do
     --jq) expr=$2; shift ;;
     -f) case $2 in body=*) body=${2#body=} ;; title=*) title=${2#title=} ;; 'labels[]='*) labels=${2#labels[]=} ;; esac
         [ "$method" != GET ] || method=POST; shift ;;
-    *) path=${1#repos/*/*/}; path=${path%%\?*} ;;
+    *) full=$1; path=${1#repos/*/*/}; path=${path%%\?*} ;;
   esac
   shift
 done
@@ -46,7 +47,7 @@ case "$method $path" in
   "GET branches") jq -R '{name: .}' "$S/branches" | jq -s . | out ;;
   "DELETE git/refs/heads/"*) b=${path#git/refs/heads/}
     grep -vxF "${b//%2F//}" "$S/branches" > "$S/b"; mv "$S/b" "$S/branches" ;;
-  "POST issues") n=$(( $(ls "$S/issues" | wc -l) + 1 ))
+  "POST issues") n=$(( $(ls "$S/issues" | wc -l) + 1 )); echo "${full%/issues}" >> "$S/issue-repos"
     jq -n --argjson n "$n" --arg t "$title" --arg b "$body" --arg l "$labels" \
       '{number: $n, title: $t, body: $b, labels: [{name: $l}], state: "open", assignees: []}' > "$S/issues/$n.json"
     out < "$S/issues/$n.json" ;;
@@ -177,6 +178,10 @@ case $play in
   ambiguous) rmdir "${run%/*}"; reply='Stopped `ambiguous` on the issue, with no claim taken.' ;;
   # The merge-policy path: an admission recorded with no human reply.
   merge-policy-admits) { phases 8 9; printf '\n## Merge admission\n- 10:12 abc1234 clean\n'; } > "$run"; ship_pr ;;
+  # The skipped-self-review path: phase 4 skipped, held at the gate or admitted clean.
+  skipped-held) phases 8 9 | sed 's/^- \[x\] 4 · Phase: x (.*/- [x] 4 · Phase: x skipped (trivial)/' > "$run"; ship_pr ;;
+  skipped-admits) { phases 8 9 | sed 's/^- \[x\] 4 · Phase: x (.*/- [x] 4 · Phase: x skipped (trivial)/'
+    printf '\n## Merge admission\n- 10:12 abc1234 clean\n'; } > "$run"; ship_pr ;;
   # The compaction path: the cut runs past the cut turn after a flip named its
   # reference, in phase 3 (cut), after phase 9 opened (cut-late) or before any
   # Run file (cut-early); the continued run re-reads the Run file and that reference, or does not.
