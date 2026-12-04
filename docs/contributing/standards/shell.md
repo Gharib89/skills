@@ -47,8 +47,9 @@ exceptions bound these rules.
   Ship and its adapters are installed; the answer decides only its `tools` row.
   A sixth: `scripts/live-run-ship.sh` files, reads and closes issues and PRs,
   deletes branches, and writes its lock refs and their commits, on the fixture
-  repo with `gh`, because those writes are a live run's scaffolding around Ship, not Ship's own, and the mechanics are
-  what it tests. A seventh: `drive-session`'s `frontier` reads a spec parent's
+  repo with `gh`, because those writes are a live run's scaffolding around
+  Ship, not Ship's own, and the mechanics are what it tests. A seventh:
+  `drive-session`'s `frontier` reads a spec parent's
   sub-issues and blocked-by edges with `gh api`, because drive-session composes
   no other skill and may be installed alone, so no adapter is beside it to
   route through; it only reads. An eighth: `retro-run`'s `retro` reads merged
