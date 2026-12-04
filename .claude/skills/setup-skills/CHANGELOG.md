@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.39.0 (2026-12-04)
+
+### Features
+
+- **setup-skills**: Consumer repos install ship for Codex and get its merge-form guard hook
+  ([#1551](https://github.com/Gharib89/skills/pull/1551),
+  [`8f8461f`](https://github.com/Gharib89/skills/commit/8f8461ff1b553d886f90f26fa80f7a02a3dbad17))
+
+
 ## v0.38.0 (2026-12-04)
 
 ### Features

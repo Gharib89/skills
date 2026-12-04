@@ -16,17 +16,18 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 # run <command> [<cwd>]: the hook's stdin as Claude Code sends it, then as
 # Codex sends it (its PreToolUse payload carries the same fields, plus a turn
 # id and a model); prints the exit code, with stderr in $work/err, or
-# `runtimes differ` when the two payloads get different answers.
+# `runtimes differ` when the two payloads get different answers. Codex's
+# markers are cleared, since the line a refusal suggests follows the runtime.
 run() {
   local rc cx
   jq -n --arg c "$1" --arg d "${2:-/w/tree}" \
     '{hook_event_name: "PreToolUse", tool_name: "Bash", cwd: $d, tool_input: {command: $c}}' \
-    | bash "$guard" 2>"$work/err" >/dev/null
+    | env -u CODEX_THREAD_ID -u CODEX_CI bash "$guard" 2>"$work/err" >/dev/null
   rc=$?
   jq -n --arg c "$1" --arg d "${2:-/w/tree}" \
     '{session_id: "s", turn_id: "t", model: "m", hook_event_name: "PreToolUse",
       tool_name: "Bash", tool_use_id: "u", cwd: $d, tool_input: {command: $c}}' \
-    | bash "$guard" 2>"$work/err-codex" >/dev/null
+    | env -u CODEX_THREAD_ID -u CODEX_CI bash "$guard" 2>"$work/err-codex" >/dev/null
   cx=$?
   if [ "$rc" = "$cx" ] && cmp -s "$work/err" "$work/err-codex"; then echo "$rc"; else echo 'runtimes differ'; fi
 }
@@ -169,6 +170,11 @@ fire_codex() { # <dir the hook runs in>
 check_rc "the Codex hook runs the project copy's guard" 2 "$(fire_codex "$work/cx")"
 check_rc "and from a subdirectory of the checkout" 2 "$(fire_codex "$work/cx/sub")"
 check_rc "with no guard in the checkout the Codex hook passes" 0 "$(fire_codex "$work/cxnone")"
+# Under Codex alone, the bare line a refusal suggests sits in Codex's skill folder.
+CX=.agents/skills/ship-run/scripts
+env -u CLAUDECODE -u CLAUDE_CODE_REMOTE CODEX_THREAD_ID=t bash "$guard" 2>"$work/err" >/dev/null \
+  <<<"$(jq -n --arg c "cd /x && $CX/merge.sh 1 2 abc" '{cwd: "/x", tool_input: {command: $c}}')"
+check "under Codex the refusal suggests the line under .agents/skills" yes "$(has "$CX/merge.sh 1 2 abc --worktree /x")"
 
 # The canary: preflight's `canary` verb is refused in every form, bare too, so
 # a canary that runs proves the guard did not fire; the message says the
