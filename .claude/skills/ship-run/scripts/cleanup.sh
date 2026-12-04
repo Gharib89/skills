@@ -91,9 +91,7 @@ fi || ship_tooling "cannot read worktree paths"
 # folder name is the host's and says nothing about the run; bare branches with
 # for-each-ref, whose `%(worktreepath)` is empty or the main checkout's.
 cands=$({
-  awk -v r="$root" '
-    /^worktree / { p = substr($0, 10) }
-    /^branch refs\/heads\// { if (p != r) print p "\t" substr($0, 19) }' <<<"$list"
+  ship_worktree_branches "$root" <<<"$list"
   git -C "$root" for-each-ref --format='%(refname:short)%09%(worktreepath)' refs/heads/ \
     | awk -F'\t' -v r="$root" '$2 == "" || $2 == r { print "\t" $1 }'
 }) || ship_tooling "cannot read local branches"

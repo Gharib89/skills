@@ -7,6 +7,15 @@ ship_branch() { printf '%s/%s-%s' "$1" "$2" "$3"; }
 # ERE for any branch of that shape for issue $1: the one shape isolate adopts a
 # host's worktree on and cleanup removes, so a run never adopts what it leaves.
 ship_branch_shape() { printf '^[^/]+/.+-%s$' "$1"; }
+# ship_worktree_branches <main checkout>: `<path>\t<branch>` for each worktree
+# on a branch in the `git worktree list --porcelain` text on stdin, the main
+# checkout left out: it is never a run's worktree. Cleanup and preflight's
+# resume admission read worktrees through this one parse.
+ship_worktree_branches() {
+  awk -v r="$1" '
+    /^worktree / { p = substr($0, 10) }
+    /^branch refs\/heads\// { if (p != r) print p "\t" substr($0, 19) }'
+}
 
 # ship_claim_nonce_file <issue> [<dir>]: where the checkout at <dir> (default .)
 # keeps the claim's nonce (manage-issue), its own git dir, so every worktree and

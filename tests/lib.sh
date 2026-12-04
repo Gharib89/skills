@@ -8,6 +8,8 @@
 #   finish                      # exits 0 all cases passed, 1 otherwise
 #   ceiling_copy <dir> <since> <s>  # a copy of ship's scripts whose poll-pr
 #                                   # ceiling ends <s> seconds after the call
+#   git_shim <file> <real git> <url> [<line>]  # a preflight fixture's git,
+#                                   # answering origin's URL as <url>
 #
 # A failing case prints its name and a diff on stderr, so `tests/run.sh` and
 # the local gate report which assertion broke rather than that something did.
@@ -41,6 +43,15 @@ check_rc() { # <case> <expected-rc> <actual-rc>
 skipped() { printf 'skipped %s: %s\n' "$TEST_NAME" "$1"; }
 
 finish() { exit "$_failed"; }
+
+# A preflight fixture's origin is a bare path, so a `git` at <file> answers
+# `remote get-url origin` with the <url> host detection needs, runs <line> (a
+# shell line over "$@") when given, and hands every other call to <real git>.
+git_shim() { # <file> <real git> <url> [<line>]
+  printf '#!/usr/bin/env bash\n[ "$*" = "remote get-url origin" ] && { echo %q; exit 0; }\n%s\nexec %q "$@"\n' \
+    "$3" "${4:-}" "$2" > "$1"
+  chmod +x "$1"
+}
 
 # poll-pr's ceiling counts from the request (#952), and a fixture dates its
 # request in the past, so a case that holds a window runs a copy of ship's
