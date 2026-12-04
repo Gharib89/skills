@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.88.0 (2026-12-04)
+
+### Features
+
+- **ship-run**: Ship-run prose names tools by role, enforced by the runtime map test
+  ([#1543](https://github.com/Gharib89/skills/pull/1543),
+  [`9570080`](https://github.com/Gharib89/skills/commit/9570080e2eb6d83f08751b009c20edd0c47c99d2))
+
+
 ## v0.87.0 (2026-12-04)
 
 ### Features
