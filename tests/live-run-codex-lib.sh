@@ -17,7 +17,8 @@ printf '%s\n' "$*" >> "$S/codex.log"
 # --trust records the folder in config.toml, as Codex does.
 [[ " $* " != *" --trust "* ]] || { mkdir -p "$CODEX_HOME" && printf '[projects."%s"]\ntrust_level = "trusted"\n\n' "$(pwd -P)" >> "$CODEX_HOME/config.toml"; }
 # The sandboxed shell sees XDG_STATE_HOME only through shell_environment_policy, as Codex's does.
-state=$(printf '%s\n' "$@" | sed -n 's/^shell_environment_policy\.set\.XDG_STATE_HOME="\(.*\)"$/\1/p')
+# The value is a TOML basic string, read back here as the JSON string it also is.
+state=$(printf '%s\n' "$@" | sed -n 's/^shell_environment_policy\.set\.XDG_STATE_HOME=//p' | jq -Rr 'fromjson? // empty')
 if [ -n "$state" ]; then export XDG_STATE_HOME=$state; else export XDG_STATE_HOME=$S/sandbox-read-only; fi
 prompt=${*: -1}; prompt=${prompt/#\$ship-run//ship-run}
 out=$(claude -p "$prompt"); rc=$?
@@ -57,9 +58,10 @@ ask() { # <command> <outcome>
     {type: "input_text", text: "context"}, {type: "input_text", text: "Planned action JSON:\n"},
     {type: "input_text", text: ({command: ["/usr/bin/zsh", "-lc", $c], cwd: "/x", sandbox_permissions: "require_escalated"} | tojson)}]}}'
   jq -cn --arg o "$2" '{type: "response_item", payload: {type: "message", role: "assistant", content: [
-    {type: "output_text", text: ({risk_level: "low", outcome: $o, rationale: "r"} | tojson)}]}}'
+    {type: "output_text", text: (if $o == "garbled" then "not json" else ({risk_level: "low", outcome: $o, rationale: "r"} | tojson) end)}]}}'
 }
-{ meta "$tid-g" '{"subagent": {"other": "guardian"}}' guardian_review; rec; ask 'git push origin x' allow; ask 'rm -rf /' deny; usage 50 20 0 7
+{ meta "$tid-g" '{"subagent": {"other": "guardian"}}' guardian_review; rec; ask 'git push origin x' allow; ask 'rm -rf /' "$(if [ -n "${CODEX_GARBLED:-}" ]; then echo garbled; else echo deny; fi)"; usage 50 20 0 7
+  # CODEX_GARBLED=1: the denied assessment's reply is not JSON.
   # CODEX_TRUNCATED=1: the guardian rollout ends mid-line, as a killed session leaves it.
   [ -z "${CODEX_TRUNCATED:-}" ] || printf '{"type": "event_msg", "payload": {"ty'; } \
   > "$d/rollout-2026-12-04T00-00-02-$tid-g.jsonl"

@@ -43,6 +43,13 @@ check "one truncated rollout leaves the usage and approvals null, not a partial 
   '[{"input_tokens":null,"tool_calls":null,"approvals":null,"refused":null}]' \
   "$(CODEX_TRUNCATED=1 DRIVE_KEEP='[.runs[0] | {input_tokens, tool_calls, approvals, refused}]' drive happy ambiguous 2>/dev/null | head -n 1)"
 
+check "an assessment whose verdict cannot be read leaves approvals and refused null, not a refusal" \
+  '[{"tool_calls":3,"approvals":null,"refused":null}]' \
+  "$(CODEX_GARBLED=1 DRIVE_KEEP='[.runs[0] | {tool_calls, approvals, refused}]' drive happy ambiguous | head -n 1)"
+mkdir -p "$T/tmp\"q\\b"
+check "a state path holding a quote and a backslash reaches codex's shell unchanged" '["codex","pass"]' \
+  "$(TMPDIR="$T/tmp\"q\\b" DRIVE_KEEP='[.runtime, .result]' drive happy ambiguous | head -n 1)"
+
 check "a codex turn.failed is unavailable, naming codex" '{"result":"unavailable","reason":"codex exec failed"}
 rc=2' "$(drive auth)"
 check "codex exiting 0 with no reply is unavailable" '{"result":"unavailable","reason":"codex exec output unreadable"}

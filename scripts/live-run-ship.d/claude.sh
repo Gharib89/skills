@@ -32,14 +32,16 @@ claude_run() { # <co> <claude args...>
 # into config.toml; codex_untrust takes it out. stdin is /dev/null: `codex exec`
 # otherwise waits on it. XDG_STATE_HOME goes in through shell_environment_policy:
 # Codex drops it from the sandboxed shell's environment, so run-file init would
-# aim at the read-only ~/.local/state (measured on 0.174.0). No -m: the
+# aim at the read-only ~/.local/state (measured on 0.174.0). Its value is a TOML
+# basic string, written as a JSON string, which escapes a quote or a backslash
+# the same way. No -m: the
 # run takes the account's default model. No budget flag: Codex has none.
 # CLAUDECODE, CLAUDE_CODE_ENTRYPOINT and CLAUDE_CODE_REMOTE
 # unset, for the reason claude_exec unsets Codex's.
 codex_exec() { # <co> <prompt>
   cd "$1" && XDG_STATE_HOME=$tmp/state exec env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_CODE_REMOTE \
     timeout -k 60 "$wall_cap" codex exec --json --approve-for-me --trust --dangerously-bypass-hook-trust \
-      -c "shell_environment_policy.set.XDG_STATE_HOME=\"$tmp/state\"" "$2" </dev/null
+      -c "shell_environment_policy.set.XDG_STATE_HOME=$(jq -rn --arg p "$tmp/state" '$p | tojson')" "$2" </dev/null
 }
 
 # Removes the `[projects."<dir>"]` table `--trust` added to Codex's config.toml,
@@ -76,7 +78,7 @@ codex_rollout_jq='
      approvals: (reduce (.[] | select(.type == "response_item" and .payload.type == "message")) as $x ({p: null, a: []};
        if $x.payload.role == "user" then (([$x | planned] | first // null) as $c | if $c != null then .p = $c else . end)
        elif $x.payload.role == "assistant" and .p != null
-         then .a += [{command: .p, outcome: (($x.payload.content[0].text | fromjson? | .outcome) // "unknown")}] | .p = null
+         then .a += [{command: .p, outcome: (($x.payload.content[0].text | fromjson? | .outcome) // null)}] | .p = null
        else . end) | .a)}'
 
 # A `codex exec --json` run in claude -p's JSON result shape, on stdout: `result`
@@ -89,7 +91,9 @@ codex_rollout_jq='
 # rollouts are the files under <sessions dir> newer than <since file> whose first
 # line names the thread as its session_id; with none found modelUsage,
 # num_turns, subagent_stats.spawned, tool_calls and approvals are null, never a
-# guess, and so do they where any of those rollouts is unreadable. approvals holds only what Codex escalated to auto-review: a command
+# guess, and so do they where any of those rollouts is unreadable; approvals is
+# null too where any assessment's verdict cannot be read, so paths.sh's refused
+# never counts a failed read as a refusal. approvals holds only what Codex escalated to auto-review: a command
 # that ran inside the sandbox is never assessed.
 codex_result() { # <jsonl file> <sessions dir> <since file>
   local tid f rollouts=""
@@ -121,7 +125,8 @@ codex_result() { # <jsonl file> <sessions dir> <since file>
                          else .input_tokens - .cached_input_tokens end), cacheReadInputTokens: .cached_input_tokens,
             cacheCreationInputTokens: .cache_write_input_tokens, outputTokens: .output_tokens} end)}) | from_entries else null end),
        tool_calls: (if $has then [$r[] | select(.label != "guardian") | .tools] | add else null end),
-       approvals: (if $has then [$r[] | select(.label == "guardian") | .approvals[]] else null end)}'
+       approvals: (if $has then [$r[] | select(.label == "guardian") | .approvals[]]
+                   | (if any(.[]; .outcome == null) then null else . end) else null end)}'
 }
 
 # One codex exec session in <co>, left as claude_run leaves a claude one: the
