@@ -8,6 +8,8 @@
 #   finish                      # exits 0 all cases passed, 1 otherwise
 #   ceiling_copy <dir> <since> <s>  # a copy of ship's scripts whose poll-pr
 #                                   # ceiling ends <s> seconds after the call
+#   git_shim <file> <real git> <url> [<line>]  # a preflight fixture's git,
+#                                   # answering origin's URL as <url>
 #
 # A failing case prints its name and a diff on stderr, so `tests/run.sh` and
 # the local gate report which assertion broke rather than that something did.
@@ -46,8 +48,8 @@ finish() { exit "$_failed"; }
 # `remote get-url origin` with the <url> host detection needs, runs <line> (a
 # shell line over "$@") when given, and hands every other call to <real git>.
 git_shim() { # <file> <real git> <url> [<line>]
-  printf '#!/usr/bin/env bash\n%s\n%s\nexec "%s" "$@"\n' \
-    "[ \"\$*\" = \"remote get-url origin\" ] && { echo $3; exit 0; }" "${4:-}" "$2" > "$1"
+  printf '#!/usr/bin/env bash\n[ "$*" = "remote get-url origin" ] && { echo %q; exit 0; }\n%s\nexec %q "$@"\n' \
+    "$3" "${4:-}" "$2" > "$1"
   chmod +x "$1"
 }
 
