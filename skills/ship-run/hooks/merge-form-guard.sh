@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# merge-form-guard: ship-run's PreToolUse hook on Bash, declared in its SKILL.md
+# merge-form-guard: ship-run's PreToolUse hook on shell calls, declared in its SKILL.md
 # frontmatter. A call to `merge.sh` or `run-file.sh gate admit` passes only in
 # the bare form: the script path (the project skill folder's
 # `ship-run/scripts/...`, from lib/runtime.sh, or the

@@ -3,8 +3,8 @@
 # closes the issue (drafts may not trigger a reviewer). The mechanic does not
 # create the PR: it prints the host's create command, which the agent runs as
 # its own shell call, then `--verify` reads the PR back. Claude Code counts a PR
-# in `claude_code.pull_request.count` only when the create command is the Bash
-# command text itself; a create run inside this script counted 0 (#1239).
+# as opened only when the create command is the shell call's whole text (the
+# runtime map); a create run inside this script counted 0 (#1239).
 #
 #   open-pr <issue|none> --title "<conventional-commit subject>" --body-file <path>
 #   open-pr <issue|none> --verify

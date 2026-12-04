@@ -43,6 +43,10 @@ ship_project_root() { git rev-parse --show-toplevel 2>/dev/null; }
 # Codex marker counts; `CODEX_CI` is set even locally. Read without
 # ship_runtime, so a sandbox is told apart even where the runtime is not.
 ship_cloud_sandbox() { [ "${CLAUDE_CODE_REMOTE:-}" = true ]; }
+# Claude Code's shell tool, as its allow rules (`Bash(<command>:*)`) and its
+# hook matcher name it; Codex has neither.
+# shellcheck disable=SC2034  # read by lib/skills.sh
+SHIP_SHELL_TOOL=Bash
 # The marker as a stop reason names it.
 # shellcheck disable=SC2034  # read by merge
 SHIP_CLOUD_SANDBOX_MARKER='CLAUDE_CODE_REMOTE=true'

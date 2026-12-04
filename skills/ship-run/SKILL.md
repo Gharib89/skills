@@ -18,7 +18,7 @@ metadata:
 
 This skill is **generic**: it knows how to ship and nothing about the repo, and
 every repo fact comes from the **ship profile**, `docs/agents/ship.md`. The copy
-in the project's skill folder is a **derived copy**, changed in its source
+in the project skill folder is a **derived copy**, changed in its source
 repo `Gharib89/skills` and refreshed through the command the repo's `### Ship`
 block in CLAUDE.md carries. The prose names each tool by role (a subagent, a
 skill load, entering the worktree), and
@@ -60,7 +60,7 @@ its tail: `tooling` as `host-unreachable`, `bootstrap` as `bootstrap-failed`.
 Load `tdd` (phase 2), `writing-for-agents` (phase 4, agent-facing docs),
 `code-review` (phase 4) and `find-docs` (any API claim, the profile's `Pinned:`
 libraries included: [implement.md](reference/implement.md#consult-current-docs))
-as skills, and tell any composed skill with an unattended mode that
+through a skill load, and tell any composed skill with an unattended mode that
 the run is unattended: it has no other way to know. **Read**
 `show-me` (phase 6, the Change outline) instead;
 [pr-body.md](reference/pr-body.md) says why.
@@ -100,7 +100,7 @@ and their shared contract, `--help` included.
 [isolate.md](reference/isolate.md).
 **Done when:** `preflight` answered `ok: true`, `isolate` printed its path, any
 `## Worktree` `Bootstrap:` ran green, and, attended, the session is in that path
-(entered, or
+(entered with the runtime's worktree tool, or
 [adopted](reference/isolate.md#adopting-the-launched-worktree)).
 
 **1 · Understand.** Too vague to plan from the `read-issue` result: stop

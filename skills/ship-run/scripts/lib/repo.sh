@@ -68,7 +68,8 @@ ship_run_root() {
 }
 
 # Container inside the main checkout: <main>/<ship_worktree_dir>, where the
-# runtime's worktree tool enters with no permission prompt (lib/runtime.sh).
+# runtime's worktree tool enters with no permission prompt; it prompts everywhere
+# else, whatever the allow rules say (lib/runtime.sh).
 ship_worktree_container() {
   local root; root=$(ship_main_checkout) || return 1
   printf '%s/%s' "$root" "$(ship_worktree_dir)"

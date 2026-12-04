@@ -92,8 +92,8 @@ ship_shadowed_skills() {
 }
 
 # ship_merge_allow_warnings <root> <scripts dir> <config dir>: one line per merge
-# call (`merge.sh`, `run-file.sh gate admit`) no Claude Code `Bash(...)` allow
-# rule matches in the user settings (<config dir>/settings.json) or the
+# call (`merge.sh`, `run-file.sh gate admit`) no Claude Code shell-tool allow
+# rule (SHIP_SHELL_TOOL) matches in the user settings (<config dir>/settings.json) or the
 # project's `settings.json` and `settings.local.json` in its Claude Code config
 # folder (ship_project_config_dir). Without a match the
 # call falls to the auto-mode classifier (#1419); a skill rename once left the
@@ -111,15 +111,15 @@ ship_merge_allow_warnings() {
   for call in merge.sh 'run-file.sh gate admit'; do
     hit=0
     while IFS= read -r rule; do
-      case $rule in Bash) hit=1 ;; Bash\(*\)) ;; *) continue ;; esac
-      glob=${rule#Bash(}; glob=${glob%)}
+      case $rule in "$SHIP_SHELL_TOOL") hit=1 ;; "$SHIP_SHELL_TOOL"\(*\)) ;; *) continue ;; esac
+      glob=${rule#"$SHIP_SHELL_TOOL"(}; glob=${glob%)}
       case $glob in *:\*) glob="${glob%:\*}*" ;; esac
       # The rule's text is a glob: its `*` is the wildcard. `x` stands for the
       # call's arguments.
       # shellcheck disable=SC2053
       [[ "$dir/$call x" == $glob ]] && hit=1
     done <<<"$rules"
-    [ "$hit" = 1 ] || printf 'no Claude Code allow rule matches %s: merge calls fall to the auto-mode classifier; add Bash(%s:*) to your settings\n' \
-      "$dir/$call" "$dir/$call"
+    [ "$hit" = 1 ] || printf 'no Claude Code allow rule matches %s: merge calls fall to the auto-mode classifier; add %s(%s:*) to your settings\n' \
+      "$dir/$call" "$SHIP_SHELL_TOOL" "$dir/$call"
   done
 }

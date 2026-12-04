@@ -15,8 +15,8 @@ wrong runtime's rules. Every Codex value is labelled **measured** (on Codex
 | Runtime markers | `ship_runtime` | `CLAUDECODE`, or `CLAUDE_CODE_REMOTE=true` | `CODEX_THREAD_ID` or `CODEX_CI` (measured, set even with the parent environment stripped) |
 | Project root | `ship_project_root` | git's top level (`CLAUDE_PROJECT_DIR` names the main checkout even from a worktree) | git's top level; no project-dir variable is set (measured) |
 | Cloud-sandbox marker | `ship_cloud_sandbox` | `CLAUDE_CODE_REMOTE=true` | none: Codex runs only locally, and `CODEX_CI` is set locally too (measured) |
-| Skill folder, project and personal | `ship_skill_dir` | `.claude/skills`, `~/.claude/skills` | `.agents/skills` (measured: Codex does not read `.claude/skills`); `~/.agents/skills`, and `$CODEX_HOME/skills` beside it (measured: `codex debug prompt-input` lists both) |
-| Every runtime's project skill folder, for derived-copy readers | `ship_skill_dirs`, `ship_skill_copy_dir` | `.claude/skills` and `.agents/skills` | the same on every runtime (inferred: `ship_skill_dirs` reads no runtime marker) |
+| Project skill folder, and the personal one | `ship_skill_dir` | `.claude/skills`, `~/.claude/skills` | `.agents/skills` (measured: Codex does not read `.claude/skills`); `~/.agents/skills`, and `$CODEX_HOME/skills` beside it (measured: `codex debug prompt-input` lists both) |
+| Every runtime's skill folder, for derived-copy readers | `ship_skill_dirs`, `ship_skill_copy_dir` | `.claude/skills` and `.agents/skills` | the same on every runtime (inferred: `ship_skill_dirs` reads no runtime marker) |
 | Worktree container, under the main checkout | `ship_worktree_dir` | `.claude/worktrees`, where `EnterWorktree` enters with no prompt | `.claude/worktrees` too (measured: Codex's tool list has no worktree tool), so a worktree made under either runtime is found by the other |
 | Skills CLI `--agent` value | `ship_skills_agent` | `claude-code` | `codex` (measured: skills 1.8.1 installs it to `.agents/skills`) |
 | Project config folder | `ship_project_config_dir` | `.claude` | `.codex` (measured: its `hooks.json` is read) |
@@ -38,7 +38,7 @@ wrong runtime's rules. Every Codex value is labelled **measured** (on Codex
 | A subagent's write to a file named `report*.md` | refused ("subagents should return findings as text"); a `<role>-` prefixed name is admitted | not measured |
 | A PR the session counts as opened | only when the host's create command is the whole Bash call | not measured |
 | The merge-form guard | a `PreToolUse` hook in `SKILL.md`'s frontmatter | a project hook in `.codex/hooks.json` running the same script; a frontmatter hook never fires (measured) |
-| Approvals with no human present | the auto-mode classifier, which refuses a merge call not in the bare form | auto-review (measured: without it, commit and `gh` fail) |
+| Automatic approvals | the auto-mode classifier, which refuses a merge call not in the bare form | auto-review (measured: without it, commit and `gh` fail) |
 | A personal skill over the project's copy | the personal copy wins | neither wins: the skill list shows every copy, project and personal, each with its path (measured: `codex debug prompt-input`) |
 | Personal instructions a run's standards bind over | `~/.claude/CLAUDE.md`, `~/.claude/rules/` | `~/.codex/AGENTS.md` (inferred) |
 | A headless run for a live run | `claude -p` | `codex exec` (not measured: usage and exit codes) |

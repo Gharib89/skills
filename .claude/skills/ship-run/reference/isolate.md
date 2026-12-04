@@ -10,7 +10,7 @@ Tooling, identity and push permission; an unattended run calls `preflight
 DevOps has no cheap push probe, so preflight returns `unknown`, warns on stderr
 and continues: name the unproven check in the merge summary.
 
-The composed-skills guard refuses on the repo's own skill folder only;
+The composed-skills guard refuses on the project skill folder only;
 record each shadowing personal copy preflight's `warnings` lists as a Ship note
 once the Run file exists
 (`run-file note "Ship notes" "Ship-note: <warning>" --issue <issue>`), so the
@@ -55,9 +55,10 @@ never adopted. The session skips entering and leaving the worktree.
 
 ## Entering the worktree
 
-Attended, the session then enters the path `isolate` printed, before any edit
-and before any language-server call. A runtime that roots its language server at
-the session's directory never moves it ([runtime-map.md](runtime-map.md)): a
+Attended, the session then enters the path `isolate` printed with the runtime's
+worktree tool, before any edit and before any language-server call. A runtime
+that roots its language server at the
+session's directory never moves it ([runtime-map.md](runtime-map.md)): a
 session left at the main checkout gets every answer from the main checkout's
 code, and a shell `cd` changes nothing. In the worktree container the switch
 raises no permission prompt, which is why `isolate` creates the worktree there.
