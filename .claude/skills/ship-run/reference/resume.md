@@ -7,12 +7,11 @@ the one way back in. A resumed session keeps its transcript but not ship's
 frontmatter hooks, so the merge-form guard stops rewriting `merge` and `gate
 admit` calls into the bare form the allow rules match, and after a compaction
 it keeps only a summary's paraphrase of SKILL.md. A fresh invocation reloads
-both (#1536). A driver that resumes a session sends this invocation as the
+both. A driver that resumes a session sends this invocation as the
 resumed turn's prompt, never "continue".
 
-It is attended only. `--unattended`, `--rework`, `--feedback` and a task-spec
-run are refused with preflight's usage line: an unattended cloud fire's Run file
-does not outlive its sandbox clone.
+Attended only: an unattended cloud fire's Run file does not outlive its sandbox
+clone.
 
 ## In place of phase 0
 
@@ -25,5 +24,9 @@ does not outlive its sandbox clone.
 3. `manage-issue <issue> take`, bare: the run holds the claim already.
 4. No `isolate` and no `run-file init`. Read the Run file at `resume.run_file`,
    rebuild the task mirror from its checklist, then continue from the open
-   phase's step and the `read` its last flip printed, as after a context
-   summary. `resume.pr` names the run's open PR, null before phase 6.
+   phase's step and the `read` its last flip printed, as SKILL.md says for
+   after a context summary. `resume.pr` names the run's open PR, null before
+   phase 6.
+
+**Done when:** the session is in `resume.worktree`, `take` answered `claim:
+held`, and the task mirror matches the Run file.

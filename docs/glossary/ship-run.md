@@ -58,7 +58,11 @@ _Avoid_: cloud run, headless, autopilot
 
 **Rework run**:
 An attended Ship run a human starts on an issue whose earlier run left its PR open at the merge gate, attended or unattended. It takes the PR's unresolved review threads, opened by a writer or a profile reviewer (on Azure DevOps, which grades no writer, a profile reviewer only), whose latest comment is not Ship's own, the authoritative comments left on its PR since the head push (less Ship's own), and any feedback the human gives at the start as the change to make, and works it on the same claim, branch and PR, ending at a fresh merge gate. It needs the claim to be the human's own and one open PR on the issue's branch; with no feedback it stops before any change.
-_Avoid_: resumed run (a run continuing its own record after a context loss), iteration, follow-up run
+_Avoid_: iteration, follow-up run
+
+**Resumed run**:
+An attended Ship run continued through `/ship-run <issue> --resume` in a session that did not start it or lost it (a `claude --resume`, a T3 thread after a restart). Preflight admits it only when the claim is the caller's alone, the issue's Run file exists and one worktree is on the issue's branch; it enters that worktree, takes the claim bare, skips `isolate` and `run-file init`, and continues from the Run file's open phase. The fresh invocation is what reloads ship's text and frontmatter hooks, so a run is never continued by "continue".
+_Avoid_: continued run, restarted run
 
 **Cloud sandbox**:
 The container any cloud session runs in, attended or unattended, reaching hosts only through the session proxy. Its image, network policy and refusals (GitHub GraphQL among them) are facts Ship adapts to, not settings a repo owns. The lane decides which issues a run admits; the sandbox decides what the run must prepare before it can work.

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# preflight: the Rework and Resume runs' admissions, each in place of a plain run's claim, PR and branch reasons. Sourced by ../preflight.sh, never run.
+# preflight: the Rework and Resume runs' admissions, each in place of a plain
+# run's claim, PR and branch reasons. Sourced by ../preflight.sh, never run.
 # shellcheck disable=SC2034,SC2154 # variables the sourcing script sets and reads
 
 # The Rework run's admission: the one open PR closing the issue, its head the one
@@ -48,14 +49,17 @@ if $rework && [ -n "${open_prs:-}" ]; then
 fi
 
 # The Resume run's admission: the issue's Run file, and the one worktree on a
-# `*-<n>` branch, read from git's own list so a host's adopted worktree counts.
+# branch of isolate's shape, read from git's own list so a host's adopted
+# worktree counts.
 resume_json=null
 if $resume; then
-  wts=$(git -C "$root" worktree list --porcelain 2>/dev/null | awk -v s="-$n" '
-    /^worktree / { p = substr($0, 10) }
-    /^branch refs\/heads\// { b = substr($0, 19); if (length(b) > length(s) && substr(b, length(b) - length(s) + 1) == s) print p "\t" b }' | sort)
-  if ! rr=$(ship_record_root) || [ ! -f "$rr/ship-$n/run.md" ]; then
+  if ! wt_list=$(git -C "$root" worktree list --porcelain 2>/dev/null); then
+    reasons+=("not resumable: worktrees unreadable")
+  elif ! rr=$(ship_record_root) || [ ! -f "$rr/ship-$n/run.md" ]; then
     reasons+=("not resumable: no Run file")
+  elif ! wts=$(ship_worktree_branches "$root" <<<"$wt_list" \
+    | awk -F'\t' -v pat="$(ship_branch_shape "$n")" '$2 ~ pat' | sort); then
+    reasons+=("not resumable: worktrees unreadable")
   elif [ -z "$wts" ]; then
     reasons+=("not resumable: no worktree on a *-$n branch")
   elif [ "$(wc -l <<<"$wts")" -gt 1 ]; then

@@ -54,8 +54,8 @@
 # `none`, and not with `--rework` or `--feedback` (each a usage error). In place
 # of `already claimed`, `existing PR`, `existing branch` and `worktree exists`
 # it admits the run only when the claim is the signed-in identity's alone, the
-# issue's Run file exists, and exactly one worktree of this repo is on a
-# `*-<n>` branch, in ship's container or a host's worktree the run adopted,
+# issue's Run file exists, and exactly one worktree but the main checkout is on
+# a `<type>/<slug>-<n>` branch, in ship's container or a host's it adopted,
 # clean or not: its uncommitted work is the run's own. Every other shape is one
 # `not resumable: <detail>` reason. Origin is not read for the branch, since a
 # run resumed before its first push has none there.
@@ -74,7 +74,8 @@
 #   attended only · profile missing · profile invalid: <detail> · skill missing:
 #   <detail> · skill off pin: <detail> · skills lock unreadable: <detail> ·
 #   composes pin invalid: <detail> · not reworkable: <detail> · no feedback
-#   · not resumable: <detail> · runtime unknown: <detail> (lib/runtime.sh) · guard not live: <detail>
+#   · not resumable: <detail> · runtime unknown: <detail> (lib/runtime.sh)
+#   · guard not live: <detail>
 #   (the canary only) · sandbox mode: cannot write <git dir>; <mode> (only on a
 #   runtime that names a sandbox mode in lib/runtime.sh, when a probe write into
 #   a git directory fails. On that runtime a failed host call is

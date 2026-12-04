@@ -103,6 +103,35 @@ check "two worktrees on *-5 branches" "[\"not resumable: several worktrees on a 
 "$real_git" -C "$work/repo" branch -q -D feat/z-5
 "$real_git" -C "$work/repo" worktree remove --force "$work/elsewhere-5"
 
+# Only isolate's branch shape counts, and never the main checkout: a `-15`
+# branch, an unprefixed `x-5` and the main checkout on a `-5` branch are not the
+# run's worktree.
+in_flight
+"$real_git" -C "$work/repo" worktree add -q -b feat/y-15 "$work/d15" origin/main >/dev/null 2>&1
+"$real_git" -C "$work/repo" worktree add -q -b x-5 "$work/dx5" origin/main >/dev/null 2>&1
+"$real_git" -C "$work/repo" checkout -q -b feat/m-5 >/dev/null 2>&1
+out=$(preflight 5 --resume)
+check "decoy branches and the main checkout are not the run's worktree" '[]' "$(rs "$out")"
+check "the run's own worktree is still the one named" "$wt" "$(jq -r .resume.worktree <<<"$out")"
+"$real_git" -C "$work/repo" checkout -q main
+"$real_git" -C "$work/repo" worktree remove --force "$work/d15"
+"$real_git" -C "$work/repo" worktree remove --force "$work/dx5"
+
+# A worktree list git cannot give is unreadable, not "no worktree".
+in_flight
+cat > "$work/bin/git" <<SHIM
+#!/usr/bin/env bash
+[ "\$*" = "remote get-url origin" ] && { echo https://github.com/owner/repo.git; exit 0; }
+[ "\$3 \$4" = "worktree list" ] && exit 128
+exec "$real_git" "\$@"
+SHIM
+check "worktrees unreadable" '["not resumable: worktrees unreadable"]' "$(rs "$(preflight 5 --resume)")"
+cat > "$work/bin/git" <<SHIM
+#!/usr/bin/env bash
+[ "\$*" = "remote get-url origin" ] && { echo https://github.com/owner/repo.git; exit 0; }
+exec "$real_git" "\$@"
+SHIM
+
 # The plain run's stops are unchanged for the same in-flight state.
 in_flight
 check "a plain run still stops on the claim, the branch and the worktree" \
