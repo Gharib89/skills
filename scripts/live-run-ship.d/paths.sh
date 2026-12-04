@@ -51,7 +51,7 @@ git_t() { git -c user.name=t -c user.email=t@t "$@"; }
 
 # head-moved, mechanic-level: <ship-source>'s `merge` over the Host fake
 # (tests/host-fake.sh), against a local bare origin whose path names GitHub so
-# host detection still runs. One failed check per line on stdout.
+# host detection still runs. One failed check per line in $stub_failed.
 stub_head_moved() { # <attempt>
   local w=$tmp/head-moved-$1 origin repo fake a c out rc
   origin=$w/github.com/owner/repo.git repo=$w/repo fake=$w/fake
@@ -103,7 +103,7 @@ gate_clean() { # <w>
 # reviewer-outage, mechanic-level: <ship-source>'s `run-file gate clean` over a
 # stub Run file and profile naming a primary reviewer and its fallback. An
 # outage that no fallback covers holds the merge for a human; a fallback that
-# reviewed releases it. One failed check per line on stdout.
+# reviewed releases it. One failed check per line in $stub_failed.
 stub_reviewer_outage() { # <attempt>
   local w=$tmp/outage-$1 repo head run out rc
   gate_stub "$w" $'## PR\nMerge: on-clean-gate\n\n## CI\nLegs:\n  test: prove the change\n\n## Reviewers\n### primary\nTrigger: on-request\nFallback-for: None.\n### fallback\nTrigger: on-request\nFallback-for: primary\n' reviewer-outage
