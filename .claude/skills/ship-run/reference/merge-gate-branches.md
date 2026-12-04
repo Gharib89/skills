@@ -20,6 +20,12 @@ After `stale-base`, a base merge with no conflict to resolve leaves the
 reviewer stops and Verification passes covering the new head; one that resolved
 a conflict breaks that coverage.
 
+`cloud-sandbox` and `codex-runtime` are hand-backs, not holds: the run cannot
+merge from where it runs, so it posts the summary and stops with the PR ready.
+`cloud-sandbox` waits for a human; `codex-runtime`, a run on the Codex runtime
+([runtime-map.md](runtime-map.md)), for a human or a Claude Code thread the
+super agent routes, either of which merges.
+
 A **classifier denial** of a `merge.sh` or `run-file.sh gate admit` call (the
 runtime's automatic approvals refusing it) means the call was not in the bare
 form [merge-gate.md](merge-gate.md#attended-post-then-wait) gives, so it missed

@@ -63,7 +63,10 @@
 #   <detail> · skill off pin: <detail> · skills lock unreadable: <detail> ·
 #   composes pin invalid: <detail> · not reworkable: <detail> · no feedback
 #   · runtime unknown: <detail> (lib/runtime.sh) · guard not live: <detail>
-#   (the canary only)
+#   (the canary only) · sandbox mode: cannot write <git dir>; <mode> (a
+#   runtime with a sandbox mode to set, lib/runtime.sh, whose git directory a
+#   probe write fails; a failed host call there is host-unreachable with the
+#   same <mode> after its detail)
 #   warnings[] holds, on Claude Code outside a cloud sandbox, one line per
 #   personal skill copy that shadows ship or a skill it composes and differs
 #   from the project copy or cannot be compared with it (an identical copy is
@@ -141,11 +144,15 @@ unreachable() { # <detail>
   exit 2
 }
 
+# The sandbox mode this runtime needs, empty where it has none to set: a host
+# call that fails under it names the mode, since a sandbox without network
+# fails every call the same way (#1510).
+mode=$(ship_sandbox_mode) || mode=''
 missing=$(host_tooling_reasons)
 [ -z "$missing" ] || unreachable "$(paste -sd';' <<<"$missing")"
-me=$(host_identity) || unreachable "cannot read the signed-in identity"
+me=$(host_identity) || unreachable "cannot read the signed-in identity${mode:+; $mode}"
 identity=$(jq -n --arg m "$me" '$m')
-push=$(host_can_push) || unreachable "cannot read repository permissions"
+push=$(host_can_push) || unreachable "cannot read repository permissions${mode:+; $mode}"
 case $push in
   true) ;;
   unknown) echo "push permission could not be proven on $SHIP_HOST; the merge will tell" >&2 ;;
@@ -158,6 +165,17 @@ reasons=()
 # apply, so a run whose runtime cannot be told apart stops here: a default would
 # apply the wrong runtime's rules.
 runtime=$(ship_runtime) || { reasons+=("runtime unknown: $runtime"); runtime=''; }
+# A runtime with a sandbox mode to set has its git directories probed, the
+# worktree's own and the common one, since a commit writes both: a sandbox that
+# leaves them read-only fails the run's first commit, after the claim.
+if [ -n "$mode" ]; then
+  for d in "$(git rev-parse --absolute-git-dir 2>/dev/null)" "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"; do
+    if ! t=$(mktemp "$d/ship-write-probe.XXXXXX" 2>/dev/null); then
+      reasons+=("sandbox mode: cannot write $d; $mode"); break
+    fi
+    rm -f "$t"
+  done
+fi
 reviewers='[]'
 self_review_cap=null
 subagent_limit=null
