@@ -81,7 +81,9 @@
 #         issue, pr, failed[], cost_usd, wall_s, session, input_tokens,
 #         output_tokens, cache_read_tokens, cache_write_tokens, turns,
 #         subagents, tool_calls}, compaction's from its process's last result,
-#         turns summed over its results, and per_path[] {path, passed, attempts, cost_usd, and the
+#         turns summed over its results, stranger-thread's cost, tokens,
+#         turns and subagents summed over its first run and its rework, its
+#         session the rework's, and per_path[] {path, passed, attempts, cost_usd, and the
 #         same token fields summed over every attempt, failed ones included};
 #         or {result: unavailable, reason}
 #         The usage fields come from the claude JSON result: the four token
