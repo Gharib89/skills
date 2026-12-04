@@ -46,7 +46,8 @@ exceptions bound these rules.
   is signed in, both local reads that reach no host, because it runs before
   Ship and its adapters are installed; the answer decides only its `tools` row.
   A sixth: `scripts/live-run-ship.sh` files, reads and closes issues and PRs,
-  and deletes branches, on the fixture repo with `gh`, because those writes are
+  deletes branches, and takes and releases its lock ref, on the fixture repo
+  with `gh`, because those writes are
   a live run's scaffolding around Ship, not Ship's own, and the mechanics are
   what it tests. A seventh: `drive-session`'s `frontier` reads a spec parent's
   sub-issues and blocked-by edges with `gh api`, because drive-session composes

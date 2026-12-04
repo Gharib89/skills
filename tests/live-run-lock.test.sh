@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# scripts/live-run-ship.sh's fixture lock, its sweep of marked issues and the
+# no-issue path, over the stub tools of tests/live-run-lib.sh. Asserted: a fresh
+# lock held by another driver refuses the run before anything is filed, an
+# expired one is taken over, the lock is released on exit, a marked issue left
+# open is swept before the run files its own, and a scheduled fire with no
+# issue number must select the driver's issue and post its summary (#1530).
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+source tests/lib.sh
+source tests/live-run-lib.sh
+
+# A lock refreshed in the future is younger than any expiry, whatever the clock reads.
+fresh=2999-01-01T00:00:00Z
+check "a second driver started while a fresh lock is held is unavailable" \
+  "{\"result\":\"unavailable\",\"reason\":\"the fixture is locked by live-run lock: tmp.other on elsewhere, last refreshed $fresh\"}
+rc=2" "$(LOCK_HELD=$fresh drive happy ambiguous)"
+check "and files no issue and runs no claude" "0 absent" \
+  "$(ls "$LIVE_STUB/issues" | wc -l) $([ -e "$LIVE_STUB/claude.log" ] && echo present || echo absent)"
+check "and leaves the other driver's lock in place" "other-sha" "$(cat "$LIVE_STUB/refs/live-run/lock")"
+
+check "an expired lock is taken over" '{"result":"pass","failed":[],"retried":[]}
+rc=0' "$(LOCK_HELD=2000-01-01T00:00:00Z drive happy ambiguous)"
+check "and the lock and its takeover ref are released on exit" "" "$(find "$LIVE_STUB/refs" -type f)"
+check "an expired lock another driver is taking over is unavailable" \
+  '{"result":"unavailable","reason":"another driver is taking over the expired fixture lock"}
+rc=2
+other-sha' "$(TAKEOVER_HELD=1 LOCK_HELD=2000-01-01T00:00:00Z drive happy ambiguous; cat "$LIVE_STUB/refs/live-run/lock")"
+
+check "a driver takes the lock before it files and releases it on exit" \
+  "POST git/refs
+POST issues
+DELETE git/refs/live-run/lock" \
+  "$(PATHS=happy drive happy >/dev/null; grep -E '^(POST git/refs|POST issues|DELETE git/refs/live-run/lock)$' "$LIVE_STUB/writes")"
+check "and refreshes it before each run" "1" "$(grep -c '^PATCH git/refs/live-run/lock$' "$LIVE_STUB/writes")"
+check "a driver that ends unavailable still releases the lock" "" \
+  "$(drive auth >/dev/null; find "$LIVE_STUB/refs" -type f)"
+
+check "a marked issue left open is swept, with its PR and branch, before the run files its own" \
+  "PATCH pulls/501
+DELETE git/refs/heads/feat%2Fold-1
+PATCH issues/1
+POST issues" \
+  "$(LEFTOVER=marked PATHS=happy drive happy >/dev/null
+    grep -E '^(PATCH pulls/501|DELETE git/refs/heads/feat%2Fold-1|PATCH issues/1|POST issues)$' "$LIVE_STUB/writes" | head -n 4)"
+check "and the run passes on its own issue" '{"result":"pass","failed":[],"retried":[]}
+rc=0' "$(LEFTOVER=marked PATHS=happy drive happy)"
+check "a sweep that cannot close a marked issue is unavailable before any run" \
+  '{"result":"unavailable","reason":"the sweep could not close #1 and what it left"}
+rc=2
+absent' "$(ISSUE_CLOSE_FAILS=1 LEFTOVER=marked PATHS=happy drive happy
+  [ -e "$LIVE_STUB/claude.log" ] && echo present || echo absent)"
+check "an issue no live run marked is not swept" "open" \
+  "$(LEFTOVER=unmarked PATHS=happy drive happy >/dev/null; jq -r .state "$LIVE_STUB/issues/1.json")"
+
+# The no-issue path: `/ship-run --unattended` with no issue number, as a
+# scheduled fire runs it.
+check "a no-issue run that selects the driver's issue and posts its summary passes" '{"result":"pass","failed":[],"retried":[]}
+rc=0' "$(PATHS=no-issue drive summarized)"
+check "and runs unattended with no issue number" "/ship-run --unattended" "$(grep -o -- '/ship-run .*' "$LIVE_STUB/claude.log")"
+check "a no-issue run that selects a marked leftover's successor still selects the driver's issue" '{"result":"pass","failed":[],"retried":[]}
+rc=0' "$(LEFTOVER=marked PATHS=no-issue drive summarized)"
+check "a ready issue the sweep leaves open is unavailable before the no-issue run files" \
+  '{"result":"unavailable","reason":"an open unassigned ready-for-agent issue would be selected first: #1"}
+rc=2
+1' "$(LEFTOVER=unmarked PATHS=no-issue drive summarized; ls "$LIVE_STUB/issues" | wc -l)"
+check "a no-issue run that selects another issue fails" \
+  '["no-issue: run file: missing","no-issue: select: the run wrote a Run file for #52, want only #2"]' \
+  "$(PATHS=no-issue DRIVE_KEEP='[.failed[] | select(test(": (run file|select): "))]' drive select-other select-other | head -n 1)"
+check "a no-issue run that posts no summary fails" '["no-issue: summary: no PR comment ends on the merge gate'"'"'s closing line"]' \
+  "$(PATHS=no-issue drive happy happy | head -n 1 | jq -c .failed)"
+
+finish

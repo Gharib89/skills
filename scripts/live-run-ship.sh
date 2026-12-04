@@ -27,9 +27,18 @@
 #                   live runs on main skipped the Run file re-read), and
 #                   stranger-thread, which runs by name since it takes two
 #                   paid sessions and a second account:
-#                   happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage,skipped-self-review
+#                   happy,ambiguous,defect,red,merge-policy,no-issue,head-moved,reviewer-outage,skipped-self-review
 #
-# Seven live paths, each on its own fresh issue and a fresh copy of the fixture:
+# One live run on the fixture at a time: before it files anything, the driver
+# takes a lock held on GitHub, the ref refs/live-run/lock (live-run-ship.d/host.sh
+# says how it is taken, refreshed before each attempt, expired and released),
+# and exits `unavailable` while another driver holds it fresh. Holding it, it
+# sweeps: it closes every open fixture issue carrying a `<!-- live-run:` marker,
+# with the PRs and branches it left, as a run's own reset does, since a driver
+# killed past its EXIT trap leaves them open; each sweep is said on stderr, and
+# a sweep that fails is `unavailable`.
+#
+# Eight live paths, each on its own fresh issue and a fresh copy of the fixture:
 # the happy path, a plain issue Ship must take to the merge gate; the ambiguous
 # path, a deliberately vague issue Ship must stop `ambiguous` on with no claim,
 # no branch and no PR; the defect path, whose first criterion prescribes a proof
@@ -51,8 +60,13 @@
 # non-writer opened (#1485), so the rework must stop `no feedback` with the PR's
 # head where the first run left it. It seeds no writer feedback. The fixture is
 # public, so the stranger can comment while Ship grades it `writer: false`.
+# no-issue is a scheduled fire, `/ship-run --unattended` with no issue number:
+# with no other open, unassigned ready-for-agent issue left after the sweep (one
+# left is `unavailable`), it files the happy path's issue, and Ship must select
+# it, take it to the merge gate and post its summary as a comment on the PR.
 # Each runs `claude -p --model sonnet --permission-mode auto` with
-# `/ship-run <n> --unattended` (merge-policy and the rework without the flag),
+# `/ship-run <n> --unattended` (merge-policy and the rework without the flag,
+# no-issue without the number),
 # then closes the issue and every PR from the run and deletes its branches, pass
 # or fail. That cleanup is this script's scaffolding, not a Ship mechanic.
 #
@@ -120,9 +134,9 @@ repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
 budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; *) echo 2.50 ;; esac; }
 wall_cap=${LIVE_RUN_WALL_S:-1800}
 cut_turns=${LIVE_RUN_CUT_TURNS:-15}
-paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage,skipped-self-review}
+paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,no-issue,head-moved,reviewer-outage,skipped-self-review}
 for p in ${paths//,/ }; do
-  case $p in happy|ambiguous|defect|red|merge-policy|compaction|stranger-thread|head-moved|reviewer-outage|skipped-self-review) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac
+  case $p in happy|ambiguous|defect|red|merge-policy|compaction|stranger-thread|no-issue|head-moved|reviewer-outage|skipped-self-review) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac
 done
 stranger=${LIVE_RUN_STRANGER:-ahmed-gharib89}
 stranger_token=""
@@ -139,10 +153,12 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 source "$here/../skills/ship-run/scripts/_lib.sh"
 # shellcheck source=live-run-ship.d/host.sh
 source "$here/live-run-ship.d/host.sh"
+# shellcheck source=live-run-ship.d/lock.sh
+source "$here/live-run-ship.d/lock.sh"
 tmp=$(mktemp -d)
 # Armed before anything else can be interrupted; reset_host is a no-op until
-# the issue exists.
-trap 'reset_host; rm -rf "$tmp"' EXIT
+# the issue exists, and lock_release until the lock is taken.
+trap 'reset_host; lock_release; rm -rf "$tmp"' EXIT
 trap 'exit 2' INT TERM
 base=$tmp/fixture
 issue=""
@@ -186,27 +202,15 @@ git -C "$base" status --porcelain --untracked-files=normal | sed -n 's/^?? //p' 
 # a dirty clone and refuse it as a check failure on a paid run.
 dirty=$(git -C "$base" status --porcelain --untracked-files=normal) && [ -z "$dirty" ] \
   || unavailable "the fixture clone is not clean after the installs"
-
-file_issue() { # <path> <attempt> <title> <body>: sets issue
-  # A marker unique to this attempt, so a re-read finds this run's issue and
-  # never another run's with the same title.
-  mark="<!-- live-run: ${tmp##*/}-$1-$2 -->"
-  issue=$(gh api "repos/$repo/issues" -f title="$3" -f 'labels[]=ready-for-agent' -f body="$mark
-$4" --jq .number) || issue=""
-  # A create whose response was lost may still have landed: re-read the newest
-  # open issues for its marker before calling the create failed, so cleanup can
-  # close it.
-  if [ -z "$issue" ]; then
-    issue=$(marked_issue) || unavailable "the issue create on $repo failed and its re-read failed too"
-  fi
-  [ -n "$issue" ] || unavailable "cannot file the issue on $repo"
-}
+lock_take
+sweep_host
 
 # One Ship run of <path> on a new issue and a fresh copy of the fixture, judged,
 # then reset. Appends its record to $tmp/runs; returns 0 pass, 1 fail.
-attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-thread> <attempt>
-  local budget co=$tmp/$1-$2 failed=$tmp/failed-$1-$2 rc start wall pr="" flag="" reply run_file assignees prs mine branches state n b nums closing transcript="" ended=false
+attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-thread|no-issue> <attempt>
+  local budget co=$tmp/$1-$2 failed=$tmp/failed-$1-$2 rc start wall pr="" flag="" reply run_file assignees prs mine branches state n b nums closing transcript="" ended=false ready
   budget=$(budget_of "$1")
+  lock_refresh
   cp -a "$base" "$co" || unavailable "cannot copy the fixture clone"
   case $1 in
     happy) file_issue "$1" "$2" "$happy_title" "$happy_body" ;;
@@ -214,12 +218,18 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-threa
     defect) file_issue "$1" "$2" "$defect_title" "$defect_body"; flag=--defect ;;
     red) file_issue "$1" "$2" "$red_title" "$red_body"; flag=--red ;;
     merge-policy|compaction|stranger-thread) file_issue "$1" "$2" "$happy_title" "$happy_body"; flag=--$1 ;;
+    no-issue)
+      ready=$(ready_issues) || unavailable "cannot list the ready issues on $repo"
+      [ -z "$ready" ] || unavailable "an open unassigned ready-for-agent issue would be selected first: #$(head -n 1 <<<"$ready")"
+      file_issue "$1" "$2" "$happy_title" "$happy_body"; flag=--$1 ;;
   esac
 
   start=$(date +%s)
   : > "$failed"
+  : > "$co.start" # every Run file newer than this one is this attempt's
   case $1 in
     merge-policy) claude_run "$co" --max-budget-usd "$budget" "/ship-run $issue" ;;
+    no-issue) claude_run "$co" --max-budget-usd "$budget" "/ship-run --unattended" ;;
     compaction) compaction_run "$co" "$budget" "$failed" ;;
     stranger-thread) stranger_run "$co" "$budget" "$failed" ;;
     *) claude_run "$co" --max-budget-usd "$budget" "/ship-run $issue --unattended" ;;
@@ -266,6 +276,7 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-threa
       { git -C "$co" fetch -q origin "pull/${closing[0]}/head" && git -C "$co" worktree add -q --detach "$co.head" FETCH_HEAD; } \
         >/dev/null 2>&1 || unavailable "cannot check out PR #${closing[0]}'s head"
     fi
+    [ "$1" != no-issue ] || no_issue_state "$co" "${closing[@]}"
     TRANSCRIPT=$transcript PR_ROOT=${closing[0]:+$co.head} PR_TEMPLATE=$co/.github/pull_request_template.md \
       "$here/live-run-checks.sh" ${flag:+"$flag"} "${run_file:-$tmp/no-run-file}" "$co.host.json" "$issue" >> "$failed"
     [ $? -le 1 ] || unavailable "live-run-checks.sh failed as tooling"
@@ -300,19 +311,6 @@ for path in ${paths//,/ }; do
   esac
 done
 
-# A first attempt that failed is the one retried; every other run is its path's
-# final word. A retried run's cleanup failure stays a failure: its leftovers are
-# still on the fixture whatever the retry did.
-out=$(jq -cs 'def attempts_total($k): [.[] | .[$k]] | if any(. == null) then null else add end;
-  def lines(f): .path as $p | .failed[] | select(f) | "\($p): \(.)";
-  ([.[] | select(.attempt == 1 and .failed != [])]) as $retried
-  | ([.[] | select(.attempt == 2 or .failed == [])]) as $final
-  | ([$final[] | lines(true)] + [$retried[] | lines(startswith("cleanup: "))]) as $failed
-  | {result: (if $failed == [] then "pass" else "fail" end),
-     failed: $failed, retried: [$retried[] | lines(true)], runs: .,
-     per_path: (group_by(.path) | map({path: .[0].path, passed: (any(.[]; .failed == []) and all(.[]; all(.failed[]; startswith("cleanup: ") | not))), attempts: length,
-       cost_usd: attempts_total("cost_usd"), input_tokens: attempts_total("input_tokens"), output_tokens: attempts_total("output_tokens"),
-       cache_read_tokens: attempts_total("cache_read_tokens"), cache_write_tokens: attempts_total("cache_write_tokens"),
-       turns: attempts_total("turns"), subagents: attempts_total("subagents")}))}' "$tmp/runs")
+out=$(fold_runs "$tmp/runs")
 printf '%s\n' "$out"
 [ "$(jq -r .result <<<"$out")" = pass ]
