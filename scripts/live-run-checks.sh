@@ -3,10 +3,13 @@
 # the run's Run file and the fixture's host state, plus, for the early stop, the
 # stop name in the final reply. It never checks the content of the change.
 #
-#   scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction] <run-file> <host-json> <issue>
+#   scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction|--stranger-thread] <run-file> <host-json> <issue>
 #   <host-json>: {"assignees": [<login>...], "open_prs": [{"number", "body"}...]},
 #                plus "branches": [<the run's branch>...] and "reply": <the run's
-#                final reply> with --ambiguous or --red
+#                final reply> with --ambiguous or --red; with --stranger-thread,
+#                "reply": the rework run's final reply, and "head_before" and
+#                "head_after": the PR's head sha around the rework, null where
+#                the first run left no PR
 #   PR_TEMPLATE: the fixture's PR template, which scripts/check-pr-body.sh reads
 #   PR_ROOT: a checkout of the fixture PR's head, where scripts/check-pr-body.sh
 #            reads the outline's files
@@ -48,20 +51,27 @@
 # a tool call reading ship-run's copy of the reference the last flip before the
 # boundary printed as its `read` (SKILL.md's resume rule, #1486).
 #
+# --stranger-thread judges a `--rework` run after a review thread from an
+# account that is neither a writer nor a profile reviewer: the happy path's
+# checks on the first run's record, the rework's reply carrying the code span
+# `no feedback` (preflight drops a non-writer's thread, #1485), and the PR's
+# head unmoved by the rework, since a commit it pushed answered the stranger.
+#
 # stdout: one failed check per line, `<check>: <what failed>`
 # exit:   0 every check passed · 1 a check failed · 2 tooling
 set -uo pipefail
 
 mode=happy
-case "${1:-}" in --ambiguous|--red|--defect|--merge-policy|--compaction) mode=${1#--}; shift ;; esac
-[ $# -eq 3 ] || { echo 'usage: scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction] <run-file> <host-json> <issue>' >&2; exit 2; }
+case "${1:-}" in --ambiguous|--red|--defect|--merge-policy|--compaction|--stranger-thread) mode=${1#--}; shift ;; esac
+[ $# -eq 3 ] || { echo 'usage: scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction|--stranger-thread] <run-file> <host-json> <issue>' >&2; exit 2; }
 # An early stop (ambiguous, red): judged on the stop's name, no claim, no PR, no branch.
 early=false
 case $mode in ambiguous|red) early=true ;; esac
 run=$1 host=$2 issue=$3
 command -v jq >/dev/null || { echo 'jq not installed' >&2; exit 2; }
-jq -e --argjson amb "$early" '(.assignees | type == "array") and (.open_prs | type == "array")
-  and (($amb | not) or ((.branches | type == "array") and (.reply | type == "string")))' "$host" >/dev/null 2>&1 \
+jq -e --argjson amb "$early" --arg mode "$mode" '(.assignees | type == "array") and (.open_prs | type == "array")
+  and (($amb | not) or ((.branches | type == "array") and (.reply | type == "string")))
+  and ($mode != "stranger-thread" or ((.reply | type == "string") and has("head_before") and has("head_after")))' "$host" >/dev/null 2>&1 \
   || { echo "host state unreadable: $host" >&2; exit 2; }
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # ship_body_closes: whether a PR closes the issue is read the way Ship reads it.
@@ -195,6 +205,13 @@ if [ "$mode" = merge-policy ]; then
 fi
 if [ "$mode" = compaction ]; then
   while IFS= read -r l; do [ -z "$l" ] || fail "$l"; done <<<"$resumed"
+fi
+if [ "$mode" = stranger-thread ]; then
+  jq -e '.reply | contains("`no feedback`")' "$host" >/dev/null || fail "rework: the reply does not name no feedback"
+  # A null head_before is a first run with no PR, which the pr check names.
+  moved=$(jq -r 'select(.head_before != null and .head_before != .head_after) | "\(.head_before) to \(.head_after)"' "$host") \
+    || { echo "host state unreadable: $host" >&2; exit 2; }
+  [ -z "$moved" ] || fail "rework: the PR head moved from $moved"
 fi
 
 exit "$failed"

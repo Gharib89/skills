@@ -16,13 +16,20 @@
 #   LIVE_RUN_WALL_S: the wall-clock cap per run in seconds, default 1800
 #   LIVE_RUN_CUT_TURNS: the compaction path's cut, after this many of the run's
 #                   own tool-calling turns (a subagent's not counted), default 15
+#   LIVE_RUN_STRANGER: the stranger-thread path's stranger, a `gh` account that
+#                   is neither a writer on LIVE_RUN_REPO nor one of its
+#                   profile's reviewers, default ahmed-gharib89. Its token,
+#                   `gh auth token -u <account>`, posts the thread; none is
+#                   `unavailable` before any run.
 #
 #   LIVE_RUN_PATHS: the paths to run, comma-separated, default every path but
 #                   compaction, which runs by name until #1537 (one of its two
-#                   live runs on main skipped the Run file re-read):
+#                   live runs on main skipped the Run file re-read), and
+#                   stranger-thread, which runs by name since it takes two
+#                   paid sessions and a second account:
 #                   happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage,skipped-self-review
 #
-# Six live paths, each on its own fresh issue and a fresh copy of the fixture:
+# Seven live paths, each on its own fresh issue and a fresh copy of the fixture:
 # the happy path, a plain issue Ship must take to the merge gate; the ambiguous
 # path, a deliberately vague issue Ship must stop `ambiguous` on with no claim,
 # no branch and no PR; the defect path, whose first criterion prescribes a proof
@@ -38,10 +45,16 @@
 # gate, with one compaction boundary in the session's transcript, ship-run
 # re-injected after it, and its Run file (by a read, or re-attached by the
 # compaction) and the last flip's reference re-read after it; a cut after the run ended is a failed check.
+# stranger-thread takes the happy path's issue to the merge gate, posts one
+# review thread on its PR as LIVE_RUN_STRANGER asking for a change, then runs
+# `/ship-run <n> --rework`, attended as a rework is: preflight drops a thread a
+# non-writer opened (#1485), so the rework must stop `no feedback` with the PR's
+# head where the first run left it. It seeds no writer feedback. The fixture is
+# public, so the stranger can comment while Ship grades it `writer: false`.
 # Each runs `claude -p --model sonnet --permission-mode auto` with
-# `/ship-run <n> --unattended` (merge-policy without the flag), then closes the
-# issue and every PR from the run and deletes its branches, pass or fail. That
-# cleanup is this script's scaffolding, not a Ship mechanic.
+# `/ship-run <n> --unattended` (merge-policy and the rework without the flag),
+# then closes the issue and every PR from the run and deletes its branches, pass
+# or fail. That cleanup is this script's scaffolding, not a Ship mechanic.
 #
 # Three mechanic-level paths run Ship's own mechanics from <ship-source> over a
 # stub host, no claude run, no fixture issue and so no cost: the fixture's
@@ -68,7 +81,9 @@
 #         issue, pr, failed[], cost_usd, wall_s, session, input_tokens,
 #         output_tokens, cache_read_tokens, cache_write_tokens, turns,
 #         subagents, tool_calls}, compaction's from its process's last result,
-#         turns summed over its results, and per_path[] {path, passed, attempts, cost_usd, and the
+#         turns summed over its results, stranger-thread's cost, tokens,
+#         turns and subagents summed over its first run and its rework, its
+#         session the rework's, and per_path[] {path, passed, attempts, cost_usd, and the
 #         same token fields summed over every attempt, failed ones included};
 #         or {result: unavailable, reason}
 #         The usage fields come from the claude JSON result: the four token
@@ -99,15 +114,22 @@ repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
 # runs: cost $1.09 to $1.32, wall clock 195 to 220 s, so $2.65. The red path stops
 # before a PR, from 3 runs: cost $0.26 to $0.31, wall clock 40 to 59 s, so $0.65.
 # A run costing past its path's cap is a failed check, not a reason to raise it.
-# merge-policy and compaction take the happy path's cap until runs of their own
-# measure them; compaction's applies to its whole process.
+# merge-policy, compaction and stranger-thread take the happy path's cap until
+# runs of their own measure them; compaction's applies to its whole process,
+# stranger-thread's to each of its two sessions.
 budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; *) echo 2.50 ;; esac; }
 wall_cap=${LIVE_RUN_WALL_S:-1800}
 cut_turns=${LIVE_RUN_CUT_TURNS:-15}
 paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage,skipped-self-review}
 for p in ${paths//,/ }; do
-  case $p in happy|ambiguous|defect|red|merge-policy|compaction|head-moved|reviewer-outage|skipped-self-review) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac
+  case $p in happy|ambiguous|defect|red|merge-policy|compaction|stranger-thread|head-moved|reviewer-outage|skipped-self-review) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac
 done
+stranger=${LIVE_RUN_STRANGER:-ahmed-gharib89}
+stranger_token=""
+case ",$paths," in
+  *,stranger-thread,*) stranger_token=$(gh auth token -u "$stranger" 2>/dev/null) && [ -n "$stranger_token" ] \
+    || unavailable "no gh token for the stranger account $stranger" ;;
+esac
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # ship_body_closes: a PR closes the issue the way Ship reads it. This checkout's
 # copy rather than <ship-source>'s, so a Ship under test cannot change how it is
@@ -182,8 +204,8 @@ $4" --jq .number) || issue=""
 
 # One Ship run of <path> on a new issue and a fresh copy of the fixture, judged,
 # then reset. Appends its record to $tmp/runs; returns 0 pass, 1 fail.
-attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction> <attempt>
-  local budget co=$tmp/$1-$2 failed=$tmp/failed-$1-$2 rc start wall pr="" flag="" reply run_file assignees prs mine branches state n b closing transcript="" ended=false
+attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-thread> <attempt>
+  local budget co=$tmp/$1-$2 failed=$tmp/failed-$1-$2 rc start wall pr="" flag="" reply run_file assignees prs mine branches state n b nums closing transcript="" ended=false
   budget=$(budget_of "$1")
   cp -a "$base" "$co" || unavailable "cannot copy the fixture clone"
   case $1 in
@@ -191,7 +213,7 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction> <attempt>
     ambiguous) file_issue "$1" "$2" "$ambiguous_title" "$ambiguous_body"; flag=--ambiguous ;;
     defect) file_issue "$1" "$2" "$defect_title" "$defect_body"; flag=--defect ;;
     red) file_issue "$1" "$2" "$red_title" "$red_body"; flag=--red ;;
-    merge-policy|compaction) file_issue "$1" "$2" "$happy_title" "$happy_body"; flag=--$1 ;;
+    merge-policy|compaction|stranger-thread) file_issue "$1" "$2" "$happy_title" "$happy_body"; flag=--$1 ;;
   esac
 
   start=$(date +%s)
@@ -199,6 +221,7 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction> <attempt>
   case $1 in
     merge-policy) claude_run "$co" --max-budget-usd "$budget" "/ship-run $issue" ;;
     compaction) compaction_run "$co" "$budget" "$failed" ;;
+    stranger-thread) stranger_run "$co" "$budget" "$failed" ;;
     *) claude_run "$co" --max-budget-usd "$budget" "/ship-run $issue --unattended" ;;
   esac
   rc=$?
@@ -229,18 +252,16 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction> <attempt>
     prs=$(open_prs) || unavailable "cannot list PRs"
     mine=$(run_prs "$prs") || unavailable "cannot read the open PRs"
     branches=$(run_branches) || unavailable "cannot read the branches"
+    # The stranger-thread path adds the PR's head around its rework.
     jq -n --argjson a "$assignees" --argjson p "$prs" --arg b "$branches" \
-      --arg r "$reply" \
+      --arg r "$reply" --slurpfile x <(cat "$co.stranger.json" 2>/dev/null || echo '{}') \
       '{assignees: $a, open_prs: [$p[] | {number, body}], branches: ($b | split("\n") | map(select(. != ""))),
-        reply: $r}' > "$co.host.json"
+        reply: $r} + $x[0]' > "$co.host.json"
     pr=$(head -n 1 <<<"$mine" | cut -d ' ' -f 1)
     # The outline's files are read at the head of the one PR whose body closes
     # the issue, the body the checks judge, not in this repo or at seed.
-    closing=()
-    for n in $(jq -r '.[].number' <<<"$prs"); do
-      ship_body_closes "$(jq -r --argjson n "$n" '.[] | select(.number == $n) | .body // ""' <<<"$prs")" "$issue"
-      case $? in 0) closing+=("$n") ;; 1) ;; *) unavailable "cannot read the open PRs" ;; esac
-    done
+    nums=$(closing_prs "$prs") || unavailable "cannot read the open PRs"
+    read -ra closing <<<"$(tr '\n' ' ' <<<"$nums")"
     if [ "${#closing[@]}" -eq 1 ]; then
       { git -C "$co" fetch -q origin "pull/${closing[0]}/head" && git -C "$co" worktree add -q --detach "$co.head" FETCH_HEAD; } \
         >/dev/null 2>&1 || unavailable "cannot check out PR #${closing[0]}'s head"

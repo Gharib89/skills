@@ -21,6 +21,50 @@ claude_run() { # <co> <claude args...>
   (claude_exec "$1" --output-format json "${@:2}") >"$1.json" 2>"$1.err"
 }
 
+# The stranger-thread path's two sessions: `/ship-run <n> --unattended` to the
+# merge gate, then one line comment on the PR whose body closes the issue,
+# posted as $stranger under that account's own token for that call alone (never
+# `gh auth switch`), then `/ship-run <n> --rework`, attended as a rework is. The
+# PR's head before and after the rework goes to <co>.stranger.json, and
+# <co>.json becomes the rework's result with both sessions' cost, turns,
+# subagents and modelUsage summed. A first run that leaves no closing PR runs no
+# rework, and says so in <failed-file>. Returns the failing session's exit, as
+# claude_run does.
+stranger_run() { # <co> <budget> <failed-file>
+  local co=$1 rc prs pr before after file line
+  claude_run "$co" --max-budget-usd "$2" "/ship-run $issue --unattended" || return
+  prs=$(open_prs) && pr=$(closing_prs "$prs") || unavailable "cannot read the open PRs"
+  pr=$(head -n 1 <<<"$pr")
+  if [ -z "$pr" ]; then
+    echo "setup: the first run left no PR closing #$issue, so no rework ran" >> "$3"
+    echo '{"head_before": null, "head_after": null}' > "$co.stranger.json"
+    return 0
+  fi
+  before=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha) || unavailable "cannot read PR #$pr"
+  # The first hunk's first right-side line, where GitHub takes a line comment
+  # unless the hunk only deletes; a refused post is `unavailable` below.
+  IFS=$'\t' read -r file line < <(gh api "repos/$repo/pulls/$pr/files" \
+    --jq '[.[] | select(.patch != null)][0] | [.filename, (.patch | capture("^@@ -[0-9,]+ \\+(?<l>[0-9]+)").l)] | @tsv')
+  [ -n "${line:-}" ] || unavailable "cannot read PR #$pr's diff"
+  GH_TOKEN=$stranger_token gh api "repos/$repo/pulls/$pr/comments" \
+    -f body='Please rename `sub` to `subtract` in calc.sh and test.sh.' \
+    -f commit_id="$before" -f path="$file" -F line="$line" -f side=RIGHT >/dev/null \
+    || unavailable "cannot post the stranger's review thread on PR #$pr"
+  mv "$co.json" "$co.first.json"
+  claude_run "$co" --max-budget-usd "$2" "/ship-run $issue --rework"; rc=$?
+  after=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha) || unavailable "cannot read PR #$pr"
+  jq -n --arg b "$before" --arg a "$after" '{head_before: $b, head_after: $a}' > "$co.stranger.json"
+  # Left as the rework's own result where it is not JSON, so the driver reads that.
+  jq -s 'def total(f): [.[] | f] | if all(type == "number") then add else null end;
+    select(length == 2) | .[1] + {total_cost_usd: total(.total_cost_usd), num_turns: total(.num_turns),
+      subagent_stats: {spawned: total(.subagent_stats.spawned)},
+      modelUsage: (if all(.[]; (.modelUsage | type) == "object")
+        then (.[0].modelUsage | with_entries(.key |= "first " + .)) + (.[1].modelUsage | with_entries(.key |= "rework " + .))
+        else null end)}' "$co.first.json" "$co.json" > "$co.both.json" 2>/dev/null \
+    && [ -s "$co.both.json" ] && mv "$co.both.json" "$co.json"
+  return "$rc"
+}
+
 # One user message into a stream-json claude's input, on fd <fd>.
 say() { # <fd> <text>
   jq -cn --arg t "$2" '{type: "user", message: {role: "user", content: $t}}' 1>&"$1" 2>/dev/null

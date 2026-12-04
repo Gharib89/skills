@@ -25,6 +25,15 @@ run_prs() { # <open_prs json> -> `<number> <head>` per line
     i=$(( i + 1 ))
   done
 }
+# The open PRs whose body closes the issue, read the way Ship reads it. Returns
+# 2 when a body cannot be judged.
+closing_prs() { # <open_prs json> -> one number per line
+  local n
+  for n in $(jq -r '.[].number' <<<"$1"); do
+    ship_body_closes "$(jq -r --argjson n "$n" '.[] | select(.number == $n) | .body // ""' <<<"$1")" "$issue"
+    case $? in 0) echo "$n" ;; 1) ;; *) return 2 ;; esac
+  done
+}
 # The run's branches: a Ship branch by its suffix, or the head of a PR the run
 # opened, which a body match finds whatever its name.
 run_branches() { # -> one branch name per line
