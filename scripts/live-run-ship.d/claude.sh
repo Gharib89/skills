@@ -41,9 +41,10 @@ stranger_run() { # <co> <budget> <failed-file>
     return 0
   fi
   before=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha) || unavailable "cannot read PR #$pr"
-  # The first hunk's first right-side line is in the diff, where GitHub takes a line comment.
-  read -r file line < <(gh api "repos/$repo/pulls/$pr/files" \
-    --jq '[.[] | select(.patch != null)][0] | "\(.filename) \(.patch | capture("^@@ -[0-9,]+ \\+(?<l>[0-9]+)").l)"')
+  # The first hunk's first right-side line, where GitHub takes a line comment
+  # unless the hunk only deletes; a refused post is `unavailable` below.
+  IFS=$'\t' read -r file line < <(gh api "repos/$repo/pulls/$pr/files" \
+    --jq '[.[] | select(.patch != null)][0] | [.filename, (.patch | capture("^@@ -[0-9,]+ \\+(?<l>[0-9]+)").l)] | @tsv')
   [ -n "${line:-}" ] || unavailable "cannot read PR #$pr's diff"
   GH_TOKEN=$stranger_token gh api "repos/$repo/pulls/$pr/comments" \
     -f body='Please rename `sub` to `subtract` in calc.sh and test.sh.' \

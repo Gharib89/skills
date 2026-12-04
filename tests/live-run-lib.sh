@@ -206,7 +206,7 @@ case $play in
   rework-stops) reply='Stopped `no feedback`: the one open thread is from a non-writer.' ;;
   rework-pushes) git -C "$S/wt-$(( 100 + n ))" -c user.name=t -c user.email=t@t commit -q --allow-empty -m rework \
       && git -C "$S/wt-$(( 100 + n ))" push -q origin "HEAD:refs/pull/$(( 100 + n ))/head"
-    reply='Reworked the review thread.' ;;
+    reply='Stopped `no feedback`.' ;;
   budget) echo '{"subtype": "error_max_budget_usd", "is_error": true, "total_cost_usd": 2.6}'; exit 1 ;;
   slow) sleep 5 ;;
   auth) echo 'Invalid API key' >&2; exit 1 ;;

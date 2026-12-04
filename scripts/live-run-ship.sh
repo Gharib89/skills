@@ -203,7 +203,7 @@ $4" --jq .number) || issue=""
 # One Ship run of <path> on a new issue and a fresh copy of the fixture, judged,
 # then reset. Appends its record to $tmp/runs; returns 0 pass, 1 fail.
 attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-thread> <attempt>
-  local budget co=$tmp/$1-$2 failed=$tmp/failed-$1-$2 rc start wall pr="" flag="" reply run_file assignees prs mine branches state n b closing transcript="" ended=false
+  local budget co=$tmp/$1-$2 failed=$tmp/failed-$1-$2 rc start wall pr="" flag="" reply run_file assignees prs mine branches state n b nums closing transcript="" ended=false
   budget=$(budget_of "$1")
   cp -a "$base" "$co" || unavailable "cannot copy the fixture clone"
   case $1 in
@@ -258,8 +258,8 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-threa
     pr=$(head -n 1 <<<"$mine" | cut -d ' ' -f 1)
     # The outline's files are read at the head of the one PR whose body closes
     # the issue, the body the checks judge, not in this repo or at seed.
-    closing=$(closing_prs "$prs") || unavailable "cannot read the open PRs"
-    read -ra closing <<<"$(tr '\n' ' ' <<<"$closing")"
+    nums=$(closing_prs "$prs") || unavailable "cannot read the open PRs"
+    read -ra closing <<<"$(tr '\n' ' ' <<<"$nums")"
     if [ "${#closing[@]}" -eq 1 ]; then
       { git -C "$co" fetch -q origin "pull/${closing[0]}/head" && git -C "$co" worktree add -q --detach "$co.head" FETCH_HEAD; } \
         >/dev/null 2>&1 || unavailable "cannot check out PR #${closing[0]}'s head"

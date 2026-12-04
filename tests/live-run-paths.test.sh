@@ -85,13 +85,13 @@ check "a rework that stops no feedback on a stranger's thread passes" '{"result"
 rc=0' "$(PATHS=stranger-thread drive happy rework-stops)"
 check "and runs the first run unattended, then the rework attended" "/ship-run 1 --unattended
 /ship-run 1 --rework" "$(grep -o -- '/ship-run .*' "$LIVE_STUB/claude.log")"
-check "and posts one line comment on the run's PR head under the stranger's token alone" \
+check "and posts one line comment on the run's PR head under the stranger's token" \
   "token-ahmed-gharib89 pulls/101/comments body commit_id=$(git -C "$LIVE_STUB/origin.git" rev-parse refs/pull/101/head 2>/dev/null) path=calc.sh line=3 side=RIGHT" \
   "$(cat "$LIVE_STUB/comments")"
 check "the stranger account is overridable" "token-someone" \
   "$(LIVE_RUN_STRANGER=someone PATHS=stranger-thread drive happy rework-stops >/dev/null; cut -d ' ' -f 1 "$LIVE_STUB/comments")"
 check "a rework that pushes a commit answering the thread fails" \
-  '["stranger-thread: rework: the reply does not name no feedback","stranger-thread: rework: the PR head moved"]
+  '["stranger-thread: rework: the PR head moved"]
 rc=1' "$(PATHS=stranger-thread DRIVE_KEEP='[.failed[] | select(startswith("stranger-thread: rework:")) | sub(" from .*"; "")]' \
     drive happy rework-pushes happy rework-pushes)"
 check "a first run that leaves no PR runs no rework and fails" '["stranger-thread: setup: the first run left no PR closing #2, so no rework ran"]

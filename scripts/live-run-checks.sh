@@ -209,7 +209,8 @@ fi
 if [ "$mode" = stranger-thread ]; then
   jq -e '.reply | contains("`no feedback`")' "$host" >/dev/null || fail "rework: the reply does not name no feedback"
   # A null head_before is a first run with no PR, which the pr check names.
-  moved=$(jq -r 'select(.head_before != null and .head_before != .head_after) | "\(.head_before) to \(.head_after)"' "$host")
+  moved=$(jq -r 'select(.head_before != null and .head_before != .head_after) | "\(.head_before) to \(.head_after)"' "$host") \
+    || { echo "host state unreadable: $host" >&2; exit 2; }
   [ -z "$moved" ] || fail "rework: the PR head moved from $moved"
 fi
 
