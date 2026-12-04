@@ -45,6 +45,20 @@ check_rc "an unreadable file exits 1" 1 "$rc"
 check "its error names the file" yes "$(jq -r .error <<<"$out" | grep -q "$work/c/.codex/hooks.json" && echo yes || echo no)"
 check "and leaves it as it was" 'not json' "$(cat "$work/c/.codex/hooks.json")"
 
+printf '{"hooks": []}' > "$work/c/.codex/hooks.json"
+out=$(bash "$hook" "$work/c" 2>/dev/null); rc=$?
+check_rc "a hooks field that is no object exits 1" 1 "$rc"
+check "its error names the field" yes "$(jq -r .error <<<"$out" | grep -q 'hooks.PreToolUse' && echo yes || echo no)"
+check "and no temporary file is left" '' "$(find "$work/c/.codex" -name 'hooks.json.*')"
+
+# A guard hook sharing a group with the owner's own hook: the owner's stays.
+mkdir -p "$work/d/.codex"
+jq --slurpfile t "$template" '{hooks: {PreToolUse: [{matcher: "Bash",
+  hooks: ([{type: "command", command: "mine"}] + $t[0].hooks.PreToolUse[0].hooks)}]}}' -n > "$work/d/.codex/hooks.json"
+check "a guard sharing the owner's group is merged" merged "$(bash "$hook" "$work/d" | jq -r .action)"
+check "the owner's hook in that group survives" mine "$(jq -r '.hooks.PreToolUse[0].hooks[0].command' "$work/d/.codex/hooks.json")"
+check "and the rerun writes nothing" unchanged "$(bash "$hook" "$work/d" | jq -r .action)"
+
 check_rc "a bare call exits 2" 2 "$(bash "$hook" >/dev/null 2>&1; echo $?)"
 
 finish

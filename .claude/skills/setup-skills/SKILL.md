@@ -33,7 +33,7 @@ Check all three before exploring. On any failure print the exact command, then "
    npx skills@1.8.1 add humanlayer/skills#ca7c8088db69e315a8b2deea43820270457f8f3c --skill show-me --agent claude-code codex -y
    ```
 
-   Every install installs for Claude Code and Codex, whose skill folder is `.agents/skills`. The first line makes that folder a link to `.claude/skills`, the one tree the repo commits (with the link): without the link, the skills CLI moves every copy into `.agents/skills` and leaves only symlinks under `.claude/skills`. Every install line this skill prints starts with it.
+   Each line installs for both Claude Code and Codex, whose skill folder is `.agents/skills`. The first line links that folder to `.claude/skills`, so the repo commits one tree plus the link. Without the link, the skills CLI moves every copy into `.agents/skills` and leaves only symlinks under `.claude/skills`. Every install line this skill prints starts with the link line.
 
 3. **`ship-run`, `cloud-ship` and `setup-skills`.** `.claude/skills/ship-run`, `.claude/skills/cloud-ship` and `.claude/skills/setup-skills` exist and are in the lock, and `.agents/skills` is a link to `.claude/skills`. A `ship-run` folder with no `metadata.version` in its frontmatter is a hand-maintained copy: report "will be replaced by the derived copy", confirm, refresh. `setup-skills` gets step 1.2's treatment; the copy running this check is not evidence, so read `skills-lock.json`. Else print:
 
@@ -99,7 +99,7 @@ Present the whole exploration once: what each section will read, one line each. 
 
 Walk order and the recommendation to lead with:
 
-- **No harness**, asked first and only where step 3 found no harness profile: "no harness found: run `/setup-harness` first (recommended), or continue without". The first ends the run with nothing written, printing "run `/setup-harness`, then rerun `/setup-skills`", with its install line, after step 1.2's link line, `npx skills@1.8.1 add Gharib89/skills --skill setup-harness --agent claude-code codex -y` for a repo that lacks it. Continuing takes the **Self-contained local gate** item and skips **Cloud bootstrap**, so the bootstrap stays as step 3 found it. The answer is recorded nowhere, so every run asks it again.
+- **No harness**, asked first and only where step 3 found no harness profile: "no harness found: run `/setup-harness` first (recommended), or continue without". The first ends the run with nothing written, printing "run `/setup-harness`, then rerun `/setup-skills`", and, for a repo that lacks it, two install lines: step 1.2's link line, then `npx skills@1.8.1 add Gharib89/skills --skill setup-harness --agent claude-code codex -y`. Continuing takes the **Self-contained local gate** item and skips **Cloud bootstrap**, so the bootstrap stays as step 3 found it. The answer is recorded nowhere, so every run asks it again.
 - **Local gate, small node**: the runner's own node syntax with one example from the repo's tests, and the docs-class value, the path of the changed document, with one example.
 - **CI, push policy**: `one push per review round` on metered minutes (private repos, ADO parallel jobs); `Default.` otherwise.
 - **Reviewers**: walk as [reference/reviewers.md](./reference/reviewers.md#walk) says, which ends on `Self-review cap:` (recommend 3).
@@ -156,7 +156,7 @@ Ship calls `merge` and `gate admit` by the relative path an allow rule matches, 
 
 ### 7. Done
 
-Tell the user: the profile is at `docs/agents/ship.md`, the first `/ship-run <issue>` can run, and `cloud-ship` is installed: a cloud routine on this repo fires it with the one-line prompt `Run the cloud-ship skill.` (it selects its own issue; the prompt names no repo). The routine itself is one operator's schedule and not written here. They can edit `docs/agents/ship.md` directly later. Codex runs the hook in `.codex/hooks.json` only once it is trusted: before the first ship run on Codex, they open Codex in the repo and trust it, at the "Hooks need review" prompt Codex shows at session start or later with `/hooks`, or that run stops at its canary with `guard not live`.
+Tell the user: the profile is at `docs/agents/ship.md`, the first `/ship-run <issue>` can run, and `cloud-ship` is installed: a cloud routine on this repo fires it with the one-line prompt `Run the cloud-ship skill.` (it selects its own issue; the prompt names no repo). The routine itself is one operator's schedule and not written here. They can edit `docs/agents/ship.md` directly later. Codex runs `.codex/hooks.json` only after it is trusted. Before the first ship run on Codex, they open Codex in the repo and trust the hook at the "Hooks need review" prompt at session start, or later with `/hooks`. An untrusted hook stops that run at its canary with `guard not live`.
 
 ## Re-run
 

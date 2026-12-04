@@ -47,8 +47,8 @@
 #     neither from the source repo nor composed, re-added at that same ref.
 #     The skills CLI's version 1 to 2 lock migration writes that empty hash for
 #     every entry it did not just install (it re-hashes `.agents/skills/`, which
-#     a `--agent claude-code` install never creates); a re-add at the locked ref
-#     fills it and moves no version.
+#     a Claude-only install made before the link existed never created); a
+#     re-add at the locked ref fills it and moves no version.
 # exit: 0 · 1 an unreadable lock, heads file, old ref or retired-terms row · 2 usage
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../../ship-run/scripts/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }

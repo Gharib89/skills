@@ -10,10 +10,11 @@
 # dropped, a group left empty with it, and the template's PreToolUse groups are
 # appended. A file whose guard groups already equal the template's is left
 # untouched, so a rerun changes no byte. Codex runs the hook only once the
-# owner trusts it with Codex's `/hooks`.
+# owner trusts it, at Codex's "Hooks need review" prompt or with `/hooks`.
 #
 # stdout: {"file": "<path>", "action": "created"|"merged"|"unchanged"}
-# exit: 0 · 1 an existing file that is no JSON object, or a failed write · 2 usage
+# exit: 0 · 1 an existing file whose hooks are not an object holding a
+#   PreToolUse array, or a failed write · 2 usage
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../../ship-run/scripts/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
@@ -28,18 +29,19 @@ if [ ! -e "$file" ]; then
   mkdir -p "$1/.codex" && cp "$template" "$file" || ship_fail "cannot write $file"
   answer created; exit 0
 fi
-jq -e 'type == "object"' "$file" >/dev/null 2>&1 || ship_fail "not a JSON object: $file"
+jq -e 'type == "object" and ((.hooks // {}) | type == "object") and ((.hooks.PreToolUse // []) | type == "array")' \
+  "$file" >/dev/null 2>&1 || ship_fail "not a Codex hook file, an object whose hooks.PreToolUse is an array: $file"
 
 guard='ship-run/hooks/merge-form-guard\.sh'
 same=$(jq --slurpfile t "$template" --arg g "$guard" \
   '[(.hooks.PreToolUse // [])[] | select(any(.hooks[]?; (.command // "") | test($g)))] == $t[0].hooks.PreToolUse' "$file")
 [ "$same" = true ] && { answer unchanged; exit 0; }
 
+tmp=$(mktemp "$file.XXXXXX") || ship_fail "cannot write $file"
+trap 'rm -f "$tmp"' EXIT
 jq --slurpfile t "$template" --arg g "$guard" '
   .hooks.PreToolUse = ([(.hooks.PreToolUse // [])[]
       | .hooks |= map(select((.command // "") | test($g) | not))
       | select(.hooks | length > 0)]
-    + $t[0].hooks.PreToolUse)' "$file" > "$file.tmp" && mv "$file.tmp" "$file" || {
-  rm -f "$file.tmp"; ship_fail "cannot write $file"
-}
+    + $t[0].hooks.PreToolUse)' "$file" > "$tmp" && cp "$tmp" "$file" || ship_fail "cannot write $file"
 answer merged
