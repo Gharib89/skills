@@ -18,11 +18,10 @@ ship_frontmatter() {
 # sha, one per skill whose `<root>/<skill folder>/<skill>/SKILL.md` is absent,
 # the skill folder being <runtime>'s (default: this run's, ship_skill_dir), and
 # one per present skill `<root>/skills-lock.json` records at another `ref` or
-# none, each of the last two carrying the pinned line that installs it. That
-# line is the consumer recipe setup-skills prints, the same under either runtime:
-# link `.agents/skills` to `.claude/skills` first, since without the link the CLI
-# writes a second, untracked copy into `.agents/skills` and leaves the tracked
-# tree stale (measured, skills 1.8.1), then install for both agents. Prints
+# none, each of the last two carrying the pinned line that installs it: the
+# link step (ship_skills_link_step) chained before the install for both agents,
+# the same under either runtime, so the repair never writes a second, untracked
+# copy of a skill. Prints
 # nothing when every one is well pinned, there and at its pin. An absent
 # lock records no ref, so every copy reads as off its pin; a lock that is not one
 # JSON object prints one `skills lock unreadable` reason and nothing else.
@@ -33,7 +32,7 @@ ship_frontmatter() {
 # (ship_runtime) or <runtime> has no column in the runtime map.
 ship_missing_skill_reasons() {
   local root=$1 entry source skill ref lock='{}' pin='^[^/#:]+/[^/#:]+#[0-9a-f]{40}$' dir
-  local link='mkdir -p .claude/skills .agents && { [ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills; } && [ "$(readlink .agents/skills)" = ../.claude/skills ]'
+  local link; link=$(ship_skills_link_step)
   local -a entries
   dir=$(ship_skill_dir "${3:-}") || return 1
   # Every install line below rewrites the lock, and the CLI reads one it cannot
