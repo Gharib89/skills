@@ -24,13 +24,7 @@ mkdir -p "$work/bin"
   g push -q origin main:feat/y-5
 } >/dev/null 2>&1 || { echo "fixture setup failed" >&2; exit 2; }
 cd - >/dev/null || exit 2
-# git on PATH answers origin's URL as GitHub's; $1, a shell line, runs first.
-shim() {
-  printf '#!/usr/bin/env bash\n%s\n%s\nexec "%s" "$@"\n' \
-    '[ "$*" = "remote get-url origin" ] && { echo https://github.com/owner/repo.git; exit 0; }' \
-    "${1:-}" "$real_git" > "$work/bin/git"
-  chmod +x "$work/bin/git"
-}
+shim() { git_shim "$work/bin/git" "$real_git" https://github.com/owner/repo.git "$@"; } # [<line>]
 shim
 
 wt=$work/repo/.claude/worktrees/y-5

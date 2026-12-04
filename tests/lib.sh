@@ -42,6 +42,15 @@ skipped() { printf 'skipped %s: %s\n' "$TEST_NAME" "$1"; }
 
 finish() { exit "$_failed"; }
 
+# A preflight fixture's origin is a bare path, so a `git` at <file> answers
+# `remote get-url origin` with the <url> host detection needs, runs <line> (a
+# shell line over "$@") when given, and hands every other call to <real git>.
+git_shim() { # <file> <real git> <url> [<line>]
+  printf '#!/usr/bin/env bash\n%s\n%s\nexec "%s" "$@"\n' \
+    "[ \"\$*\" = \"remote get-url origin\" ] && { echo $3; exit 0; }" "${4:-}" "$2" > "$1"
+  chmod +x "$1"
+}
+
 # poll-pr's ceiling counts from the request (#952), and a fixture dates its
 # request in the past, so a case that holds a window runs a copy of ship's
 # scripts whose ceiling is the request's age plus the seconds it allows.

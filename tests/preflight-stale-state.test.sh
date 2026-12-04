@@ -24,12 +24,7 @@ mkdir -p "$work/bin"
   g commit -q --allow-empty -m init && g push -q origin main
 } >/dev/null 2>&1 || { echo "fixture setup failed" >&2; exit 2; }
 cd - >/dev/null || exit 2
-cat > "$work/bin/git" <<SHIM
-#!/usr/bin/env bash
-[ "\$*" = "remote get-url origin" ] && { echo https://github.com/owner/repo.git; exit 0; }
-exec "$real_git" "\$@"
-SHIM
-chmod +x "$work/bin/git"
+git_shim "$work/bin/git" "$real_git" https://github.com/owner/repo.git
 
 fixture() { # <assignees json> <closing json>
   rm -rf "$SHIP_FAKE"; mkdir -p "$SHIP_FAKE"
@@ -62,20 +57,11 @@ check "a claim with an open PR reads as before" \
   '["already claimed: other","existing PR: #9 (open)"]' "$(stops "$(preflight)")"
 
 # A remote that cannot be read proves no absence: the claim reads as before.
-cat > "$work/bin/git" <<SHIM
-#!/usr/bin/env bash
-[ "\$*" = "remote get-url origin" ] && { echo https://github.com/owner/repo.git; exit 0; }
-[ "\$3" = ls-remote ] && exit 128
-exec "$real_git" "\$@"
-SHIM
+git_shim "$work/bin/git" "$real_git" https://github.com/owner/repo.git '[ "$3" = ls-remote ] && exit 128'
 fixture '["other"]' '[]'
 check "a claim beside an unreadable remote reads as before" \
   '["already claimed: other","existing branch: remote unreadable, cannot prove none"]' "$(stops "$(preflight)")"
-cat > "$work/bin/git" <<SHIM
-#!/usr/bin/env bash
-[ "\$*" = "remote get-url origin" ] && { echo https://github.com/owner/repo.git; exit 0; }
-exec "$real_git" "\$@"
-SHIM
+git_shim "$work/bin/git" "$real_git" https://github.com/owner/repo.git
 
 g -C "$work/repo" push -q origin main:fix/y-5 2>/dev/null
 fixture '["other"]' '[]'

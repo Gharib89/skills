@@ -33,12 +33,7 @@ mkdir -p "$SHIP_FAKE" "$work/bin"
   g commit -q --allow-empty -m init && g push -q origin main
   g push -q origin main:chore/x-none main:feat/y-5
 } >/dev/null 2>&1 || { echo "fixture setup failed" >&2; exit 2; }
-cat > "$work/bin/git" <<SHIM
-#!/usr/bin/env bash
-[ "\$*" = "remote get-url origin" ] && { echo https://github.com/owner/repo.git; exit 0; }
-exec "$real_git" "\$@"
-SHIM
-chmod +x "$work/bin/git"
+git_shim "$work/bin/git" "$real_git" https://github.com/owner/repo.git
 
 printf 'me\n'   > "$SHIP_FAKE/host_identity.1.json"
 printf 'true\n' > "$SHIP_FAKE/host_can_push.1.json"
