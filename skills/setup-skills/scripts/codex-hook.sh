@@ -14,7 +14,8 @@
 #
 # stdout: {"file": "<path>", "action": "created"|"merged"|"unchanged"}
 # exit: 0 · 1 an existing file that is no JSON object whose hooks.PreToolUse
-#   is an array of groups each with a hooks array, or a failed write · 2 usage
+#   is an array of groups each with a hooks array of objects, or a failed
+#   write · 2 usage
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../../ship-run/scripts/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
@@ -30,8 +31,8 @@ if [ ! -e "$file" ]; then
   answer created; exit 0
 fi
 jq -e 'type == "object" and ((.hooks // {}) | type == "object") and ((.hooks.PreToolUse // []) | type == "array")
-  and all((.hooks.PreToolUse // [])[]; type == "object" and ((.hooks // []) | type == "array"))' "$file" >/dev/null 2>&1 ||
-  ship_fail "not a Codex hook file, an object whose hooks.PreToolUse is an array of groups each with a hooks array: $file"
+  and all((.hooks.PreToolUse // [])[]; type == "object" and ((.hooks // []) | type == "array" and all(.[]; type == "object")))' "$file" >/dev/null 2>&1 ||
+  ship_fail "not a Codex hook file, an object whose hooks.PreToolUse is an array of groups each with a hooks array of objects: $file"
 
 guard='ship-run/hooks/merge-form-guard\.sh'
 same=$(jq --slurpfile t "$template" --arg g "$guard" \

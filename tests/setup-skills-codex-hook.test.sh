@@ -56,6 +56,8 @@ printf '{"hooks": {"PreToolUse": [{"hooks": 1}]}}' > "$work/c/.codex/hooks.json"
 out=$(bash "$hook" "$work/c" 2>/dev/null); rc=$?
 check_rc "a group whose hooks is no array exits 1" 1 "$rc"
 check "its error names the groups' hooks" yes "$(jq -r .error <<<"$out" | grep -q 'each with a hooks array' && echo yes || echo no)"
+printf '{"hooks": {"PreToolUse": [{"hooks": ["x", 1]}]}}' > "$work/c/.codex/hooks.json"
+check_rc "a hook entry that is no object exits 1" 1 "$(bash "$hook" "$work/c" >/dev/null 2>&1; echo $?)"
 
 # A guard hook sharing a group with the owner's own hook: the owner's stays.
 mkdir -p "$work/d/.codex"
