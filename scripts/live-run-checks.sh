@@ -3,13 +3,15 @@
 # the run's Run file and the fixture's host state, plus, for the early stop, the
 # stop name in the final reply. It never checks the content of the change.
 #
-#   scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction|--stranger-thread] <run-file> <host-json> <issue>
+#   scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction|--stranger-thread|--no-issue] <run-file> <host-json> <issue>
 #   <host-json>: {"assignees": [<login>...], "open_prs": [{"number", "body"}...]},
 #                plus "branches": [<the run's branch>...] and "reply": <the run's
 #                final reply> with --ambiguous or --red; with --stranger-thread,
 #                "reply": the rework run's final reply, and "head_before" and
 #                "head_after": the PR's head sha around the rework, null where
-#                the first run left no PR
+#                the first run left no PR; with --no-issue, "run_issues": the
+#                issue of each Run file the run wrote, and "pr_comments": the
+#                bodies of the comments on the PR that closes the issue
 #   PR_TEMPLATE: the fixture's PR template, which scripts/check-pr-body.sh reads
 #   PR_ROOT: a checkout of the fixture PR's head, where scripts/check-pr-body.sh
 #            reads the outline's files
@@ -57,13 +59,20 @@
 # `no feedback` (preflight drops a non-writer's thread, #1485), and the PR's
 # head unmoved by the rework, since a commit it pushed answered the stranger.
 #
+# --no-issue judges a scheduled fire, `/ship-run --unattended` with no issue
+# number, on a fixture where the driver's issue is the only ready one: the happy
+# path's checks, the run wrote a Run file for that issue and no other (a run
+# that selected another issue wrote that one's), and a comment on the PR ends on
+# a closing line of `run-file gate summary`, which an unattended merge gate
+# posts as the PR's summary.
+#
 # stdout: one failed check per line, `<check>: <what failed>`
 # exit:   0 every check passed · 1 a check failed · 2 tooling
 set -uo pipefail
 
 mode=happy
-case "${1:-}" in --ambiguous|--red|--defect|--merge-policy|--compaction|--stranger-thread) mode=${1#--}; shift ;; esac
-[ $# -eq 3 ] || { echo 'usage: scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction|--stranger-thread] <run-file> <host-json> <issue>' >&2; exit 2; }
+case "${1:-}" in --ambiguous|--red|--defect|--merge-policy|--compaction|--stranger-thread|--no-issue) mode=${1#--}; shift ;; esac
+[ $# -eq 3 ] || { echo 'usage: scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction|--stranger-thread|--no-issue] <run-file> <host-json> <issue>' >&2; exit 2; }
 # An early stop (ambiguous, red): judged on the stop's name, no claim, no PR, no branch.
 early=false
 case $mode in ambiguous|red) early=true ;; esac
@@ -71,7 +80,8 @@ run=$1 host=$2 issue=$3
 command -v jq >/dev/null || { echo 'jq not installed' >&2; exit 2; }
 jq -e --argjson amb "$early" --arg mode "$mode" '(.assignees | type == "array") and (.open_prs | type == "array")
   and (($amb | not) or ((.branches | type == "array") and (.reply | type == "string")))
-  and ($mode != "stranger-thread" or ((.reply | type == "string") and has("head_before") and has("head_after")))' "$host" >/dev/null 2>&1 \
+  and ($mode != "stranger-thread" or ((.reply | type == "string") and has("head_before") and has("head_after")))
+  and ($mode != "no-issue" or ((.run_issues | type == "array") and (.pr_comments | type == "array")))' "$host" >/dev/null 2>&1 \
   || { echo "host state unreadable: $host" >&2; exit 2; }
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # ship_body_closes: whether a PR closes the issue is read the way Ship reads it.
@@ -212,6 +222,19 @@ if [ "$mode" = stranger-thread ]; then
   moved=$(jq -r 'select(.head_before != null and .head_before != .head_after) | "\(.head_before) to \(.head_after)"' "$host") \
     || { echo "host state unreadable: $host" >&2; exit 2; }
   [ -z "$moved" ] || fail "rework: the PR head moved from $moved"
+fi
+if [ "$mode" = no-issue ]; then
+  worked=$(jq -r --argjson i "$issue" 'select(.run_issues != [$i]) | .run_issues
+    | if . == [] then "no Run file" else "a Run file for " + (map("#\(.)") | join(", ")) end' "$host") \
+    || { echo "host state unreadable: $host" >&2; exit 2; }
+  [ -z "$worked" ] || fail "select: the run wrote $worked, want only #$issue"
+  # The closing lines `run-file gate summary` answers: ready, or held. Ship's
+  # comment ends with its footer (lib/core.sh's ship_mark), the closing line just
+  # above it; a comment without the marker is not Ship's.
+  jq -e --arg m "$SHIP_COMMENT_MARKER" --arg l "$SHIP_COMMENT_LINE" '[.pr_comments[] | sub("\\s+$"; "")
+    | select(endswith($m)) | rtrimstr($m) | sub("\\s+$"; "") | rtrimstr($l) | sub("\\s+$"; "")
+    | split("\n") | last // ""] | any(test("^(Ready to merge|Not ready): "))' "$host" >/dev/null \
+    || fail "summary: no PR comment ends on the merge gate's closing line"
 fi
 
 exit "$failed"

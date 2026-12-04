@@ -91,3 +91,18 @@ reset_host() {
     || { echo "cleanup: issue #$issue not closed" >&2; rc=2; }
   return "$rc"
 }
+
+file_issue() { # <path> <attempt> <title> <body>: sets issue
+  # A marker unique to this attempt, so a re-read finds this run's issue and
+  # never another run's with the same title.
+  mark="<!-- live-run: ${tmp##*/}-$1-$2 -->"
+  issue=$(gh api "repos/$repo/issues" -f title="$3" -f 'labels[]=ready-for-agent' -f body="$mark
+$4" --jq .number) || issue=""
+  # A create whose response was lost may still have landed: re-read the newest
+  # open issues for its marker before calling the create failed, so cleanup can
+  # close it.
+  if [ -z "$issue" ]; then
+    issue=$(marked_issue) || unavailable "the issue create on $repo failed and its re-read failed too"
+  fi
+  [ -n "$issue" ] || unavailable "cannot file the issue on $repo"
+}

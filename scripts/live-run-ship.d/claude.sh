@@ -21,6 +21,22 @@ claude_run() { # <co> <claude args...>
   (claude_exec "$1" --output-format json "${@:2}") >"$1.json" 2>"$1.err"
 }
 
+# The no-issue path's records, added to <co>.host.json: the issue of each Run
+# file the attempt wrote, and the comments on the one PR closing the issue
+# (none where no single PR does).
+no_issue_state() { # <co> [<closing pr>...]
+  local issues comments='[]'
+  # No state folder: Ship stopped before its first write, so no Run file.
+  issues=$(if [ -d "$tmp/state" ]; then find "$tmp/state" -path '*/ship-*/run.md' -newer "$1.start"; fi | sed -E 's|.*/ship-([^/]+)/run\.md$|\1|' \
+    | jq -Rs 'split("\n") | map(select(. != "") | tonumber? // .)') || unavailable "cannot read the no-issue run's Run files"
+  if [ "$#" -eq 2 ]; then
+    comments=$(gh api --paginate "repos/$repo/issues/$2/comments" --jq '[.[].body]' | jq -s 'add // []') \
+      || unavailable "cannot read PR #$2's comments"
+  fi
+  jq --argjson i "$issues" --argjson c "$comments" '. + {run_issues: $i, pr_comments: $c}' "$1.host.json" > "$1.host.tmp" \
+    && mv "$1.host.tmp" "$1.host.json" || unavailable "cannot write the no-issue run's host state"
+}
+
 # The stranger-thread path's two sessions: `/ship-run <n> --unattended` to the
 # merge gate, then one line comment on the PR whose body closes the issue,
 # posted as $stranger under that account's own token for that call alone (never

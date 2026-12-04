@@ -264,4 +264,39 @@ rc=1" "$(st 'Reworked the review thread.' aaa aaa)"
 check "a host state without the rework's reply is tooling" "rc=2" \
   "$(bash scripts/live-run-checks.sh --stranger-thread "$T/run.md" "$host_ok" 7 2>/dev/null; printf 'rc=%s\n' "$?")"
 
+# --no-issue: a scheduled fire, `/ship-run --unattended` with no issue, must
+# select the driver's issue (the only Run file the run wrote is that issue's),
+# reach the merge gate with one PR, and post the summary as a PR comment, which
+# ends on the gate's closing line.
+ni() { # <run text> <host file> <run issues json> <pr comments json>
+  jq --argjson r "$3" --argjson c "$4" '. + {run_issues: $r, pr_comments: $c}' "$2" > "$2.ni"
+  if [ -n "$1" ]; then printf '%s\n' "$1" > "$T/run.md"; else rm -f "$T/run.md"; fi
+  bash scripts/live-run-checks.sh --no-issue "$T/run.md" "$2.ni" 7 2>/dev/null
+  printf 'rc=%s\n' "$?"
+}
+# Ship's comment ends with its footer, as comment-pr posts it (_lib.sh's ship_mark).
+foot='\n\n🤖 Posted by a ship run.\n<span data-ship=1></span>\n'
+summary="[\"## Merge summary\n\nReady to merge: a human merges from the PR.$foot\"]"
+check "a no-issue run that selected the issue and posted its summary passes" "rc=0" \
+  "$(ni "$(good_run)" "$host_ok" '[7]' "$summary")"
+check "a held gate's closing line is a summary too" "rc=0" \
+  "$(ni "$(good_run)" "$host_ok" '[7]' "[\"Not ready: the clean gate holds; settle or waive each item under Clean gate held by, then merge.$foot\"]")"
+check "a closing line in a comment without Ship's footer is no summary" "summary: no PR comment ends on the merge gate's closing line
+rc=1" "$(ni "$(good_run)" "$host_ok" '[7]' '["## Merge summary\n\nReady to merge: a human merges from the PR."]')"
+check "a no-issue run that selected another issue is named" "run file: missing
+issue: not claimed
+pr: 0 open PRs close #7, want 1
+select: the run wrote a Run file for #8, want only #7
+summary: no PR comment ends on the merge gate's closing line
+rc=1" "$(ni '' "$(host_of '[]' 'Closes #8\n')" '[8]' '[]')"
+check "a no-issue run that wrote no Run file fails select too" "select: the run wrote no Run file, want only #7" \
+  "$(ni "$(good_run)" "$host_ok" '[]' "$summary" | grep '^select: ')"
+check "a no-issue run that opened no PR is named" "pr: 0 open PRs close #7, want 1
+summary: no PR comment ends on the merge gate's closing line
+rc=1" "$(ni "$(good_run)" "$(host_of '["agent"]')" '[7]' '[]')"
+check "a no-issue run that posted no summary is named" "summary: no PR comment ends on the merge gate's closing line
+rc=1" "$(ni "$(good_run)" "$host_ok" '[7]' '["Opened the PR."]')"
+check "a host state without the run's issues is tooling" "rc=2" \
+  "$(bash scripts/live-run-checks.sh --no-issue "$T/run.md" "$host_ok" 7 2>/dev/null; printf 'rc=%s\n' "$?")"
+
 finish

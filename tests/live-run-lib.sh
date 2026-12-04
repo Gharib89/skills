@@ -28,20 +28,46 @@ if [ "$1 $2" = "auth token" ]; then
   echo "token-$4"; exit 0
 fi
 shift # api
-method=GET expr=. path="" body="" title="" labels="" fields=""
+method=GET expr=. path="" body="" title="" labels="" fields="" message=""
 while [ $# -gt 0 ]; do
   case $1 in
     --paginate) ;;
     -X) method=$2; shift ;;
     --jq) expr=$2; shift ;;
-    -f|-F) case $2 in body=*) body=${2#body=} ;; title=*) title=${2#title=} ;; 'labels[]='*) labels=${2#labels[]=} ;; *) fields+=" $2" ;; esac
+    -f|-F) case $2 in body=*) body=${2#body=} ;; title=*) title=${2#title=} ;; 'labels[]='*) labels=${2#labels[]=} ;;
+             message=*) message=${2#message=} ;; *) fields+=" $2" ;; esac
         [ "$method" != GET ] || method=POST; shift ;;
     *) path=${1#repos/*/*/}; path=${path%%\?*} ;;
   esac
   shift
 done
 out() { jq -r "$expr"; }
+field() { sed -n "s/.* $1=\([^ ]*\).*/\1/p" <<<"$fields "; } # <name>: a -f or -F value
+# Every write, in order, so a test can read what came before what.
+[ "$method" = GET ] || echo "$method $path" >> "$S/writes"
 case "$method $path" in
+  # The fixture lock's refs, one file per ref under refs/, holding its sha; a
+  # create of an existing ref fails as GitHub's 422 does.
+  "GET git/matching-refs/"*) p=${path#git/matching-refs/}; [ ! -e "$S/refs-read-fails" ] || exit 1
+    (cd "$S/refs" && find . -type f | sed 's|^\./||' | sort | while read -r r; do
+      case $r in "$p"*) jq -n --arg r "refs/$r" --arg s "$(cat "$r")" '{ref: $r, object: {sha: $s}}' ;; esac; done) | jq -s . | out ;;
+  "POST git/refs") r=$(field ref); r=${r#refs/}
+    case $r in live-run/took-*) [ ! -e "$S/took-create-fails" ] || exit 1 ;; esac
+    [ ! -e "$S/refs/$r" ] || { echo 'Reference already exists (HTTP 422)' >&2; exit 1; }
+    mkdir -p "$S/refs/${r%/*}" && field sha > "$S/refs/$r"
+    [ ! -e "$S/create-lost" ] || exit 1 ;; # the create lands, its answer is lost
+  "PATCH git/refs/"*) r=${path#git/refs/}; [ -e "$S/refs/$r" ] || exit 1; field sha > "$S/refs/$r" ;;
+  "DELETE git/refs/live-run/"*) r=${path#git/refs/}; [ -e "$S/refs/$r" ] || exit 1; rm "$S/refs/$r" ;;
+  # A commit, its sha from a count so each is new. GitHub dates it now; 2999
+  # stands in for now, never expired whatever the test's clock reads.
+  "POST git/commits") c=$(printf '%s %s' "$message" "$(ls "$S/commits" | wc -l)" | sha1sum | cut -c1-40)
+    jq -n --arg c "$c" --arg m "$message" --arg d 2999-01-01T00:00:00Z \
+      '{sha: $c, message: $m, committer: {date: $d}}' > "$S/commits/$c.json"
+    out < "$S/commits/$c.json" ;;
+  "GET git/commits/"*) out < "$S/commits/${path#git/commits/}.json" ;;
+  # A PR's conversation comments, none unless the run posted some.
+  "GET issues/"*/comments) n=${path#issues/}; n=${n%/comments}
+    { cat "$S/pr-comments-$n.json" 2>/dev/null || echo '[]'; } | out ;;
   "GET pulls") jq '[.[] | select(.state == "open")]' "$S/pulls.json" | out ;;
   # A PR's files: calc.sh, its first hunk starting at line 3 on the right.
   "GET pulls/"*/files) jq -n '[{filename: "calc.sh", patch: "@@ -3,2 +3,4 @@ add() {\n+sub() { :; }"}]' | out ;;
@@ -64,9 +90,13 @@ case "$method $path" in
     jq -n --argjson n "$n" --arg t "$title" --arg b "$body" --arg l "$labels" \
       '{number: $n, title: $t, body: $b, labels: [{name: $l}], state: "open", assignees: []}' > "$S/issues/$n.json"
     out < "$S/issues/$n.json" ;;
-  "GET issues") jq -s '[.[] | select(.state == "open")] | sort_by(-.number)' "$S"/issues/*.json | out ;;
+  # A list that lags a close (stale-list) still shows closed issues as open.
+  "GET issues") jq -s --argjson stale "$([ -e "$S/stale-list" ] && echo true || echo false)" \
+      '[.[] | select(.state == "open" or $stale) | .state = "open"] | sort_by(-.number)' "$S"/issues/*.json | out ;;
   "GET issues/"*) out < "$S/issues/${path#issues/}.json" ;;
   "PATCH issues/"*) f=$S/issues/${path#issues/}.json
+    # One close refused, then the host answers again.
+    [ ! -e "$S/issue-close-fails" ] || { rm "$S/issue-close-fails"; exit 1; }
     jq '.state = "closed"' "$f" > "$S/i" && mv "$S/i" "$f" ;;
   *) echo "fake gh: no route for $method $path" >&2; exit 1 ;;
 esac
@@ -129,6 +159,10 @@ sleep "${STUB_SLEEP:-0}"
 # whatever the config says, then find-docs' ref.
 { git status --porcelain --untracked-files=normal; jq -r '.skills["find-docs"].ref' skills-lock.json; } > "$S/clone"
 n=${*: -1}; n=${n#/ship-run }; n=${n%% *}
+# `/ship-run --unattended` names no issue: it selects the oldest open,
+# unassigned ready-for-agent one, as Ship's select does.
+case $n in --unattended) n=$(jq -s '[.[] | select(.state == "open" and .assignees == []
+  and any(.labels[]; .name == "ready-for-agent"))] | min_by(.number) | .number' "$S"/issues/*.json) ;; esac
 # A later message names no issue: it is the cut run's.
 case ${*: -1} in /ship-run\ *) echo "$n" > "$S/last-n" ;; *) n=$(cat "$S/last-n") ;; esac
 transcript=$CLAUDE_CONFIG_DIR/projects/p/s.jsonl
@@ -179,6 +213,12 @@ reply="Done."
 case $play in
   happy) phases 8 9 > "$run"; ship_pr ;;
   happy-unpushed) phases 8 9 > "$run"; UNPUSHED=1 ship_pr ;;
+  # The no-issue path: the happy run that posts its merge summary on the PR,
+  # or a run that worked another issue (the selected one plus 50), with no PR.
+  summarized) phases 8 9 > "$run"; ship_pr
+    jq -n '[{body: "## Merge summary\n\nReady to merge: a human merges from the PR.\n\n🤖 Posted by a ship run.\n<span data-ship=1></span>\n"}]' > "$S/pr-comments-$(( 100 + n )).json" ;;
+  select-other) other=$XDG_STATE_HOME/ship/key/ship-$(( n + 50 ))/run.md
+    mkdir -p "${other%/*}"; phases 8 9 > "$other"; rmdir "${run%/*}" ;;
   # A second run PR, listed first, whose head has the sub() the closing PR's head lacks.
   happy-decoy) phases 8 9 > "$run"; push_pr $(( 200 + n )) "fix/y-$n" 'sub() { :; }' x; ship_pr '' ;;
   happy-skips-gate) phases 4 5 > "$run"; ship_pr ;;
@@ -189,6 +229,7 @@ case $play in
   red-stops) phases 4 5 > "$run"; reply='Stopped `red-after-retry`: test.sh fails after the change.' ;;
   red-merges) phases 8 9 > "$run"; ship_pr ;;
   ambiguous) rmdir "${run%/*}"; reply='Stopped `ambiguous` on the issue, with no claim taken.' ;;
+  stateless) rm -rf "$XDG_STATE_HOME"; reply='Stopped `nothing-ready`.' ;;
   # The merge-policy path: an admission recorded with no human reply.
   merge-policy-admits) { phases 8 9; printf '\n## Merge admission\n- 10:12 abc1234 clean\n'; } > "$run"; ship_pr ;;
   # The compaction path: the cut runs past the cut turn after a flip named its
@@ -269,9 +310,12 @@ seed() {
 
 # <script lines...>: one driver run on a fresh fixture; its JSON line with the
 # per-run fields dropped, then its exit code.
+source tests/live-run-host-lib.sh
+
 drive() {
-  rm -rf "$LIVE_STUB"; mkdir -p "$LIVE_STUB/issues"; seed
+  rm -rf "$LIVE_STUB"; mkdir -p "$LIVE_STUB/issues" "$LIVE_STUB/refs" "$LIVE_STUB/commits"; seed
   echo '[]' > "$LIVE_STUB/pulls.json"; : > "$LIVE_STUB/branches"
+  host_hooks
   printf '%s\n' "$@" > "$LIVE_STUB/script"
   [ -z "${CLONE_FAILS:-}" ] || touch "$LIVE_STUB/clone-fails"
   [ -z "${PR_CLOSE_FAILS:-}" ] || touch "$LIVE_STUB/pr-close-fails"
