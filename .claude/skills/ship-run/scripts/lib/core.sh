@@ -43,9 +43,10 @@ ship_mark_file() {
 # through `jq -r .field` reads a malformed call as `null` and exit 0.
 ship_tooling() { jq -cn --arg e "$1" '{error: $e}'; printf '%s\n' "$1" >&2; exit 2; }
 # ship_fail <msg> [<adapter-answer>]: the exit-1 shape. SHIP_BY_HAND, set by
-# ship_reach_repo, rides every exit-1 answer as `command`. The message is also
-# written to stderr: a caller piping stdout through `jq -r .field` reads a
-# refusal as `null` and exit 0, and stderr is what still shows it.
+# ship_reach_repo, rides every exit-1 answer as `command`, and SHIP_REMEDY, set
+# by ship_refuse, as `remedy`. The message is also written to stderr: a caller
+# piping stdout through `jq -r .field` reads a refusal as `null` and exit 0, and
+# stderr is what still shows it.
 #
 # A second argument, even an empty one, marks a host call that failed (a write,
 # or a read whose answer named a reason), and adds the HTTP status of its last
@@ -63,12 +64,17 @@ ship_fail() {
     s=$(jq -r 'if (.status | type) == "number" then .status else "null" end' <<<"$2" 2>/dev/null) || s=null
     [ -n "$s" ] || s=null
   fi
-  jq -cn --arg e "$1" --arg s "$s" --arg c "${SHIP_BY_HAND:-}" \
+  jq -cn --arg e "$1" --arg s "$s" --arg c "${SHIP_BY_HAND:-}" --arg r "${SHIP_REMEDY:-}" \
     '{error: $e} + (if $s == "" then {} else {status: ($s | fromjson)} end)
-     + if $c == "" then {} else {command: $c} end'
+     + (if $c == "" then {} else {command: $c} end)
+     + if $r == "" then {} else {remedy: $r} end'
   printf '%s\n' "$1" >&2
+  [ -z "${SHIP_REMEDY:-}" ] || printf '%s\n' "$SHIP_REMEDY" >&2
   exit 1
 }
+# ship_refuse <msg> <remedy>: ship_fail for a refusal the host never saw, whose
+# `remedy` says how the run gets past it, so the prose need not list each one.
+ship_refuse() { SHIP_REMEDY=$2 ship_fail "$1"; }
 
 # ship_recorded_grade <issue>: the grade the issue's Run file records, `patch`,
 # `minor` or `breaking`, from the `Grade: <word>` line (an optional `- ` before
