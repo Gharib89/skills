@@ -45,8 +45,8 @@ which ship produced it.
 - `--rework ["<feedback>"]`: the **rework run**, reworking the PR an earlier
   run left at the merge gate; before `run-file init`, read
   [rework.md](reference/rework.md). Attended only; `--inline` composes.
-- `--resume`: the one way back in, never "continue", reloading neither this
-  text nor its hooks; read [resume.md](reference/resume.md).
+- `--resume`: the one way back in, never "continue", which reloads neither
+  skill nor hooks; read [resume.md](reference/resume.md).
 
 Without `--unattended` the run is **attended**: any needed human action stops
 and asks, and the claim holds while it waits. **Preparation**, before `run-file

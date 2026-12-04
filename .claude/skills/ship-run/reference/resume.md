@@ -17,8 +17,9 @@ clone.
 
 1. `prepare`, then the canary, then `preflight <issue> --resume`. It admits the
    run only when the claim is yours alone, the issue's Run file exists, and one
-   worktree of the repo is on a `*-<issue>` branch, uncommitted work included;
-   anything else is a `not resumable: <detail>` stop, the claim unchanged.
+   worktree of the repo is on a `<type>/<slug>-<issue>` branch, uncommitted
+   work included; anything else is a `not resumable: <detail>` stop, the claim
+   unchanged.
 2. Enter `resume.worktree` with the runtime's worktree tool, unless the session
    is already in it.
 3. `manage-issue <issue> take`, bare: the run holds the claim already.

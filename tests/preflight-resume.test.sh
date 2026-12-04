@@ -3,8 +3,8 @@
 # resumed session re-enters through `/ship-run <n> --resume` and reloads the
 # skill and its frontmatter hooks (#1536). It admits only when the claim is the
 # signed-in identity's alone, the issue's Run file exists, and exactly one
-# worktree is on a `*-<n>` branch; every other shape is one `not resumable:
-# <detail>` reason. A plain `preflight <n>` refuses the same state as before.
+# worktree is on a `<type>/<slug>-<n>` branch; every other shape is one `not
+# resumable: <detail>` reason. A plain `preflight <n>` refuses the same state as before.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -24,12 +24,14 @@ mkdir -p "$work/bin"
   g push -q origin main:feat/y-5
 } >/dev/null 2>&1 || { echo "fixture setup failed" >&2; exit 2; }
 cd - >/dev/null || exit 2
-cat > "$work/bin/git" <<SHIM
-#!/usr/bin/env bash
-[ "\$*" = "remote get-url origin" ] && { echo https://github.com/owner/repo.git; exit 0; }
-exec "$real_git" "\$@"
-SHIM
-chmod +x "$work/bin/git"
+# git on PATH answers origin's URL as GitHub's; $1, a shell line, runs first.
+shim() {
+  printf '#!/usr/bin/env bash\n%s\n%s\nexec "%s" "$@"\n' \
+    '[ "$*" = "remote get-url origin" ] && { echo https://github.com/owner/repo.git; exit 0; }' \
+    "${1:-}" "$real_git" > "$work/bin/git"
+  chmod +x "$work/bin/git"
+}
+shim
 
 wt=$work/repo/.claude/worktrees/y-5
 # The in-flight run: claimed by `me`, its Run file written, its worktree on
@@ -86,7 +88,7 @@ check "a shared claim" '["not resumable: claimed by me, other"]' "$(rs "$(prefli
 
 in_flight
 "$real_git" -C "$work/repo" worktree remove --force "$wt"
-check "no worktree on the branch" '["not resumable: no worktree on a *-5 branch"]' "$(rs "$(preflight 5 --resume)")"
+check "no worktree on the branch" '["not resumable: no worktree on a <type>/<slug>-5 branch"]' "$(rs "$(preflight 5 --resume)")"
 
 # A worktree a host made outside ship's container (a T3 or IDE worktree the run
 # adopted) is the run's worktree too.
@@ -97,7 +99,7 @@ out=$(preflight 5 --resume)
 check "an adopted worktree outside the container is admitted" '[]' "$(rs "$out")"
 check "resume names the adopted worktree" "$work/elsewhere-5" "$(jq -r .resume.worktree <<<"$out")"
 "$real_git" -C "$work/repo" worktree add -q -b feat/z-5 "$wt" origin/main >/dev/null 2>&1
-check "two worktrees on *-5 branches" "[\"not resumable: several worktrees on a *-5 branch: $work/elsewhere-5, $wt\"]" \
+check "two worktrees on <type>/<slug>-5 branches" "[\"not resumable: several worktrees on a <type>/<slug>-5 branch: $work/elsewhere-5, $wt\"]" \
   "$(rs "$(preflight 5 --resume)")"
 "$real_git" -C "$work/repo" worktree remove --force "$wt"
 "$real_git" -C "$work/repo" branch -q -D feat/z-5
@@ -119,18 +121,9 @@ check "the run's own worktree is still the one named" "$wt" "$(jq -r .resume.wor
 
 # A worktree list git cannot give is unreadable, not "no worktree".
 in_flight
-cat > "$work/bin/git" <<SHIM
-#!/usr/bin/env bash
-[ "\$*" = "remote get-url origin" ] && { echo https://github.com/owner/repo.git; exit 0; }
-[ "\$3 \$4" = "worktree list" ] && exit 128
-exec "$real_git" "\$@"
-SHIM
+shim '[ "$3 $4" = "worktree list" ] && exit 128'
 check "worktrees unreadable" '["not resumable: worktrees unreadable"]' "$(rs "$(preflight 5 --resume)")"
-cat > "$work/bin/git" <<SHIM
-#!/usr/bin/env bash
-[ "\$*" = "remote get-url origin" ] && { echo https://github.com/owner/repo.git; exit 0; }
-exec "$real_git" "\$@"
-SHIM
+shim
 
 # The plain run's stops are unchanged for the same in-flight state.
 in_flight

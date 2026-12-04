@@ -61,9 +61,9 @@ if $resume; then
     | awk -F'\t' -v pat="$(ship_branch_shape "$n")" '$2 ~ pat' | sort); then
     reasons+=("not resumable: worktrees unreadable")
   elif [ -z "$wts" ]; then
-    reasons+=("not resumable: no worktree on a *-$n branch")
+    reasons+=("not resumable: no worktree on a <type>/<slug>-$n branch")
   elif [ "$(wc -l <<<"$wts")" -gt 1 ]; then
-    reasons+=("not resumable: several worktrees on a *-$n branch: $(cut -f1 <<<"$wts" | paste -sd, - | sed 's/,/, /g')")
+    reasons+=("not resumable: several worktrees on a <type>/<slug>-$n branch: $(cut -f1 <<<"$wts" | paste -sd, - | sed 's/,/, /g')")
   else
     resume_json=$(jq -cn --arg r "$rr/ship-$n/run.md" --arg w "${wts%%$'\t'*}" --arg b "${wts#*$'\t'}" \
       --argjson p "${open_prs:-[]}" '{run_file: $r, worktree: $w, branch: $b, pr: (if ($p | length) == 1 then $p[0] else null end)}')
