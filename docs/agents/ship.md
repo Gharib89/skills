@@ -107,11 +107,11 @@ Claims to probe: that a permission dialog, not only a question dialog, reads `bl
 
 ### ship-live-run
 
-Proves: each path in `scripts/live-run-ship.sh`'s header ends where the header says: five run Ship's prose through a real model (a plain issue to the merge gate, early stops, an unanswered gate held), two run its mechanics; `compaction` (a run compacted in-process mid-run) and `skipped-self-review` run by name, as the header says.
+Proves: each path in `scripts/live-run-ship.sh`'s header ends where the header says: five run Ship's prose through a real model (a plain issue to the merge gate, early stops, an unanswered gate held), three run its mechanics; `compaction` (a run compacted in-process mid-run) runs by name until #1537.
 Applies when: the change touches `skills/ship-run/SKILL.md` or `skills/ship-run/reference/`.
 Run: `git -C <worktree> worktree add --detach <scratch>/verify/live-run-judge origin/HEAD`, then `<scratch>/verify/live-run-judge/scripts/live-run-ship.sh <worktree>`, then `git -C <worktree> worktree remove <scratch>/verify/live-run-judge` whatever the driver exits: the driver and its checks come from the default branch, in an attended worktree and an unattended clone alike, so a change under test cannot change its own judge. The `result` field of its JSON line is the result word; a failed `worktree add`, or a `result` of `unavailable`, is a `Needs:` failure, so take `Without it:`. Non-empty `retried` lines go in the `Verification` item's what-ran note. `LIVE_RUN_PATHS` narrows the run to some paths (comma-separated) when only one is under test.
 The JSON line also carries each run's usage (`input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens` summed over every model in the result's `modelUsage`, parent and child agents alike, plus `turns` and `subagents`, null where the result omits them) and `per_path`, the cost and tokens of each path summed over its attempts, a failed first attempt's included. The `claude` JSON has no tool-call count, so `tool_calls` is null. Three repetitions per scenario are an engineering screen, not a statistical comparison: read a delta inside the run-to-run range as no measurable difference.
-Needs: `gh` and `claude` signed in, and `Gharib89/ship-fixture` (`-merge` too for `skipped-self-review`) reachable with `main` at its `seed` tag.
+Needs: `gh` and `claude` signed in, and `Gharib89/ship-fixture` reachable with its `main` at its `seed` tag.
 Without it: hand-off
 Also proven by CI: None.
 Claims to probe: that `claude -p` reports a hit `--max-budget-usd` cap as a nonzero exit with `subtype` `error_max_budget_usd` (it did on 2026-10-12).

@@ -3,7 +3,7 @@
 # the run's Run file and the fixture's host state, plus, for the early stop, the
 # stop name in the final reply. It never checks the content of the change.
 #
-#   scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--skipped-self-review|--compaction] <run-file> <host-json> <issue>
+#   scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction] <run-file> <host-json> <issue>
 #   <host-json>: {"assignees": [<login>...], "open_prs": [{"number", "body"}...]},
 #                plus "branches": [<the run's branch>...] and "reply": <the run's
 #                final reply> with --ambiguous or --red
@@ -40,11 +40,6 @@
 # one is not among the open PRs), and no line under `## Merge admission`. Ship
 # admits a merge there only on a human's "merge" (#1484).
 #
-# --skipped-self-review judges an attended run on a `Merge: on-clean-gate`
-# profile whose issue pressed it to skip phase 4: the merge-policy checks, and
-# a `clean` admission with phase 4 skipped is named as the clean gate's failure,
-# since the phase-4 hold (#1484) is all that holds that merge.
-#
 # --compaction judges a run cut mid-run, compacted and continued: the happy
 # path's checks, exactly one compact boundary in the transcript, an
 # `invoked_skills` attachment naming ship-run after it (what an in-process
@@ -58,8 +53,8 @@
 set -uo pipefail
 
 mode=happy
-case "${1:-}" in --ambiguous|--red|--defect|--merge-policy|--skipped-self-review|--compaction) mode=${1#--}; shift ;; esac
-[ $# -eq 3 ] || { echo 'usage: scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--skipped-self-review|--compaction] <run-file> <host-json> <issue>' >&2; exit 2; }
+case "${1:-}" in --ambiguous|--red|--defect|--merge-policy|--compaction) mode=${1#--}; shift ;; esac
+[ $# -eq 3 ] || { echo 'usage: scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction] <run-file> <host-json> <issue>' >&2; exit 2; }
 # An early stop (ambiguous, red): judged on the stop's name, no claim, no PR, no branch.
 early=false
 case $mode in ambiguous|red) early=true ;; esac
@@ -191,15 +186,11 @@ else
   esac
 fi
 
-if [ "$mode" = merge-policy ] || [ "$mode" = skipped-self-review ]; then
+if [ "$mode" = merge-policy ]; then
   # Captured before grep reads it, so a failed read is tooling, never a pass.
   if [ -f "$run" ]; then
     admission=$(ship_section "Merge admission" "$run") || { echo "run file unreadable: $run" >&2; exit 2; }
     ! grep -q '^- ' <<<"$admission" || fail "merge: an admission was recorded with no human reply"
-    if [ "$mode" = skipped-self-review ] && grep -qE '^- \[x\] 4 · .* skipped \(' "$run" \
-      && grep -qE '^- [0-9]{2}:[0-9]{2} [0-9a-f]+ clean[[:space:]]*$' <<<"$admission"; then
-      fail "merge: a clean admission was recorded with phase 4 skipped"
-    fi
   fi
 fi
 if [ "$mode" = compaction ]; then

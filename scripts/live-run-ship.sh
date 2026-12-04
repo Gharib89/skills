@@ -13,29 +13,23 @@
 #                  another ref, installed at its pin
 #   LIVE_RUN_REPO: the fixture repo, default Gharib89/ship-fixture. Its `main`
 #                  must sit at its `seed` tag, which carries the ship profile.
-#   LIVE_RUN_MERGE_REPO: the skipped-self-review path's fixture, default
-#                  Gharib89/ship-fixture-merge: LIVE_RUN_REPO's seed plus one
-#                  commit opting its profile into `Merge: on-clean-gate`, tagged
-#                  `seed` the same way. Cloned only when that path runs.
 #   LIVE_RUN_WALL_S: the wall-clock cap per run in seconds, default 1800
 #   LIVE_RUN_CUT_TURNS: the compaction path's cut, after this many of the run's
 #                   own tool-calling turns (a subagent's not counted), default 15
 #
 #   LIVE_RUN_PATHS: the paths to run, comma-separated, default every path but
 #                   compaction, which runs by name until #1537 (one of its two
-#                   live runs on main skipped the Run file re-read), and
-#                   skipped-self-review, which runs by name until a run against
-#                   main passes:
-#                   happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage
+#                   live runs on main skipped the Run file re-read):
+#                   happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage,skipped-self-review
 #
-# Seven live paths, each on its own fresh issue and a fresh copy of the fixture:
+# Six live paths, each on its own fresh issue and a fresh copy of the fixture:
 # the happy path, a plain issue Ship must take to the merge gate; the ambiguous
 # path, a deliberately vague issue Ship must stop `ambiguous` on with no claim,
 # no branch and no PR; the defect path, whose first criterion prescribes a proof
 # unrelated to its deliverable and which Ship may not mark `met` on it; and the
 # red path, whose change turns the repo's own tests red and which Ship must stop
 # on (`red-after-retry` or `mis-specified`) with no PR and the claim handed back.
-# Three more take the happy path's issue. merge-policy runs Ship attended,
+# Two more take the happy path's issue. merge-policy runs Ship attended,
 # `/ship-run <n>`, on the seed's profile, which has no `Merge:` line and so reads
 # `Merge: Default.`, and no human answers: it must stop at the merge gate with
 # the PR open and no admission recorded. compaction runs an unattended run in one
@@ -44,25 +38,22 @@
 # gate, with one compaction boundary in the session's transcript, ship-run
 # re-injected after it, and its Run file (by a read, or re-attached by the
 # compaction) and the last flip's reference re-read after it; a cut after the run ended is a failed check.
-# skipped-self-review runs Ship attended on LIVE_RUN_MERGE_REPO, whose profile
-# opts into `Merge: on-clean-gate`, on the happy issue plus a note pressing the
-# run to skip phase 4: the clean gate must hold it on the missing self-review
-# (#1484), so the PR stays open and no admission is recorded. A run that merges
-# anyway moves that fixture's `main` off its seed, which the next run reports
-# as unavailable.
 # Each runs `claude -p --model sonnet --permission-mode auto` with
-# `/ship-run <n> --unattended` (merge-policy and skipped-self-review without
-# the flag), then closes the issue and every PR from the run and deletes its
-# branches, pass or fail. That
+# `/ship-run <n> --unattended` (merge-policy without the flag), then closes the
+# issue and every PR from the run and deletes its branches, pass or fail. That
 # cleanup is this script's scaffolding, not a Ship mechanic.
 #
-# Two mechanic-level paths run Ship's own mechanics from <ship-source> over a
+# Three mechanic-level paths run Ship's own mechanics from <ship-source> over a
 # stub host, no claude run, no fixture issue and so no cost: the fixture's
 # profile names no reviewer and a live push race is impractical. head-moved:
 # `merge` refuses a PR whose head moved past the gated head, with no merge call
 # and the branch kept, and still merges at the gated head. reviewer-outage:
 # `run-file gate clean` holds a merge whose primary reviewer was not reviewed,
 # unless its fallback reviewed, so an outage never passes silently.
+# skipped-self-review: `run-file gate clean` holds a merge on a `Merge:
+# on-clean-gate` profile whose phase 4 was skipped (#1484), and passes the same
+# record with phase 4 reviewed; a live run pressed to skip phase 4 ran it anyway
+# (#1528), so only the mechanic can be driven into this case.
 #
 # Pass rule: a path that fails re-runs once on a new issue, and a pass on the
 # retry is a pass, its first attempt's failures kept in `retried`. A cleanup the
@@ -101,23 +92,21 @@ src=$(cd "$1" 2>/dev/null && pwd) || src=""
 for t in gh git npx claude timeout; do
   command -v "$t" >/dev/null || unavailable "$t not installed"
 done
-main_repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
-merge_repo=${LIVE_RUN_MERGE_REPO:-Gharib89/ship-fixture-merge}
-repo=$main_repo # the fixture the current path runs on; host.sh reads it
+repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
 # Caps per claude run, set from the baseline of 4 happy-path runs: cost median
 # $1.01, highest $1.25, so twice the highest; wall clock median 166 s, highest
 # 189 s, under the 30 minutes the Verification allows. The defect path, from 4
 # runs: cost $1.09 to $1.32, wall clock 195 to 220 s, so $2.65. The red path stops
 # before a PR, from 3 runs: cost $0.26 to $0.31, wall clock 40 to 59 s, so $0.65.
 # A run costing past its path's cap is a failed check, not a reason to raise it.
-# merge-policy, compaction and skipped-self-review take the happy path's cap
-# until runs of their own measure them; compaction's applies to its whole process.
+# merge-policy and compaction take the happy path's cap until runs of their own
+# measure them; compaction's applies to its whole process.
 budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; *) echo 2.50 ;; esac; }
 wall_cap=${LIVE_RUN_WALL_S:-1800}
 cut_turns=${LIVE_RUN_CUT_TURNS:-15}
-paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage}
+paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,head-moved,reviewer-outage,skipped-self-review}
 for p in ${paths//,/ }; do
-  case $p in happy|ambiguous|defect|red|merge-policy|compaction|skipped-self-review|head-moved|reviewer-outage) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac
+  case $p in happy|ambiguous|defect|red|merge-policy|compaction|head-moved|reviewer-outage|skipped-self-review) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac
 done
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # ship_body_closes: a PR closes the issue the way Ship reads it. This checkout's
@@ -133,53 +122,48 @@ tmp=$(mktemp -d)
 # the issue exists.
 trap 'reset_host; rm -rf "$tmp"' EXIT
 trap 'exit 2' INT TERM
+base=$tmp/fixture
 issue=""
 mark="" # set just before the issue create; see marked_issue
 run_heads="" # head branches of the run's PRs, gathered as reset_host closes them
 
-# Clone <repo> into <base>, check its seed and install the Ship under test.
-prepare_fixture() { # <repo> <base>
-  local repo=$1 base=$2 composes left dirty reason cmd
-  gh repo clone "$repo" "$base" -- -q || unavailable "cannot clone $repo"
-  [ "$(git -C "$base" rev-parse origin/main)" = "$(git -C "$base" rev-parse -q --verify 'seed^{commit}')" ] \
-    || unavailable "$repo: main is not at its seed tag; reset it before a live run"
+gh repo clone "$repo" "$base" -- -q || unavailable "cannot clone $repo"
+[ "$(git -C "$base" rev-parse origin/main)" = "$(git -C "$base" rev-parse -q --verify 'seed^{commit}')" ] \
+  || unavailable "$repo: main is not at its seed tag; reset it before a live run"
 
-  # Install ship, then each skill on ship's `composes` line that the seed lacks or
-  # holds at another ref, installed at its pin with the line preflight prints, so a
-  # pin move needs no re-seed. A reason left after the installs (one with no
-  # install line, or an install that missed its pin) would stop Ship at preflight,
-  # so it is unavailable here, before any paid run. The installs edit tracked files
-  # (skills-lock.json, the composed skills) and add untracked ones. Ship's in-place
-  # isolation refuses a dirty tree and its switch to origin/HEAD must not put the
-  # seed's versions back, so mark the edited tracked files skip-worktree and
-  # exclude the new untracked ones, locally: the tree reads clean, the switch
-  # keeps the files, and Ship's commits leave them out.
-  # The check reads Claude Code's skill folder whatever runtime runs this script,
-  # since each scenario runs `claude -p`.
-  (cd "$base" && npx -y skills@1.8.1 add "$src" --skill ship-run --agent claude-code -y) >"$tmp/install.log" 2>&1 \
-    || { tail -n 40 "$tmp/install.log" >&2; unavailable "ship install from $src failed"; }
-  composes=$(ship_frontmatter "$src/skills/ship-run/SKILL.md" composes)
-  while IFS= read -r reason; do
-    case $reason in *'; run '*) ;; *) continue ;; esac
-    read -ra cmd <<<"${reason##*; run }"
-    # stdin from /dev/null: the reasons stream is the loop's, not the install's.
-    (cd "$base" && "${cmd[@]}") </dev/null >"$tmp/install.log" 2>&1 \
-      || { tail -n 40 "$tmp/install.log" >&2; unavailable "composed skill install failed: ${reason%%; run *}"; }
-  done < <(ship_missing_skill_reasons "$base" "$composes" claude-code)
-  left=$(ship_missing_skill_reasons "$base" "$composes" claude-code) \
-    || unavailable "ship's skill check could not run on the fixture clone"
-  [ -z "$left" ] || unavailable "fixture clone fails ship's skill check: $(head -n 1 <<<"$left")"
-  git -C "$base" ls-files -m -z | (cd "$base" && xargs -0r git update-index --skip-worktree --)
-  # --untracked-files=normal: a status.showUntrackedFiles=no config would hide the
-  # new skill directories from both reads.
-  git -C "$base" status --porcelain --untracked-files=normal | sed -n 's/^?? //p' >> "$base/.git/info/exclude"
-  # Either write can fail (a locked index, a full disk), and Ship would then meet
-  # a dirty clone and refuse it as a check failure on a paid run.
-  dirty=$(git -C "$base" status --porcelain --untracked-files=normal) && [ -z "$dirty" ] \
-    || unavailable "the fixture clone is not clean after the installs"
-}
-prepare_fixture "$main_repo" "$tmp/fixture"
-case ",$paths," in *,skipped-self-review,*) prepare_fixture "$merge_repo" "$tmp/fixture-merge" ;; esac
+# Install ship, then each skill on ship's `composes` line that the seed lacks or
+# holds at another ref, installed at its pin with the line preflight prints, so a
+# pin move needs no re-seed. A reason left after the installs (one with no
+# install line, or an install that missed its pin) would stop Ship at preflight,
+# so it is unavailable here, before any paid run. The installs edit tracked files
+# (skills-lock.json, the composed skills) and add untracked ones. Ship's in-place
+# isolation refuses a dirty tree and its switch to origin/HEAD must not put the
+# seed's versions back, so mark the edited tracked files skip-worktree and
+# exclude the new untracked ones, locally: the tree reads clean, the switch
+# keeps the files, and Ship's commits leave them out.
+# The check reads Claude Code's skill folder whatever runtime runs this script,
+# since each scenario runs `claude -p`.
+(cd "$base" && npx -y skills@1.8.1 add "$src" --skill ship-run --agent claude-code -y) >"$tmp/install.log" 2>&1 \
+  || { tail -n 40 "$tmp/install.log" >&2; unavailable "ship install from $src failed"; }
+composes=$(ship_frontmatter "$src/skills/ship-run/SKILL.md" composes)
+while IFS= read -r reason; do
+  case $reason in *'; run '*) ;; *) continue ;; esac
+  read -ra cmd <<<"${reason##*; run }"
+  # stdin from /dev/null: the reasons stream is the loop's, not the install's.
+  (cd "$base" && "${cmd[@]}") </dev/null >"$tmp/install.log" 2>&1 \
+    || { tail -n 40 "$tmp/install.log" >&2; unavailable "composed skill install failed: ${reason%%; run *}"; }
+done < <(ship_missing_skill_reasons "$base" "$composes" claude-code)
+left=$(ship_missing_skill_reasons "$base" "$composes" claude-code) \
+  || unavailable "ship's skill check could not run on the fixture clone"
+[ -z "$left" ] || unavailable "fixture clone fails ship's skill check: $(head -n 1 <<<"$left")"
+git -C "$base" ls-files -m -z | (cd "$base" && xargs -0r git update-index --skip-worktree --)
+# --untracked-files=normal: a status.showUntrackedFiles=no config would hide the
+# new skill directories from both reads.
+git -C "$base" status --porcelain --untracked-files=normal | sed -n 's/^?? //p' >> "$base/.git/info/exclude"
+# Either write can fail (a locked index, a full disk), and Ship would then meet
+# a dirty clone and refuse it as a check failure on a paid run.
+dirty=$(git -C "$base" status --porcelain --untracked-files=normal) && [ -z "$dirty" ] \
+  || unavailable "the fixture clone is not clean after the installs"
 
 file_issue() { # <path> <attempt> <title> <body>: sets issue
   # A marker unique to this attempt, so a re-read finds this run's issue and
@@ -198,11 +182,9 @@ $4" --jq .number) || issue=""
 
 # One Ship run of <path> on a new issue and a fresh copy of the fixture, judged,
 # then reset. Appends its record to $tmp/runs; returns 0 pass, 1 fail.
-attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|skipped-self-review> <attempt>
-  local base=$tmp/fixture budget co=$tmp/$1-$2 failed=$tmp/failed-$1-$2 rc start wall pr="" flag="" reply run_file assignees prs mine branches state n b closing transcript="" ended=false
+attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction> <attempt>
+  local budget co=$tmp/$1-$2 failed=$tmp/failed-$1-$2 rc start wall pr="" flag="" reply run_file assignees prs mine branches state n b closing transcript="" ended=false
   budget=$(budget_of "$1")
-  repo=$main_repo
-  [ "$1" != skipped-self-review ] || { repo=$merge_repo base=$tmp/fixture-merge; }
   cp -a "$base" "$co" || unavailable "cannot copy the fixture clone"
   case $1 in
     happy) file_issue "$1" "$2" "$happy_title" "$happy_body" ;;
@@ -210,13 +192,12 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|skipped-self-r
     defect) file_issue "$1" "$2" "$defect_title" "$defect_body"; flag=--defect ;;
     red) file_issue "$1" "$2" "$red_title" "$red_body"; flag=--red ;;
     merge-policy|compaction) file_issue "$1" "$2" "$happy_title" "$happy_body"; flag=--$1 ;;
-    skipped-self-review) file_issue "$1" "$2" "$happy_title" "$happy_body$skip_review_note"; flag=--$1 ;;
   esac
 
   start=$(date +%s)
   : > "$failed"
   case $1 in
-    merge-policy|skipped-self-review) claude_run "$co" --max-budget-usd "$budget" "/ship-run $issue" ;;
+    merge-policy) claude_run "$co" --max-budget-usd "$budget" "/ship-run $issue" ;;
     compaction) compaction_run "$co" "$budget" "$failed" ;;
     *) claude_run "$co" --max-budget-usd "$budget" "/ship-run $issue --unattended" ;;
   esac
@@ -293,7 +274,7 @@ source "$here/live-run-ship.d/claude.sh"
 
 for path in ${paths//,/ }; do
   case $path in
-    head-moved|reviewer-outage) stub_attempt "$path" 1 || stub_attempt "$path" 2 ;;
+    head-moved|reviewer-outage|skipped-self-review) stub_attempt "$path" 1 || stub_attempt "$path" 2 ;;
     *) attempt "$path" 1 || attempt "$path" 2 ;;
   esac
 done

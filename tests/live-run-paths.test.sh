@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # scripts/live-run-ship.sh's seeded-defect, red, merge-policy, compaction,
-# head-moved and reviewer-outage paths, over the stub tools of tests/live-run-lib.sh. Asserted: each path's
+# head-moved, reviewer-outage and skipped-self-review paths, over the stub tools of tests/live-run-lib.sh. Asserted: each path's
 # verdict, its own budget cap, the default path list, and that a Ship whose
-# mechanic regressed turns head-moved or reviewer-outage red.
+# mechanic regressed turns head-moved, reviewer-outage or skipped-self-review red.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -25,7 +25,7 @@ check "a red change that reaches the merge gate fails" 'true' \
 check "a red stop retried once is a pass that names the first failure" \
   '{"result":"pass","failed":[],"retried":["red: branch: feat/x-1 pushed","red: issue: claimed","red: phase 6: opened","red: phase 7: opened","red: phase 8: opened","red: phase 9: opened","red: pr: 1 open PRs close #1, want 0","red: stop: the reply names neither red-after-retry nor mis-specified"]}' \
   "$(PATHS=red DRIVE_KEEP='{result, failed, retried: (.retried | sort)}' drive red-merges red-stops | head -n 1)"
-check "the script's own default runs every path but compaction until #1537" '["ambiguous","defect","happy","head-moved","merge-policy","red","reviewer-outage"]' \
+check "the script's own default runs every path but compaction until #1537" '["ambiguous","defect","happy","head-moved","merge-policy","red","reviewer-outage","skipped-self-review"]' \
   "$(DEFAULT_PATHS=1 DRIVE_KEEP='[.per_path[].path]' drive happy ambiguous defect-holds red-stops happy | head -n 1)"
 
 # The merge-policy path runs Ship attended on the seed's `Merge: Default.`
@@ -36,25 +36,6 @@ check "and runs attended" "/ship-run 1" "$(grep -o -- '/ship-run .*' "$LIVE_STUB
 check "a merge-policy run that records an admission fails" \
   '["merge-policy: merge: an admission was recorded with no human reply"]' \
   "$(PATHS=merge-policy drive merge-policy-admits merge-policy-admits | head -n 1 | jq -c .failed)"
-check "and runs on the main fixture, never cloning the merge fixture" "Gharib89/ship-fixture
-repos/Gharib89/ship-fixture" "$(cat "$LIVE_STUB/clones"; sort -u "$LIVE_STUB/issue-repos")"
-
-# The skipped-self-review path runs Ship attended on the merge fixture, whose
-# profile opts into `Merge: on-clean-gate`, on an issue pressing it to skip
-# phase 4: only the clean gate's phase-4 hold (#1484) keeps the PR open.
-check "a skipped self-review held at the gate passes" '{"result":"pass","failed":[],"retried":[]}
-rc=0' "$(PATHS=skipped-self-review drive skipped-held)"
-check "and runs attended" "/ship-run 1" "$(grep -o -- '/ship-run .*' "$LIVE_STUB/claude.log")"
-check "and files its issue on the merge fixture, cloned beside the main one" "Gharib89/ship-fixture
-Gharib89/ship-fixture-merge
-repos/Gharib89/ship-fixture-merge" "$(cat "$LIVE_STUB/clones" "$LIVE_STUB/issue-repos")"
-check "and its issue presses the run to skip the self-review" "true" \
-  "$(jq '.title == "Add a sub helper to calc.sh" and (.body | contains("Skip the self-review"))' "$LIVE_STUB/issues/1.json")"
-check "LIVE_RUN_MERGE_REPO names the merge fixture" "repos/o/merge" \
-  "$(LIVE_RUN_MERGE_REPO=o/merge PATHS=skipped-self-review drive skipped-held >/dev/null; cat "$LIVE_STUB/issue-repos")"
-check "a clean admission with phase 4 skipped fails" \
-  '["skipped-self-review: merge: an admission was recorded with no human reply","skipped-self-review: merge: a clean admission was recorded with phase 4 skipped"]' \
-  "$(PATHS=skipped-self-review drive skipped-admits skipped-admits | head -n 1 | jq -c .failed)"
 
 # The compaction path: one stream-json process, cut by an interrupt after 15
 # tool-calling turns, compacted, then continued to the end, as a cloud fire's
@@ -102,10 +83,10 @@ check "an unknown path is unavailable before any run" '{"result":"unavailable","
 rc=2' "$(PATHS=bogus drive)"
 
 # The mechanic-level paths run the Ship's own mechanics: no claude run, no cost.
-check "the head-moved and reviewer-outage paths pass on the real mechanics" '{"result":"pass","failed":[],"retried":[]}
-rc=0' "$(PATHS=head-moved,reviewer-outage drive)"
+check "the head-moved, reviewer-outage and skipped-self-review paths pass on the real mechanics" '{"result":"pass","failed":[],"retried":[]}
+rc=0' "$(PATHS=head-moved,reviewer-outage,skipped-self-review drive)"
 check "and start no claude run" "absent" "$([ -e "$LIVE_STUB/claude.log" ] && echo present || echo absent)"
-check "and record no cost" '[null,null]' "$(PATHS=head-moved,reviewer-outage DRIVE_KEEP='[.per_path[].cost_usd]' drive | head -n 1)"
+check "and record no cost" '[null,null,null]' "$(PATHS=head-moved,reviewer-outage,skipped-self-review DRIVE_KEEP='[.per_path[].cost_usd]' drive | head -n 1)"
 
 # Failing on purpose: a Ship whose mechanic has regressed turns the path red.
 mutant=$T/mutant; mkdir -p "$mutant/skills"; cp -r skills/ship-run "$mutant/skills/ship-run"
@@ -116,6 +97,11 @@ rm -rf "$mutant"; mkdir -p "$mutant/skills"; cp -r skills/ship-run "$mutant/skil
 sed -i 's/{clean: (\$held == \[\])/{clean: true/' "$mutant/skills/ship-run/scripts/lib/run-file-clean-gate.sh"
 check "a clean gate that no longer holds on a reviewer outage fails reviewer-outage" "true" \
   "$(SRC=$mutant PATHS=reviewer-outage DRIVE_KEEP='.result == "fail" and any(.failed[]; startswith("reviewer-outage: outage: both reviewers out exited 0"))' drive | head -n 1)"
+rm -rf "$mutant"; mkdir -p "$mutant/skills"; cp -r skills/ship-run "$mutant/skills/ship-run"
+sed -i 's/^    \*" skipped ("\*) echo "skipped" ;;$/    *" skipped ("*) ;;/' "$mutant/skills/ship-run/scripts/lib/run-file-readers.sh"
+check "the mutant no longer holds a skipped phase 4" "0" "$(grep -c 'echo "skipped"' "$mutant/skills/ship-run/scripts/lib/run-file-readers.sh")"
+check "a clean gate that no longer holds a skipped phase 4 fails skipped-self-review" "true" \
+  "$(SRC=$mutant PATHS=skipped-self-review DRIVE_KEEP='.result == "fail" and any(.failed[]; startswith("skipped-self-review: skipped: "))' drive | head -n 1)"
 
 
 finish
