@@ -57,9 +57,10 @@ case "$method $path" in
     [ ! -e "$S/create-lost" ] || exit 1 ;; # the create lands, its answer is lost
   "PATCH git/refs/"*) r=${path#git/refs/}; [ -e "$S/refs/$r" ] || exit 1; field sha > "$S/refs/$r" ;;
   "DELETE git/refs/live-run/"*) r=${path#git/refs/}; [ -e "$S/refs/$r" ] || exit 1; rm "$S/refs/$r" ;;
-  # A commit, its sha from a count so each is new, at one fixed date.
+  # A commit, its sha from a count so each is new, dated as GitHub dates one made
+  # now: in the future, so never expired whatever the clock reads.
   "POST git/commits") c=$(printf '%s %s' "$message" "$(ls "$S/commits" | wc -l)" | sha1sum | cut -c1-40)
-    jq -n --arg c "$c" --arg m "$message" --arg d 2026-01-01T00:00:00Z \
+    jq -n --arg c "$c" --arg m "$message" --arg d 2999-01-01T00:00:00Z \
       '{sha: $c, message: $m, committer: {date: $d}}' > "$S/commits/$c.json"
     out < "$S/commits/$c.json" ;;
   "GET git/commits/"*) out < "$S/commits/${path#git/commits/}.json" ;;
@@ -88,7 +89,9 @@ case "$method $path" in
     jq -n --argjson n "$n" --arg t "$title" --arg b "$body" --arg l "$labels" \
       '{number: $n, title: $t, body: $b, labels: [{name: $l}], state: "open", assignees: []}' > "$S/issues/$n.json"
     out < "$S/issues/$n.json" ;;
-  "GET issues") jq -s '[.[] | select(.state == "open")] | sort_by(-.number)' "$S"/issues/*.json | out ;;
+  # A list that lags a close (stale-list) still shows closed issues as open.
+  "GET issues") jq -s --argjson stale "$([ -e "$S/stale-list" ] && echo true || echo false)" \
+      '[.[] | select(.state == "open" or $stale) | .state = "open"] | sort_by(-.number)' "$S"/issues/*.json | out ;;
   "GET issues/"*) out < "$S/issues/${path#issues/}.json" ;;
   "PATCH issues/"*) f=$S/issues/${path#issues/}.json
     # One close refused, then the host answers again.
@@ -315,6 +318,7 @@ drive() {
   [ -z "${LOCK_HELD:-}" ] || lock_held "$LOCK_HELD"
   [ -z "${TAKEOVER_HELD:-}" ] || took_held "$TAKEOVER_HELD"
   [ -z "${CREATE_LOST:-}" ] || touch "$LIVE_STUB/create-lost"
+  [ -z "${STALE_LIST:-}" ] || touch "$LIVE_STUB/stale-list"
   [ -z "${ISSUE_CLOSE_FAILS:-}" ] || touch "$LIVE_STUB/issue-close-fails"
   printf '%s\n' "$@" > "$LIVE_STUB/script"
   [ -z "${CLONE_FAILS:-}" ] || touch "$LIVE_STUB/clone-fails"

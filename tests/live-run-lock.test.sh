@@ -38,6 +38,9 @@ check "and is released on exit" "" "$(find "$LIVE_STUB/refs" -type f)"
 check "a takeover create whose answer is lost is this driver's takeover" '{"result":"pass","failed":[],"retried":[]}
 rc=0' "$(CREATE_LOST=1 LOCK_HELD=2000-01-01T00:00:00Z drive happy ambiguous)"
 check "and its took- ref is released on exit" "" "$(find "$LIVE_STUB/refs" -type f)"
+check "a lock whose date cannot be read is unavailable for that, not taken for a fresh lock" \
+  '{"result":"unavailable","reason":"cannot read the fixture lock'"'"'s date on Gharib89/ship-fixture"}
+rc=2' "$(LOCK_HELD=yesterday drive happy ambiguous)"
 
 check "a driver takes the lock before it files and releases it on exit" \
   "POST git/refs
@@ -72,6 +75,8 @@ rc=0' "$(PATHS=no-issue drive summarized)"
 check "and runs unattended with no issue number" "/ship-run --unattended" "$(grep -o -- '/ship-run .*' "$LIVE_STUB/claude.log")"
 check "a no-issue run after the sweep closed a marked ready issue passes on the driver's issue" '{"result":"pass","failed":[],"retried":[]}
 rc=0' "$(LEFTOVER=marked PATHS=no-issue drive summarized)"
+check "an issue the sweep closed but the issue list still shows open does not refuse the run" '{"result":"pass","failed":[],"retried":[]}
+rc=0' "$(STALE_LIST=1 LEFTOVER=marked PATHS=no-issue drive summarized)"
 check "a ready issue the sweep leaves open is unavailable before the no-issue run files" \
   '{"result":"unavailable","reason":"an open unassigned ready-for-agent issue would be selected first: #1"}
 rc=2

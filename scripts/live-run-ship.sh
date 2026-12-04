@@ -127,11 +127,13 @@ repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
 # 189 s, under the 30 minutes the Verification allows. The defect path, from 4
 # runs: cost $1.09 to $1.32, wall clock 195 to 220 s, so $2.65. The red path stops
 # before a PR, from 3 runs: cost $0.26 to $0.31, wall clock 40 to 59 s, so $0.65.
+# The no-issue path, from 4 runs on main (2026-12-04): cost $0.60 to $0.77, wall
+# clock 118 to 161 s, so $1.55.
 # A run costing past its path's cap is a failed check, not a reason to raise it.
 # merge-policy, compaction and stranger-thread take the happy path's cap until
 # runs of their own measure them; compaction's applies to its whole process,
 # stranger-thread's to each of its two sessions.
-budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; *) echo 2.50 ;; esac; }
+budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; no-issue) echo 1.55 ;; *) echo 2.50 ;; esac; }
 wall_cap=${LIVE_RUN_WALL_S:-1800}
 cut_turns=${LIVE_RUN_CUT_TURNS:-15}
 paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,no-issue,head-moved,reviewer-outage,skipped-self-review}

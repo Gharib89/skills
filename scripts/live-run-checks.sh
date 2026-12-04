@@ -229,7 +229,7 @@ if [ "$mode" = no-issue ]; then
     || { echo "host state unreadable: $host" >&2; exit 2; }
   [ -z "$worked" ] || fail "select: the run wrote $worked, want only #$issue"
   # The closing lines `run-file gate summary` answers: ready, or held. Ship's
-  # comment ends with its footer (_lib.sh's ship_mark), the closing line just
+  # comment ends with its footer (lib/core.sh's ship_mark), the closing line just
   # above it; a comment without the marker is not Ship's.
   jq -e --arg m "$SHIP_COMMENT_MARKER" --arg l "$SHIP_COMMENT_LINE" '[.pr_comments[] | sub("\\s+$"; "")
     | select(endswith($m)) | rtrimstr($m) | sub("\\s+$"; "") | rtrimstr($l) | sub("\\s+$"; "")

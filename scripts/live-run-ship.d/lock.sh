@@ -12,22 +12,25 @@
 # refreshed for lock_ttl (two attempts' wall cap, each plus a minute, and ten
 # minutes) has outlived any attempt, stranger-thread's two sessions included,
 # and is expired.
-lock_ref=live-run/lock lock_sha="" took_refs=""
+lock_ref=live-run/lock lock_sha="" took_refs=()
 lock_ttl=$(( 2 * (wall_cap + 60) + 600 ))
 # <ref>: its sha, nothing where it is absent; returns 2 when the read fails.
 ref_sha() {
   gh api "repos/$repo/git/matching-refs/$1" --jq ".[] | select(.ref == \"refs/$1\") | .object.sha" || return 2
 }
 lock_read() { ref_sha "$lock_ref"; }
-# <ref> <sha>: create the ref, true when it is then at <sha>, a create whose
-# answer was lost included (shell.md's create-then-verify).
-ref_claim() {
-  gh api "repos/$repo/git/refs" -f "ref=refs/$1" -f "sha=$2" >/dev/null 2>&1 || [ "$(ref_sha "$1")" = "$2" ]
-}
+# <ref> <sha>: post the create once; its answer is not read, since one can be
+# lost after the ref lands. The ref read back says who holds it
+# (shell.md's create-then-verify).
+ref_create() { gh api "repos/$repo/git/refs" -f "ref=refs/$1" -f "sha=$2" >/dev/null 2>&1 || :; }
 # <sha>: the commit's committer date and message, tab-separated.
 commit_of() { gh api "repos/$repo/git/commits/$1" --jq '[.committer.date, .message] | @tsv'; }
-# <iso date>: true when it is older than lock_ttl.
-expired() { [ $(( $(date +%s) - $(jq -rn --arg d "$1" '$d | fromdateiso8601') )) -gt "$lock_ttl" ]; }
+# <iso date>: 0 when it is older than lock_ttl, 1 when not, 2 when unparsable.
+expired() {
+  local s
+  s=$(jq -rn --arg d "$1" '$d | fromdateiso8601' 2>/dev/null) && [ -n "$s" ] || return 2
+  [ $(( $(date +%s) - s )) -gt "$lock_ttl" ]
+}
 # A new commit naming this driver, for the lock to point at.
 lock_commit() {
   gh api "repos/$repo/git/commits" -f "message=live-run lock: ${tmp##*/} on $(hostname)" \
@@ -35,27 +38,38 @@ lock_commit() {
 }
 # Take the lock, or exit unavailable: a fresh lock is another driver's run.
 lock_take() {
-  local c held info at who t old stale=""
-  c=$(lock_commit) || unavailable "cannot write the fixture lock on $repo"
-  if ref_claim "$lock_ref" "$c"; then lock_sha=$c; return; fi
-  held=$(lock_read) && [ -n "$held" ] && info=$(commit_of "$held") || unavailable "cannot read the fixture lock on $repo"
+  local mine held info at who rc taken taker stale=()
+  mine=$(lock_commit) || unavailable "cannot write the fixture lock on $repo"
+  ref_create "$lock_ref" "$mine"
+  held=$(lock_read) && [ -n "$held" ] || unavailable "cannot read the fixture lock on $repo"
+  [ "$held" != "$mine" ] || { lock_sha=$mine; return; }
+  info=$(commit_of "$held") || unavailable "cannot read the fixture lock on $repo"
   IFS=$'\t' read -r at who <<<"$info"
-  expired "$at" || unavailable "the fixture is locked by $who, last refreshed $at"
+  expired "$at"; rc=$?
+  [ "$rc" -ne 2 ] || unavailable "cannot read the fixture lock's date on $repo"
+  [ "$rc" -eq 0 ] || unavailable "the fixture is locked by $who, last refreshed $at"
   # A taker killed before its PATCH leaves its took- ref; once that ref's commit
   # has expired too, it is taken over the same way, by creating took-<its sha>.
-  t=$held
-  until ref_claim "live-run/took-$t" "$c"; do
-    old=$(ref_sha "live-run/took-$t") && [ -n "$old" ] && info=$(commit_of "$old") \
-      || unavailable "cannot read the takeover of the expired fixture lock"
-    expired "${info%%$'\t'*}" || unavailable "another driver is taking over the expired fixture lock"
-    stale+=" live-run/took-$t" t=$old
+  taken=$held
+  while :; do
+    ref_create "live-run/took-$taken" "$mine"
+    taker=$(ref_sha "live-run/took-$taken") || unavailable "cannot read the takeover of the expired fixture lock"
+    [ "$taker" != "$mine" ] || break
+    # Gone since the create failed: the other taker released it, and the lock
+    # it took is no longer the expired one read above.
+    [ -n "$taker" ] || unavailable "another driver took over the expired fixture lock"
+    info=$(commit_of "$taker") || unavailable "cannot read the takeover of the expired fixture lock"
+    expired "${info%%$'\t'*}"; rc=$?
+    [ "$rc" -ne 2 ] || unavailable "cannot read the takeover's date on $repo"
+    [ "$rc" -eq 0 ] || unavailable "another driver is taking over the expired fixture lock"
+    stale+=("live-run/took-$taken") taken=$taker
   done
-  took_refs="$stale live-run/took-$t"
+  took_refs=("${stale[@]}" "live-run/took-$taken")
   # Re-read: a driver that read the same expired lock may have taken it over
   # and released it since, freeing the took- ref for this one.
-  [ "$(lock_read)" = "$held" ] && gh api -X PATCH "repos/$repo/git/refs/$lock_ref" -f "sha=$c" -F force=true >/dev/null \
+  [ "$(lock_read)" = "$held" ] && gh api -X PATCH "repos/$repo/git/refs/$lock_ref" -f "sha=$mine" -F force=true >/dev/null \
     || unavailable "cannot take over the expired fixture lock"
-  lock_sha=$c
+  lock_sha=$mine
   echo "live-run: took over the fixture lock from $who, last refreshed $at" >&2
 }
 # Before each attempt: the lock still this driver's, its date moved to now.
@@ -70,7 +84,7 @@ lock_refresh() {
 # A failure is said on stderr; the lock then expires on its own.
 lock_release() {
   local r
-  for r in $took_refs; do
+  for r in "${took_refs[@]}"; do
     gh api -X DELETE "repos/$repo/git/refs/$r" >/dev/null || echo "live-run: refs/$r not deleted" >&2
   done
   [ -n "$lock_sha" ] || return 0
@@ -97,8 +111,15 @@ sweep_host() {
   done
 }
 # The open, unassigned ready-for-agent issues, each one a no-issue run would
-# select before the driver's.
+# select before the driver's; returns 2 when a read fails. The list lags a close
+# (a swept issue was still listed open, measured 2026-12-04), so each listed
+# issue is read again on its own.
 ready_issues() {
-  gh api --paginate "repos/$repo/issues?state=open&labels=ready-for-agent&per_page=100" \
-    --jq '.[] | select(.pull_request == null and .assignees == [] and any(.labels[]; .name == "ready-for-agent")) | .number'
+  local n listed
+  listed=$(gh api --paginate "repos/$repo/issues?state=open&labels=ready-for-agent&per_page=100" \
+    --jq '.[] | select(.pull_request == null) | .number') || return 2
+  for n in $listed; do
+    gh api "repos/$repo/issues/$n" \
+      --jq 'select(.state == "open" and .assignees == [] and any(.labels[]; .name == "ready-for-agent")) | .number' || return 2
+  done
 }
