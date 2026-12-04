@@ -9,9 +9,10 @@
 # together one wins. A PATCH is no compare-and-swap (a PATCH with force=false
 # moved this ref to an unrelated commit, measured 2026-12-04), so an expired lock
 # goes to the one driver that creates refs/live-run/took-<its sha>. A lock not
-# refreshed for lock_ttl (two attempts' wall cap, each plus a minute, and ten
-# minutes) has outlived any attempt, stranger-thread's two sessions included,
-# and is expired.
+# refreshed for its holder's lock_ttl (two attempts' wall cap, each plus a
+# minute, and ten minutes) has outlived any attempt, stranger-thread's two
+# sessions included, and is expired. The commit message records that ttl, since
+# a driver with a shorter wall cap would expire a holder still running.
 lock_ref=live-run/lock lock_sha="" took_refs=()
 lock_ttl=$(( 2 * (wall_cap + 60) + 600 ))
 # <ref>: its sha, nothing where it is absent; returns 2 when the read fails.
@@ -25,16 +26,19 @@ lock_read() { ref_sha "$lock_ref"; }
 ref_create() { gh api "repos/$repo/git/refs" -f "ref=refs/$1" -f "sha=$2" >/dev/null 2>&1 || :; }
 # <sha>: the commit's committer date and message, tab-separated.
 commit_of() { gh api "repos/$repo/git/commits/$1" --jq '[.committer.date, .message] | @tsv'; }
-# <iso date> <reason while fresh> <reason when unparsable>: return when the date
-# is older than lock_ttl, else exit unavailable with the reason that applies.
+# <iso date> <message> <reason while fresh> <reason when unparsable>: return
+# when the date is older than the ttl the message records, else exit
+# unavailable with the reason that applies.
 expired_or() {
-  local s
-  s=$(jq -rn --arg d "$1" '$d | fromdateiso8601' 2>/dev/null) && [ -n "$s" ] || unavailable "$3"
-  [ $(( $(date +%s) - s )) -gt "$lock_ttl" ] || unavailable "$2"
+  local s ttl=${2##*, ttl }
+  ttl=${ttl% s}
+  [[ $ttl =~ ^[0-9]+$ ]] || unavailable "$4"
+  s=$(jq -rn --arg d "$1" '$d | fromdateiso8601' 2>/dev/null) && [ -n "$s" ] || unavailable "$4"
+  [ $(( $(date +%s) - s )) -gt "$ttl" ] || unavailable "$3"
 }
 # A new commit naming this driver, for the lock to point at.
 lock_commit() {
-  gh api "repos/$repo/git/commits" -f "message=live-run lock: ${tmp##*/} on $(hostname)" \
+  gh api "repos/$repo/git/commits" -f "message=live-run lock: ${tmp##*/} on $(hostname), ttl $lock_ttl s" \
     -f "tree=$(git -C "$base" rev-parse 'origin/main^{tree}')" --jq .sha
 }
 # Take the lock, or exit unavailable: a fresh lock is another driver's run.
@@ -46,7 +50,7 @@ lock_take() {
   [ "$held" != "$mine" ] || { lock_sha=$mine; return; }
   info=$(commit_of "$held") || unavailable "cannot read the fixture lock on $repo"
   IFS=$'\t' read -r at who <<<"$info"
-  expired_or "$at" "the fixture is locked by $who, last refreshed $at" "cannot read the fixture lock's date on $repo"
+  expired_or "$at" "$who" "the fixture is locked by $who, last refreshed $at" "cannot read the fixture lock's date or ttl on $repo"
   # A taker killed before its PATCH leaves its took- ref; once that ref's commit
   # has expired too, it is taken over the same way, by creating took-<its sha>.
   taken=$held
@@ -58,7 +62,7 @@ lock_take() {
     # it took is no longer the expired one read above.
     [ -n "$taker" ] || unavailable "another driver took over the expired fixture lock"
     info=$(commit_of "$taker") || unavailable "cannot read the takeover of the expired fixture lock"
-    expired_or "${info%%$'\t'*}" "another driver is taking over the expired fixture lock" "cannot read the takeover's date on $repo"
+    expired_or "${info%%$'\t'*}" "${info#*$'\t'}" "another driver is taking over the expired fixture lock" "cannot read the takeover's date or ttl on $repo"
     stale+=("live-run/took-$taken") taken=$taker
   done
   took_refs=("${stale[@]}" "live-run/took-$taken")

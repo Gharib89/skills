@@ -25,16 +25,19 @@ host_hooks() {
   [ -z "${TOOK_CREATE_FAILS:-}" ] || touch "$LIVE_STUB/took-create-fails"
   [ -z "${ISSUE_CLOSE_FAILS:-}" ] || touch "$LIVE_STUB/issue-close-fails"
 }
-# The fixture lock held by another driver, last refreshed at <date>.
+# The fixture lock held by another driver, last refreshed at <date>, its ttl
+# LOCK_TTL (4320 s; empty: none recorded).
 lock_held() {
+  local m="live-run lock: tmp.other on elsewhere" t=${LOCK_TTL-4320}
+  [ -z "$t" ] || m+=", ttl $t s"
   mkdir -p "$LIVE_STUB/refs/live-run"; echo other-sha > "$LIVE_STUB/refs/live-run/lock"
-  jq -n --arg d "$1" '{sha: "other-sha", message: "live-run lock: tmp.other on elsewhere", committer: {date: $d}}' \
+  jq -n --arg d "$1" --arg m "$m" '{sha: "other-sha", message: $m, committer: {date: $d}}' \
     > "$LIVE_STUB/commits/other-sha.json"
 }
 # Another driver's takeover of that lock, its took- ref created at <date>: under
 # way while fresh, left by a taker killed before its PATCH once expired.
 took_held() {
   echo taker-sha > "$LIVE_STUB/refs/live-run/took-other-sha"
-  jq -n --arg d "$1" '{sha: "taker-sha", message: "live-run lock: tmp.taker on elsewhere", committer: {date: $d}}' \
+  jq -n --arg d "$1" '{sha: "taker-sha", message: "live-run lock: tmp.taker on elsewhere, ttl 4320 s", committer: {date: $d}}' \
     > "$LIVE_STUB/commits/taker-sha.json"
 }

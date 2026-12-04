@@ -13,7 +13,7 @@ source tests/live-run-lib.sh
 # A lock refreshed in the future is younger than any expiry, whatever the clock reads.
 fresh=2999-01-01T00:00:00Z
 check "a second driver started while a fresh lock is held is unavailable" \
-  "{\"result\":\"unavailable\",\"reason\":\"the fixture is locked by live-run lock: tmp.other on elsewhere, last refreshed $fresh\"}
+  "{\"result\":\"unavailable\",\"reason\":\"the fixture is locked by live-run lock: tmp.other on elsewhere, ttl 4320 s, last refreshed $fresh\"}
 rc=2" "$(LOCK_HELD=$fresh drive happy ambiguous)"
 check "and files no issue and runs no claude" "0 absent" \
   "$(ls "$LIVE_STUB/issues" | wc -l) $([ -e "$LIVE_STUB/claude.log" ] && echo present || echo absent)"
@@ -39,10 +39,18 @@ check "a takeover create whose answer is lost is this driver's takeover" '{"resu
 rc=0' "$(CREATE_LOST=1 LOCK_HELD=2000-01-01T00:00:00Z drive happy ambiguous)"
 check "and its took- ref is released on exit" "" "$(find "$LIVE_STUB/refs" -type f)"
 check "a lock whose date cannot be read is unavailable for that, not taken for a fresh lock" \
-  '{"result":"unavailable","reason":"cannot read the fixture lock'"'"'s date on Gharib89/ship-fixture"}
+  '{"result":"unavailable","reason":"cannot read the fixture lock'"'"'s date or ttl on Gharib89/ship-fixture"}
 rc=2' "$(LOCK_HELD=yesterday drive happy ambiguous)"
+# The holder's ttl decides, not this driver's: one with a shorter wall cap
+# would otherwise sweep the issue of a holder still running.
+check "a lock within its holder's ttl is fresh, whatever this driver's ttl" \
+  '{"result":"unavailable","reason":"the fixture is locked by live-run lock: tmp.other on elsewhere, ttl 99999999999 s, last refreshed 2000-01-01T00:00:00Z"}
+rc=2' "$(LOCK_TTL=99999999999 LOCK_HELD=2000-01-01T00:00:00Z drive happy ambiguous)"
+check "a lock that records no ttl is unavailable for that" \
+  '{"result":"unavailable","reason":"cannot read the fixture lock'"'"'s date or ttl on Gharib89/ship-fixture"}
+rc=2' "$(LOCK_TTL='' LOCK_HELD=2000-01-01T00:00:00Z drive happy ambiguous)"
 check "a takeover whose date cannot be read is unavailable for that" \
-  '{"result":"unavailable","reason":"cannot read the takeover'"'"'s date on Gharib89/ship-fixture"}
+  '{"result":"unavailable","reason":"cannot read the takeover'"'"'s date or ttl on Gharib89/ship-fixture"}
 rc=2' "$(TAKEOVER_HELD=yesterday LOCK_HELD=2000-01-01T00:00:00Z drive happy ambiguous)"
 check "a lock that cannot be read back after its create is unavailable, nothing filed" \
   '{"result":"unavailable","reason":"cannot read the fixture lock on Gharib89/ship-fixture"}
