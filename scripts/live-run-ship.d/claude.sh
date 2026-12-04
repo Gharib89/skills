@@ -50,11 +50,12 @@ codex_untrust() { # <dir>
   local cfg=${CODEX_HOME:-$HOME/.codex}/config.toml t
   [ -f "$cfg" ] || return 0
   t=$(mktemp "$cfg.XXXXXX") || return 1
+  trap 'rm -f "$t"; trap - RETURN' RETURN
   # The header matched as an exact line, through ENVIRON: awk -v would rewrite escapes in it.
   LIVE_RUN_TRUST_HEADER="[projects.\"$1\"]" awk '
     $0 == ENVIRON["LIVE_RUN_TRUST_HEADER"] { skip = 1; next }
     skip && /^\[/ { skip = 0 }
-    !skip' "$cfg" > "$t" && chmod --reference="$cfg" "$t" && mv "$t" "$cfg" || { rm -f "$t"; return 1; }
+    !skip' "$cfg" > "$t" && chmod --reference="$cfg" "$t" && mv "$t" "$cfg"
 }
 
 # jq program over one rollout file (slurped): its label (parent, subagent or
@@ -124,8 +125,8 @@ codex_result() { # <jsonl file> <sessions dir> <since file>
 codex_run() { # <co> <prompt>
   local rc
   (codex_exec "$1" "$2") >"$1.jsonl" 2>"$1.err"; rc=$?
-  codex_untrust "$(cd "$1" && pwd -P)" \
-    || { tail -n 40 "$1.err" >&2; unavailable "cannot remove $1 from Codex's trusted projects"; }
+  # awk, chmod and mv name their own failure on stderr.
+  codex_untrust "$(cd "$1" && pwd -P)" || unavailable "cannot remove $1 from Codex's trusted projects"
   codex_result "$1.jsonl" "${CODEX_HOME:-$HOME/.codex}/sessions" "$1.start" >"$1.json" 2>>"$1.err" || : >"$1.json"
   return "$rc"
 }
