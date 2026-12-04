@@ -93,11 +93,11 @@ rest`, logged first with `run-file call`; worked-around friction is a **Ship
 note**. [reference/mechanics.md](reference/mechanics.md) lists the gating calls
 and their shared contract, `--help` included.
 
-**0 · Isolate.** `preflight <issue>`, then `isolate`, per
+**0 · Isolate.** The canary, then `preflight <issue>`, then `isolate`, per
 [isolate.md](reference/isolate.md).
-**Done when:** `preflight` answered `ok: true`, `isolate` printed its path, any
-`## Worktree` `Bootstrap:` ran green, and, attended, the session is in that path
-(`EnterWorktree`, or
+**Done when:** the guard refused the canary, `preflight` answered `ok: true`,
+`isolate` printed its path, any `## Worktree` `Bootstrap:` ran green, and,
+attended, the session is in that path (`EnterWorktree`, or
 [adopted](reference/isolate.md#adopting-the-launched-worktree)).
 
 **1 · Understand.** Too vague to plan from the `read-issue` result: stop
@@ -177,7 +177,7 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 
 | Stop | Reason | Claim |
 |---|---|---|
-| `preflight` refused: its `reasons` ([runtime-map.md](reference/runtime-map.md) for `runtime unknown`), or `read-issue` failed | each reason, verbatim (`host-unreachable` for a failed read) | no claim |
+| `preflight` refused: its `reasons` (the canary's `guard not live` among them; [runtime-map.md](reference/runtime-map.md) for `runtime unknown`), or `read-issue` failed | each reason, verbatim (`host-unreachable` for a failed read) | no claim |
 | Issue too vague to plan | `ambiguous` | no claim |
 | Another run claimed it after preflight | `contested: <others>`, `held: another run of this identity holds it` | `contested`: no claim; `held`: the other run's |
 | A `--rework` run not admitted, or with nothing to rework | `not reworkable: <detail>`, `no feedback` | unchanged |

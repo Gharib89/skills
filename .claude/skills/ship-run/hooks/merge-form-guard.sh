@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # merge-form-guard: ship-run's PreToolUse hook on Bash, declared in its SKILL.md
-# frontmatter. A call to `merge.sh` or `run-file.sh gate admit` passes only in
+# frontmatter for Claude Code and in the project's .codex/hooks.json for Codex,
+# whose payload and exit-2 refusal match Claude Code's. A call to `merge.sh` or `run-file.sh gate admit` passes only in
 # the bare form: the script path (`.claude/skills/ship-run/scripts/...`, or the
 # absolute path of an install with no project copy) and literal arguments,
 # nothing else in the command. That is the form the owner's allow rules match;
@@ -16,6 +17,10 @@
 # the command's own `NAME=value` assignments resolved, `$PWD` and a `cd <dir>`
 # turned into a literal path, and redirects and pipes dropped.
 #
+# The canary, `preflight.sh canary`, is refused in every form, bare too, with a
+# message saying the refusal is the expected answer: preflight's phase-0 canary
+# call proves the guard fires, since a canary that runs stops the run.
+#
 # Quoting is judged as the shell would: a single-quoted `--ruling` holding `;`
 # or `$` is still bare. The lexer is deliberately small (no heredocs, no nested
 # substitutions): a command it misreads is one it refuses, never one it passes,
@@ -23,11 +28,11 @@
 
 set -uo pipefail
 input=$(cat) || exit 0
-case $input in *merge.sh* | *run-file.sh*) ;; *) exit 0 ;; esac
+case $input in *merge.sh* | *run-file.sh* | *preflight.sh*) ;; *) exit 0 ;; esac
 command -v jq >/dev/null 2>&1 || exit 0
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null) || exit 0
 cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null) || cwd=
-case $cmd in *merge.sh* | *run-file.sh*) ;; *) exit 0 ;; esac
+case $cmd in *merge.sh* | *run-file.sh* | *preflight.sh*) ;; *) exit 0 ;; esac
 
 # lex <string>: appends its segments (split at unquoted ; & && | || newline and
 # parens) to segs, each its words (split at unquoted blanks) joined by US,
@@ -107,7 +112,7 @@ unquote() { case $X in \'*\' | \"*\") X=${X:1:${#X}-2} ;; esac; }
 # nothing runs (an `echo`, a commit message) is not read. The word is ship's under a
 # ship-run or ship scripts directory, behind a variable, or as `./<script>`
 # after a `cd` into one; another tool's merge.sh is not.
-bare=() raw=() si=0
+bare=() raw=() si=0 canary=0
 while [ "$si" -lt "${#segs[@]}" ]; do
   IFS=$US read -r -a ws <<<"${segs[si]}"
   si=$((si + 1)) j=0 call=''
@@ -123,11 +128,12 @@ while [ "$si" -lt "${#segs[@]}" ]; do
     [ "$j" -gt 0 ] && pw=${ws[j - 1]}
     case $pw in eval | -*c)
       case $w in "$'"*) w=${w:1} ;; esac
-      case $w in [\'\"]*merge.sh* | [\'\"]*run-file.sh*) X=$w; unquote; lex "$X" ;; esac ;;
+      case $w in [\'\"]*merge.sh* | [\'\"]*run-file.sh* | [\'\"]*preflight.sh*) X=$w; unquote; lex "$X" ;; esac ;;
     esac
     expand "$w"; unquote; base=${X##*/}
     if { [ "$base" = merge.sh ] && [ -n "$nx2" ] && [[ $nx1 =~ ^[\"\']?(\$|[0-9]+[\"\']?$) ]]; } ||
-      { [ "$base" = run-file.sh ] && [ "$nx1 $nx2" = 'gate admit' ]; }; then
+      { [ "$base" = run-file.sh ] && [ "$nx1 $nx2" = 'gate admit' ]; } ||
+      { [ "$base" = preflight.sh ] && [[ $nx1 =~ ^[\"\']?canary[\"\']?$ ]]; }; then
       case $X in
         */ship-run/scripts/"$base" | */ship/scripts/"$base" | *'$'*) call=$X; break ;;
         "$base" | ./"$base") case $cdir in */ship-run/scripts* | */ship/scripts*) call=$X; break ;; esac ;;
@@ -142,6 +148,7 @@ while [ "$si" -lt "${#segs[@]}" ]; do
     j=$((j + 1))
   done
   [ -n "$call" ] || continue
+  [ "$base" = preflight.sh ] && { canary=1; continue; }
   # An absolute path is bare only with no project copy where the call runs: the
   # allow rule names the relative path, which an absolute one never matches.
   line=.claude/skills/ship-run/scripts/$base
@@ -162,6 +169,10 @@ while [ "$si" -lt "${#segs[@]}" ]; do
   r=''; for a in "${ws[@]}"; do r+=${r:+ }$a; done; raw+=("$r")
 done
 
+if [ "$canary" = 1 ]; then
+  echo "ship-run canary: refused as expected, so the merge-form guard is live. Do not run the canary again in any form; go on with preflight." >&2
+  exit 2
+fi
 [ "${#bare[@]}" -gt 0 ] || exit 0
 [ "${#segs[@]}" = 1 ] && [ "${#bare[@]}" = 1 ] && [ "$sep$redir$dollar" = 000 ] && [ "${bare[0]}" = "${raw[0]}" ] && exit 0
 

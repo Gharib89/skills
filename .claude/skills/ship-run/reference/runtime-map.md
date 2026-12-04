@@ -20,6 +20,7 @@ wrong runtime's rules. Every Codex value is labelled **measured** (on Codex
 | Worktree container, under the main checkout | `ship_worktree_dir` | `.claude/worktrees`, where `EnterWorktree` enters with no prompt | `.claude/worktrees` too (measured: Codex's tool list has no worktree tool), so a worktree made under either runtime is found by the other |
 | Skills CLI `--agent` value | `ship_skills_agent` | `claude-code` | `codex` (measured: skills 1.8.1 installs it to `.agents/skills`) |
 | Project config folder | `ship_project_config_dir` | `.claude` | `.codex` (measured: its `hooks.json` is read) |
+| Where the merge-form guard is wired, for the canary's `guard not live` detail | `ship_guard_home` | `SKILL.md`'s frontmatter hook, firing while the skill is loaded through the skill loader | `.codex/hooks.json` running `.agents/skills/ship-run/hooks/merge-form-guard.sh`, trusted with `/hooks` (measured: an untrusted hook is skipped without a warning; inferred from the trust keys in Codex's config, which name the hook file's absolute path: a checkout at a new path starts untrusted) |
 | User config folder | `ship_user_config_dir` | `$CLAUDE_CONFIG_DIR`, else `~/.claude` | `$CODEX_HOME`, else `~/.codex` (inferred: the Codex binary's own default) |
 
 ## Prose roles
