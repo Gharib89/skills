@@ -185,9 +185,7 @@ if [ "${*: -1}" = /compact ]; then
   jq -cn '{subtype: "success", result: "", total_cost_usd: 0.5, session_id: "s", num_turns: 0}'; exit 0
 fi
 play=$(head -n 1 "$S/script"); tail -n +2 "$S/script" > "$S/s"; mv "$S/s" "$S/script"
-# STUB_RUN_ROOT: the Run file goes there instead, as a Codex session passing
-# its own `--scratchpad` leaves it.
-run=${STUB_RUN_ROOT:-$XDG_STATE_HOME/ship/key}/ship-$n/run.md
+run=$XDG_STATE_HOME/ship/key/ship-$n/run.md
 mkdir -p "${run%/*}"
 phases() { # <last closed phase> <open phase>
   local p
@@ -310,6 +308,9 @@ printf '%s\n' "$*" >> "$S/codex.log"
 [ "$(readlink /proc/self/fd/0)" = /dev/null ] || echo stdin >> "$S/codex-stdin"
 # --trust records the folder in config.toml, as Codex does.
 [[ " $* " != *" --trust "* ]] || { mkdir -p "$CODEX_HOME" && printf '[projects."%s"]\ntrust_level = "trusted"\n\n' "$(pwd -P)" >> "$CODEX_HOME/config.toml"; }
+# The sandboxed shell sees XDG_STATE_HOME only through shell_environment_policy, as Codex's does.
+state=$(printf '%s\n' "$@" | sed -n 's/^shell_environment_policy\.set\.XDG_STATE_HOME="\(.*\)"$/\1/p')
+if [ -n "$state" ]; then export XDG_STATE_HOME=$state; else export XDG_STATE_HOME=$S/sandbox-read-only; fi
 prompt=${*: -1}; prompt=${prompt/#\$ship-run//ship-run}
 out=$(claude -p "$prompt"); rc=$?
 if [ "$rc" -ne 0 ]; then
