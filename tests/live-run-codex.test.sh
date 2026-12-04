@@ -12,9 +12,10 @@ source tests/lib.sh
 source tests/live-run-lib.sh
 
 export LIVE_RUN_RUNTIME=codex
+# Both runtimes' markers set, as when the driver runs inside one: each child must see only its own.
+export CLAUDECODE=1 CLAUDE_CODE_ENTRYPOINT=cli CODEX_THREAD_ID=t CODEX_CI=1
 # A table the driver must keep: only the trust entries its runs add go.
 mkdir -p "$CODEX_HOME" && printf '[projects."/kept"]\ntrust_level = "trusted"\n' > "$CODEX_HOME/config.toml"
-# The driver usually runs inside Claude Code; its markers must not reach codex.
 check "codex happy and ambiguous pass, the result naming its runtime" '["codex","pass"]' \
   "$(DRIVE_KEEP='[.runtime, .result]' drive happy ambiguous | head -n 1)"
 check "the codex run takes no budget cap and no model, and the skill is a mention" "2 0 0" \
@@ -34,6 +35,10 @@ check "a run with no rollout records null usage and approvals, never a guess" \
   '[{"input_tokens":null,"turns":null,"subagents":null,"tool_calls":null,"approvals":null,"refused":null}]' \
   "$(CODEX_NO_ROLLOUTS=1 DRIVE_KEEP='[.runs[0] | {input_tokens, turns, subagents, tool_calls, approvals, refused}]' drive happy ambiguous | head -n 1)"
 
+check "a string subagent source and usage lacking its cached count still read, the gap null" \
+  '[{"input_tokens":null,"output_tokens":32,"subagents":1,"tool_calls":3}]' \
+  "$(CODEX_SPARSE=1 DRIVE_KEEP='[.runs[0] | {input_tokens, output_tokens, subagents, tool_calls}]' drive happy ambiguous | head -n 1)"
+
 check "a codex turn.failed is unavailable, naming codex" '{"result":"unavailable","reason":"codex exec failed"}
 rc=2' "$(drive auth)"
 check "codex exiting 0 with no reply is unavailable" '{"result":"unavailable","reason":"codex exec output unreadable"}
@@ -51,6 +56,7 @@ rc=2' "$(LIVE_RUN_RUNTIME=bogus drive happy ambiguous)"
 unset LIVE_RUN_RUNTIME
 check "a claude run records its runtime and null approvals and refused" '["claude",null,null]' \
   "$(DRIVE_KEEP='[.runtime, .runs[0].approvals, .runs[0].refused]' drive happy ambiguous | head -n 1)"
+check "the claude child sees none of Codex's markers" "0" "$(cat "$LIVE_STUB/claude-env" 2>/dev/null | wc -l)"
 check "claude installs for claude-code, not codex" "0" "$(grep -c -- '--agent codex' "$LIVE_STUB/npx.log")"
 
 finish

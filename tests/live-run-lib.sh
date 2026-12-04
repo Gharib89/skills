@@ -155,6 +155,7 @@ if [ -z "${STUB_INNER:-}" ] && [[ " $* " == *" --input-format stream-json "* ]];
   exit 0
 fi
 printf '%s\n' "$*" >> "$S/claude.log"
+[ -z "${CODEX_THREAD_ID:-}${CODEX_CI:-}" ] || echo leaked >> "$S/claude-env"
 # STUB_SLEEP=<s>: each session, /compact included, takes that long.
 sleep "${STUB_SLEEP:-0}"
 # What Ship's in-place isolation meets: the tree's status, untracked files shown
@@ -336,9 +337,13 @@ usage() { # <input> <cached> <write> <output>
       cache_write_input_tokens: $c, output_tokens: $o, reasoning_output_tokens: 0, total_tokens: ($a + $o)}}}}'
 }
 call() { jq -cn --arg k "$1" '{type: "response_item", payload: {type: $k}}'; }
-{ meta "$tid" '"exec"' user; rec; usage 1 0 0 1; rec; call custom_tool_call; usage 100 60 5 20; } \
+# CODEX_SPARSE=1: the subagent's source names it by a string, and the parent's
+# last usage lacks cached_input_tokens, shapes the driver must read, not drop.
+if [ -n "${CODEX_SPARSE:-}" ]; then sub_src='{"subagent": "review"}'; else sub_src='{"subagent": {"thread_spawn": {}}}'; fi
+last_usage() { if [ -n "${CODEX_SPARSE:-}" ]; then jq -cn '{type: "event_msg", payload: {type: "token_count", info: {total_token_usage: {input_tokens: 100, output_tokens: 20}}}}'; else usage 100 60 5 20; fi; }
+{ meta "$tid" '"exec"' user; rec; usage 1 0 0 1; rec; call custom_tool_call; last_usage; } \
   > "$d/rollout-2026-12-04T00-00-00-$tid.jsonl"
-{ meta "$tid-sub" '{"subagent": {"thread_spawn": {}}}' user; rec; call function_call; call function_call; usage 10 4 0 5; } \
+{ meta "$tid-sub" "$sub_src" user; rec; call function_call; call function_call; usage 10 4 0 5; } \
   > "$d/rollout-2026-12-04T00-00-01-$tid-sub.jsonl"
 ask() { # <command> <outcome>
   jq -cn --arg c "$1" '{type: "response_item", payload: {type: "message", role: "user", content: [

@@ -23,8 +23,8 @@
 #                   `unavailable` before any run.
 #
 #   LIVE_RUN_RUNTIME: the agent runtime the model paths run on, claude (default,
-#                   `claude -p`) or codex (`codex exec --json --approve-for-me
-#                   --dangerously-bypass-hook-trust`, the skill invoked as
+#                   `claude -p`) or codex (`codex exec` as `codex_exec` in
+#                   live-run-ship.d/claude.sh runs it, the skill invoked as
 #                   `$ship-run <n> --unattended`, no `-m`: the account's default
 #                   model). On codex ship installs for `--agent codex` and the
 #                   source's .codex/hooks.json is copied into the clone;
@@ -75,7 +75,8 @@
 # with no other open, unassigned ready-for-agent issue left after the sweep (one
 # left is `unavailable`), it files the happy path's issue, and Ship must select
 # it, take it to the merge gate and post its summary as a comment on the PR.
-# Each runs `claude -p --model sonnet --permission-mode auto` with
+# Each runs the runtime's headless form (`claude -p --model sonnet
+# --permission-mode auto`, or `codex exec` as LIVE_RUN_RUNTIME says) with
 # `/ship-run <n> --unattended` (merge-policy and the rework without the flag,
 # no-issue without the number),
 # then closes the issue and every PR from the run and deletes its branches, pass
@@ -98,7 +99,7 @@
 # first attempt left undone still fails the result. Each run is capped by
 # `--max-budget-usd` (claude only) and the wall clock; hitting either is a failed check. What
 # keeps a run from happening or from being read (a missing tool, a failed
-# install, a clone ship's skill check would refuse, claude failing to run, the
+# install, a clone ship's skill check would refuse, the runtime failing to run, the
 # fixture repo unreachable, the run's PR head not fetchable) is `unavailable`.
 #
 # stdout: one JSON line {result: pass|fail, runtime, failed[], retried[], runs[]}, each
@@ -116,11 +117,10 @@
 #         agents), `turns` is `num_turns`, `subagents` is
 #         `subagent_stats.spawned`. Claude's JSON carries no tool-call count or
 #         auto-review, so there tool_calls, approvals and refused are null. On
-#         codex the driver builds that JSON from the JSONL and the session's
-#         rollout files (CODEX_HOME/sessions): one modelUsage entry per rollout,
-#         tool_calls over the parent and subagents, approvals [{command,
-#         outcome}] over every auto-review assessment, refused the commands of
-#         those not allowed; no rollout found leaves them null. A field the result omits is null, never a guess; per_path is null for a field any attempt lacked.
+#         codex, codex_result (live-run-ship.d/claude.sh) builds that JSON
+#         from the session's rollout files, its header saying how; approvals
+#         [{command, outcome}] lists each call Codex escalated to auto-review,
+#         refused the commands of those not allowed. A field the result omits is null, never a guess; per_path is null for a field any attempt lacked.
 #         Three repetitions per scenario are an engineering screen, not a
 #         statistical comparison.
 # exit:   0 pass · 1 a check failed · 2 unavailable, or a usage error, no jq or a Bash before 4.4,
@@ -161,13 +161,12 @@ wall_cap=${LIVE_RUN_WALL_S:-1800}
 cut_turns=${LIVE_RUN_CUT_TURNS:-15}
 paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,no-issue,head-moved,reviewer-outage,skipped-self-review}
 for p in ${paths//,/ }; do
-  case $p in happy|ambiguous|defect|red|merge-policy|compaction|stranger-thread|no-issue|head-moved|reviewer-outage|skipped-self-review) ;; *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;; esac
+  case $p in
+    compaction|stranger-thread) [ "$runtime" = claude ] || unavailable "$p runs only on claude" ;;
+    happy|ambiguous|defect|red|merge-policy|no-issue|head-moved|reviewer-outage|skipped-self-review) ;;
+    *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;;
+  esac
 done
-if [ "$runtime" = codex ]; then
-  for p in ${paths//,/ }; do
-    case $p in compaction|stranger-thread) unavailable "$p runs only on claude" ;; esac
-  done
-fi
 stranger=${LIVE_RUN_STRANGER:-ahmed-gharib89}
 stranger_token=""
 case ",$paths," in

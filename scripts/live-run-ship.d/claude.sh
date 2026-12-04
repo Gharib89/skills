@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# live-run-ship: the claude sessions a live path runs. Sourced by ../live-run-ship.sh, never run.
+# live-run-ship: the claude and codex sessions a live path runs. Sourced by ../live-run-ship.sh, never run.
 # shellcheck disable=SC2154 # variables the sourcing script sets and reads
 # The run's Run file, under the XDG_STATE_HOME the driver points into $tmp; nothing where none was written.
 run_file_of() { find "$tmp/state" -path "*/ship-$issue/run.md" 2>/dev/null | head -n 1; }
@@ -32,8 +32,8 @@ claude_run() { # <co> <claude args...>
 # into config.toml; codex_untrust takes it out. stdin is /dev/null: `codex exec`
 # otherwise waits on it. XDG_STATE_HOME goes in through shell_environment_policy:
 # Codex drops it from the sandboxed shell's environment, so run-file init would
-# aim at the read-only ~/.local/state (measured on 0.174.0). No -m (the account's default model) and no budget flag:
-# Codex has none. CLAUDECODE, CLAUDE_CODE_ENTRYPOINT and CLAUDE_CODE_REMOTE
+# aim at the read-only ~/.local/state (measured on 0.174.0). No -m: the run
+# takes the account's default model. No budget flag: Codex has none. CLAUDECODE, CLAUDE_CODE_ENTRYPOINT and CLAUDE_CODE_REMOTE
 # unset, for the reason claude_exec unsets Codex's.
 codex_exec() { # <co> <prompt>
   cd "$1" && XDG_STATE_HOME=$tmp/state exec env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_CODE_REMOTE \
@@ -43,13 +43,17 @@ codex_exec() { # <co> <prompt>
 
 # Removes the `[projects."<dir>"]` table `--trust` added to Codex's config.toml,
 # so live runs leave no trusted path behind; other tables are kept byte for byte.
+# Rewritten in place through a private temp file, so the file keeps its mode.
 codex_untrust() { # <dir>
-  local cfg=${CODEX_HOME:-$HOME/.codex}/config.toml
+  local cfg=${CODEX_HOME:-$HOME/.codex}/config.toml t rc
   [ -f "$cfg" ] || return 0
-  awk -v h="[projects.\"$1\"]" '
-    $0 == h { skip = 1; next }
+  t=$(mktemp "$cfg.XXXXXX") || return 1
+  # The header through ENVIRON: awk -v would read backslashes in the path as escapes.
+  LIVE_RUN_TRUST_HEADER="[projects.\"$1\"]" awk '
+    $0 == ENVIRON["LIVE_RUN_TRUST_HEADER"] { skip = 1; next }
     skip && /^\[/ { skip = 0 }
-    !skip' "$cfg" > "$cfg.live-run" && mv "$cfg.live-run" "$cfg"
+    !skip' "$cfg" > "$t" && cat "$t" > "$cfg"
+  rc=$?; rm -f "$t"; return "$rc"
 }
 
 # jq program over one rollout file (slurped): its label (parent, subagent or
@@ -62,7 +66,8 @@ codex_rollout_jq='
   .[0].payload as $m
   | {id: $m.id,
      label: (if ($m.source | type) == "object" and ($m.source.subagent? != null)
-             then (if $m.source.subagent.other? == "guardian" then "guardian" else "subagent" end) else "parent" end),
+             then (if ($m.source.subagent | type) == "object" and $m.source.subagent.other == "guardian"
+                   then "guardian" else "subagent" end) else "parent" end),
      usage: ([.[] | select(.type == "event_msg" and .payload.type == "token_count")] | last | .payload.info.total_token_usage // null),
      responses: ([.[] | select(.type == "token_usage_record")] | length),
      tools: ([.[] | select(.type == "response_item" and (.payload.type == "custom_tool_call" or .payload.type == "function_call"))] | length),
@@ -80,8 +85,10 @@ codex_rollout_jq='
 # subagent rollouts, plus `tool_calls` (parent and subagents, not guardians) and
 # `approvals` [{command, outcome}] over every auto-review assessment. The
 # rollouts are the files under <sessions dir> newer than <since file> whose first
-# line names the thread as its session_id; with none found the usage fields and
-# approvals are null, never a guess.
+# line names the thread as its session_id; with none found modelUsage,
+# num_turns, subagent_stats.spawned, tool_calls and approvals are null, never a
+# guess. approvals holds only what Codex escalated to auto-review: a command
+# that ran inside the sandbox is never assessed.
 codex_result() { # <jsonl file> <sessions dir> <since file>
   local tid f
   local -a found=()
@@ -103,7 +110,8 @@ codex_result() { # <jsonl file> <sessions dir> <since file>
        num_turns: ($parent.responses // null),
        subagent_stats: {spawned: (if $has then [$r[] | select(.label == "subagent")] | length else null end)},
        modelUsage: (if $has then $r | map({key: "\(.label) \(.id)", value: (.usage | if . == null then null else
-           {inputTokens: (.input_tokens - .cached_input_tokens), cacheReadInputTokens: .cached_input_tokens,
+           {inputTokens: (if .input_tokens == null or .cached_input_tokens == null then null
+                         else .input_tokens - .cached_input_tokens end), cacheReadInputTokens: .cached_input_tokens,
             cacheCreationInputTokens: .cache_write_input_tokens, outputTokens: .output_tokens} end)}) | from_entries else null end),
        tool_calls: (if $has then [$r[] | select(.label != "guardian") | .tools] | add else null end),
        approvals: (if $has then [$r[] | select(.label == "guardian") | .approvals[]] else null end)}'
@@ -115,8 +123,8 @@ codex_result() { # <jsonl file> <sessions dir> <since file>
 codex_run() { # <co> <prompt>
   local rc
   (codex_exec "$1" "$2") >"$1.jsonl" 2>"$1.err"; rc=$?
-  codex_untrust "$(cd "$1" && pwd -P)"
-  codex_result "$1.jsonl" "${CODEX_HOME:-$HOME/.codex}/sessions" "$1.start" >"$1.json" 2>/dev/null || : >"$1.json"
+  codex_untrust "$(cd "$1" && pwd -P)" || unavailable "cannot remove $1 from Codex's trusted projects"
+  codex_result "$1.jsonl" "${CODEX_HOME:-$HOME/.codex}/sessions" "$1.start" >"$1.json" 2>>"$1.err" || : >"$1.json"
   return "$rc"
 }
 
