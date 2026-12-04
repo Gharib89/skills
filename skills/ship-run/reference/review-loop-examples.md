@@ -1,7 +1,8 @@
 # Phase 7: worked examples of reviewer blocks
 
-Brand-level detail lives in the host adapters; these show how a reviewer maps
-onto the [review loop](review-loop.md) only.
+Read this file only when a reviewer block names Copilot, Codex or another
+brand this page maps. Brand-level detail lives in the host adapters; these show
+how a reviewer maps onto the [review loop](review-loop.md) only.
 
 - **GitHub Copilot as `on-request`**: requested under one login, reviewing under
   another, its check run under a third; the mechanics match each surface to its

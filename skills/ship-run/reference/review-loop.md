@@ -12,13 +12,11 @@ profile's `## Reviewers` are a second pair of eyes on top of it. So phase 7 is
 best-effort: ask each reviewer for a round, wait a bounded time, triage whatever
 landed, and report. A reviewer that answers nothing costs one
 bounded wait, not an investigation. Zero reviewers: skip the phase. Every
-reviewer whose `Fallback-for:` reads `None.` goes first; a fallback is driven
-when its primary exits `not reviewed` (`inline lane` aside), is capped with
-findings or stops `not landed`
-([Fallbacks](review-unconverged.md#fallbacks)). A reviewer
+reviewer whose `Fallback-for:` reads `None.` goes first, and a fallback is
+driven per [Fallbacks](review-unconverged.md#fallbacks). A reviewer
 re-reads the **whole PR** each round: treat each round as a fresh read of the
-committed tree. [review-loop-examples.md](review-loop-examples.md) maps real
-reviewers onto this loop.
+committed tree. [review-loop-examples.md](review-loop-examples.md) maps Copilot,
+Codex and other brands onto this loop.
 
 ## The round
 
@@ -42,9 +40,9 @@ The block's `Trigger:` fixes how a round starts; the brand fixes nothing.
   a round only on the current head.
 
 Per round: start it, `poll-pr <pr> --reviewer <name> [--since <iso>] --brief`,
-inline or in the background, triage what landed, push the fixes once, reply.
-A `status: pending` answer is no closed window: resume it with its `--cursor`
-([mechanics.md](mechanics.md#waits-past-540-s) has the cap). The next round
+inline or in the background, triage what landed, push the fixes once, reply
+(a `status: pending` answer resumes per
+[mechanics.md](mechanics.md#waits-past-540-s)). The next round
 starts only while the latest round's fixes changed the tree, the **fix-only
 diff** (the commits pushed since the last head a reviewer read) classifies
 `code` or `infra` under [phase 2's
@@ -66,8 +64,8 @@ uncapped loop; `auto-once` delivers one round whatever it reads, and under
 `on-push` the number ends ship's engagement while the reviewer may carry on. A
 round at the cap is dispositioned in full and ends the loop; say whether it was
 still landing real findings, which tells the human whether the budget was
-right. Small lane: at most one requested round; inline lane: none, or that one
-with `--review` ([small-lane.md](small-lane.md#the-inline-lane)). A lint or
+right. The small and inline lanes' rounds are
+[small-lane.md](small-lane.md)'s. A lint or
 flake fix after the loop ends earns no new request; an on-push reviewer re-reads
 it on its own, so disposition that round, which opens no further one. Where that
 round's dispositions change no file, append a new `Stop: <reviewer>: tree
@@ -95,8 +93,7 @@ admitted.
   None` round can still carry a `Previously missed` item; and one row per OPEN
   thread, the run's own replies dropped: `id`, `path`, `resolved`, `replied`
   and `lead`, its first comment's text. A thread row has no `body`: under
-  `--full` its `lead` is the whole comment. `--brief --full open` returns every
-  round and every open thread whole.
+  `--full` its `lead` is the whole comment.
 - **A body or `lead` ending `...[truncated]` has not been read.** Re-poll with
   `--brief --full <id>` for that round or thread before triage. Pass every id
   you will triage in one comma-separated `--full` list, so each thread is read
@@ -113,10 +110,6 @@ admitted.
   the run's shape. Run no `update-pr-title` between a workflow request and its
   poll: the run is matched by the PR's title. A clean Codex round is a landed
   round with no threads.
-- **Write a comment-transport phrase without its `@` everywhere but the
-  request**: `open-pr`, `update-pr-body`, `comment-pr` and `reply-thread`
-  refuse the phrase itself, since a stray one starts a round or a Codex task
-  no poll is waiting for.
 - **Exit 1 beside a landed round is still the answer.** A non-null
   `landed_by` with `done: false` and no `status` is triaged like any other; the
   brief's `pending_checks` names the checks still pending when the window
@@ -126,7 +119,7 @@ admitted.
 ## Triage, fix, reply
 
 - **Triage, don't apply**, at the judgment tier, with [phase 4's definition and
-  its two rejection rails](implement.md#phase-4-triage-and-depth-checks). Check
+  its two rejection rails](self-review.md#triage-and-depth-checks). Check
   the reviewer's `Instructions:` file when a finding contradicts it, and cite it
   when declining.
 - **Batch fixes into one push per round.** A fix to a rule goes to every copy of
@@ -136,10 +129,10 @@ admitted.
   the repo's edit rung, the per-file check its harness runs after each edit
   (`check.sh edit <file>...`), over the files it touched, or the local gate
   where the repo has no harness; a fix carrying a test is also proven red with
-  `--fix <fix commit>` ([evidence-lines.md](evidence-lines.md)). The local gate
-  is not re-run per round: the merge gate's [final head's
-  gate](merge-gate.md#attended-post-then-wait) covers it, never run while a
-  `code-review` is out.
+  `--fix <fix commit>` ([self-review.md](self-review.md#evidence-lines)); the
+  local gate waits for the [final head's
+  gate](merge-gate.md#attended-post-then-wait), never run while a `code-review`
+  is out.
 - **Reply in the thread**: `reply-thread <pr> <thread> --body-file` for every
   `replied: false` thread, `fixed in <sha>` or the decline and its reason. Once
   every thread carries a reply, run the block's `Resolve:` per thread; `Resolve:
@@ -155,11 +148,10 @@ admitted.
   a `## Review` line repeating the wrong claim is rewritten through
   `update-pr-body`, and a wrong Evidence line is answered by a `run-file note
   Evidence` line opening `Correction:`.
-- **A finding outside the PR's scope that merits an issue is filed by a real
-  `file-issue` call in this round**, `--outside-scope "<reason>"` when it cites
-  a path the PR changes, per [phase 2's adjacent
-  finds](implement.md#phase-2-adjacent-finds): the thread reply and the `##
-  Review` line name the issue from the call's answer.
+- **A finding outside the PR's scope that merits an issue is filed in this
+  round**, per [phase 2's adjacent finds](implement.md#phase-2-adjacent-finds):
+  the thread reply and the `## Review` line name the issue from the call's
+  answer.
 - **Write each round to the Run file as you disposition it**
   (`run-file note Evidence "<line>" --issue <issue>`, one call per line), one
   line per finding with its disposition, one per round whose
@@ -170,9 +162,9 @@ admitted.
 ## The exit
 
 Each reviewer leaves `Round: <reviewer> <n>: <text>` per round and one `Stop:`
-line in the Run file (`run-file note`); `run-file close 7` refuses a missing or
-misshapen one. `<text>` is the round's outcome, ending with `git diff
---shortstat <head the round read>..HEAD` after its push, or `no change`.
+line in the Run file (`run-file note`). `<text>` is the round's outcome, ending
+with `git diff --shortstat <head the round read>..HEAD` after its push, or `no
+change`.
 
 **A stop's `<sha>` is the round's `commit_id`** off its `rounds[]` row, the
 commit the host says it reviewed: the since rule lands a round on any head, so
@@ -184,28 +176,28 @@ A finding this run declined, raised again, earns no `tree unchanged`: fix it,
 or open the round's text with `re-raised declined: <the finding>` and stop on
 `cap at <sha>`, for the human at the merge gate.
 
-| Reason | When | Line | Fallback | `gate clean` |
-|---|---|---|---|---|
-| tree unchanged | The last dispositioned round changed no file, even at `Cap:` | `Stop: <r>: tree unchanged at <sha>` | no | clears while `<sha>` covers the head |
-| no reviewed commit | As above, its `commit_id` null | `Stop: <r>: no reviewed commit` | no | holds |
-| cap | `Cap:` spent, a docs-only fix ended the loop, or a re-raised decline | `Stop: <r>: cap at <sha>` | spent `Cap:` only | holds unless its fallback settled (spent `Cap:`) or a `Docs-only:` review covers the head (docs-only end) |
-| not landed | A round changed the tree, then the next did not land | `Stop: <r>: not landed` | yes | holds unless the fallback settled |
-| not reviewed | No round dispositioned, or its threads `unreachable`: triage it off its body, answer with `comment-pr`, keep its `Round:` | `Stop: <r>: not reviewed: <cause>` | yes | holds unless the fallback settled |
-| small lane | The lane's one round changed the tree | `Stop: <r>: small lane` | no | holds |
-| inline lane | The lane requested no round | `Stop: <r>: inline lane` | no | clears for `on-request` in an inline run |
-| auto-once | The round on PR open changed the tree | `Stop: <r>: auto-once` | no | holds |
-| not invoked | A fallback whose primary stopped neither `not reviewed`, `not landed` nor on a spent `Cap:` | `Stop: <r>: not invoked: <primary> reviewed` | n/a | clears |
+| Reason | When | Line | `gate clean` |
+|---|---|---|---|
+| tree unchanged | The last dispositioned round changed no file, even at `Cap:` | `Stop: <r>: tree unchanged at <sha>` | clears while `<sha>` covers the head |
+| no reviewed commit | As above, its `commit_id` null | `Stop: <r>: no reviewed commit` | holds |
+| cap | `Cap:` spent, a docs-only fix ended the loop, or a re-raised decline | `Stop: <r>: cap at <sha>` | holds unless its fallback settled (spent `Cap:`) or a `Docs-only:` review covers the head (docs-only end) |
+| not landed | A round changed the tree, then the next did not land | `Stop: <r>: not landed` | holds unless the fallback settled |
+| not reviewed | No round dispositioned, or its threads `unreachable`: triage it off its body, answer with `comment-pr`, keep its `Round:` | `Stop: <r>: not reviewed: <cause>` | holds unless the fallback settled |
+| small lane | The lane's one round changed the tree | `Stop: <r>: small lane` | holds |
+| inline lane | The lane requested no round | `Stop: <r>: inline lane` | clears for `on-request` in an inline run |
+| auto-once | The round on PR open changed the tree | `Stop: <r>: auto-once` | holds |
+| not invoked | A fallback its primary's exit does not call ([Fallbacks](review-unconverged.md#fallbacks)) | `Stop: <r>: not invoked: <primary> reviewed` | clears |
 
 The exit word opens the reviewer's `## Review` line and its merge-summary
 line: `reviewed` once a round landed and was dispositioned, `not reviewed:
 <cause>` when none was, or `not invoked: <primary> reviewed`. `<cause>` is
 `not_reviewed` off the last poll (`scripts/poll-pr.sh` lists each;
 `still-running` and `stale-head` carry their URL to the merge gate),
-`never-queued` or `quota` off `request-review`'s exit 1 or 3, or `inline
+`never-queued` or `quota` off `request-review`, or `inline
 lane`, never one you infer. Then what the rounds found and became of, from the
 Run file, plus a local review's finds, a fallback's reason, a later round that
 did not land, and the summed `reviewer_run.denied` with each non-zero round's
-URL; past three lines it [folds](pr-body-collapse.md#collapsing-long-sections).
+URL.
 `not reviewed` proceeds on green CI. A `Gating: yes` reviewer's declined
 finding exits `reviewed` and leaves `Override: <reviewer>: <finding>,
 <evidence>` in the Run file: it holds `gate clean`, and the merge summary cites
@@ -215,6 +207,8 @@ At exit, from the Run file, rewrite each grown section with `update-pr-body <pr>
 --section <name> --body-file <path>`, rebuilt entire: `"Special things to
 note"` for a grown deviations log, `"Needs attention"` for an issue filed or
 linked or a Ship defect or note, `"Change outline"` where `read-pr`'s
-`outline_missing` is non-empty or the change's shape moved, and `Review` last.
+`outline_missing` is non-empty or the change's shape moved, and `Review` last,
+an entry past three lines of detail
+[folded](pr-body-collapse.md#collapsing-long-sections).
 Then fix a title type off the recorded `Grade:` with `update-pr-title`, and
 `read-pr` reads everything back.

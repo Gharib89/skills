@@ -164,9 +164,9 @@ take_row() { # take_row <n>: sets line and lineno
 phase_read() { # phase_read <n>
   case $1 in
     0) echo reference/isolate.md ;;
-    1 | 2 | 4) echo reference/implement.md ;;
-    3) echo reference/verify.md ;;
-    5 | 8) echo reference/phase-steps.md ;;
+    1 | 2) echo reference/implement.md ;;
+    3 | 5 | 8) echo reference/verify.md ;;
+    4) echo reference/self-review.md ;;
     6) echo reference/pr-body.md ;;
     7) echo reference/review-loop.md ;;
     9) echo reference/merge-gate.md ;;

@@ -18,8 +18,8 @@ different pipeline: the same ten phases, with three things fixed by the flag.
 
 Before any of it, **`prepare --unattended`**, which in this lane runs whether
 or not the run is in a cloud sandbox, so a local `/ship-run --unattended` still
-reproduces a fire. Its first step is `tooling --install`, its second the
-profile's `## Cloud lane` `Bootstrap:`. Read the token through preflight's
+reproduces a fire ([Preparation](../SKILL.md#argument-and-flags) has its
+steps). Read the token through preflight's
 `user` and repo reads, which are the proof; `gh auth status` reports the working
 token as invalid behind the sandbox proxy.
 

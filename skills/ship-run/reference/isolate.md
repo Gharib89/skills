@@ -17,28 +17,25 @@ naming where this runtime wires the guard and the step that makes it fire
 
 ## What preflight proves
 
-Tooling, identity and push permission; each `reasons` entry is a row of the
-stop table, and an unattended run calls `preflight <issue> --unattended`. Azure
+Tooling, identity and push permission; an unattended run calls `preflight
+<issue> --unattended`. Azure
 DevOps has no cheap push probe, so preflight returns `unknown`, warns on stderr
 and continues: name the unproven check in the merge summary.
 
-The composed-skills guard refuses on the repo's own `.claude/skills` only, and
-beside it preflight's `warnings` lists, never refusing, each personal copy under
-`~/.claude/skills` that shadows ship or a skill it composes and differs from the
-project copy or cannot be compared with it; record each as a Ship note once
-the Run file exists
+The composed-skills guard refuses on the repo's own `.claude/skills` only;
+record each shadowing personal copy preflight's `warnings` lists as a Ship note
+once the Run file exists
 (`run-file note "Ship notes" "Ship-note: <warning>" --issue <issue>`), so the
 merge summary shows the run executed a copy the lock does not describe.
 
 ## Admission
 
-Admission by label is `ready-for-agent` always and `ready-for-human` in an
-attended run only; anything else is `not triaged`. An assignee, your own
-identity included, is `already claimed`: stale-claim recovery is a human
-unassigning by hand. A [rework run](rework.md) is the exception: it needs your
-own claim and an open PR, and isolates on that PR's branch. `existing PR` is an
-open PR whose body **closes** this issue. A head branch on origin ending in
-`-<issue>` is `existing branch`, whether or not a PR holds it.
+An assignee, your own identity included, is `already claimed`: stale-claim
+recovery is a human unassigning by hand. A [rework run](rework.md) is the
+exception: it needs your own claim and an open PR, and isolates on that PR's
+branch. `existing PR` is an open PR whose body **closes** this issue. A head
+branch on origin ending in `-<issue>` is `existing branch`, whether or not a PR
+holds it.
 
 ## The worktree
 
@@ -80,8 +77,7 @@ permission prompt, which is why `isolate` creates the worktree there. A session
 that edited a served file before `/ship-run` keeps its server where it started.
 
 Through any stop or hand-back the session stays in the worktree, so the human
-picks up there. At the merge gate it leaves with `ExitWorktree`
-(`action: "keep"`) before `cleanup` removes the folder. `CLAUDE_PROJECT_DIR`
+picks up there. `CLAUDE_PROJECT_DIR`
 stays the main checkout, so hooks run its scripts; the mechanics resolve the
 main checkout and the Run file through the git common directory.
 
