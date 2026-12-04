@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.86.0 (2026-12-04)
+
+### Features
+
+- **ship-run**: Merge refusals carry their remedy, and the always-read prose keeps one copy per rule
+  ([#1539](https://github.com/Gharib89/skills/pull/1539),
+  [`03f2761`](https://github.com/Gharib89/skills/commit/03f2761bc7cdd5d32b5f6a9090240c6cf1e90130))
+
+
 ## v0.85.0 (2026-12-03)
 
 ### Features
