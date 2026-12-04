@@ -9,7 +9,7 @@ hooks:
         - type: command
           command: 'g="$CLAUDE_PROJECT_DIR/.claude/skills/ship-run/hooks/merge-form-guard.sh"; [ -f "$g" ] || g="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/ship-run/hooks/merge-form-guard.sh"; [ -f "$g" ] || exit 0; exec bash "$g"'
 metadata:
-  version: 0.87.0
+  version: 0.89.0
   profile-schema: "5"
   composes: mattpocock/skills#f3fc5632f401156837ee3872f14fe33ccf1024ea:tdd mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa:codebase-design mattpocock/skills#c55ee46073ed923f86ce59a5eb3b6d895095d1b7:writing-for-agents mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa:code-review upstash/context7#9169e8b29fd744758e1fe2d3a2e826177b61b7a9:find-docs humanlayer/skills#ca7c8088db69e315a8b2deea43820270457f8f3c:show-me
 ---
@@ -18,9 +18,11 @@ metadata:
 
 This skill is **generic**: it knows how to ship and nothing about the repo, and
 every repo fact comes from the **ship profile**, `docs/agents/ship.md`. The copy
-under `.claude/skills/ship-run` is a **derived copy**, changed in its source
+in the project skill folder is a **derived copy**, changed in its source
 repo `Gharib89/skills` and refreshed through the command the repo's `### Ship`
-block in CLAUDE.md carries.
+block in CLAUDE.md carries. The prose names each tool by role, and
+[runtime-map.md](reference/runtime-map.md) names each role's tool, variable or
+folder in each agent runtime.
 
 **Version.** `preflight` prints ship's version as `version`; by default print
 `ship <version>` in the first reply and the merge summary, so the PR records
@@ -47,7 +49,7 @@ which ship produced it.
 Without `--unattended` the run is **attended**: any needed human action stops
 and asks, and the claim holds while it waits. **Preparation**, before `run-file
 init` in every run but the no-issue lane's inner one: `prepare` (`--unattended`
-in that lane). In a **cloud sandbox** (`CLAUDE_CODE_REMOTE=true`), or with that
+in that lane). In a **cloud sandbox**, or with that
 flag, it runs `tooling --install` then the profile's `## Cloud lane`
 `Bootstrap:`, elsewhere a no-op. A `failed` step stops the run, no claim, with
 its tail: `tooling` as `host-unreachable`, `bootstrap` as `bootstrap-failed`.
@@ -57,7 +59,7 @@ its tail: `tooling` as `host-unreachable`, `bootstrap` as `bootstrap-failed`.
 Load `tdd` (phase 2), `writing-for-agents` (phase 4, agent-facing docs),
 `code-review` (phase 4) and `find-docs` (any API claim, the profile's `Pinned:`
 libraries included: [implement.md](reference/implement.md#consult-current-docs))
-through the Skill tool, and tell any composed skill with an unattended mode that
+through a skill load, and tell any composed skill with an unattended mode that
 the run is unattended: it has no other way to know. **Read**
 `show-me` (phase 6, the Change outline) instead;
 [pr-body.md](reference/pr-body.md) says why.
@@ -97,7 +99,8 @@ and their shared contract, `--help` included.
 [isolate.md](reference/isolate.md).
 **Done when:** the guard refused the canary, `preflight` answered `ok: true`,
 `isolate` printed its path, any `## Worktree` `Bootstrap:` ran green, and,
-attended, the session is in that path (`EnterWorktree`, or
+attended, the session is in that path (entered with the runtime's worktree
+tool, or
 [adopted](reference/isolate.md#adopting-the-launched-worktree)).
 
 **1 · Understand.** Too vague to plan from the `read-issue` result: stop
@@ -159,7 +162,7 @@ line recorded where one applies), `close 7` took each reviewer's
 **9 · Merge gate.** The summary, then the merge or the return, per
 [merge-gate.md](reference/merge-gate.md).
 **Done when:** attended, `merge` and every `update-issue-body` exited 0 with no
-`false`, then `close 9`, then `ExitWorktree` unless adopted, then `cleanup
+`false`, then `close 9`, then leave the worktree unless adopted, then `cleanup
 <issue|none>` exited 0 with no `false`; unattended, `comment-pr` posted.
 
 ## The stops
@@ -190,7 +193,7 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 | The branch fell behind its base before the merge | `stale-base: behind <n> on <base>` | attended: holds while you merge the base in; unattended: hand back |
 | The PR is closed at the merge gate | `pr-closed: <state>` | attended: ask; unattended: hand back |
 | The PR's head moved after the merge gate read it | `head-moved: <current> != <gated>` | attended: holds while the gate re-reads the new head; unattended: not reached, the lane runs no merge |
-| `merge` refused before the host call | `no-gate-record: ...`, `checks-unsettled: ...`, `clean-gate-held: ...`, `cloud-sandbox: ...`, `base-retargeted: ...` | attended: holds while its `remedy` is applied; unattended: not reached, the lane runs no merge |
+| `merge` refused before the host call | `no-gate-record: ...`, `checks-unsettled: ...`, `clean-gate-held: ...`, `cloud-sandbox: ...`, `codex-runtime: ...`, `base-retargeted: ...` | attended: holds while its `remedy` is applied; unattended: not reached, the lane runs no merge |
 | `--inline` with `--unattended` or free text | `inline refused` | no claim |
 | `prepare` failed its Cloud lane `Bootstrap:` | `bootstrap-failed` | no claim |
 | Open PRs at or above the profile's `PR cap:` | `pr-queue-full` | no claim |
@@ -237,8 +240,8 @@ inline: read [reference/small-lane.md](reference/small-lane.md) first.
 
 ## Working standards
 
-These bind every edit a run makes, in every repo, regardless of a personal
-`~/.claude/CLAUDE.md`, `~/.claude/rules/` or personal skills:
+These bind every edit a run makes, in every repo, regardless of the runtime's
+personal instructions or personal skills:
 
 - **Simplest shape that solves the problem.** No speculative features,
   configurability or abstraction for single-use code; if the diff could be a

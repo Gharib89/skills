@@ -16,12 +16,12 @@ merge summary is the record, so nothing the body leaves out is lost.
 
 ## Opening it
 
-`open-pr <issue> --title --body-file` pushes and prints a `create`, none where
-a PR is open; run it as printed, as its own Bash call, since Claude Code counts
-a PR only when the create is the Bash command itself; then `open-pr <issue>
---verify`. The title is a Conventional-Commit subject stating the outcome the
-change delivers, honouring `Subject constraints:`, fixed later with
-`update-pr-title`. Then `reflect <issue> <pr>`.
+`open-pr <issue> --title --body-file` pushes and prints a `create`, none where a
+PR is open; run it as printed, as its own shell call, since a runtime can count
+a PR only when the create is the whole call ([runtime-map.md](runtime-map.md));
+then `open-pr <issue> --verify`. The title is a Conventional-Commit subject
+stating the outcome the change delivers, honouring `Subject constraints:`, fixed
+later with `update-pr-title`. Then `reflect <issue> <pr>`.
 
 ## What the body carries
 
@@ -63,7 +63,7 @@ and at what length, is written for its reader.
 Draw it from the diff at phase 6, not from phase 2's design; a redraw is not a
 deviation. `read-pr`'s `outline_missing` lists the changed paths the outline
 does not mention, and is the read-back check for it. A vendored skill's files
-count as mentioned by their folder, `.claude/skills/<name>/`.
+count as mentioned by their folder, `<name>/` in the project skill folder.
 
 It is a `diff` fence over a call tree, control flow, pseudocode or component
 tree, showing what the change **does**. Text forms only: Azure DevOps renders
@@ -80,9 +80,9 @@ replaces the fence only where the reviewer's question is "did the text change
 correctly", never "what does X now do", and it is visible so the self-review and
 the reviewer can dispute the call. A comment reword that changes which outcome a
 reader expects has a control-flow shape even though the diff is comments. The
-small lane takes no exemption. `show-me` supplies the form: read it from
-`.claude/skills/show-me/SKILL.md` rather than load it, because its upstream sets
-`disable-model-invocation`, which bars the Skill tool and not a read; the
+small lane takes no exemption. `show-me` supplies the form: read its
+`SKILL.md` in the project skill folder rather than load it, because its upstream
+sets `disable-model-invocation`, which bars a skill load and not a read; the
 constraints are ship's, and its menu of other uses is not.
 
 ## Special things to note: the folded deviations

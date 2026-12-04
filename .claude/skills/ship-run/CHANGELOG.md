@@ -7,6 +7,24 @@ released version. See
 
 <!-- version list -->
 
+## v0.89.0 (2026-12-04)
+
+### Features
+
+- **ship-run**: A Codex run stops at the merge gate and checks its sandbox first
+  ([#1544](https://github.com/Gharib89/skills/pull/1544),
+  [`9cc9d7f`](https://github.com/Gharib89/skills/commit/9cc9d7f4f80aeb85f4aa007c3fb2fb2f51d47f9c))
+
+
+## v0.88.0 (2026-12-04)
+
+### Features
+
+- **ship-run**: Ship-run prose names tools by role, enforced by the runtime map test
+  ([#1543](https://github.com/Gharib89/skills/pull/1543),
+  [`9570080`](https://github.com/Gharib89/skills/commit/9570080e2eb6d83f08751b009c20edd0c47c99d2))
+
+
 ## v0.87.0 (2026-12-04)
 
 ### Features

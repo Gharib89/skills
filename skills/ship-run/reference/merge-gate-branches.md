@@ -20,10 +20,16 @@ After `stale-base`, a base merge with no conflict to resolve leaves the
 reviewer stops and Verification passes covering the new head; one that resolved
 a conflict breaks that coverage.
 
-A **classifier denial** of a `merge.sh` or `run-file.sh gate admit` call
-(Claude Code's auto mode refusing it) means the call was not in the bare form
-[merge-gate.md](merge-gate.md#attended-post-then-wait) gives, so it missed the
-owner's allow rule, which already exists unless preflight's `warnings` named
+`cloud-sandbox` and `codex-runtime` are hand-backs: the run cannot merge from
+where it runs, so its remedy posts the summary and stops with the PR ready.
+`cloud-sandbox` waits for a human; `codex-runtime`, a run on the Codex runtime
+([runtime-map.md](runtime-map.md)), for a human or a Claude Code session the
+owner hands the PR to, either of which merges.
+
+A **classifier denial** of a `merge.sh` or `run-file.sh gate admit` call (the
+runtime's automatic approvals refusing it) means the call was not in the bare
+form [merge-gate.md](merge-gate.md#attended-post-then-wait) gives, so it missed
+the owner's allow rule, which already exists unless preflight's `warnings` named
 it. Re-check the form, run each call bare, and never propose a new allow rule.
 
 ## Changes asked at the gate

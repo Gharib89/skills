@@ -43,9 +43,29 @@ ship_project_root() { git rev-parse --show-toplevel 2>/dev/null; }
 # Codex marker counts; `CODEX_CI` is set even locally. Read without
 # ship_runtime, so a sandbox is told apart even where the runtime is not.
 ship_cloud_sandbox() { [ "${CLAUDE_CODE_REMOTE:-}" = true ]; }
+# Claude Code's shell tool, as its allow rules (`Bash(<command>:*)`) and its
+# hook matcher name it; Codex has neither.
+# shellcheck disable=SC2034  # read by lib/skills.sh
+SHIP_SHELL_TOOL=Bash
 # The marker as a stop reason names it.
 # shellcheck disable=SC2034  # read by merge
 SHIP_CLOUD_SANDBOX_MARKER='CLAUDE_CODE_REMOTE=true'
+
+# ship_runtime_merges: false only on a run known to be Codex, which stops at the
+# merge gate and hands the merge to a human or a Claude Code session (#1510). A
+# run whose runtime is unknown is not refused here: preflight already stopped it,
+# and CI runs the merge tests with no marker set.
+ship_runtime_merges() { [ "$(_ship_by_runtime '' yes no)" != no ]; }
+
+# ship_sandbox_mode [<runtime>]: the sandbox mode a run on <runtime> (default:
+# this run's) needs, named in preflight's stop when its git-directory write or
+# host call fails; empty for a runtime with no sandbox to set. Codex's
+# `workspace-write` sandbox alone leaves both git directories read-only and `gh`
+# with no network (measured, #1510), so a commit and every host call fail there.
+ship_sandbox_mode() {
+  _ship_by_runtime "${1:-}" '' \
+    "run Codex in auto-review mode: the workspace-write sandbox, each approval request judged by Codex's automatic reviewer"
+}
 
 # _ship_by_runtime <runtime> <claude-code value> <codex value>: prints the
 # value for <runtime>, this run's when <runtime> is empty, and returns 1 for a
