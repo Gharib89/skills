@@ -24,12 +24,10 @@ ship_help "$usage" "$@"
 [ $# -eq 1 ] && [ -d "$1" ] || ship_tooling "$usage"
 template=$(dirname "${BASH_SOURCE[0]}")/../codex-hooks.json
 file=$1/.codex/hooks.json
-answer() { jq -cn --arg f "$file" --arg a "$1" '{file: $f, action: $a}'; }
+# shellcheck source=codex-file.sh
+source "$(dirname "${BASH_SOURCE[0]}")/codex-file.sh"
 
-if [ ! -e "$file" ]; then
-  mkdir -p "$1/.codex" && cp "$template" "$file" || ship_fail "cannot write $file"
-  answer created; exit 0
-fi
+codex_create
 jq -e 'type == "object" and ((.hooks // {}) | type == "object") and ((.hooks.PreToolUse // []) | type == "array")
   and all((.hooks.PreToolUse // [])[]; type == "object" and ((.hooks // []) | type == "array" and all(.[]; type == "object")))' "$file" >/dev/null 2>&1 ||
   ship_fail "not a Codex hook file, an object whose hooks.PreToolUse is an array of groups each with a hooks array of objects: $file"
@@ -37,14 +35,10 @@ jq -e 'type == "object" and ((.hooks // {}) | type == "object") and ((.hooks.Pre
 guard='ship-run/hooks/merge-form-guard\.sh'
 same=$(jq --slurpfile t "$template" --arg g "$guard" \
   '[(.hooks.PreToolUse // [])[] | select(any(.hooks[]?; (.command // "") | test($g)))] == $t[0].hooks.PreToolUse' "$file")
-[ "$same" = true ] && { answer unchanged; exit 0; }
+[ "$same" = true ] && { codex_answer unchanged; exit 0; }
 
-# The merge is written beside the file and renamed over it, so an interrupted
-# run leaves the old file whole; cp -p first gives the copy the file's mode.
-tmp=$(mktemp "$file.XXXXXX") && trap 'rm -f "$tmp"' EXIT && cp -p "$file" "$tmp" || ship_fail "cannot write $file"
-jq --slurpfile t "$template" --arg g "$guard" '
+codex_replace jq --slurpfile t "$template" --arg g "$guard" '
   .hooks.PreToolUse = ([(.hooks.PreToolUse // [])[]
       | .hooks |= map(select((.command // "") | test($g) | not))
       | select(.hooks | length > 0)]
-    + $t[0].hooks.PreToolUse)' "$file" > "$tmp" && mv "$tmp" "$file" || ship_fail "cannot write $file"
-answer merged
+    + $t[0].hooks.PreToolUse)' "$file"

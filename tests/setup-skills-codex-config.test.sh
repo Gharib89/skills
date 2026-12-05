@@ -43,15 +43,55 @@ check "the key lands in that table, its other keys kept" \
 check "the merge leaves no temporary file" '' "$(find "$work/b/.codex" -name 'config.toml.*')"
 check "and keeps the file's mode" 640 "$(stat -c %a "$f" 2>/dev/null || stat -f %Lp "$f")"
 
-# writable_roots the owner already set is never edited by hand-rolled TOML.
-mkdir -p "$work/c/.codex"
-printf '[sandbox_workspace_write]\nwritable_roots = ["/opt/x"]\n' > "$work/c/.codex/config.toml"
-out=$(bash "$cfg" "$work/c" 2>/dev/null); rc=$?
-check_rc "an existing writable_roots exits 1" 1 "$rc"
-check "its error names the entry to add" yes \
-  "$(grep -qF '"~/.local/state/ship"' <<<"$(jq -r .error <<<"$out")" && echo yes || echo no)"
-check "and leaves the file as it was" '[sandbox_workspace_write]
-writable_roots = ["/opt/x"]' "$(cat "$work/c/.codex/config.toml")"
+# The root named anywhere but the table's own key is no entry: a comment, another
+# table's key, an indented header and a trailing comment are each read as TOML.
+# <config text> <expected action> <expected file>: one case on a fresh checkout.
+merge_case() {
+  rm -rf "$work/e"; mkdir -p "$work/e/.codex"; printf '%s\n' "$1" > "$work/e/.codex/config.toml"
+  check "$4: $2" "$2" "$(bash "$cfg" "$work/e" | jq -r .action)"
+  check "$4: the file" "$3" "$(cat "$work/e/.codex/config.toml")"
+}
+root='"~/.local/state/ship"'
+merge_case "# writable_roots = [$root]
+model = \"x\"" merged "# writable_roots = [$root]
+model = \"x\"
+
+$(cat "$template")" "a commented-out entry"
+merge_case "[profiles.p.sandbox_workspace_write]
+writable_roots = [$root]" merged "[profiles.p.sandbox_workspace_write]
+writable_roots = [$root]
+
+$(cat "$template")" "another table's entry"
+merge_case "  [ sandbox_workspace_write ]  # mine
+network_access = true" merged "  [ sandbox_workspace_write ]  # mine
+writable_roots = [$root]
+network_access = true" "an indented, spaced, commented header"
+merge_case "[sandbox_workspace_write]
+writable_roots = [\"/opt/x\"]  # a [note]" merged "[sandbox_workspace_write]
+writable_roots = [\"/opt/x\", $root]  # a [note]" "a one-line writable_roots is extended"
+merge_case "[sandbox_workspace_write]
+writable_roots = [ ]" merged "[sandbox_workspace_write]
+writable_roots = [$root]" "an empty writable_roots is filled"
+merge_case "[sandbox_workspace_write]
+  writable_roots = [\"/opt/x\", $root]" unchanged "[sandbox_workspace_write]
+  writable_roots = [\"/opt/x\", $root]" "an indented entry already naming the root"
+
+# A writable_roots the merge cannot edit as one line is refused, untouched.
+# <config text> <label>
+refuse_case() {
+  rm -rf "$work/c"; mkdir -p "$work/c/.codex"; printf '%s\n' "$1" > "$work/c/.codex/config.toml"
+  out=$(bash "$cfg" "$work/c" 2>/dev/null); rc=$?
+  check_rc "$2 exits 1" 1 "$rc"
+  check "$2: its error names the entry to add" yes \
+    "$(grep -qF "$root" <<<"$(jq -r .error <<<"$out")" && echo yes || echo no)"
+  check "$2: the file is left as it was" "$1" "$(cat "$work/c/.codex/config.toml")"
+}
+refuse_case "[sandbox_workspace_write]
+writable_roots = [
+  \"/opt/x\",
+]" "a multi-line writable_roots"
+refuse_case "sandbox_workspace_write.writable_roots = [\"/opt/x\"]" "a dotted top-level key"
+refuse_case "sandbox_workspace_write = { writable_roots = [\"/opt/x\"] }" "an inline table"
 
 # A root folder that cannot be created writes nothing, so a rerun can finish.
 rm -rf "$HOME/.local"; mkdir -p "$HOME/.local"; chmod a-w "$HOME/.local"

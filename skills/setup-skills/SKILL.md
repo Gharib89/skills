@@ -156,7 +156,7 @@ Ship calls `merge` and `gate admit` by the relative path an allow rule matches, 
 
 ### 7. Done
 
-Tell the user: the profile is at `docs/agents/ship.md`, the first `/ship-run <issue>` can run, and `cloud-ship` is installed: a cloud routine on this repo fires it with the one-line prompt `Run the cloud-ship skill.` (it selects its own issue; the prompt names no repo). The routine itself is one operator's schedule and not written here. They can edit `docs/agents/ship.md` directly later. Codex runs `.codex/hooks.json` only once trusted: before the first ship run on Codex, they trust it at Codex's session-start "Hooks need review" prompt or with `/hooks`. Untrusted, the run's canary stops it with `guard not live`, and Codex ignores `.codex/config.toml` too.
+Tell the user: the profile is at `docs/agents/ship.md`, the first `/ship-run <issue>` can run, and `cloud-ship` is installed: a cloud routine on this repo fires it with the one-line prompt `Run the cloud-ship skill.` (it selects its own issue; the prompt names no repo). The routine itself is one operator's schedule and not written here. They can edit `docs/agents/ship.md` directly later. Codex runs `.codex/hooks.json` only once trusted: before the first ship run on Codex, they trust it at Codex's session-start "Hooks need review" prompt or with `/hooks`. Untrusted, the run's canary stops it with `guard not live`. Codex reads `.codex/config.toml` only in a project they trusted, at Codex's trust prompt; untrusted, preflight stops `record root not writable`.
 
 ## Re-run
 

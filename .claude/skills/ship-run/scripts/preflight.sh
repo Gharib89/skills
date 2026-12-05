@@ -200,13 +200,12 @@ if [ -n "$mode" ]; then
     fi
     rm -f "$t"
   done
-  # The record root too, created when missing: Codex drops XDG_STATE_HOME and
-  # leaves ~/.local/state read-only outside its writable roots, which would fail
-  # run-file init after the claim (#1553). A root that does not exist yet stays
-  # read-only even when listed, so the fix names creating it.
-  rr=$(ship_record_root) || rr=''
-  if [ -n "$rr" ] && ! { mkdir -p "$rr" 2>/dev/null && t=$(mktemp "$rr/ship-write-probe.XXXXXX" 2>/dev/null); }; then
-    reasons+=("record root not writable: $rr; add \"${rr%/*}\" to sandbox_workspace_write.writable_roots in .codex/config.toml (setup-skills writes it), and create that folder outside the sandbox")
+  # The record root too, created when missing: a sandbox that leaves it
+  # read-only would fail run-file init after the claim (#1553).
+  if ! rr=$(ship_record_root); then
+    reasons+=("record root not writable: cannot resolve it (cksum failed)")
+  elif ! { mkdir -p "$rr" 2>/dev/null && t=$(mktemp "$rr/ship-write-probe.XXXXXX" 2>/dev/null); }; then
+    reasons+=("record root not writable: $rr; $(ship_record_root_fix "${rr%/*}")")
   fi
   rm -f "$t"
 fi
