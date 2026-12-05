@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Fixture shared by tests/live-run-ship.test.sh and tests/live-run-paths.test.sh, sourced
-# after tests/lib.sh from the repo root: the fake gh, claude and npx, the seed, and drive.
+# after tests/lib.sh from the repo root: the fake gh, claude and npx (the fake codex in tests/live-run-codex-lib.sh), the seed, and drive.
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir "$T/bin"
 export LIVE_STUB=$T/stub
 # Where the stub claude writes a session's transcript, as Claude Code does.
 export CLAUDE_CONFIG_DIR=$LIVE_STUB/claude
+# Where the stub codex writes a session's rollout files, as Codex does.
+export CODEX_HOME=$T/codex
 
 cat > "$T/bin/gh" <<'GH'
 #!/usr/bin/env bash
@@ -153,6 +155,7 @@ if [ -z "${STUB_INNER:-}" ] && [[ " $* " == *" --input-format stream-json "* ]];
   exit 0
 fi
 printf '%s\n' "$*" >> "$S/claude.log"
+[ -z "${CODEX_THREAD_ID:-}${CODEX_CI:-}" ] || echo leaked >> "$S/claude-env"
 # STUB_SLEEP=<s>: each session, /compact included, takes that long.
 sleep "${STUB_SLEEP:-0}"
 # What Ship's in-place isolation meets: the tree's status, untracked files shown
@@ -285,10 +288,13 @@ printf '%s\n' "$*" >> "$S/npx.log"
 src=$3 k=$5
 ! grep -qxF "$k" "$S/npx-fails" 2>/dev/null || { echo "install of $k failed"; exit 1; }
 ! grep -qxF "$k" "$S/npx-noop" 2>/dev/null || exit 0
-mkdir -p ".claude/skills/$k" && echo "$src" > ".claude/skills/$k/SKILL.md"
+dir=.claude/skills
+[[ " $* " != *" --agent codex "* ]] || dir=.agents/skills
+mkdir -p "$dir/$k" && echo "$src" > "$dir/$k/SKILL.md"
 jq --arg k "$k" --arg r "${src##*#}" '.skills[$k] = {ref: $r}' skills-lock.json > lock && mv lock skills-lock.json
 [ ! -e "$S/npx-locks" ] || touch .git/index.lock
 NPX
+source tests/live-run-codex-lib.sh
 chmod +x "$T/bin/"*
 export PATH="$T/bin:$PATH"
 
@@ -326,6 +332,6 @@ drive() {
   # The default paths of these cases are happy and ambiguous; PATHS names others,
   # DEFAULT_PATHS leaves the script's own default.
   if [ -n "${DEFAULT_PATHS:-}" ]; then unset LIVE_RUN_PATHS; else export LIVE_RUN_PATHS=${PATHS:-happy,ambiguous}; fi
-  bash scripts/live-run-ship.sh "${SRC:-$PWD}" 2>/dev/null | jq -c "${DRIVE_KEEP:-del(.runs, .per_path)}"
+  bash scripts/live-run-ship.sh "${SRC:-$PWD}" 2>/dev/null | jq -c "${DRIVE_KEEP:-del(.runs, .per_path, .runtime)}"
   printf 'rc=%s\n' "${PIPESTATUS[0]}"
 }
