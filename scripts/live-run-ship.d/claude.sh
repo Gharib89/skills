@@ -31,8 +31,11 @@ claude_run() { # <co> <claude args...>
 # canary stops `guard not live` (measured on 0.174.0). --trust writes the path
 # into config.toml; codex_untrust takes it out. stdin is /dev/null: `codex exec`
 # otherwise waits on it. XDG_STATE_HOME goes in through shell_environment_policy:
-# Codex drops it from the sandboxed shell's environment, so run-file init would
-# aim at the read-only ~/.local/state (measured on 0.174.0). Its value is a TOML
+# Codex drops it from the sandboxed shell's environment (measured on 0.174.0),
+# and the fixture keeps its records under $tmp, apart from the owner's. A real
+# run needs no variable: setup-skills' .codex/config.toml makes the default root,
+# ~/.local/state/ship, writable (#1553); $tmp is under /tmp, writable already,
+# and a writable root cannot pass a variable Codex drops. Its value is a TOML
 # basic string, written as a JSON string, which escapes a quote or a backslash
 # the same way. No -m: the
 # run takes the account's default model. No budget flag: Codex has none.

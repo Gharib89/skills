@@ -138,7 +138,7 @@ Whichever local gate item ran, or the existing gate a non-conforming probe left 
 
 **Reviewer scaffolding**, for each reviewer the user named that is not installed, and in a setup section re-run that names `reviewer-scaffolding`: follow [reference/reviewers.md](./reference/reviewers.md#scaffold).
 
-**Codex hook**: `.codex/hooks.json`, the file that runs ship-run's merge-form guard on Codex shell calls, from [codex-hooks.json](./codex-hooks.json). Show the template's entry in the draft, then write it with `.claude/skills/setup-skills/scripts/codex-hook.sh .`: it creates the file, or merges the guard entry into the repo's own and keeps every other hook, and a rerun leaves the file as it is. Without it a Codex ship run stops at preflight's canary with `guard not live`.
+**Codex hook** and **Codex config**: write `.codex/hooks.json`, which runs ship-run's merge-form guard on Codex shell calls, and `.codex/config.toml`, which makes ship's record root writable under Codex's sandbox, each as [reference/codex.md](./reference/codex.md) says.
 
 **Superseded ship scripts** (migrating repos): list what step 3 recorded, propose deletion, delete on confirm. Leave `local-gate.sh`, `live-e2e`, `copilot-pr-review-loop` and `cloud-ship-bootstrap.sh` (which is `## Cloud lane`'s `Bootstrap:`) in place.
 
@@ -156,7 +156,7 @@ Ship calls `merge` and `gate admit` by the relative path an allow rule matches, 
 
 ### 7. Done
 
-Tell the user: the profile is at `docs/agents/ship.md`, the first `/ship-run <issue>` can run, and `cloud-ship` is installed: a cloud routine on this repo fires it with the one-line prompt `Run the cloud-ship skill.` (it selects its own issue; the prompt names no repo). The routine itself is one operator's schedule and not written here. They can edit `docs/agents/ship.md` directly later. Codex runs `.codex/hooks.json` only once trusted: before the first ship run on Codex, they trust it at Codex's session-start "Hooks need review" prompt or with `/hooks`. Untrusted, the run's canary stops it with `guard not live`.
+Tell the user: the profile is at `docs/agents/ship.md`, the first `/ship-run <issue>` can run, and `cloud-ship` is installed: a cloud routine on this repo fires it with the one-line prompt `Run the cloud-ship skill.` (it selects its own issue; the prompt names no repo). The routine itself is one operator's schedule and not written here. They can edit `docs/agents/ship.md` directly later. Codex runs `.codex/hooks.json` only once trusted: before the first ship run on Codex, they trust it at Codex's session-start "Hooks need review" prompt or with `/hooks`. Untrusted, the run's canary stops it with `guard not live`. Codex reads `.codex/config.toml` only in a project they trusted, at Codex's trust prompt; untrusted, preflight stops `record root not writable`.
 
 ## Re-run
 

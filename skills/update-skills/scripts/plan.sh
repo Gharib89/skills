@@ -111,7 +111,8 @@ gate=local-gate
 [ -f "$root/docs/agents/harness.md" ] && gate=local-gate-harness
 for pair in pull_request_template.md:pr-template reviewers:reviewer-scaffolding "$gate.sh:$gate" \
   coding-standards.md:coding-standards dimension-labels.md:dimension-labels issue-tracker-ado.md:ado-tracker-doc \
-  ship-block.md:ship-block cloud-ship-bootstrap.sh:cloud-bootstrap codex-hooks.json:codex-hook; do
+  ship-block.md:ship-block cloud-ship-bootstrap.sh:cloud-bootstrap codex-hooks.json:codex-hook \
+  codex-config.toml:codex-config; do
   t=${pair%%:*} p=$skills/setup-skills/${pair%%:*}
   [ "$(old_blobs "$p")" = "$(new_blobs "$p")" ] && continue
   sections=$(jq -c --arg s "${pair#*:}" --arg t "$t" '. + [{section: $s, template: $t}]' <<<"$sections")

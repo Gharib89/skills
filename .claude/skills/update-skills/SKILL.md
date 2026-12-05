@@ -140,6 +140,7 @@ and writes land on confirm as setup-skills says.
 | `coding-standards` | **Coding standards** |
 | `dimension-labels` | **Triage labels on the host** and **The `## Dimension labels` section** |
 | `codex-hook` | **Codex hook** |
+| `codex-config` | **Codex config** |
 | `ado-tracker-doc` | step 1.1's Azure DevOps tracker doc |
 | `ship-block` | **The `### Ship` sub-block** |
 | `cloud-bootstrap` | **Cloud bootstrap** |

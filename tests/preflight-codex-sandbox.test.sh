@@ -48,8 +48,24 @@ if [ "$(id -u)" -ne 0 ]; then
   check "on Codex, a linked worktree's read-only git directory is caught too" 1 \
     "$(pf "$work/wt" CODEX_THREAD_ID=t | mode_reasons)"
   chmod u+w "$wtgit"
+
+  # The record root read-only, as Codex leaves ~/.local/state without the
+  # writable-roots setting (#1553): the run stops here, not at run-file init.
+  state=$work/state; mkdir -p "$state"; chmod a-w "$state"
+  root_reason() { jq -r '[.reasons[] | select(startswith("record root not writable: "))] | length'; }
+  out=$(pf "$repo" CODEX_THREAD_ID=t XDG_STATE_HOME="$state")
+  check "on Codex, an unwritable record root stops the run" 1 "$(root_reason <<<"$out")"
+  check "and the reason names the root, the writable-roots fix and project trust" true \
+    "$(jq --arg r "$state/ship/" --arg f "add \"$state/ship\" to sandbox_workspace_write.writable_roots in .codex/config.toml" \
+      --arg t "trust the project" \
+      'any(.reasons[]; startswith("record root not writable: " + $r) and contains($f) and contains($t))' <<<"$out")"
+  check "on Claude Code the record root is not probed" "$(pf "$repo" CLAUDECODE=1)" \
+    "$(pf "$repo" CLAUDECODE=1 XDG_STATE_HOME="$state")"
+  chmod u+w "$state"
+  check "on Codex, a missing record root folder is created and passes" "0 true" \
+    "$(pf "$repo" CODEX_THREAD_ID=t XDG_STATE_HOME="$work/state2" | root_reason) $(test -d "$work/state2/ship" && echo true)"
 else
-  skipped "read-only git directories: root writes through a-w"
+  skipped "read-only git directories and record root: root writes through a-w"
 fi
 
 # The host call failing, as `gh` with no network does.

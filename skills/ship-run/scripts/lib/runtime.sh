@@ -67,6 +67,16 @@ ship_sandbox_mode() {
     "run Codex in auto-review mode: the workspace-write sandbox, each approval request judged by Codex's automatic reviewer"
 }
 
+# ship_record_root_fix <folder>: how a run on this runtime makes <folder>, the
+# parent of every repo's record root, writable, named in preflight's `record
+# root not writable` stop; empty for a runtime with no sandbox to set. Codex
+# drops XDG_STATE_HOME and leaves ~/.local/state read-only outside its writable
+# roots, and keeps a listed root read-only until it exists (measured, #1553).
+ship_record_root_fix() {
+  _ship_by_runtime '' '' \
+    "add \"$1\" to sandbox_workspace_write.writable_roots in .codex/config.toml (setup-skills writes it), create that folder outside the sandbox, and trust the project (Codex reads .codex/config.toml only in a trusted project)"
+}
+
 # _ship_by_runtime <runtime> <claude-code value> <codex value>: prints the
 # value for <runtime>, this run's when <runtime> is empty, and returns 1 for a
 # runtime the map has no column for or a run whose runtime is unknown.
