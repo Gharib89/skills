@@ -82,6 +82,9 @@ do to pass.
   that needs only the newest items, carrying `# read-checked: <reason>` or
   `# paged: <reason>`, per the `read-verdict` and `list-paging` gates
   (`scripts/read-lint.sh`, the forms in [shell.md](shell.md)).
+- A temp file under `skills/` that a caller's trap removes, carrying
+  `# mktemp-checked: <reason>`, per the `mktemp-trap` gate
+  (`scripts/read-lint.sh mktemp`, the form in [shell.md](shell.md)).
 - A PR whose diff changes a skill's `description`, or a mechanic's usage line or
   `stdout:` header under a non-`feat` title, carrying a `Grade:` line under
   `## Special things to note`, per the `bump-guard` job's grade-statement step

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# scripts/read-lint.sh: the shell standard's two read rules over fixtures, and
-# the wiring that makes them fail the gate. The edit cases run a throwaway git
-# repo holding this repo's check.sh and hook config; without prek on PATH they
-# do not run.
+# scripts/read-lint.sh: the shell standard's read rules and trap rule over
+# fixtures, and the wiring that makes them fail the gate. The edit cases run a
+# throwaway git repo holding this repo's check.sh and hook config; without prek
+# on PATH they do not run.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -118,6 +118,70 @@ w p-noreason.sh 'gh api "repos/o/r/issues?per_page=20" # paged:'
 lint paging "$fixture/p-noreason.sh"
 check_rc "a marker with no reason does not exempt" 1 "$rc"
 
+# --- mktemp: each temp file a trap in scope names (incidents #1441, #1468, #1498)
+w m-second.sh 'log=$(mktemp); trap '"'"'rm -f "$log"'"'"' EXIT
+out=$(mktemp)
+gh api repos/o/r > "$out" 2> "$log"'
+lint mktemp "$fixture/m-second.sh"
+check_rc "a second mktemp beside a trap for another file fails" 1 "$rc"
+case $out in *'m-second.sh:2:'*'$out'*) check "and names the line and the variable" 0 0 ;; *) check "and names the line and the variable" 'line 2 and $out' "$out" ;; esac
+w m-func.sh 'review() {
+  local stderr
+  stderr=$(mktemp) || return 2
+  claude -p hi 2> "$stderr"
+}'
+lint mktemp "$fixture/m-func.sh"
+check_rc "a mktemp in a function with no trap fails" 1 "$rc"
+w m-func-other.sh 'call() {
+  local f h
+  f=$(mktemp); trap '"'"'rm -f "$f"; trap - RETURN'"'"' RETURN
+  h=$(mktemp)
+  az --debug rest --body "@$f" 2> "$h"
+}'
+lint mktemp "$fixture/m-func-other.sh"
+check_rc "a temp file beside a RETURN trap for another variable fails" 1 "$rc"
+case $out in *'m-func-other.sh:4:'*) check "and names that line alone" 0 0 ;; *) check "and names that line alone" 'line 4 only' "$out" ;; esac
+w m-other-scope.sh 'a() { f=$(mktemp); trap '"'"'rm -f "$f"; trap - RETURN'"'"' RETURN; }
+b() {
+  f=$(mktemp)
+  echo "$f"
+}'
+lint mktemp "$fixture/m-other-scope.sh"
+check_rc "a RETURN trap in another function does not clear it" 1 "$rc"
+w m-noreason.sh 'f=$(mktemp) # mktemp-checked:'
+lint mktemp "$fixture/m-noreason.sh"
+check_rc "a marker with no reason does not exempt" 1 "$rc"
+
+w m-ok.sh 'tmp=$(mktemp -d) || exit 2
+trap '"'"'rm -rf "$tmp"'"'"' EXIT
+log=$(mktemp) err=$(mktemp); trap '"'"'rm -f "$log" "$err"'"'"' EXIT
+cleanup() { rm -f "$buf"; }
+trap cleanup EXIT INT
+buf=$(command mktemp)
+one() { local f; f=$(mktemp); trap '"'"'rm -f "$f"; trap - RETURN'"'"' RETURN; echo "$f"; }
+two() {
+  local e out
+  e=$(mktemp) || return 2
+  trap '"'"'rm -f "${e}"; trap - RETURN'"'"' \
+    RETURN
+  out=$(mktemp)
+  trap '"'"'rm -f "$e" "$out"; trap - RETURN'"'"' RETURN
+}
+glob() {
+  g=$(mktemp)
+}
+trap '"'"'rm -f "$g"'"'"' EXIT
+callee() {
+  # mktemp-checked: an explicit rm -f below, under two'"'"'s RETURN trap
+  local h; h=$(mktemp)
+  x=$(mktemp) # mktemp-checked: removed on the single exit path below
+  rm -f "$h" "$x"
+}
+# mktemp in a comment is no temp file'
+lint mktemp "$fixture/m-ok.sh"
+check_rc "trapped, cleanup-function, global and marked temp files pass" 0 "$rc"
+check "with no output" "" "$out"
+
 check_rc "a missing file is a tooling error" 2 "$(bash scripts/read-lint.sh paging "$fixture/none.sh" >/dev/null 2>&1; echo $?)"
 
 # --- wiring
@@ -127,6 +191,9 @@ check "full runs the paging lint as its own row" 1 \
   "$(grep -c '^list-paging|scripts/read-lint.sh paging$' scripts/check.sh)"
 check "the repo's own scripts pass the verdict lint" "0" "$(bash scripts/read-lint.sh verdict >/dev/null 2>&1; echo $?)"
 check "the repo's own scripts pass the paging lint" "0" "$(bash scripts/read-lint.sh paging >/dev/null 2>&1; echo $?)"
+check "full runs the mktemp lint as its own row" 1 \
+  "$(grep -c '^mktemp-trap|scripts/read-lint.sh mktemp$' scripts/check.sh)"
+check "the repo's own skills pass the mktemp lint" "0" "$(bash scripts/read-lint.sh mktemp >/dev/null 2>&1; echo $?)"
 
 if ! command -v prek >/dev/null; then
   skipped "read lints at the edit rung: prek is not on PATH"
@@ -145,6 +212,9 @@ check_rc "an edited script with an unchecked jq -e capture fails the edit rung" 
 cp "$fixture/p-bad.sh" "$r/skills/demo/scripts/bad.sh"
 edit skills/demo/scripts/bad.sh
 check_rc "an edited script with an unpaged list read fails the edit rung" 1 "$rc"
+cp "$fixture/m-second.sh" "$r/skills/demo/scripts/bad.sh"
+edit skills/demo/scripts/bad.sh
+check_rc "an edited script with an untrapped mktemp fails the edit rung" 1 "$rc"
 printf '#!/usr/bin/env bash\nx=$(gh api repos/o/r) || exit 2\nprintf "%%s\\n" "$x"\n' > "$r/skills/demo/scripts/good.sh"
 edit skills/demo/scripts/good.sh
 check_rc "a conforming script passes" 0 "$rc"

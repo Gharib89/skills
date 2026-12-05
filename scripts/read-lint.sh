@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
-# The two read rules of docs/contributing/standards/shell.md, linted. Both
-# recurred in merged PRs because nothing looked: a failed read taken as an
-# answer (#1088, #1089, #1092, #1135, #1160, #1171) and a list read that stops
-# at its first page (#1108, #1161). `scripts/check.sh full` runs each mode as
-# its own row, and the edit rung runs each on an edited script through the
-# `read-verdict-lint` and `list-paging-lint` pre-commit hooks.
+# The two read rules and the trap rule of docs/contributing/standards/shell.md,
+# linted. Each recurred in merged PRs because nothing looked: a failed read
+# taken as an answer (#1088, #1089, #1092, #1135, #1160, #1171), a list read
+# that stops at its first page (#1108, #1161), and a temp file no trap removes
+# (#1441, #1468, #1498). `scripts/check.sh full` runs each mode as its own row,
+# and the edit rung runs each on an edited script through the
+# `read-verdict-lint`, `list-paging-lint` and `mktemp-trap-lint` pre-commit
+# hooks.
 #
 #   scripts/read-lint.sh verdict [<script>...]   a failed read taken as a verdict
 #   scripts/read-lint.sh paging  [<script>...]   an unpaged list read
-#   default files: every *.sh under skills/*/scripts
+#   scripts/read-lint.sh mktemp  [<script>...]   a temp file no trap removes
+#   default files: every *.sh under skills/*/scripts (mktemp: under skills/)
 #
 # verdict. A statement is one line, or the lines a trailing backslash joins.
 #  - A capture `v=$(gh|api|t3|ffmpeg|nvidia-smi ...)` fails with no `||` that
@@ -33,21 +36,86 @@
 # paging. The marker sits on a line of the statement or on the comment line
 # directly above it, since a trailing backslash leaves no room for one.
 #
+# mktemp. A `v=$(mktemp ...)` fails unless a trap in its scope names `$v`: a
+# RETURN or EXIT trap in the same function, or an EXIT trap at top level (which
+# also covers a global set inside a function). A trap whose action is one word
+# names `$v` when the function of that name does. A function is its definition
+# line up to the line holding its closing brace at the definition's indent, or
+# that one line when it closes there. Grepping a file for any `trap` misses a
+# second temp file beside a trapped one, two of the three incidents. Exempt: a
+# statement carrying `# mktemp-checked: <reason>` the same way, for a callee
+# that takes an explicit `rm -f` under its caller's RETURN trap, or a file a
+# sourcing script's trap removes.
+#
 # stdout: one `<file>:<line>: ...` line per violation, nothing when clean
 # exit: 0 clean · 1 a violation · 2 tooling
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 
 mode=${1:-}
-case $mode in verdict | paging) shift ;; *) printf 'usage: read-lint.sh verdict|paging [<script>...]\n' >&2; exit 2 ;; esac
+case $mode in verdict | paging | mktemp) shift ;; *) printf 'usage: read-lint.sh verdict|paging|mktemp [<script>...]\n' >&2; exit 2 ;; esac
 if [ "$#" -eq 0 ]; then
-  while IFS= read -r f; do set -- "$@" "$f"; done < <(find skills -path 'skills/*/scripts/*' -name '*.sh' | LC_ALL=C sort)
+  under='skills/*/scripts/*'; [ "$mode" = mktemp ] && under='skills/*'
+  while IFS= read -r f; do set -- "$@" "$f"; done < <(find skills -path "$under" -name '*.sh' | LC_ALL=C sort)
 fi
 for f in "$@"; do [ -f "$f" ] || { printf 'not a file: %s\n' "$f" >&2; exit 2; }; done
 
 rc=0
 for f in "$@"; do
-  out=$(awk -v mode="$mode" '
+  out=$(awk -v mode="$mode" -v q="'" '
+    # Names $v: a "$v" or "${v" not followed by more of a name.
+    function names(text, v) { return text ~ ("\\$\\{?" v "([^A-Za-z0-9_]|$)") }
+    function mktemp_lint(   i, l, d, k, ind, op, cl, o, c, s, t, rest, act, sig, a, v, sc, ok, m, mt) {
+      # Scopes: fn[i] is the function raw line i sits in, 0 at top level.
+      d = 0; nfn = 0
+      for (i = 1; i <= NR; i++) {
+        l = raw[i]
+        fn[i] = d ? stk[d] : 0
+        if (l ~ /^[ \t]*#/) continue
+        if (match(l, /^[ \t]*(function[ \t]+[A-Za-z_][A-Za-z0-9_:.-]*[ \t]*(\(\))?|[A-Za-z_][A-Za-z0-9_:.-]*[ \t]*\(\))[ \t]*[{(]/)) {
+          nfn++; fn[i] = nfn
+          k = l; sub(/^[ \t]*(function[ \t]+)?/, "", k); sub(/[ \t({].*$/, "", k); fname[nfn] = k; body[nfn] = l
+          ind = l; sub(/[^ \t].*$/, "", ind)
+          op = substr(l, RSTART + RLENGTH - 1, 1); cl = (op == "{") ? "}" : ")"
+          o = l; gsub("[^" op "]", "", o); c = l; gsub("[^\\" cl "]", "", c)
+          if (length(o) > length(c)) { d++; stk[d] = nfn; sind[d] = ind; scl[d] = cl }
+          continue
+        }
+        if (d) {
+          body[stk[d]] = body[stk[d]] "\n" l
+          if (substr(l, 1, length(sind[d]) + 1) == sind[d] scl[d]) d--
+        }
+      }
+      # Traps: each one, its scope, its signals and what its action reads.
+      ntr = 0
+      for (s = 1; s <= n; s++) {
+        t = st[s]
+        while (match(t, /(^|[ \t;&|({])trap[ \t]+/)) {
+          t = substr(t, RSTART + RLENGTH)
+          if (substr(t, 1, 1) == q) { act = substr(t, 2); sub(q ".*$", "", act); rest = substr(t, length(act) + 3) }
+          else if (t ~ /^"/) { act = substr(t, 2); sub(/".*$/, "", act); rest = substr(t, length(act) + 3) }
+          else { act = t; sub(/[ \t;].*$/, "", act); rest = substr(t, length(act) + 1)
+                 for (k = 1; k <= nfn; k++) if (fname[k] == act) act = act "\n" body[k] }
+          sig = rest; sub(/[;&|].*$/, "", sig)
+          ntr++; tsc[ntr] = fn[ln[s]]; tsig[ntr] = sig; tact[ntr] = act
+          t = rest
+        }
+      }
+      for (s = 1; s <= n; s++) {
+        t = st[s]; sub(/[ \t]#.*$/, "", t)
+        mt = st[s] " " ab[s]
+        if (mt ~ /#[ \t]*mktemp-checked:[ \t]*[^ \t]/) continue
+        sc = fn[ln[s]]
+        while (match(t, /(^|[ \t;&|(])[A-Za-z_][A-Za-z0-9_]*="?\$\([ \t]*(command[ \t]+)?mktemp([ \t)]|$)/)) {
+          a = substr(t, RSTART, RLENGTH); t = substr(t, RSTART + RLENGTH)
+          v = a; sub(/^[ \t;&|(]/, "", v); sub(/=.*$/, "", v)
+          ok = 0
+          for (m = 1; m <= ntr; m++)
+            if (names(tact[m], v) && ((tsc[m] == sc && tsig[m] ~ /(^|[ \t])(RETURN|EXIT)([ \t]|$)/) || (tsc[m] == 0 && tsig[m] ~ /(^|[ \t])EXIT([ \t]|$)/))) ok = 1
+          if (!ok) printf "%s:%d: $%s holds a mktemp file no trap in its scope names; add an EXIT trap at top level or a RETURN trap in its function, or mark a callee under its caller" q "s RETURN trap with a `# mktemp-checked: <reason>` marker\n", FILENAME, ln[s], v
+        }
+      }
+    }
     # Statements first: a trailing backslash joins the next line.
     { raw[NR] = $0 }
     END {
@@ -66,6 +134,7 @@ for f in "$@"; do
         }
         if (!joined) { n++; st[n] = cur; ab[n] = above; ln[n] = start; endl[n] = i; cur = "" }
       }
+      if (mode == "mktemp") { mktemp_lint(); exit }
       for (s = 1; s <= n; s++) {
         t = st[s]
         mt = t " " ab[s]
