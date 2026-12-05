@@ -3,12 +3,12 @@
 ## Contents
 
 - [Model tiers](#model-tiers)
-- [While a subagent is out, end the turn](#while-a-subagent-is-out-end-the-turn)
+- [While a subagent is out](#while-a-subagent-is-out)
 - [Once isolated](#once-isolated)
 - [The Run file](#the-run-file)
 
 What bloats the window is raw tool output landing in the main thread, not the
-work itself, so spend tokens on decisions, not dumps. The levers and the model
+work itself. The levers and the model
 tiers below are defaults you apply with judgment. What stays required: the
 scratch directory and Report file each subagent prompt names, edits under the
 worktree prefix, the ten tasks created at `init`, and what the Run file's
@@ -18,22 +18,21 @@ mechanics refuse.
 only when the raw output you would ingest dwarfs the conclusion you need: a
 multi-file map, a verification run, CI logs. When you can already point at the
 target (one or two known files, a single test node, one mechanic's projected
-JSON) work inline. A session with no subagent tools runs everything inline,
-still a complete run. The levers, in rough order of impact:
+JSON) work inline. A session with no subagent tools runs everything inline. The
+levers, in rough order of impact:
 
 - **Delegate reading, not just review.** Send the investigation to a cheap-tier
   subagent ("map how X, Y, Z connect; return signatures, call sites and data
   shapes") and read only the exact lines you will edit: a file you only need to
   *understand* stays out of main context. Ask neutral, current-state questions
   that want file and line pointers back, and keep the intended change in the
-  main thread: a brief that names the change gets back a reading bent toward it.
+  main thread.
 - **One reference file per call.** Files chained in one `cat` can pass the
   persist limit, costing a re-read each.
 - **Read the profile by `##` section**, naming the heading (`## Reviewers`,
   say) in a section-scoped `awk` or `sed -n`, for the sections a phase uses,
   rather than the whole file.
-- **Investigate inside the worktree from the start**, so every file you read is
-  the copy you will edit.
+- **Investigate inside the worktree from the start**.
 - **Targeted test nodes during the loop; the full suite only at the local
   gate.** A failing test file is named on the full run's last lines: read it
   there and re-run only that file through the runner the full check calls, never
@@ -52,8 +51,6 @@ rule.
 
 ## Model tiers
 
-Use the cheapest model that fits; reserve the strong tier for judgment.
-
 | Work | Model |
 |---|---|
 | Investigation and mapping | haiku |
@@ -63,28 +60,32 @@ Use the cheapest model that fits; reserve the strong tier for judgment.
 When you invoke `code-review`, tier its two axes yourself. Fall back to the
 nearest available tier rather than running everything on one model.
 
-## While a subagent is out, end the turn
+## While a subagent is out
 
-Dispatch a composed skill's subagents, then **end the turn**. The completion
-notification resumes the run on its own; a poll loop or output-file read buys
-nothing; the only sleep a run starts is a timer below.
+Dispatch a composed skill's subagents, then **end the turn** where the [run
+contract](../SKILL.md#the-run-contract) lets it: the completion notification
+resumes the run, and a poll loop or output-file read buys nothing.
+Elsewhere, on Codex call `wait_agent` until every agent has reported.
 
 **Every subagent call has a time limit**, implementation, fix and review agents
 alike: preflight's `subagent_limit`, in minutes. Each dispatch, one call or a
 round's several, gets one timer: a background `sleep <limit × 60>; echo timer:
 <labels>` whose command time limit exceeds it, each call's `<label>` its role
-and round (`execute`, `standards 2`). The last call back stops the timer. A
-timer back first: stop each call still out, record `run-file
-note Subagents "Cut: <label>: retried" --issue <issue>`, and dispatch those
-calls once more under a new timer. A review agent's second overrun records `Cut:
-<label>: did not complete` the same way, writes no Report file, and the run goes
-on: a phase-4 round records `Round: self-review <n>: <label> did not complete;
-no change` and ends the loop `Stop: self-review: cap at <HEAD>`, never `tree
-unchanged`, and a [local review](review-unconverged.md#the-local-review) writes
-its Report file as the one line `did not complete` and gives that as its line's
-`<result>`. An implementation or fix agent's second overrun records `Cut:
-<label>: stopped the run` and stops the run `red-after-retry: <label> past its
-time limit twice`.
+and round (`execute`, `standards 2`). The last call back stops the timer. On
+Codex the timer is a deadline `<limit × 60>` s after dispatch: each `wait_agent`
+call passes the time left as `timeout_ms`, at most 3600000 (measured on
+0.174.0), so a longer limit takes repeated calls, and the deadline passing with
+agents still out is the timer back. A timer back first: stop each call still
+out, record `run-file note Subagents "Cut: <label>: retried" --issue <issue>`,
+and dispatch those calls once more under a new timer. A review agent's second
+overrun records `Cut: <label>: did not complete` the same way, writes no Report
+file, and the run goes on: a phase-4 round records `Round: self-review <n>:
+<label> did not complete; no change` and ends the loop `Stop: self-review: cap
+at <HEAD>`, never `tree unchanged`, and a [local
+review](review-unconverged.md#the-local-review) writes its Report file as the
+one line `did not complete` and gives that as its line's `<result>`. An
+implementation or fix agent's second overrun records `Cut: <label>: stopped the
+run` and stops the run `red-after-retry: <label> past its time limit twice`.
 
 ## Once isolated
 
@@ -113,30 +114,25 @@ isolation, [implement.md](implement.md#phase-1-criteria-the-run-owes)) is the
 run's first write, placed by SKILL.md's [pipeline
 step](../SKILL.md#the-pipeline). Init reads the profile's `Tripwires:`, its
 Verification names, its reviewers and its `Legs:` into the checklist, prints
-the record's path and the run's `scratch` root, and opens phase 0. The record
-sits outside every checkout, so the gate never reads it and an isolated session
-can still write it.
+the record's path and the run's `scratch` root, and opens phase 0.
 
 The file is the run's **record**, the source of truth for where the run is and
 the home of the design and plan; it survives a mid-run context summary, so work
-straight through one, each phase at the width its lane gives it rather than the
-width the remaining context suggests. Every later call finds it from the issue
-alone, `--issue <issue>`, plus the same `--scratchpad` if init took one. The
-task list is its **display**, one harness task per item: create all ten from
-init's `items` in one parallel turn, then set phase 0 to its `mirror`, so the
-human sees the phases still ahead and not only the open one. `run-file next <n>`
-closes the open phase and opens `<n>`, and `open`, `close` and `skip` flip one
-phase, each returning the `mirror` its task takes. A Verification whose
-`Applies when:` you judged false takes `close 3 --result <name>=n/a`. One the PR
-adds to the profile owes a result too, since the merge gate judges the
-profile's headings: pass it to `close 3` with the rest, never to `skip 3`, which
-settles only those init named. After phase 3 has closed or been skipped, a
-Verification heading a later phase's fix adds takes the same `close 3 --result`.
-A **small-lane** run keeps all ten items and `skip`s each collapsed phase,
-so the record shows a decision and not a gap; re-running `skip <n> "<reason>"`
-replaces a reason a wider diff outgrew, though phase 3's settled results keep
-the first skip's reason. A harness that refuses the task tools has answered: run
-on the file alone.
+straight through one, each phase at its lane's width. Every later call finds it
+from the issue alone, `--issue <issue>`, plus the same `--scratchpad` if init
+took one. The task list is its **display**, one harness task per item: create
+all ten from init's `items` in one parallel turn, then set phase 0 to its
+`mirror`. `run-file next <n>` closes the open phase and opens `<n>`, and `open`,
+`close` and `skip` flip one phase, each returning the `mirror` its task takes. A
+Verification whose `Applies when:` you judged false takes `close 3 --result
+<name>=n/a`. One the PR adds to the profile owes a result too, since the merge
+gate judges the profile's headings: pass it to `close 3` with the rest, never to
+`skip 3`, which settles only those init named. After phase 3 has closed or been
+skipped, a Verification heading a later phase's fix adds takes the same `close 3
+--result`. A **small-lane** run keeps all ten items and `skip`s each collapsed
+phase; re-running `skip <n> "<reason>"` replaces a reason a wider diff outgrew,
+though phase 3's settled results keep the first skip's reason. A harness that
+refuses the task tools has answered: run on the file alone.
 
 **Every attested line goes through `run-file note <section> <line> --issue
 <issue>`** (`Round:`, `Stop:`, `Criterion <n>:`, `Noted:`, `Filed:`):
@@ -155,7 +151,7 @@ subagent's write to a file named `report*.md`
 only the path and a summary of at most five lines. No file at the named path
 is a report that failed to arrive, a red that SKILL.md's stops govern, except a
 review agent cut twice
-[at the time limit](#while-a-subagent-is-out-end-the-turn), whose round is
+[at the time limit](#while-a-subagent-is-out), whose round is
 recorded and the run goes on. An inline pass writes the same file itself before
 dispositioning. The Run file's
 `## Design and plan` names every round's paths as each round is dispatched;
