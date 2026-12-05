@@ -79,13 +79,9 @@ read [review-unconverged.md](review-unconverged.md#the-local-review) for it.
 
 ## Reading a round
 
-`poll-pr` returns the reviewer's rounds, each graded `substantive`, threads with
-resolved state, `landed_by` naming the rule that admitted a round, `refused_by`
-a quota or rate-limit notice, or a native reviewer's reply, admitted in its
-place, `reviewer_run` for a comment transport, `reviewer_blocked` a quota
-notice the rule did not admit (cite it on the `## Review` line, never as the
-reason), and `not_reviewed`, the cause the poll observed where no round was
-admitted.
+`poll-pr`'s header defines each field it returns. `reviewer_blocked` is a quota
+notice the landing rule did not admit: cite it on the `## Review` line, never as
+the reason.
 
 - **`--brief` is how a round is read**: one `rounds[]` row per round, its body
   stripped of HTML and cut to the lead line, the `Findings:` line and the
@@ -98,12 +94,13 @@ admitted.
   `--brief --full <id>` for that round or thread before triage. Pass every id
   you will triage in one comma-separated `--full` list, so each thread is read
   whole.
+- **To read the host's head without waiting**, pass it as `--sha`: `poll-pr
+  <pr> --reviewer <name> --brief --full <ids> --sha <head_sha>`, `<head_sha>`
+  off `read-pr`, answers that head's rounds at once. Never read a round's body
+  or a thread with a direct `gh api` call.
 - **Findings live in the body as well as in threads**, and a reviewer's reply to
   one thread posts as a bodiless review row that looks like the next round
   arriving: only `substantive: true` counts.
-- **The since rule needs a timed round.** An Azure DevOps vote carries no time,
-  so a reviewer whose only signal is a vote reads `silent` under it; its
-  threads are stamped and land normally.
 - **A comment transport's window is its status source**: the workflow run
   `Workflow:` names, held open while the run is going, or, under `Workflow:
   native codex`, Codex's own status on the PR, reported on `reviewer_run` in
@@ -111,10 +108,8 @@ admitted.
   poll: the run is matched by the PR's title. A clean Codex round is a landed
   round with no threads.
 - **Exit 1 beside a landed round is still the answer.** A non-null
-  `landed_by` with `done: false` and no `status` is triaged like any other; the
-  brief's `pending_checks` names the checks still pending when the window
-  closed, and `stale: true` says the host still showed another head than the
-  expected one; a round the since rule landed stands even so.
+  `landed_by` with `done: false` and no `status` is triaged like any other,
+  beside `pending_checks` or a since-rule round's `stale: true` alike.
 
 ## Triage, fix, reply
 
@@ -133,6 +128,11 @@ admitted.
   local gate waits for the [final head's
   gate](merge-gate.md#attended-post-then-wait), never run while a `code-review`
   is out.
+- **Re-read the body after each fix push**, against the diff since the head
+  the body was last written at: rewrite `"Change outline"` and `"Special things
+  to note"` with `update-pr-body` when an outline snippet no longer matches the
+  diff, or the push removed a sentence, moved a default or consolidated code
+  the body does not name.
 - **Reply in the thread**: `reply-thread <pr> <thread> --body-file` for every
   `replied: false` thread, `fixed in <sha>` or the decline and its reason. Once
   every thread carries a reply, run the block's `Resolve:` per thread; `Resolve:
