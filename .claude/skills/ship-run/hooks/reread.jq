@@ -20,10 +20,11 @@ def boundaries: [to_entries[] | select(.value.type == "system" and .value.subtyp
 
 # The last value a tool result before index $b printed under "<key>" matching
 # <pattern>: `run_file` for the Run file, `read` for the last flip's reference.
-# Only a result that is one JSON document counts, as run-file.sh prints, so a
-# grep or sed of test fixtures holding those keys is no decoy.
+# Only a result line that is one JSON document counts, as run-file.sh prints
+# (the runtime can append its own notes on later lines), so a grep or sed of
+# test fixtures holding those keys is no decoy.
 def printed($key; $pattern; $b): [.[:$b][] | select(.type == "user") | .message.content[]?
-  | select(.type? == "tool_result") | .content | text | fromjson? | .. | objects | .[$key]? | strings
+  | select(.type? == "tool_result") | .content | text | split("\n")[] | fromjson? | .. | objects | .[$key]? | strings
   | select(test("^(" + $pattern + ")$"))] | last;
 def run_file_before($b): printed("run_file"; ".+"; $b);
 def flip_read_before($b): printed("read"; "reference/[A-Za-z0-9._-]+\\.md"; $b);

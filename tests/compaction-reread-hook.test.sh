@@ -63,6 +63,9 @@ check_rc "a grep line holding a run_file and read is no flip" 2 \
   "$(hook "$(transcript '[]' 'tests/x.test.sh:12:  {"run_file": "/s/decoy/run.md", "read": "reference/verify.md"}')")"
 check "and the refusal still names the real Run file and reference" "  $run_file
   $skill/reference/self-review.md" "$(grep '^  ' "$T/err")"
+check_rc "a flip whose result the runtime appended a note to still counts" 2 \
+  "$(hook "$(transcript '[{"file_path": "/s/ship/k/ship-7/run.md"}, {"file_path": "/c/ship-run/reference/self-review.md"}]' "$(jq -cn '{run_file: "/s/ship/k/ship-7/run.md", read: "reference/verify.md"}')
+[This command modified 1 file you've previously read]")")"
 check_rc "a transcript with no boundary passes" 0 "$(t=$(transcript '[]'); sed -i '/compact_boundary/d' "$t"; hook "$t")"
 check_rc "a boundary before any Run file was written passes" 0 "$(t=$(transcript '[]'); sed -i '1,2d' "$t"; hook "$t")"
 check_rc "a missing transcript passes" 0 "$(hook "$T/nope.jsonl")"
