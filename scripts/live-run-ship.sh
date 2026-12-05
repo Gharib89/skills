@@ -30,7 +30,8 @@
 #                   the .agents/skills link, as ship's repair line does, and
 #                   the source's .codex/hooks.json is copied into the clone;
 #                   compaction and stranger-thread run only on claude
-#                   (`unavailable` on codex); cost_usd is null and there is no
+#                   (`unavailable` on codex when named, left out of codex's
+#                   default); cost_usd is null and there is no
 #                   budget cap, only the wall clock; the mechanic paths are
 #                   runtime-free. Any other value is `unavailable`.
 #
@@ -158,7 +159,9 @@ repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
 budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; no-issue) echo 2.20 ;; *) echo 2.50 ;; esac; }
 wall_cap=${LIVE_RUN_WALL_S:-1800}
 cut_turns=${LIVE_RUN_CUT_TURNS:-15}
-paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,compaction,no-issue,head-moved,reviewer-outage,skipped-self-review}
+paths=happy,ambiguous,defect,red,merge-policy,compaction,no-issue,head-moved,reviewer-outage,skipped-self-review
+[ "$runtime" = claude ] || paths=${paths/,compaction/}
+paths=${LIVE_RUN_PATHS:-$paths}
 for p in ${paths//,/ }; do
   case $p in
     compaction|stranger-thread) [ "$runtime" = claude ] || unavailable "$p runs only on claude" ;;

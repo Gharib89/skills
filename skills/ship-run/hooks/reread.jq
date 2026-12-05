@@ -9,10 +9,11 @@ def text: if type == "string" then . else [.[]? | .text? // empty] | join("\n") 
 # A read is a Read of a path ending <p>, or a Bash read command (Ship reads
 # references with `sed -n`) whose arguments, before any separator, end one in
 # <p>; a sed or awk -i edit, or a redirect into <p>, is a write, not a read.
+# <p> is matched as text: the Run file's state folder can hold any character.
 def reads($p): .message.content[]? | select(.type? == "tool_use")
   | (.name == "Read" and ((.input.file_path? // "") | endswith($p)))
     or (.name == "Bash" and ((.input.command? // "")
-      | test("(^|[\n;&|(])\\s*((cat|head|tail|grep|less)\\s|(sed|awk)\\s(?!([^\n;&|]*\\s)?-i))[^\n;&|>]*" + ($p | gsub("\\."; "\\.")) + "([\\s;&|)\"']|$)")));
+      | test("(^|[\n;&|(])\\s*((cat|head|tail|grep|less)\\s|(sed|awk)\\s(?!([^\n;&|]*\\s)?-i))[^\n;&|>]*" + ($p | gsub("(?<c>[\\\\.^$|?*+()\\[\\]{}])"; "\\\(.c)")) + "([\\s;&|)\"']|$)")));
 
 # The indexes of the transcript's compact boundaries, in order.
 def boundaries: [to_entries[] | select(.value.type == "system" and .value.subtype == "compact_boundary") | .key];

@@ -57,6 +57,12 @@ check_rc "a command that is not run-file passes" 0 "$(hook "$(transcript '[]')" 
 check_rc "a transcript with no boundary passes" 0 "$(t=$(transcript '[]'); sed -i '/compact_boundary/d' "$t"; hook "$t")"
 check_rc "a boundary before any Run file was written passes" 0 "$(t=$(transcript '[]'); sed -i '1,2d' "$t"; hook "$t")"
 check_rc "a missing transcript passes" 0 "$(hook "$T/nope.jsonl")"
+# A state folder holding regex metacharacters: the path is matched as text.
+ref='{"command": "cat .claude/skills/ship-run/reference/self-review.md"}'
+check_rc "a Bash re-read of a Run file under a state path like s(t)a+te passes" 0 \
+  "$(run_file='/s/s(t)a+te/ship-7/run.md'; hook "$(transcript "[{\"command\": \"cat '$run_file'\"}, $ref]")")"
+check_rc "and a read of a path its regex would match does not count" 2 \
+  "$(run_file='/s/s(t)a+te/ship-7/run.md'; hook "$(transcript "[{\"command\": \"cat /s/staate/ship-7/run.md\"}, $ref]")")"
 
 # SKILL.md's frontmatter wires only the merge-form guard, which runs this hook first.
 hook=$PWD/skills/ship-run/hooks/merge-form-guard.sh
