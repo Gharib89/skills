@@ -65,6 +65,37 @@ _invoke() { # <runner> <http-method> <area> <resource> <api-version> [--route-pa
   local r=$1 m=$2 area=$3 res=$4 v=$5; shift 5
   "$r" devops invoke "${ORG[@]}" --http-method "$m" --area "$area" --resource "$res" --api-version "$v" "$@"
 }
+# Seconds a read-back looks behind the attempt's start: the host stamps the
+# comment, so a local clock running ahead of it must not hide one that landed.
+SKEW=300
+# One jq decoder for the entities the host stores text as: `&`, `<`, `>`, a
+# quote and a non-breaking space by name, any other character by number. `&amp;`
+# last, so each entity decodes once (`&amp;lt;` is the literal text `&lt;`).
+_html_unesc='def unesc: gsub("&#(?<n>[0-9]+);"; "\(.n | tonumber | [.] | implode)") | gsub("&lt;"; "<") | gsub("&gt;"; ">")
+  | gsub("&quot;"; "\"") | gsub("&nbsp;"; "\u00a0") | gsub("&amp;"; "&");'
+# Create-then-verify (#1526), the Azure DevOps counterpart of `_gh_create_verify`
+# <post-fn> <find-fn>: the POST runs once, never retried, since a 5xx can be the
+# response lost on the way back from a POST that landed. After a failed POST the
+# <find-fn> re-reads the target and prints the row this call left, or nothing;
+# the row is the answer and no second POST goes out. Unlike the GitHub twin, a
+# read-back that finds nothing is reported, not retried: a run's own retry is
+# the place to post again. A read-back that fails is no answer about the POST,
+# so it reports the failed POST's `{status}` with `detail: "unavailable"`, the
+# word `host_pr_reply_thread` uses, so a caller can tell "not posted" from "not
+# known"; the verdict still names the status of the write.
+_ado_create_verify() {
+  local out posted found
+  if out=$("$1"); then printf '%s\n' "$out"; return 0; fi
+  posted=$out; [ -n "$posted" ] || posted='{}'
+  sleep 2
+  if found=$("$2"); then
+    [ -z "$found" ] || { printf '%s\n' "$found"; return 0; }
+    printf '%s\n' "$posted"
+  else
+    jq -c '. + {detail: "unavailable"}' <<<"$posted"
+  fi
+  return 1
+}
 invoke()  { _invoke azx "$@"; }
 invokew() { _invoke azw "$@"; }
 
@@ -191,7 +222,26 @@ host_issue_remove_label() {
     | [{method: "PATCH", uri: $u, headers: {"Content-Type": "application/json-patch+json"}, body: .}]' <<<"$cur" > "$f"
   invoke POST wit batch 7.1 --in-file "$f" | jq -e '.value[0].code | . >= 200 and . < 300' >/dev/null
 }
-host_issue_comment() { AZW_TRIES=1 _quiet azw boards work-item update "${ORG[@]}" --id "$1" --discussion "$2"; }
+# A comment this identity left since the attempt began (less SKEW, above), found by its text: the
+# discussion is stored as HTML: `&`, `<`, `>`, a quote and a non-ASCII character
+# come back as entities (probed on the lab), so the stored text is unescaped and
+# matched by containment, not equality.
+host_issue_comment() { # <id> <text>
+  local id=$1 text=$2 start out
+  start=$(( $(date -u +%s) - SKEW ))
+  _comment_post() { AZW_TRIES=1 _quiet azw boards work-item update "${ORG[@]}" --id "$id" --discussion "$text"; }
+  _comment_find() {
+    local me raw; me=$(host_identity) || return 1
+    raw=$(invoke GET wit comments 7.1-preview --route-parameters project="$SHIP_PROJECT" workItemId="$id") || return 1
+    jq -e '.comments | type == "array"' <<<"$raw" >/dev/null || return 1  # a read that answered nothing is no verdict
+    jq --arg me "$me" --arg t "$text" --argjson s "$start" "$SHIP_LOGIN_NORM"'
+          '"$_html_unesc"'
+          [.comments[] | select((.text | unesc | contains($t)) and ((.createdDate // empty) | '"$_utc"' | fromdateiso8601) >= $s
+            and ((.createdBy | if (.uniqueName // "") != "" then .uniqueName else .displayName end) // "" | norm) == ($me | norm))]
+          | last | select(. != null) | {id}' <<<"$raw"
+  }
+  out=$(_ado_create_verify _comment_post _comment_find) || { printf '%s\n' "$out"; return 1; }
+}
 host_issue_close()   { azx boards work-item update "${ORG[@]}" --id "$1" --state "$ADO_CLOSED" >/dev/null; }
 # Markdown body goes in as preformatted HTML: the description field is HTML.
 _html_pre() { jq -Rs '"<pre>" + (. | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")) + "</pre>"' -r "$1"; }
@@ -204,9 +254,8 @@ _html_pre() { jq -Rs '"<pre>" + (. | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gs
 # which let `<pre>x</pre>\n` through to a slice that then cut the wrong bytes.
 host_issue_body() {
   local out
-  out=$(host_issue_get "$1" | jq '.body | if . == "" or test("\\A<pre>[^<]*</pre>\\z")
-    then {body: (.[5:-6] | gsub("&lt;"; "<") | gsub("&gt;"; ">") | gsub("&quot;"; "\"")
-                         | gsub("&nbsp;"; "\u00a0") | gsub("&amp;"; "&"))}
+  out=$(host_issue_get "$1" | jq "$_html_unesc"'.body | if . == "" or test("\\A<pre>[^<]*</pre>\\z")
+    then {body: (.[5:-6] | unesc)}
     else {reason: "the description is not the one <pre> block ship writes, and no HTML is edited"} end') || return 1
   printf '%s\n' "$out"
   jq -e 'has("body")' <<<"$out" >/dev/null
