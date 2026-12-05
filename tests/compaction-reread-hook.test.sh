@@ -60,7 +60,7 @@ check_rc "a command that only names run-file.sh as an argument passes" 0 \
 check_rc "and a git add of it passes" 0 "$(hook "$(transcript '[]')" "git add skills/ship-run/scripts/run-file.sh")"
 for c in 'bash skills/ship-run/scripts/run-file.sh next 5 --issue 7' 'S=/x; R=$S/run-file.sh; $R next 5 --issue 7' \
   '"$S/run-file.sh" next 5' 'X=1 run-file.sh next 5' 'env A=1 x/run-file.sh next 5' 'cat x; run-file.sh next 5' \
-  'ls x || run-file.sh next 5' 'cat x | bash run-file.sh next 5' 'cat $(run-file.sh next 5)' 'cat `run-file.sh next 5`'; do
+  'ls x || run-file.sh next 5' 'cat x | bash run-file.sh next 5' 'cat $(run-file.sh next 5)' 'cat `run-file.sh next 5`' 'cat <(run-file.sh next 5)' 'cat x >(run-file.sh next 5)'; do
   check_rc "a run-file call held: $c" 2 "$(hook "$(transcript '[]')" "$c")"
 done
 check_rc "a grep line holding a run_file and read is no flip" 2 \

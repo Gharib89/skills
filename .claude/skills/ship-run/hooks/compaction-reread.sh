@@ -23,10 +23,10 @@ command -v jq >/dev/null 2>&1 || exit 0
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null) || exit 0
 # A command naming run-file.sh is held, however it calls it (a path alias, a
 # quote, an env prefix); one lone read or git command that only names the file
-# (a sed of it, a git add) passes; a pipe, `||`, `$(` or a backtick could
-# hide a call after it, so their presence holds.
-inspect=$'^[[:space:]]*(sed|cat|head|tail|grep|rg|less|wc|diff|ls|git|shellcheck)[[:space:]][^;&|`\n]*$'
-[[ $cmd =~ $inspect && $cmd != *'$('* ]] && exit 0
+# (a sed of it, a git add) passes; a pipe, `||`, a backtick or a `(` (`$(`,
+# `<(`, `>(`) could hide a call, so their presence holds.
+inspect=$'^[[:space:]]*(sed|cat|head|tail|grep|rg|less|wc|diff|ls|git|shellcheck)[[:space:]][^;&|`(\n]*$'
+[[ $cmd =~ $inspect ]] && exit 0
 transcript=$(jq -r '.transcript_path // empty' <<<"$input" 2>/dev/null) || exit 0
 [ -f "$transcript" ] && grep -q compact_boundary "$transcript" || exit 0
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 0
