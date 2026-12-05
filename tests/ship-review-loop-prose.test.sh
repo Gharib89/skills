@@ -35,6 +35,7 @@ rules=(
   "a stale outline snippet rewrites the body|triage|when an outline snippet no longer matches the diff|when an outline snippet still matches the diff"
   "an unnamed removal, default move or consolidation rewrites it|triage|the push removed a sentence, moved a default or consolidated code the body does not name|the push removed a sentence, moved a default or consolidated code the body names"
   "the host's head is read through poll-pr --sha|reading|\`poll-pr <pr> --reviewer <name> --brief --full <ids> --sha <head_sha>\`|\`poll-pr <pr> --reviewer <name> --brief --full <ids>\`"
+  "a host head other than local HEAD takes --sha before the poll|reading|is not local HEAD), pass it as \`--sha\` before polling|is not local HEAD), pass it as \`--sha\` once the window closes"
   "never a direct read of a round or thread|reading|Never read a round's body or a thread with a direct \`gh api\` call|Read a round's body or a thread with a direct \`gh api\` call"
 )
 for r in "${rules[@]}"; do
