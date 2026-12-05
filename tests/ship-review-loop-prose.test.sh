@@ -31,12 +31,13 @@ rules=(
   "the round points at the section|round|A window that closes with no round|A window that closes with a round"
   "a turn never ends on a plan line|skill|A turn never ends on a plan line|A turn may end on a plan line"
   "a background job's end is announced in one line|skill|announce its end in one line|announce its end in a paragraph"
-  "the body is re-read after each fix push|triage|Re-read the body after each fix push|Re-read the body at the loop's exit"
-  "a stale outline snippet rewrites the body|triage|when an outline snippet no longer matches the diff|when an outline snippet still matches the diff"
+  "the body is re-read after each push|triage|Re-read the body after each push|Re-read the body at the loop's exit"
+  "the re-read diffs from the last body write|triage|\`git diff <head at the last body write>..HEAD\`|\`git diff <head the round read>..HEAD\`"
+  "an outline the diff's calls, order or guards outgrew rewrites the body|triage|when the outline no longer shows the diff's calls, order or guards|when the outline still shows the diff's calls, order or guards"
   "an unnamed removal, default move or consolidation rewrites it|triage|the push removed a sentence, moved a default or consolidated code the body does not name|the push removed a sentence, moved a default or consolidated code the body names"
   "the host's head is read through poll-pr --sha|reading|\`poll-pr <pr> --reviewer <name> --brief --full <ids> --sha <head_sha>\`|\`poll-pr <pr> --reviewer <name> --brief --full <ids>\`"
   "a host head other than local HEAD takes --sha before the poll|reading|is not local HEAD), pass it as \`--sha\` before polling|is not local HEAD), pass it as \`--sha\` once the window closes"
-  "never a direct read of a round or thread|reading|Never read a round's body or a thread with a direct \`gh api\` call|Read a round's body or a thread with a direct \`gh api\` call"
+  "never a direct read of a round or thread|reading|Never read a round's body or a thread with a direct call|Read a round's body or a thread with a direct call"
 )
 for r in "${rules[@]}"; do
   IFS='|' read -r name where clause negated <<<"$r"

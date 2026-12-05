@@ -91,14 +91,14 @@ notice the rule did not admit (cite it on the `## Review` line, never as its
   thread, the run's own replies dropped: `id`, `path`, `resolved`, `replied`
   and `lead`, its first comment's text. A thread row has no `body`: under
   `--full` its `lead` is the whole comment. Never read a round's body or a
-  thread with a direct `gh api` call.
+  thread with a direct call.
 - **A body or `lead` ending `...[truncated]` has not been read.** Re-poll with
   `--brief --full <id>` for that round or thread before triage. Pass every id
   you will triage in one comma-separated `--full` list, so each thread is read
   whole.
 - **When the host head differs** (`read-pr`'s `head_sha` is not local HEAD),
   pass it as `--sha` before polling: `poll-pr <pr> --reviewer <name> --brief
-  --full <ids> --sha <head_sha>` answers that head's rounds at once.
+  --full <ids> --sha <head_sha>` answers that head's rounds.
 - **Findings live in the body as well as in threads**, and a reviewer's reply to
   one thread posts as a bodiless review row that looks like the next round
   arriving: only `substantive: true` counts.
@@ -130,11 +130,11 @@ notice the rule did not admit (cite it on the `## Review` line, never as its
   local gate waits for the [final head's
   gate](merge-gate.md#attended-post-then-wait), never run while a `code-review`
   is out.
-- **Re-read the body after each fix push**, against `git diff <head the round
-  read>..HEAD`: rewrite `"Change outline"` with `update-pr-body` when an outline
-  snippet no longer matches the diff, and `"Special things to note"` when the
-  push removed a sentence, moved a default or consolidated code the body does
-  not name.
+- **Re-read the body after each push**, against `git diff <head at the last
+  body write>..HEAD`: rewrite `"Change outline"` with `update-pr-body` when the
+  outline no longer shows the diff's calls, order or guards, and `"Special
+  things to note"` when the push removed a sentence, moved a default or
+  consolidated code the body does not name.
 - **Reply in the thread**: `reply-thread <pr> <thread> --body-file` for every
   `replied: false` thread, `fixed in <sha>` or the decline and its reason. Once
   every thread carries a reply, run the block's `Resolve:` per thread; `Resolve:
