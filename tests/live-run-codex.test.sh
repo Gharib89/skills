@@ -24,7 +24,7 @@ check "codex reads no stdin, and each trust entry it adds is removed after its r
 trust_level = \"trusted\"" "$(cat "$LIVE_STUB/codex-stdin" 2>/dev/null | wc -l) $(cat "$CODEX_HOME/config.toml")"
 check "the codex child sees none of Claude Code's markers" "0" "$(cat "$LIVE_STUB/codex-env" 2>/dev/null | wc -l)"
 check "the clone codex runs in holds .codex/hooks.json" "2" "$(wc -l < "$LIVE_STUB/codex-hooks")"
-check "every install names the codex agent" "$(wc -l < "$LIVE_STUB/npx.log")" "$(grep -c -- '--agent codex -y$' "$LIVE_STUB/npx.log")"
+check "every install names both agents, as ship's repair line does" "$(wc -l < "$LIVE_STUB/npx.log")" "$(grep -c -- '--agent claude-code codex -y$' "$LIVE_STUB/npx.log")"
 check "merge-policy and no-issue run the same mention without the flag or the number" "1 1" \
   "$(PATHS=merge-policy drive happy >/dev/null; grep -c -- '\$ship-run [0-9]*$' "$LIVE_STUB/codex.log") $(PATHS=no-issue drive summarized >/dev/null; grep -c -- '\$ship-run --unattended$' "$LIVE_STUB/codex.log")"
 

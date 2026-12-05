@@ -26,8 +26,9 @@
 #                   `claude -p`) or codex (`codex exec` as `codex_exec` in
 #                   live-run-ship.d/claude.sh runs it, the skill invoked as
 #                   `$ship-run <n> --unattended`, no `-m`: the account's default
-#                   model). On codex ship installs for `--agent codex` and the
-#                   source's .codex/hooks.json is copied into the clone;
+#                   model). On codex ship installs for both agents through
+#                   the .agents/skills link, as ship's repair line does, and
+#                   the source's .codex/hooks.json is copied into the clone;
 #                   compaction and stranger-thread run only on claude
 #                   (`unavailable` on codex); cost_usd is null and there is no
 #                   budget cap, only the wall clock; the mechanic paths are

@@ -5,7 +5,7 @@
 # shellcheck disable=SC2154 # variables the sourcing script sets and reads
 
 install_fixture() {
-  local composes reason cmd left dirty
+  local composes reason left dirty
   # Install ship, then each skill on ship's `composes` line that the seed lacks or
   # holds at another ref, installed at its pin with the line preflight prints, so a
   # pin move needs no re-seed. A reason left after the installs (one with no
@@ -17,8 +17,14 @@ install_fixture() {
   # exclude the new untracked ones, locally: the tree reads clean, the switch
   # keeps the files, and Ship's commits leave them out.
   # The check reads the skill folder of the runtime the scenarios run on, not the
-  # one this script runs in.
-  (cd "$base" && npx -y skills@1.8.1 add "$src" --skill ship-run --agent "$skills_agent" -y) >"$tmp/install.log" 2>&1 \
+  # one this script runs in. On codex, ship installs the way its own repair line
+  # does: .agents/skills linked to .claude/skills first, then for both agents.
+  local -a agents=(claude-code)
+  if [ "$runtime" = codex ]; then
+    agents+=(codex)
+    (cd "$base" && bash -c "$(ship_skills_link_step)") || unavailable "cannot link .agents/skills to .claude/skills"
+  fi
+  (cd "$base" && npx -y skills@1.8.1 add "$src" --skill ship-run --agent "${agents[@]}" -y) >"$tmp/install.log" 2>&1 \
     || { tail -n 40 "$tmp/install.log" >&2; unavailable "ship install from $src failed"; }
   # Codex runs the repo's hooks from .codex/hooks.json, a tracked file of the
   # source that the skills CLI does not install; excluded below like the installs.
@@ -30,9 +36,10 @@ install_fixture() {
   composes=$(ship_frontmatter "$src/skills/ship-run/SKILL.md" composes)
   while IFS= read -r reason; do
     case $reason in *'; run '*) ;; *) continue ;; esac
-    read -ra cmd <<<"${reason##*; run }"
-    # stdin from /dev/null: the reasons stream is the loop's, not the install's.
-    (cd "$base" && "${cmd[@]}") </dev/null >"$tmp/install.log" 2>&1 \
+    # The repair line is a shell line (a link step chained before the install), so
+    # it runs through bash -c. stdin from /dev/null: the reasons stream is the
+    # loop's, not the install's.
+    (cd "$base" && bash -c "${reason##*; run }") </dev/null >"$tmp/install.log" 2>&1 \
       || { tail -n 40 "$tmp/install.log" >&2; unavailable "composed skill install failed: ${reason%%; run *}"; }
   done < <(ship_missing_skill_reasons "$base" "$composes" "$skills_agent")
   left=$(ship_missing_skill_reasons "$base" "$composes" "$skills_agent") \

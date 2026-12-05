@@ -110,9 +110,15 @@ ship_skill_copy_dir() {
 # and a worktree made under either is found by the other.
 ship_worktree_dir() { echo .claude/worktrees; }
 
-# ship_skills_agent [<runtime>]: the `--agent` value the skills CLI installs a
-# skill for <runtime> (default: this run's) under.
-ship_skills_agent() { _ship_by_runtime "${1:-}" claude-code codex; }
+# ship_skills_link_step: the shell step the skills CLI install line starts with,
+# the same under either runtime. It links the Codex skill folder to Claude
+# Code's, since without the link the CLI writes a second, untracked copy into
+# the Codex folder and leaves the tracked tree stale (measured, skills 1.8.1);
+# it fails where the Codex folder is a real folder. setup-skills prints the
+# same text.
+ship_skills_link_step() {
+  echo 'mkdir -p .claude/skills .agents && { [ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills; } && [ "$(readlink .agents/skills)" = ../.claude/skills ]'
+}
 
 # ship_project_config_dir [<runtime>]: the folder, relative to a project root,
 # holding <runtime>'s project settings.
