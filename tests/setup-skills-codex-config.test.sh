@@ -100,6 +100,13 @@ writable_roots = ['~/.local/state/ship']" "a single-quoted root"
 merge_case "[sandbox_workspace_write]
 writable_roots = [\"~/.local/state/ship-old\"]" merged "[sandbox_workspace_write]
 writable_roots = [\"~/.local/state/ship-old\", $root]" "a near-miss root"
+merge_case "[sandbox_workspace_write]
+writable_roots = [\"/opt/x\",]" merged "[sandbox_workspace_write]
+writable_roots = [\"/opt/x\", $root]" "a trailing comma in writable_roots"
+refuse_case "note = \"\"\"
+[sandbox_workspace_write]
+writable_roots = [$root]
+\"\"\"" "a multi-line string that names the root"
 merge_case "x = 1 # see \"\"\"" merged "x = 1 # see \"\"\"
 
 $(cat "$template")" "triple quotes in a comment"

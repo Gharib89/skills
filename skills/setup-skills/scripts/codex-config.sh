@@ -25,7 +25,8 @@
 # A multi-line array, the table set as a dotted key or inline table, and a file
 # a line reading cannot follow (CRLF endings, a multi-line string) are refused,
 # since an edit there could drop the owner's roots: the error names the entry
-# to add.
+# to add. Such a file is refused even where it seems to name the root, since a
+# line inside a multi-line string is text, not a setting.
 #
 # stdout: {"file": "<path>", "action": "created"|"merged"|"unchanged"}
 # exit: 0 · 1 a file the merge cannot edit, an uncreatable root folder, or a
@@ -68,7 +69,10 @@ toml='
       one_line = 1
       if (mode == "edit") {
         if (code ~ /\[[ \t]*\][ \t]*$/) sub(/\[[ \t]*\]/, "[" root "]")
-        else { match($0, /\][ \t]*(#.*)?$/); $0 = substr($0, 1, RSTART - 1) ", " root substr($0, RSTART) }
+        else {
+          match($0, /\][ \t]*(#.*)?$/); before = substr($0, 1, RSTART - 1)
+          $0 = before (before ~ /,[ \t]*$/ ? " " : ", ") root substr($0, RSTART)
+        }
       }
     }
   }
@@ -76,8 +80,9 @@ toml='
   function print_line() { if (mode == "edit") print }
   END {
     if (mode != "plan") exit
-    if (root_named) print "unchanged"
-    else if (unreadable || other_form || (roots_key && !one_line)) print "refuse"
+    if (unreadable) print "refuse"
+    else if (root_named) print "unchanged"
+    else if (other_form || (roots_key && !one_line)) print "refuse"
     else if (roots_key) print "extend"
     else if (table_seen) print "insert"
     else print "append"
