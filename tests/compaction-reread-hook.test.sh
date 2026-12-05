@@ -38,6 +38,7 @@ check_rc "a run-file call after both re-reads passes" 0 "$(hook "$(transcript "$
 check_rc "a run-file call after neither is refused" 2 "$(hook "$(transcript '[]')")"
 check "the refusal names the Run file and the skill's own copy of the reference" "  $run_file
   $skill/reference/self-review.md" "$(grep '^  ' "$T/err")"
+check "and prints nothing else, so the held command and its next step lead the message" 3 "$(wc -l < "$T/err")"
 check_rc "the Run file alone is refused" 2 "$(hook "$(transcript '[{"file_path": "/s/ship/k/ship-7/run.md"}]')")"
 check "and names only the reference" "  $skill/reference/self-review.md" "$(grep '^  ' "$T/err")"
 check_rc "the reference alone is refused" 2 "$(hook "$(transcript '[{"file_path": "/c/.claude/skills/ship-run/reference/self-review.md"}]')")"

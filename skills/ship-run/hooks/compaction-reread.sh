@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
 # compaction-reread: ship-run's PreToolUse check on shell calls, run by
 # hooks/merge-form-guard.sh before its own. After a context summary,
-# SKILL.md has a run read its Run file and the reference its last flip printed;
-# with that prose alone, a run compacted in-process skipped one of the two in 2
-# of 4 live attempts (#1537). So once the session transcript holds a compact
-# boundary, a `run-file.sh` call is refused until both are read after the last
-# one, by a tool call or the compaction re-attaching the Run file (hooks/reread.jq
-# says what counts). A Codex transcript holds no compact boundary, so there it
-passes every call.
+# SKILL.md has a run read its Run file and the reference named in `read` by its
+# last flip; with that prose alone, a run compacted in-process skipped one of
+# the two in 2 of 4 live attempts (#1537). So once the session transcript holds
+# a compact boundary, a `run-file.sh` call is refused until the Run file and
+# that reference are each read after the last compact boundary, by a tool call
+# or the compaction re-attaching the Run file (hooks/reread.jq says what
+# counts). Codex's rollout records carry no Claude Code compact boundary
+# (inferred, not probed), so there it passes every call.
 #
 # stdin: the hook's JSON ({transcript_path, tool_input: {command}}).
 # Exit 0 lets the call through: any command but run-file.sh, a transcript with
 # no boundary or no Run file printed before its last one, and any failure of the
 # script's own, so the hook never blocks on its error. Exit 2 refuses, naming on
-# stderr each record still unread, the reference by this skill's own copy.
+# stderr each file still unread, the reference as a path into this skill's own
+# folder.
 set -uo pipefail
 input=$(cat) || exit 0
 case $input in *run-file.sh*) ;; *) exit 0 ;; esac
@@ -32,7 +34,8 @@ unread=$(jq -rs -L "$here" --arg skill "${here%/hooks}" 'include "reread";
   "$transcript" 2>/dev/null) || exit 0
 [ -n "$unread" ] || exit 0
 {
-  echo 'ship-run: this session was compacted. Read each record below before the next run-file call, as SKILL.md says after a context summary:'
-  sed 's/^/  /' <<<"$unread"
+  echo 'ship-run: this session was compacted, so this run-file call is held. Read each file below in full (Read tool or cat), then send the same run-file command again:'
+  mapfile -t files <<<"$unread"
+  printf '  %s\n' "${files[@]}"
 } >&2
 exit 2

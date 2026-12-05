@@ -1,7 +1,8 @@
 # What counts as re-reading a ship run's records after a compaction, over a
 # Claude Code session transcript slurped into an array. One definition for
 # hooks/compaction-reread.sh, which holds a run's next run-file call until the
-# re-reads happen, and the source repo's live-run judge, which checks they did.
+# re-reads happen, and scripts/live-run-checks.sh in the source repo, which
+# checks they did.
 
 def text: if type == "string" then . else [.[]? | .text? // empty] | join("\n") end;
 

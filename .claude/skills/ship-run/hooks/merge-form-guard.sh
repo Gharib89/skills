@@ -11,7 +11,10 @@
 # newline) falls to the auto-mode classifier, which refused about a third of
 # them with no owner word in the transcript (#1419).
 #
-# stdin: the hook's JSON ({cwd, tool_input: {command}}).
+# Before its own check it runs hooks/compaction-reread.sh, whose exit 2 (a
+# run-file call after a compaction, before the re-reads) it passes on.
+#
+# stdin: the hook's JSON ({cwd, transcript_path, tool_input: {command}}).
 # Exit 0 lets the call through: any other command and the bare form. A
 # failure of the script's own exits 0 or, under `set -u`, 1: never 2, the one
 # code Claude Code reads as a refusal, so the guard never blocks on its error.
@@ -32,8 +35,10 @@ set -uo pipefail
 input=$(cat) || exit 0
 case $input in *merge.sh* | *run-file.sh* | *preflight.sh*) ;; *) exit 0 ;; esac
 # A run-file call after a compaction meets compaction-reread.sh first, run from
-# here rather than its own frontmatter entry, which SKILL.md's word budget lacks.
-bash "$(dirname "${BASH_SOURCE[0]}")/compaction-reread.sh" <<<"$input" || [ $? -ne 2 ] || exit 2
+# here rather than from its own frontmatter hook entry, which SKILL.md's word
+# budget has no room for. Only its refusal, exit 2, stops the call here.
+bash "$(dirname "${BASH_SOURCE[0]}")/compaction-reread.sh" <<<"$input"
+[ $? -ne 2 ] || exit 2
 command -v jq >/dev/null 2>&1 || exit 0
 # shellcheck source=../scripts/lib/runtime.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../scripts/lib/runtime.sh" 2>/dev/null || exit 0
