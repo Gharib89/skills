@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# live-run-ship: the claude sessions a live path runs. Sourced by ../live-run-ship.sh, never run.
+# live-run-ship: the claude and codex sessions a live path runs. Sourced by ../live-run-ship.sh, never run.
 # shellcheck disable=SC2154 # variables the sourcing script sets and reads
 # The run's Run file, under the XDG_STATE_HOME the driver points into $tmp; nothing where none was written.
 run_file_of() { find "$tmp/state" -path "*/ship-$issue/run.md" 2>/dev/null | head -n 1; }
@@ -12,13 +12,143 @@ subtype_of() { jq -r '.subtype? // empty' "$1" 2>/dev/null; }
 # timeout then exits 137 instead of 124; a 137 before the cap is claude killed
 # by another hand.
 claude_exec() { # <co> <claude args...>
-  cd "$1" && XDG_STATE_HOME=$tmp/state exec timeout -k 60 "$wall_cap" claude -p --model sonnet --permission-mode auto "${@:2}"
+  # CODEX_THREAD_ID and CODEX_CI unset: ship's runtime detection refuses a
+  # process carrying both runtimes' markers, and the driver may run inside Codex.
+  cd "$1" && XDG_STATE_HOME=$tmp/state exec env -u CODEX_THREAD_ID -u CODEX_CI \
+    timeout -k 60 "$wall_cap" claude -p --model sonnet --permission-mode auto "${@:2}"
 }
 
 # One claude -p session in <co>: its JSON result to <co>.json, its stderr to
 # <co>.err; returns claude's exit.
 claude_run() { # <co> <claude args...>
   (claude_exec "$1" --output-format json "${@:2}") >"$1.json" 2>"$1.err"
+}
+
+# Becomes `codex exec` in <co> under the wall-clock cap, as claude_exec does.
+# --approve-for-me: workspace-write sandbox, approvals judged by auto-review.
+# --trust and --dangerously-bypass-hook-trust, both: the copy is a fresh path
+# each attempt, and without both its .codex/hooks.json never fires, so Ship's
+# canary stops `guard not live` (measured on 0.174.0). --trust writes the path
+# into config.toml; codex_untrust takes it out. stdin is /dev/null: `codex exec`
+# otherwise waits on it. XDG_STATE_HOME goes in through shell_environment_policy:
+# Codex drops it from the sandboxed shell's environment, so run-file init would
+# aim at the read-only ~/.local/state (measured on 0.174.0). Its value is a TOML
+# basic string, written as a JSON string, which escapes a quote or a backslash
+# the same way. No -m: the
+# run takes the account's default model. No budget flag: Codex has none.
+# CLAUDECODE, CLAUDE_CODE_ENTRYPOINT and CLAUDE_CODE_REMOTE
+# unset, for the reason claude_exec unsets Codex's.
+codex_exec() { # <co> <prompt>
+  cd "$1" && XDG_STATE_HOME=$tmp/state exec env -u CLAUDECODE -u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_CODE_REMOTE \
+    timeout -k 60 "$wall_cap" codex exec --json --approve-for-me --trust --dangerously-bypass-hook-trust \
+      -c "shell_environment_policy.set.XDG_STATE_HOME=$(jq -rn --arg p "$tmp/state" '$p | tojson')" "$2" </dev/null
+}
+
+# Removes the `[projects."<dir>"]` table `--trust` added to Codex's config.toml,
+# so live runs leave no trusted path behind; other tables are kept byte for byte.
+# Written to a temp file given the config's mode, then moved over it in one
+# step, so an interrupted run never leaves the config truncated.
+codex_untrust() { # <dir>
+  local cfg=${CODEX_HOME:-$HOME/.codex}/config.toml t
+  [ -f "$cfg" ] || return 0
+  t=$(mktemp "$cfg.XXXXXX") || return 1
+  trap 'rm -f "$t"; trap - RETURN' RETURN
+  # The header matched as an exact line, through ENVIRON: awk -v would rewrite escapes in it.
+  LIVE_RUN_TRUST_HEADER="[projects.\"$1\"]" awk '
+    $0 == ENVIRON["LIVE_RUN_TRUST_HEADER"] { skip = 1; next }
+    skip && /^\[/ { skip = 0 }
+    !skip' "$cfg" > "$t" && chmod --reference="$cfg" "$t" && mv "$t" "$cfg"
+}
+
+# jq program over one rollout file (slurped): its label (parent, subagent or
+# guardian), id, last cumulative token usage, model responses, tool calls and the
+# auto-review assessments it holds, each {command, outcome}.
+codex_rollout_jq='
+  def planned: [.payload.content[]?.text? // empty] as $t
+    | ([range(0; $t | length)] | map(select($t[.] | contains("Planned action JSON:"))) | first // null) as $i
+    | if $i == null then empty else ($t[$i + 1] | fromjson? | .command[-1]) end;
+  .[0].payload as $m
+  | {id: $m.id,
+     label: (if ($m.source | type) == "object" and ($m.source.subagent? != null)
+             then (if ($m.source.subagent | type) == "object" and $m.source.subagent.other == "guardian"
+                   then "guardian" else "subagent" end) else "parent" end),
+     usage: ([.[] | select(.type == "event_msg" and .payload.type == "token_count")] | last | .payload.info.total_token_usage // null),
+     responses: ([.[] | select(.type == "token_usage_record")] | length),
+     tools: ([.[] | select(.type == "response_item" and (.payload.type == "custom_tool_call" or .payload.type == "function_call"))] | length),
+     approvals: (reduce (.[] | select(.type == "response_item" and .payload.type == "message")) as $x ({p: null, a: []};
+       if $x.payload.role == "user" then (([$x | planned] | first // null) as $c | if $c != null then .p = $c else . end)
+       elif $x.payload.role == "assistant" and .p != null
+         then .a += [{command: .p, outcome: (($x.payload.content[0].text | fromjson? | .outcome) // null)}] | .p = null
+       else . end) | .a)}'
+
+# A `codex exec --json` run in claude -p's JSON result shape, on stdout: `result`
+# the last agent_message, `session_id` the thread id, `total_cost_usd` null (Codex
+# reports none), `modelUsage` one entry per rollout of the session (key `<label>
+# <rollout id>`; input_tokens less its cached part, since Codex counts those in),
+# `num_turns` the parent's model responses, `subagent_stats.spawned` its
+# subagent rollouts, plus `tool_calls` (parent and subagents, not guardians) and
+# `approvals` [{command, outcome}] over every auto-review assessment. The
+# rollouts are the files under <sessions dir> newer than <since file> whose first
+# line names the thread as its session_id; with none found modelUsage,
+# num_turns, subagent_stats.spawned, tool_calls and approvals are null, never a
+# guess, and so do they where any of those rollouts is unreadable; approvals is
+# null too where any assessment's verdict cannot be read, so paths.sh's refused
+# never counts a failed read as a refusal. approvals holds only what Codex escalated to auto-review: a command
+# that ran inside the sandbox is never assessed.
+codex_result() { # <jsonl file> <sessions dir> <since file>
+  local tid f rollouts=""
+  local -a found=()
+  tid=$(jq -Rr 'fromjson? | select(.type == "thread.started") | .thread_id' "$1" 2>/dev/null | head -n 1)
+  if [ -n "$tid" ] && [ -d "$2" ]; then
+    while IFS= read -r f; do
+      [ "$(head -n 1 "$f" | jq -r '.payload.session_id? // empty' 2>/dev/null)" = "$tid" ] && found+=("$f")
+    done < <(find "$2" -name 'rollout-*.jsonl' -newer "$3" 2>/dev/null | sort)
+  fi
+  # One unreadable rollout (truncated, not JSON) leaves every rollout field null:
+  # a partial sum would read as the whole usage, and missing assessments as none.
+  for f in ${found[@]+"${found[@]}"}; do
+    rollouts+=$(jq -cs "$codex_rollout_jq" "$f")$'\n' || { rollouts=""; break; }
+  done
+  jq -n --arg tid "$tid" --slurpfile ev <(jq -cR 'fromjson?' "$1" 2>/dev/null) \
+    --slurpfile r <(printf '%s' "$rollouts") '
+    ($r | length > 0) as $has
+    | ([$r[] | select(.label == "parent")][0]) as $parent
+    | {result: ([$ev[] | select(.type == "item.completed" and .item.type == "agent_message") | .item.text] | last),
+       subtype: (if any($ev[]; .type == "turn.failed") then "error_during_execution" else "success" end),
+       is_error: any($ev[]; .type == "turn.failed"),
+       total_cost_usd: null,
+       session_id: (if $tid == "" then null else $tid end),
+       num_turns: ($parent.responses // null),
+       subagent_stats: {spawned: (if $has then [$r[] | select(.label == "subagent")] | length else null end)},
+       modelUsage: (if $has then $r | map({key: "\(.label) \(.id)", value: (.usage | if . == null then null else
+           {inputTokens: (if .input_tokens == null or .cached_input_tokens == null then null
+                         else .input_tokens - .cached_input_tokens end), cacheReadInputTokens: .cached_input_tokens,
+            cacheCreationInputTokens: .cache_write_input_tokens, outputTokens: .output_tokens} end)}) | from_entries else null end),
+       tool_calls: (if $has then [$r[] | select(.label != "guardian") | .tools] | add else null end),
+       approvals: (if $has then [$r[] | select(.label == "guardian") | .approvals[]]
+                   | (if any(.[]; .outcome == null) then null else . end) else null end)}'
+}
+
+# One codex exec session in <co>, left as claude_run leaves a claude one: the
+# result in claude -p's shape in <co>.json (the raw JSONL in <co>.jsonl), stderr
+# in <co>.err; returns codex's exit.
+codex_run() { # <co> <prompt>
+  local rc
+  (codex_exec "$1" "$2") >"$1.jsonl" 2>"$1.err"; rc=$?
+  # awk, chmod and mv name their own failure on stderr.
+  codex_untrust "$(cd "$1" && pwd -P)" || unavailable "cannot remove $1 from Codex's trusted projects"
+  codex_result "$1.jsonl" "${CODEX_HOME:-$HOME/.codex}/sessions" "$1.start" >"$1.json" 2>>"$1.err" || : >"$1.json"
+  return "$rc"
+}
+
+# One plain session of the configured runtime in <co>: `/ship-run ...` as claude
+# takes it, `$ship-run ...` as Codex's mention form. <budget> caps a claude run
+# in dollars; Codex has no such cap. Returns the runtime's exit.
+agent_run() { # <co> <budget> <prompt>
+  case $runtime in
+    codex) codex_run "$1" "\$ship-run${3#/ship-run}" ;;
+    *) claude_run "$1" --max-budget-usd "$2" "$3" ;;
+  esac
 }
 
 # The no-issue path's records, added to <co>.host.json: the issue of each Run
