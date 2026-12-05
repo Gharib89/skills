@@ -87,7 +87,7 @@ check "an earlier request's 200 is no answer to the write" "null" \
 reset; export FAKE_AZ_FAIL=409
 check "a rejected write: az's error line is on stderr" "ERROR: rejected" "$(host_pr_set_title 7 t 2>&1 >/dev/null)"
 reset; export FAKE_AZ_FAIL=500; host_pr_comment 7 "$work/body.md" >/dev/null 2>&1
-check "a PR comment is posted once" "1" "$(grep -c '^invoke$' "$ARGV_LOG")"
+check "a PR comment is posted once" "1" "$(grep -c '^POST$' "$ARGV_LOG")"
 reset; export FAKE_AZ_FAIL=500; host_issue_comment 7 hi >/dev/null 2>&1
 check "an issue comment is posted once" "1" "$(grep -c '^--discussion$' "$ARGV_LOG")"
 reset; export FAKE_AZ_FAIL=500; host_pr_set_title 7 t >/dev/null 2>&1
