@@ -197,7 +197,10 @@ Each is optional: a fleet file without it keeps the default.
 - `merge_gate_ruler`: `owner` (default) or `super-agent`, who rules on a
   merge-gate hold no standing waiver or ruling matches. Any other value is a
   tooling error from `launch.sh`, which launches nothing until it is fixed
-  ([step-ins](step-ins.md#the-step-ins)).
+  ([step-ins](step-ins.md#the-step-ins)). With `super-agent`, tell the owner
+  to set `Merge-gate ruler: super-agent` under `## PR` in each fleet repo's
+  ship profile, `docs/agents/ship.md`: a run admits your ruling on its hold
+  only where its own profile names you, and waits for the owner elsewhere.
 - `notify`: `{command, delay}`, the alarm the wake timer runs when a wake
   draws no reconcile within the delay
   ([watching](watching.md#the-wake-timer) has its shape).
