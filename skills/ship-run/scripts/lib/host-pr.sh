@@ -147,7 +147,8 @@
 #                                           where there is none; always, on Azure DevOps, which
 #                                           records no request to read back.
 #   host_pr_comment <pr> <body-file>     -> {id,url,created_at}
-#                                           (fails with {status})
+#                                           (fails with {status}; on Azure DevOps a read-back
+#                                           that itself failed adds detail: "unavailable")
 #                                           id: the comment's id on GitHub, the thread's id on
 #                                           Azure DevOps, where a PR comment is a thread of its own.
 #                                           created_at: the host's own creation time for the
@@ -160,7 +161,8 @@
 #   host_pr_set_body <pr> <body-file>    (fails with {status})
 #   host_pr_set_title <pr> <title>       (fails with {status})
 #   host_pr_reply_thread <pr> <thread> <body-file> -> {replied,url}
-#                                           (fails with {status})
+#                                           (fails with {status}; on Azure DevOps a read-back
+#                                           that itself failed adds detail: "unavailable")
 #                                           A reply inside the thread, leaving its status alone.
 #   host_pr_resolve_thread <pr> <thread> -> {resolved}
 #                                           A failure may print {resolved,detail}, resolved false,

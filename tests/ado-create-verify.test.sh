@@ -125,6 +125,11 @@ reset; LANDED=$(posted_comment me@x 2000-01-01T00:00:00Z)
 host_issue_comment 7 hi >/dev/null; rc=$?
 check_rc "issue comment: a twin from before the attempt does not stand in for the post" 1 $rc
 
+# The host stores a body's `&`, `<`, `>`, quotes and emoji as entities (probed on the lab).
+reset; LANDED=$(jq -n --arg d "$FUTURE" '{comments: [{id: 5, text: "a &amp; b &lt; c &gt; d &quot;q&quot; &#129302; ok\n<span data-ship=1></span>\n", createdDate: $d, createdBy: {uniqueName: "me@x"}}]}')
+host_issue_comment 7 "$(printf 'a & b < c > d "q" \xf0\x9f\xa4\x96 ok\n<span data-ship=1></span>\n')" >/dev/null; rc=$?
+check_rc "issue comment: a body the host stored as entities is found" 0 $rc
+
 # Thread reply: the thread is the read-back, and the root read comes first.
 _thread_raw() { echo GET >> "$calls"; case $READ in ok) printf '%s' "$LANDED" ;; empty) ;; *) return 1 ;; esac; }
 reply_thread() { jq -n --arg a "$1" '{comments: [{id: 3}, {id: 4, parentCommentId: 3, content: "a comment\n", author: {uniqueName: $a}}]}'; }

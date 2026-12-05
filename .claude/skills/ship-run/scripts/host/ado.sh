@@ -218,8 +218,9 @@ host_issue_remove_label() {
   invoke POST wit batch 7.1 --in-file "$f" | jq -e '.value[0].code | . >= 200 and . < 300' >/dev/null
 }
 # A comment this identity left since the attempt began (less SKEW, above), found by its text: the
-# discussion is stored as the HTML it was posted as, so the text is matched by
-# containment, not equality.
+# discussion is stored as HTML: `&`, `<`, `>`, a quote and a non-ASCII character
+# come back as entities (probed on the lab), so the stored text is unescaped and
+# matched by containment, not equality.
 host_issue_comment() { # <id> <text>
   local id=$1 text=$2 start out
   start=$(( $(date -u +%s) - SKEW ))
@@ -229,7 +230,8 @@ host_issue_comment() { # <id> <text>
     raw=$(invoke GET wit comments 7.1-preview --route-parameters project="$SHIP_PROJECT" workItemId="$id") || return 1
     jq -e '.comments | type == "array"' <<<"$raw" >/dev/null || return 1  # a read that answered nothing is no verdict
     jq --arg me "$me" --arg t "$text" --argjson s "$start" "$SHIP_LOGIN_NORM"'
-          [.comments[] | select((.text | contains($t)) and ((.createdDate // empty) | '"$_utc"' | fromdateiso8601) >= $s
+          def unesc: gsub("&#(?<n>[0-9]+);"; "\(.n | tonumber | [.] | implode)") | gsub("&lt;"; "<") | gsub("&gt;"; ">") | gsub("&quot;"; "\"") | gsub("&amp;"; "&");
+          [.comments[] | select((.text | unesc | contains($t)) and ((.createdDate // empty) | '"$_utc"' | fromdateiso8601) >= $s
             and ((.createdBy | if (.uniqueName // "") != "" then .uniqueName else .displayName end) // "" | norm) == ($me | norm))]
           | last | select(. != null) | {id}' <<<"$raw"
   }
