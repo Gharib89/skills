@@ -56,7 +56,8 @@ check "pr comment: and no second POST" 1 "$(posts)"
 reset; READ=fail
 out=$(host_pr_comment 7 "$work/body.md"); rc=$?
 check_rc "pr comment: a failed read-back reports failure" 1 $rc
-check "pr comment: with the POST's status, not a verdict of its own" 503 "$(jq -r .status <<<"$out")"
+check "pr comment: with the POST's status" 503 "$(jq -r .status <<<"$out")"
+check "pr comment: marked unavailable, which a found-nothing read is not" unavailable "$(jq -r .detail <<<"$out")"
 check "pr comment: and no second POST" 1 "$(posts)"
 
 # An identical comment is not the one this call posted when it predates the
@@ -90,6 +91,7 @@ check "issue comment: and no second POST" 1 "$(posts)"
 reset; READ=fail
 out=$(host_issue_comment 7 hi); rc=$?
 check_rc "issue comment: a failed read-back reports failure" 1 $rc
+check "issue comment: marked unavailable" unavailable "$(jq -r .detail <<<"$out")"
 check "issue comment: and no second POST" 1 "$(posts)"
 
 reset; LANDED=$(posted_comment other@x $FUTURE)
@@ -121,6 +123,7 @@ reset; LANDED='{"comments": [{"id": 3}]}'
 _thread_raw() { echo GET >> "$calls"; [ "$(grep -c GET "$calls")" -lt 2 ] || return 1; printf '%s' "$LANDED"; }
 out=$(host_pr_reply_thread 7 41 "$work/body.md" 2>/dev/null); rc=$?
 check_rc "reply: a failed read-back reports failure" 1 $rc
+check "reply: marked unavailable" unavailable "$(jq -r .detail <<<"$out")"
 check "reply: with the POST's status" 503 "$(jq -r .status <<<"$out")"
 check "reply: and no second POST" 1 "$(posts)"
 

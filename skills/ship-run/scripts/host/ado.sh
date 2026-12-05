@@ -71,16 +71,21 @@ _invoke() { # <runner> <http-method> <area> <resource> <api-version> [--route-pa
 # <find-fn> re-reads the target and prints the row this call left, or nothing;
 # the row is the answer and no second POST goes out. Unlike the GitHub twin, a
 # read-back that finds nothing is reported, not retried: a run's own retry is
-# the place to post again. A <find-fn> that fails is no answer about the POST
-# either way, so both report the failed POST's `{status}`, which is what the
-# caller's verdict names.
+# the place to post again. A read-back that fails is no answer about the POST,
+# so it reports the failed POST's `{status}` with `detail: "unavailable"`, the
+# word `host_pr_reply_thread` uses, so a caller can tell "not posted" from "not
+# known"; the verdict still names the status of the write.
 _ado_create_verify() {
-  local out posted
+  local out posted found
   if out=$("$1"); then printf '%s\n' "$out"; return 0; fi
-  posted=$out
+  posted=$out; [ -n "$posted" ] || posted='{}'
   sleep 2
-  out=$("$2") && [ -n "$out" ] && { printf '%s\n' "$out"; return 0; }
-  [ -z "$posted" ] || printf '%s\n' "$posted"
+  if found=$("$2"); then
+    [ -z "$found" ] || { printf '%s\n' "$found"; return 0; }
+    printf '%s\n' "$posted"
+  else
+    jq -c '. + {detail: "unavailable"}' <<<"$posted"
+  fi
   return 1
 }
 invoke()  { _invoke azx "$@"; }
