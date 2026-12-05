@@ -130,6 +130,14 @@ reset; LANDED=$(jq -n --arg d "$FUTURE" '{comments: [{id: 5, text: "a &amp; b &l
 host_issue_comment 7 "$(printf 'a & b < c > d "q" \xf0\x9f\xa4\x96 ok\n<span data-ship=1></span>\n')" >/dev/null; rc=$?
 check_rc "issue comment: a body the host stored as entities is found" 0 $rc
 
+# `&amp;lt;` is the literal text `&lt;`, so a body that says `&lt;` is found, and a body
+# whose stored text differs is not.
+reset; LANDED=$(jq -n --arg d "$FUTURE" '{comments: [{id: 5, text: "write &amp;lt; for a less-than", createdDate: $d, createdBy: {uniqueName: "me@x"}}]}')
+host_issue_comment 7 'write &lt; for a less-than' >/dev/null; rc=$?
+check_rc "issue comment: a literal entity in the body decodes once" 0 $rc
+host_issue_comment 7 'write < for a less-than' >/dev/null; rc=$?
+check_rc "issue comment: a body the stored text does not contain is not found" 1 $rc
+
 # Thread reply: the thread is the read-back, and the root read comes first.
 _thread_raw() { echo GET >> "$calls"; case $READ in ok) printf '%s' "$LANDED" ;; empty) ;; *) return 1 ;; esac; }
 reply_thread() { jq -n --arg a "$1" '{comments: [{id: 3}, {id: 4, parentCommentId: 3, content: "a comment\n", author: {uniqueName: $a}}]}'; }

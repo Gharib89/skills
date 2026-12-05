@@ -68,6 +68,11 @@ _invoke() { # <runner> <http-method> <area> <resource> <api-version> [--route-pa
 # Seconds a read-back looks behind the attempt's start: the host stamps the
 # comment, so a local clock running ahead of it must not hide one that landed.
 SKEW=300
+# One jq decoder for the entities the host stores text as: `&`, `<`, `>`, a
+# quote and a non-breaking space by name, any other character by number. `&amp;`
+# last, so each entity decodes once (`&amp;lt;` is the literal text `&lt;`).
+_html_unesc='def unesc: gsub("&#(?<n>[0-9]+);"; "\(.n | tonumber | [.] | implode)") | gsub("&lt;"; "<") | gsub("&gt;"; ">")
+  | gsub("&quot;"; "\"") | gsub("&nbsp;"; "\u00a0") | gsub("&amp;"; "&");'
 # Create-then-verify (#1526), the Azure DevOps counterpart of `_gh_create_verify`
 # <post-fn> <find-fn>: the POST runs once, never retried, since a 5xx can be the
 # response lost on the way back from a POST that landed. After a failed POST the
@@ -230,7 +235,7 @@ host_issue_comment() { # <id> <text>
     raw=$(invoke GET wit comments 7.1-preview --route-parameters project="$SHIP_PROJECT" workItemId="$id") || return 1
     jq -e '.comments | type == "array"' <<<"$raw" >/dev/null || return 1  # a read that answered nothing is no verdict
     jq --arg me "$me" --arg t "$text" --argjson s "$start" "$SHIP_LOGIN_NORM"'
-          def unesc: gsub("&#(?<n>[0-9]+);"; "\(.n | tonumber | [.] | implode)") | gsub("&lt;"; "<") | gsub("&gt;"; ">") | gsub("&quot;"; "\"") | gsub("&amp;"; "&");
+          '"$_html_unesc"'
           [.comments[] | select((.text | unesc | contains($t)) and ((.createdDate // empty) | '"$_utc"' | fromdateiso8601) >= $s
             and ((.createdBy | if (.uniqueName // "") != "" then .uniqueName else .displayName end) // "" | norm) == ($me | norm))]
           | last | select(. != null) | {id}' <<<"$raw"
@@ -249,9 +254,8 @@ _html_pre() { jq -Rs '"<pre>" + (. | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gs
 # which let `<pre>x</pre>\n` through to a slice that then cut the wrong bytes.
 host_issue_body() {
   local out
-  out=$(host_issue_get "$1" | jq '.body | if . == "" or test("\\A<pre>[^<]*</pre>\\z")
-    then {body: (.[5:-6] | gsub("&lt;"; "<") | gsub("&gt;"; ">") | gsub("&quot;"; "\"")
-                         | gsub("&nbsp;"; "\u00a0") | gsub("&amp;"; "&"))}
+  out=$(host_issue_get "$1" | jq "$_html_unesc"'.body | if . == "" or test("\\A<pre>[^<]*</pre>\\z")
+    then {body: (.[5:-6] | unesc)}
     else {reason: "the description is not the one <pre> block ship writes, and no HTML is edited"} end') || return 1
   printf '%s\n' "$out"
   jq -e 'has("body")' <<<"$out" >/dev/null
