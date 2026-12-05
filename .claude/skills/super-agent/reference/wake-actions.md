@@ -122,7 +122,10 @@ without the key): record a need with `--reason merge-gate`, its options to
 merge, rework or hold
 ([a need](status-block.md#a-need)). `super-agent`: you rule on the hold,
 record it with `ledger.sh ruling`, tell the run in its thread as the gate-hold
-step-in, and say it in the next status block. A ruling you cannot defend is
+step-in, and say it in the next status block. The run admits it only where its
+own profile names you ([setup](setup.md#fleet-keys-the-owner-sets)); a run
+that still holds is a need with `--reason merge-gate`. A ruling you cannot
+defend is
 the owner's: record a need with `--reason merge-gate`.
 
 A hold on a failure the PR did not cause (a red check on the base, a script the
