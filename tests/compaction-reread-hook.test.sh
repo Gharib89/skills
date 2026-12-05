@@ -57,11 +57,18 @@ check_rc "a second compaction asks again" 2 \
 check_rc "a command that is not run-file passes" 0 "$(hook "$(transcript '[]')" "git status")"
 check_rc "a command that only names run-file.sh as an argument passes" 0 \
   "$(hook "$(transcript '[]')" "sed -n 1,80p skills/ship-run/scripts/run-file.sh")"
-check_rc "a run-file call through bash is held" 2 \
-  "$(hook "$(transcript '[]')" "bash skills/ship-run/scripts/run-file.sh next 5 --issue 7")"
+check_rc "and a git add of it passes" 0 "$(hook "$(transcript '[]')" "git add skills/ship-run/scripts/run-file.sh")"
+for c in 'bash skills/ship-run/scripts/run-file.sh next 5 --issue 7' 'S=/x; R=$S/run-file.sh; $R next 5 --issue 7' \
+  '"$S/run-file.sh" next 5' 'X=1 run-file.sh next 5' 'env A=1 x/run-file.sh next 5' 'cat x; run-file.sh next 5'; do
+  check_rc "a run-file call held: $c" 2 "$(hook "$(transcript '[]')" "$c")"
+done
 check_rc "a grep line holding a run_file and read is no flip" 2 \
   "$(hook "$(transcript '[]' 'tests/x.test.sh:12:  {"run_file": "/s/decoy/run.md", "read": "reference/verify.md"}')")"
 check "and the refusal still names the real Run file and reference" "  $run_file
+  $skill/reference/self-review.md" "$(grep '^  ' "$T/err")"
+check_rc "a JSONL fixture line nesting a run_file and read is no flip" 2 \
+  "$(hook "$(transcript '[]' '{"type":"user","message":{"x":{"run_file":"/s/decoy/run.md","read":"reference/verify.md"}}}')")"
+check "and the refusal still names the real records" "  $run_file
   $skill/reference/self-review.md" "$(grep '^  ' "$T/err")"
 check_rc "a flip whose result the runtime appended a note to still counts" 2 \
   "$(hook "$(transcript '[{"file_path": "/s/ship/k/ship-7/run.md"}, {"file_path": "/c/ship-run/reference/self-review.md"}]' "$(jq -cn '{run_file: "/s/ship/k/ship-7/run.md", read: "reference/verify.md"}')

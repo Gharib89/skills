@@ -18,16 +18,16 @@ def reads($p): .message.content[]? | select(.type? == "tool_use")
 # The indexes of the transcript's compact boundaries, in order.
 def boundaries: [to_entries[] | select(.value.type == "system" and .value.subtype == "compact_boundary") | .key];
 
-# The last value a tool result before index $b printed under "<key>" matching
-# <pattern>: `run_file` for the Run file, `read` for the last flip's reference.
-# Only a result line that is one JSON document counts, as run-file.sh prints
-# (the runtime can append its own notes on later lines), so a grep or sed of
-# test fixtures holding those keys is no decoy.
-def printed($key; $pattern; $b): [.[:$b][] | select(.type == "user") | .message.content[]?
-  | select(.type? == "tool_result") | .content | text | split("\n")[] | fromjson? | .. | objects | .[$key]? | strings
+# The last value <field> found, matching <pattern>, on a tool result line before
+# index $b that is one JSON object in run-file.sh's own output shape (the
+# runtime can append notes on later lines): `.run_file` for the Run file,
+# `.read // .opened.read` for the last flip's reference. A grep line, or a
+# fixture line nesting those keys deeper, is no flip.
+def printed(field; $pattern; $b): [.[:$b][] | select(.type == "user") | .message.content[]?
+  | select(.type? == "tool_result") | .content | text | split("\n")[] | fromjson? | objects | field | strings
   | select(test("^(" + $pattern + ")$"))] | last;
-def run_file_before($b): printed("run_file"; ".+"; $b);
-def flip_read_before($b): printed("read"; "reference/[A-Za-z0-9._-]+\\.md"; $b);
+def run_file_before($b): printed(.run_file; ".+"; $b);
+def flip_read_before($b): printed(.read // .opened?.read; "reference/[A-Za-z0-9._-]+\\.md"; $b);
 
 # After index $b, a tool call read <p>.
 def read_after($p; $b): any(.[$b + 1:][] | select(.type == "assistant"); reads($p));
