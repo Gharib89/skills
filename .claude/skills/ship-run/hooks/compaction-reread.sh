@@ -21,7 +21,10 @@ input=$(cat) || exit 0
 case $input in *run-file.sh*) ;; *) exit 0 ;; esac
 command -v jq >/dev/null 2>&1 || exit 0
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null) || exit 0
-case $cmd in *run-file.sh*) ;; *) exit 0 ;; esac
+# A run-file.sh invocation, in command position: a command that only names the
+# file (a sed of it, a git add) passes.
+call=$'(^|[\n;&|(])[[:space:]]*(bash[[:space:]]+)?[^[:space:];&|]*run-file\\.sh([[:space:]]|$)'
+[[ $cmd =~ $call ]] || exit 0
 transcript=$(jq -r '.transcript_path // empty' <<<"$input" 2>/dev/null) || exit 0
 [ -f "$transcript" ] && grep -q compact_boundary "$transcript" || exit 0
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 0

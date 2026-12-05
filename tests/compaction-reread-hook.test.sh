@@ -13,13 +13,14 @@ skill=$PWD/skills/ship-run
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 run_file=/s/ship/k/ship-7/run.md
 
-# transcript <post-boundary tool inputs json array>: a run that flipped to
-# phase 4 (its `read` reference/self-review.md), then was compacted.
+# transcript <post-boundary tool inputs json array> [<pre-boundary tool result text>]:
+# a run that flipped to phase 4 (its `read` reference/self-review.md), then was compacted.
 transcript() {
   local f
   f=$(mktemp "$T/tr.XXXXXX")
   jq -cn --arg r "$run_file" '{type: "user", message: {content: [{type: "tool_result", content: ({run_file: $r, read: "reference/isolate.md"} | tojson)}]}}' > "$f"
   jq -cn --arg r "$run_file" '{type: "user", message: {content: [{type: "tool_result", content: [{type: "text", text: ({run_file: $r, opened: {read: "reference/self-review.md"}} | tojson)}]}]}}' >> "$f"
+  [ -z "${2:-}" ] || jq -cn --arg t "$2" '{type: "user", message: {content: [{type: "tool_result", content: $t}]}}' >> "$f"
   jq -cn '{type: "system", subtype: "compact_boundary"}' >> "$f"
   jq -cn '{type: "attachment", attachment: {type: "invoked_skills", skills: [{name: "ship-run"}]}}' >> "$f"
   jq -c '.[] | {type: "assistant", message: {content: [{type: "tool_use", name: (if has("command") then "Bash" else "Read" end), input: .}]}}' <<<"$1" >> "$f"
@@ -54,6 +55,14 @@ check_rc "a read before the boundary does not count" 2 \
 check_rc "a second compaction asks again" 2 \
   "$(t=$(transcript "$both"); printf '%s\n' '{"type":"system","subtype":"compact_boundary"}' >> "$t"; hook "$t")"
 check_rc "a command that is not run-file passes" 0 "$(hook "$(transcript '[]')" "git status")"
+check_rc "a command that only names run-file.sh as an argument passes" 0 \
+  "$(hook "$(transcript '[]')" "sed -n 1,80p skills/ship-run/scripts/run-file.sh")"
+check_rc "a run-file call through bash is held" 2 \
+  "$(hook "$(transcript '[]')" "bash skills/ship-run/scripts/run-file.sh next 5 --issue 7")"
+check_rc "a grep line holding a run_file and read is no flip" 2 \
+  "$(hook "$(transcript '[]' 'tests/x.test.sh:12:  {"run_file": "/s/decoy/run.md", "read": "reference/verify.md"}')")"
+check "and the refusal still names the real Run file and reference" "  $run_file
+  $skill/reference/self-review.md" "$(grep '^  ' "$T/err")"
 check_rc "a transcript with no boundary passes" 0 "$(t=$(transcript '[]'); sed -i '/compact_boundary/d' "$t"; hook "$t")"
 check_rc "a boundary before any Run file was written passes" 0 "$(t=$(transcript '[]'); sed -i '1,2d' "$t"; hook "$t")"
 check_rc "a missing transcript passes" 0 "$(hook "$T/nope.jsonl")"
