@@ -31,6 +31,9 @@
 set -uo pipefail
 input=$(cat) || exit 0
 case $input in *merge.sh* | *run-file.sh* | *preflight.sh*) ;; *) exit 0 ;; esac
+# A run-file call after a compaction meets compaction-reread.sh first, run from
+# here rather than its own frontmatter entry, which SKILL.md's word budget lacks.
+bash "$(dirname "${BASH_SOURCE[0]}")/compaction-reread.sh" <<<"$input" || [ $? -ne 2 ] || exit 2
 command -v jq >/dev/null 2>&1 || exit 0
 # shellcheck source=../scripts/lib/runtime.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../scripts/lib/runtime.sh" 2>/dev/null || exit 0

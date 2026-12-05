@@ -35,11 +35,9 @@
 #                   runtime-free. Any other value is `unavailable`.
 #
 #   LIVE_RUN_PATHS: the paths to run, comma-separated, default every path but
-#                   compaction, which runs by name until #1537 (one of its two
-#                   live runs on main skipped the Run file re-read), and
 #                   stranger-thread, which runs by name since it takes two
 #                   paid sessions and a second account:
-#                   happy,ambiguous,defect,red,merge-policy,no-issue,head-moved,reviewer-outage,skipped-self-review
+#                   happy,ambiguous,defect,red,merge-policy,compaction,no-issue,head-moved,reviewer-outage,skipped-self-review
 #
 # One live run on the fixture at a time: before it files anything, the driver
 # takes a lock held on GitHub, the ref refs/live-run/lock (live-run-ship.d/lock.sh
@@ -160,7 +158,7 @@ repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
 budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; no-issue) echo 2.20 ;; *) echo 2.50 ;; esac; }
 wall_cap=${LIVE_RUN_WALL_S:-1800}
 cut_turns=${LIVE_RUN_CUT_TURNS:-15}
-paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,no-issue,head-moved,reviewer-outage,skipped-self-review}
+paths=${LIVE_RUN_PATHS:-happy,ambiguous,defect,red,merge-policy,compaction,no-issue,head-moved,reviewer-outage,skipped-self-review}
 for p in ${paths//,/ }; do
   case $p in
     compaction|stranger-thread) [ "$runtime" = claude ] || unavailable "$p runs only on claude" ;;
