@@ -37,10 +37,10 @@
 # directly above it, since a trailing backslash leaves no room for one.
 #
 # mktemp. A `v=$(mktemp ...)` (or backticks, or an `env`, `command` or
-# `NAME=value` prefix) fails unless a trap in its scope names `$v`: a RETURN or
-# EXIT (or 0) trap in the same function, or an EXIT trap at top level, which
-# also covers a global set inside a function but not a name it declared
-# `local`, `typeset` or `declare` without `-g`. A trap whose action is one
+# `NAME=value` prefix) fails unless a trap in its scope names `$v`: a RETURN
+# trap in the same function, or an EXIT (or 0) trap at top level or in the same
+# function, which covers a global but not a name the function declared
+# `local`, `typeset` or `declare` without `-g` (gone when the EXIT trap fires). A trap whose action is one
 # word names `$v` when the function of that name does. A function is its
 # definition line, or the next when its brace opens there, up to the line
 # holding its closing brace at that brace line's indent, or that one line when
@@ -126,7 +126,7 @@ for f in "$@"; do
             && body[sc] !~ ("(^|[\n;&|( \t])declare[ \t]+(-[A-Za-z]+[ \t]+)*-[A-Za-z]*g[A-Za-z]*[ \t]+([^\n;&|]*[ \t])?" v "([ \t=;]|$|\n)")
           ok = 0
           for (m = 1; m <= ntr; m++)
-            if (names(tact[m], v) && ((sc && tsc[m] == sc && tsig[m] ~ /(^|[ \t])(RETURN|EXIT|0)([ \t]|$)/) || (tsc[m] == 0 && !loc && tsig[m] ~ /(^|[ \t])(EXIT|0)([ \t]|$)/))) ok = 1
+            if (names(tact[m], v) && ((sc && tsc[m] == sc && tsig[m] ~ /(^|[ \t])RETURN([ \t]|$)/) || ((tsc[m] == 0 || tsc[m] == sc) && !loc && tsig[m] ~ /(^|[ \t])(EXIT|0)([ \t]|$)/))) ok = 1
           if (!ok) printf "%s:%d: $%s holds a mktemp file no trap in its scope names; add an EXIT trap at top level or a RETURN trap in its function, or mark a callee under its caller" q "s RETURN trap with a `# mktemp-checked: <reason>` marker\n", FILENAME, ln[s], v
         }
       }

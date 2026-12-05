@@ -156,6 +156,13 @@ g() {
 }'
 lint mktemp "$fixture/m-local.sh"
 check_rc "a top-level trap does not clear a name the function declared local" 1 "$rc"
+w m-local-exit.sh 'g() {
+  local t
+  t=$(mktemp)
+  trap '"'"'rm -f "$t"'"'"' EXIT
+}'
+lint mktemp "$fixture/m-local-exit.sh"
+check_rc "an EXIT trap in the function does not clear a local" 1 "$rc"
 w m-nextline.sh 'trap '"'"'rm -f "$f"'"'"' EXIT
 g()
 {

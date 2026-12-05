@@ -211,9 +211,10 @@ exceptions bound these rules.
   where it has a single exit path for that `rm` to sit on; the comment says
   which caller's trap it is protecting. The `mktemp-trap` gate
   (`scripts/read-lint.sh mktemp`) fails a `v=$(mktemp ...)` in a shell file
-  under `skills/` unless a trap in its scope names `$v` (a RETURN or EXIT trap
-  in the same function, or an EXIT trap at top level unless the function
-  declared `v` local; signal 0 reads as EXIT), or a
+  under `skills/` unless a trap in its scope names `$v` (a RETURN trap in the
+  same function, or an EXIT trap at top level or in that function unless the
+  function declared `v` local, since a local is gone when EXIT fires; signal 0
+  reads as EXIT), or a
   `# mktemp-checked: <reason>` marker sits on a line of the statement or the
   comment line above it, the reason required. The marker is for the callee case
   above and for a file whose removal is a sourcing script's trap. A trap for
