@@ -18,8 +18,9 @@ codex_create() {
 
 # codex_replace <command>...: $file becomes what <command> prints, answered
 # `merged`. Written beside the file and renamed over it, so an interrupted run
-# leaves the old file whole; cp -p first gives the copy the file's mode. The
-# trap is EXIT, not RETURN: each caller's last step, so the script ends here.
+# leaves the old file whole; cp -p first gives the copy the file's mode. Its
+# cleanup fires on EXIT rather than on return, since this is each caller's last
+# step and the script ends here.
 codex_replace() {
   codex_tmp=$(mktemp "$file.XXXXXX") && trap 'rm -f "$codex_tmp"' EXIT && cp -p "$file" "$codex_tmp" ||
     ship_fail "cannot write $file"
