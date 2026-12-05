@@ -74,7 +74,7 @@ ship_sandbox_mode() {
 # roots, and keeps a listed root read-only until it exists (measured, #1553).
 ship_record_root_fix() {
   _ship_by_runtime '' '' \
-    "add \"$1\" to sandbox_workspace_write.writable_roots in .codex/config.toml (setup-skills writes it), and create that folder outside the sandbox"
+    "add \"$1\" to sandbox_workspace_write.writable_roots in .codex/config.toml (setup-skills writes it), create that folder outside the sandbox, and trust the project (Codex reads .codex/config.toml only in a trusted project)"
 }
 
 # _ship_by_runtime <runtime> <claude-code value> <codex value>: prints the

@@ -55,9 +55,10 @@ if [ "$(id -u)" -ne 0 ]; then
   root_reason() { jq -r '[.reasons[] | select(startswith("record root not writable: "))] | length'; }
   out=$(pf "$repo" CODEX_THREAD_ID=t XDG_STATE_HOME="$state")
   check "on Codex, an unwritable record root stops the run" 1 "$(root_reason <<<"$out")"
-  check "and the reason names the root and the writable-roots fix" true \
+  check "and the reason names the root, the writable-roots fix and project trust" true \
     "$(jq --arg r "$state/ship/" --arg f "add \"$state/ship\" to sandbox_workspace_write.writable_roots in .codex/config.toml" \
-      'any(.reasons[]; startswith("record root not writable: " + $r) and contains($f))' <<<"$out")"
+      --arg t "trust the project" \
+      'any(.reasons[]; startswith("record root not writable: " + $r) and contains($f) and contains($t))' <<<"$out")"
   check "on Claude Code the record root is not probed" "$(pf "$repo" CLAUDECODE=1)" \
     "$(pf "$repo" CLAUDECODE=1 XDG_STATE_HOME="$state")"
   chmod u+w "$state"
