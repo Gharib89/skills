@@ -160,7 +160,8 @@ triggers on `edited` against the same head, so first re-run `ci-wait <pr> --sha
 admit clean <ci-file> --head <head> --issue <issue|slug>` on a clean gate
 (`<ci-file>`: that `ci-wait.json`'s full path); on a held gate, `human` in place
 of `clean <ci-file>` on the human's "merge", or `waiver --ruling '<quote>'`
-quoting a supervisor's waiver or ruling, never `human`. A profile with no
+quoting the [ruler's](merge-gate-branches.md#who-rules-on-a-hold) waiver or
+ruling, never `human`. A profile with no
 `Merge: on-clean-gate`, outside the inline lane, holds the clean gate on its
 merge policy alone, so the human's "merge" on otherwise clean evidence is
 admitted `human`, never `clean`. Then `merge <pr> <issue|none> <head>

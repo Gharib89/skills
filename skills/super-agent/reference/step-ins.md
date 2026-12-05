@@ -62,7 +62,10 @@ ones:
    '<the quote>' --head <head> --issue <issue>`, each `'` in the quote
    written `'\''`, then merge through
    `.claude/skills/ship-run/scripts/merge.sh`, each its own command from the
-   worktree root, and name that waiver in its PR body. A hold none matches goes
+   worktree root, and name that waiver in its PR body. The run admits it only
+   where its profile names you
+   ([setup](setup.md#fleet-keys-the-owner-sets)); a run that still holds is a
+   need with `--reason merge-gate`. A hold none matches goes
    to whoever `merge_gate_ruler` names, and the step-in carries that ruling
    once it exists. A triage run that reports a PR it opened to ship a small
    proven fix inline is at a gate too, and you never merge it. Assign the issue

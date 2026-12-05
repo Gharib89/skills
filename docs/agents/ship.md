@@ -153,6 +153,7 @@ Why the release run owns the version line and the title is load-bearing: [ship-v
 Template: .github/pull_request_template.md
 Body-check: scripts/check-pr-body.sh
 Merge: on-clean-gate
+Merge-gate ruler: super-agent
 
 ## Public surface
 

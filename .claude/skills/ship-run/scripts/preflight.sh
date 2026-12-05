@@ -67,7 +67,8 @@
 # `isolate` refuses the exact path instead.
 #
 # stdout: {host, repo, identity, profile, ok, reasons[], mentions[], mentioned_by[],
-#          reviewers[], self_review_cap, subagent_limit, rework, resume, warnings[], version}
+#          reviewers[], self_review_cap, subagent_limit, merge_gate_ruler, rework, resume,
+#          warnings[], version}
 #   reasons use the stop names verbatim, detail after a colon:
 #   issue #<n> not found or unreadable · closed · is a pull request · already claimed · existing PR · existing branch
 #   · worktree exists · not triaged: run /triage first · ready-for-human:
@@ -110,7 +111,11 @@
 #   1, or when there is no profile to read. subagent_limit is the minutes a
 #   subagent call may run before the run stops it and dispatches it once more,
 #   from the `Subagent limit:` line read the same way, 30 when it is absent,
-#   null on the same terms or above 119. rework is null on a plain run, and on
+#   null on the same terms or above 119. merge_gate_ruler is who may rule on
+#   a merge-gate hold, from the `Merge-gate ruler:` line under `## PR`: `owner`
+#   when it is absent, `owner` or `super-agent` as written, and null with a
+#   `profile invalid:` reason for any other value or with no profile to read.
+#   rework is null on a plain run, and on
 #   a rework run {pr, branch, head_sha, worktree, threads[], comments[]}: the PR
 #   being reworked, its head branch and sha, the reusable worktree's path or
 #   null, the ids of its feedback threads, and its feedback comments
@@ -217,6 +222,7 @@ fi
 reviewers='[]'
 self_review_cap=null
 subagent_limit=null
+merge_gate_ruler=null
 
 # shellcheck source=preflight.d/profile.sh
 source "$(dirname "${BASH_SOURCE[0]}")/preflight.d/profile.sh"
@@ -336,10 +342,10 @@ ok=true; [ "${#reasons[@]}" -eq 0 ] || ok=false
 printf '%s\n' "${reasons[@]+"${reasons[@]}"}" | jq -cRs --arg h "$SHIP_HOST" --arg r "$SHIP_REPO_SLUG" \
   --argjson id "$identity" --arg p "$profile" --argjson ok "$ok" --argjson m "$mentions" \
   --argjson mb "$mentioned_by" --argjson rv "$reviewers" \
-  --argjson sc "$self_review_cap" --argjson sl "$subagent_limit" --argjson rw "$rework_json" --arg v "$shipv" \
+  --argjson sc "$self_review_cap" --argjson sl "$subagent_limit" --argjson mg "$merge_gate_ruler" --argjson rw "$rework_json" --arg v "$shipv" \
   --argjson rs "$resume_json" --arg w "$(printf '%s\n' "${warnings[@]+"${warnings[@]}"}")" \
   '{host: $h, repo: $r, identity: $id, profile: $p, ok: $ok,
     reasons: (split("\n") | map(select(. != ""))), mentions: $m, mentioned_by: $mb,
-    reviewers: $rv, self_review_cap: $sc, subagent_limit: $sl, rework: $rw, resume: $rs,
+    reviewers: $rv, self_review_cap: $sc, subagent_limit: $sl, merge_gate_ruler: $mg, rework: $rw, resume: $rs,
     warnings: ($w | split("\n") | map(select(. != ""))), version: $v}'
 $ok

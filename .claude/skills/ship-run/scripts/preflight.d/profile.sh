@@ -59,6 +59,16 @@ else
     *) reasons+=("profile invalid: Sandbox merge: $line is not yes or no") ;;
   esac
 
+  # Who may rule on a merge-gate hold (#1562): the owner alone where the line is
+  # absent, or the super agent as well. Any other word is refused rather than
+  # read as owner, so a typo cannot silently keep the delegation off.
+  line=$(ship_profile_line PR "Merge-gate ruler" "$profile")
+  case $line in
+    '') merge_gate_ruler='"owner"' ;;
+    owner | super-agent) merge_gate_ruler="\"$line\"" ;;
+    *) reasons+=("profile invalid: Merge-gate ruler: $line is not owner or super-agent") ;;
+  esac
+
   # The reviewer blocks, through the one parser. Refused here rather than at
   # phase 7 because a run that reaches phase 7 has already spent itself, and
   # because a fallback naming nobody would sit there unfired: the loop would
