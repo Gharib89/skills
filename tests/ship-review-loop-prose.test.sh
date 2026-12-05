@@ -14,6 +14,8 @@ loop=$(awk '/^## A window that closes with no round/{f=1; next} /^## /{f=0} f' s
 skill=$(flat < skills/ship-run/SKILL.md)
 round=$(awk '/^## The round/{f=1; next} /^## /{f=0} f' skills/ship-run/reference/review-loop.md | flat)
 waits=$(awk '/^## Waits past 540 s/{f=1; next} /^## /{f=0} f' skills/ship-run/reference/mechanics.md | flat)
+reading=$(awk '/^## Reading a round/{f=1; next} /^## /{f=0} f' skills/ship-run/reference/review-loop.md | flat)
+triage=$(awk '/^## Triage, fix, reply/{f=1; next} /^## /{f=0} f' skills/ship-run/reference/review-loop.md | flat)
 
 check 'review-unconverged has the closed-window section' yes "$([ -n "$loop" ] && echo yes || echo no)"
 
@@ -29,10 +31,17 @@ rules=(
   "the round points at the section|round|A window that closes with no round|A window that closes with a round"
   "a turn never ends on a plan line|skill|A turn never ends on a plan line|A turn may end on a plan line"
   "a background job's end is announced in one line|skill|announce its end in one line|announce its end in a paragraph"
+  "the body is re-read after each push|triage|Re-read the body after each push|Re-read the body at the loop's exit"
+  "the re-read diffs from the last body write|triage|\`git diff <head at the last body write>..HEAD\`|\`git diff <head the round read>..HEAD\`"
+  "an outline the diff's calls, order or guards outgrew rewrites the body|triage|when the outline no longer shows the diff's calls, order or guards|when the outline still shows the diff's calls, order or guards"
+  "an unnamed removal, default move or consolidation rewrites it|triage|the push removed a sentence, moved a default or consolidated code the body does not name|the push removed a sentence, moved a default or consolidated code the body names"
+  "the host's head is read through poll-pr --sha|reading|\`poll-pr <pr> --reviewer <name> --brief --full <ids> --sha <head_sha>\`|\`poll-pr <pr> --reviewer <name> --brief --full <ids>\`"
+  "a host head other than local HEAD takes --sha before the poll|reading|is not local HEAD), pass it as \`--sha\` before polling|is not local HEAD), pass it as \`--sha\` once the window closes"
+  "never a direct read of a round or thread|reading|Never read a round's body or a thread with a direct call|Read a round's body or a thread with a direct call"
 )
 for r in "${rules[@]}"; do
   IFS='|' read -r name where clause negated <<<"$r"
-  case $where in loop) text=$loop ;; skill) text=$skill ;; round) text=$round ;; waits) text=$waits ;; esac
+  case $where in loop) text=$loop ;; skill) text=$skill ;; round) text=$round ;; waits) text=$waits ;; reading) text=$reading ;; triage) text=$triage ;; esac
   check "$name" yes "$(has "$text" "$clause")"
   check "$name: the negated clause is refused" no "$(has "$negated" "$clause")"
 done
