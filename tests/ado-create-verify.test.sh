@@ -27,7 +27,7 @@ host_identity() { echo me@x; }
 # is each case's input. READ=ok answers $LANDED, READ=fail fails the read.
 FUTURE=2999-01-01T00:00:00Z
 post_503() { echo POST >> "$calls"; echo '{"status":503}'; return 1; }
-read_back() { echo GET >> "$calls"; [ "$READ" = ok ] || return 1; printf '%s' "$LANDED"; }
+read_back() { echo GET >> "$calls"; case $READ in ok) printf '%s' "$LANDED" ;; empty) ;; *) return 1 ;; esac; }
 invokew() { post_503; }
 azw() { post_503; }
 invoke() { read_back; }
@@ -59,6 +59,12 @@ check_rc "pr comment: a failed read-back reports failure" 1 $rc
 check "pr comment: with the POST's status" 503 "$(jq -r .status <<<"$out")"
 check "pr comment: marked unavailable, which a found-nothing read is not" unavailable "$(jq -r .detail <<<"$out")"
 check "pr comment: and no second POST" 1 "$(posts)"
+
+# A read that exits 0 and answers nothing is no verdict either: it is not "none found".
+reset; READ=empty
+out=$(host_pr_comment 7 "$work/body.md"); rc=$?
+check_rc "pr comment: an empty read-back reports failure" 1 $rc
+check "pr comment: marked unavailable" unavailable "$(jq -r .detail <<<"$out")"
 
 # An identical comment is not the one this call posted when it predates the
 # attempt, or when someone else left it: one violation per fixture.
@@ -94,6 +100,11 @@ check_rc "issue comment: a failed read-back reports failure" 1 $rc
 check "issue comment: marked unavailable" unavailable "$(jq -r .detail <<<"$out")"
 check "issue comment: and no second POST" 1 "$(posts)"
 
+reset; READ=empty
+out=$(host_issue_comment 7 hi); rc=$?
+check_rc "issue comment: an empty read-back reports failure" 1 $rc
+check "issue comment: marked unavailable" unavailable "$(jq -r .detail <<<"$out")"
+
 reset; LANDED=$(posted_comment other@x $FUTURE)
 host_issue_comment 7 hi >/dev/null; rc=$?
 check_rc "issue comment: someone else's twin does not stand in for the post" 1 $rc
@@ -103,7 +114,7 @@ host_issue_comment 7 hi >/dev/null; rc=$?
 check_rc "issue comment: a twin from before the attempt does not stand in for the post" 1 $rc
 
 # Thread reply: the thread is the read-back, and the root read comes first.
-_thread_raw() { echo GET >> "$calls"; [ "$READ" = ok ] || return 1; printf '%s' "$LANDED"; }
+_thread_raw() { echo GET >> "$calls"; case $READ in ok) printf '%s' "$LANDED" ;; empty) ;; *) return 1 ;; esac; }
 reply_thread() { jq -n --arg a "$1" '{comments: [{id: 3}, {id: 4, parentCommentId: 3, content: "a comment\n", author: {uniqueName: $a}}]}'; }
 reset; LANDED=$(reply_thread me@x)
 out=$(host_pr_reply_thread 7 41 "$work/body.md"); rc=$?
@@ -115,6 +126,15 @@ reset; LANDED='{"comments": [{"id": 3}]}'
 out=$(host_pr_reply_thread 7 41 "$work/body.md" 2>/dev/null); rc=$?
 check_rc "reply: nothing found reports failure" 1 $rc
 check "reply: with the POST's status" 503 "$(jq -r .status <<<"$out")"
+check "reply: and no second POST" 1 "$(posts)"
+
+# The root read must answer for the POST to go out, so a failing or empty read-back
+# is the second read: these stubs answer the first call and fail or go empty after.
+reset; LANDED='{"comments": [{"id": 3}]}'
+_thread_raw() { echo GET >> "$calls"; [ "$(grep -c GET "$calls")" -lt 2 ] && { printf '%s' "$LANDED"; return 0; }; return 0; }
+out=$(host_pr_reply_thread 7 41 "$work/body.md" 2>/dev/null); rc=$?
+check_rc "reply: an empty read-back reports failure" 1 $rc
+check "reply: marked unavailable" unavailable "$(jq -r .detail <<<"$out")"
 check "reply: and no second POST" 1 "$(posts)"
 
 # The root read must succeed for the POST to go out, so the case where only the

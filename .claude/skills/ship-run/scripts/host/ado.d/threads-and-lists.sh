@@ -30,6 +30,7 @@ host_pr_reply_thread() { # <pr> <thread-id> <body-file>
   # identical text would stand in for a reply this run left unposted.
   _reply_find() {
     local raw; raw=$(_thread_raw "$pr" "$thread") || return 1
+    jq -e '.comments | type == "array"' <<<"$raw" >/dev/null || return 1  # a read that answered nothing is no verdict
     jq --argjson p "$root" --arg me "$me" --rawfile b "$file" \
       "$SHIP_LOGIN_NORM"'[.comments[] | select(.parentCommentId == $p and .content == $b
                  and ((if (.author.uniqueName // "") != "" then .author.uniqueName else .author.displayName end) // "" | norm) == ($me | norm))]

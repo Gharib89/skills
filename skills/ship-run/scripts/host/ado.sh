@@ -222,12 +222,13 @@ host_issue_comment() { # <id> <text>
   start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   _comment_post() { AZW_TRIES=1 _quiet azw boards work-item update "${ORG[@]}" --id "$id" --discussion "$text"; }
   _comment_find() {
-    local me; me=$(host_identity) || return 1
-    invoke GET wit comments 7.1-preview --route-parameters project="$SHIP_PROJECT" workItemId="$id" \
-      | jq --arg me "$me" --arg t "$text" --arg s "$start" "$SHIP_LOGIN_NORM"'
+    local me raw; me=$(host_identity) || return 1
+    raw=$(invoke GET wit comments 7.1-preview --route-parameters project="$SHIP_PROJECT" workItemId="$id") || return 1
+    jq -e '.comments | type == "array"' <<<"$raw" >/dev/null || return 1  # a read that answered nothing is no verdict
+    jq --arg me "$me" --arg t "$text" --arg s "$start" "$SHIP_LOGIN_NORM"'
           [.comments[] | select((.text | contains($t)) and (.createdDate | '"$_utc"') >= $s
             and ((.createdBy | if (.uniqueName // "") != "" then .uniqueName else .displayName end) // "" | norm) == ($me | norm))]
-          | last | select(. != null) | {id}'
+          | last | select(. != null) | {id}' <<<"$raw"
   }
   out=$(_ado_create_verify _comment_post _comment_find) || { printf '%s\n' "$out"; return 1; }
 }
