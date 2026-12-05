@@ -37,6 +37,10 @@ thread() { # <content> <author> <date>
     '{id: 41, publishedDate: $d, comments: [{id: 1, content: $c, publishedDate: $d, author: {uniqueName: $a}}]}'
 }
 
+posted_comment() { # <author> <date>
+  jq -n --arg a "$1" --arg d "$2" '{comments: [{id: 5, text: "hi", createdDate: $d, createdBy: {uniqueName: $a}}]}'
+}
+
 # PR comment
 reset; LANDED=$(jq -n --argjson t "$(thread 'a comment
 ' me@x $FUTURE)" '{value: [$t]}')
@@ -60,6 +64,17 @@ check "pr comment: with the POST's status" 503 "$(jq -r .status <<<"$out")"
 check "pr comment: marked unavailable, which a found-nothing read is not" unavailable "$(jq -r .detail <<<"$out")"
 check "pr comment: and no second POST" 1 "$(posts)"
 
+# A local clock running ahead of the host: the landed comment is stamped a few
+# seconds before this call began, and still counts.
+SKEWED=$(date -u -d '10 seconds ago' +%Y-%m-%dT%H:%M:%SZ) # clock-exception: the adapter reads the real clock for its read-back window
+reset; LANDED=$(jq -n --argjson t "$(thread 'a comment
+' me@x $SKEWED)" '{value: [$t]}')
+host_pr_comment 7 "$work/body.md" >/dev/null; rc=$?
+check_rc "pr comment: a landed comment stamped before the local start is found" 0 $rc
+reset; LANDED=$(posted_comment me@x $SKEWED)
+host_issue_comment 7 hi >/dev/null; rc=$?
+check_rc "issue comment: a landed comment stamped before the local start is found" 0 $rc
+
 # A read that exits 0 and answers nothing is no verdict either: it is not "none found".
 reset; READ=empty
 out=$(host_pr_comment 7 "$work/body.md"); rc=$?
@@ -79,9 +94,6 @@ host_pr_comment 7 "$work/body.md" >/dev/null; rc=$?
 check_rc "pr comment: someone else's twin does not stand in for the post" 1 $rc
 
 # Work-item comment
-posted_comment() { # <author> <date>
-  jq -n --arg a "$1" --arg d "$2" '{comments: [{id: 5, text: "hi", createdDate: $d, createdBy: {uniqueName: $a}}]}'
-}
 reset; LANDED=$(posted_comment me@x $FUTURE)
 out=$(host_issue_comment 7 hi); rc=$?
 check_rc "issue comment: a lost response that landed succeeds" 0 $rc
