@@ -277,4 +277,17 @@ check_rc "a HEAD that moves during the call finds the round on the new head" 0 "
 check "landed on the new head, not unreachable" "true head $sha_b" \
   "$(jq -r '[.done, .landed_by, .head_sha] | join(" ")' <<<"$out")"
 
+# The read the review loop names for a host head other than the local HEAD
+# (#1527): --sha <host head> answers that head's round bodies on the first pass,
+# where the local HEAD as the expected head reads nothing until the window closes.
+reset; git -C "$mv" reset -q --hard "$sha_a"
+pr_at 1 cafe1234
+jq -cn --argjson r "$(round 2026-09-17T12:00:00Z)" '{on_head: [$r], all: [$r], total: 1}' > "$SHIP_FAKE/host_pr_reviews.1.json"
+echo '"me"' > "$SHIP_FAKE/host_identity.1.json"
+out=$(cd "$mv" && SHIP_CALL_CAP=540 bash "$mech" 7 --reviewer pusher --brief --full open \
+  --interval 1 --timeout 300 --sha cafe1234); rc=$?
+check_rc "--sha <host head> answers at once" 0 "$rc"
+check "with that head's round body, on the first PR read" "cafe1234 false - a finding 1" \
+  "$(jq -r --arg n "$(n host_pr_get)" '[.head_sha, .stale, .rounds[0].body, $n] | join(" ")' <<<"$out")"
+
 finish

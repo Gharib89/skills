@@ -14,6 +14,8 @@ loop=$(awk '/^## A window that closes with no round/{f=1; next} /^## /{f=0} f' s
 skill=$(flat < skills/ship-run/SKILL.md)
 round=$(awk '/^## The round/{f=1; next} /^## /{f=0} f' skills/ship-run/reference/review-loop.md | flat)
 waits=$(awk '/^## Waits past 540 s/{f=1; next} /^## /{f=0} f' skills/ship-run/reference/mechanics.md | flat)
+reading=$(awk '/^## Reading a round/{f=1; next} /^## /{f=0} f' skills/ship-run/reference/review-loop.md | flat)
+triage=$(awk '/^## Triage, fix, reply/{f=1; next} /^## /{f=0} f' skills/ship-run/reference/review-loop.md | flat)
 
 check 'review-unconverged has the closed-window section' yes "$([ -n "$loop" ] && echo yes || echo no)"
 
@@ -29,10 +31,15 @@ rules=(
   "the round points at the section|round|A window that closes with no round|A window that closes with a round"
   "a turn never ends on a plan line|skill|A turn never ends on a plan line|A turn may end on a plan line"
   "a background job's end is announced in one line|skill|announce its end in one line|announce its end in a paragraph"
+  "the body is re-read after each fix push|triage|Re-read the body after each fix push|Re-read the body at the loop's exit"
+  "a stale outline snippet rewrites the body|triage|when an outline snippet no longer matches the diff|when an outline snippet still matches the diff"
+  "an unnamed removal, default move or consolidation rewrites it|triage|the push removed a sentence, moved a default or consolidated code the body does not name|the push removed a sentence, moved a default or consolidated code the body names"
+  "the host's head is read through poll-pr --sha|reading|\`poll-pr <pr> --reviewer <name> --brief --full <ids> --sha <head_sha>\`|\`poll-pr <pr> --reviewer <name> --brief --full <ids>\`"
+  "never a direct read of a round or thread|reading|Never read a round's body or a thread with a direct \`gh api\` call|Read a round's body or a thread with a direct \`gh api\` call"
 )
 for r in "${rules[@]}"; do
   IFS='|' read -r name where clause negated <<<"$r"
-  case $where in loop) text=$loop ;; skill) text=$skill ;; round) text=$round ;; waits) text=$waits ;; esac
+  case $where in loop) text=$loop ;; skill) text=$skill ;; round) text=$round ;; waits) text=$waits ;; reading) text=$reading ;; triage) text=$triage ;; esac
   check "$name" yes "$(has "$text" "$clause")"
   check "$name: the negated clause is refused" no "$(has "$negated" "$clause")"
 done
