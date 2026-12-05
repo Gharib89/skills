@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.94.1 (2026-12-05)
+
+### Bug Fixes
+
+- **ship-run**: A run-file call after a compaction waits for the Run file and reference re-reads
+  ([#1563](https://github.com/Gharib89/skills/pull/1563),
+  [`97a2ea0`](https://github.com/Gharib89/skills/commit/97a2ea0b25683c6576ff8cd404ff770de5e38e25))
+
+
 ## v0.94.0 (2026-12-05)
 
 ### Features
