@@ -36,13 +36,16 @@
 # paging. The marker sits on a line of the statement or on the comment line
 # directly above it, since a trailing backslash leaves no room for one.
 #
-# mktemp. A `v=$(mktemp ...)` fails unless a trap in its scope names `$v`: a
-# RETURN or EXIT trap in the same function, or an EXIT trap at top level (which
-# also covers a global set inside a function). A trap whose action is one word
-# names `$v` when the function of that name does. A function is its definition
-# line up to the line holding its closing brace at the definition's indent, or
-# that one line when it closes there. Grepping a file for any `trap` misses a
-# second temp file beside a trapped one, two of the three incidents. Exempt: a
+# mktemp. A `v=$(mktemp ...)` (or backticks, or an `env`, `command` or
+# `NAME=value` prefix) fails unless a trap in its scope names `$v`: a RETURN or
+# EXIT (or 0) trap in the same function, or an EXIT trap at top level, which
+# also covers a global set inside a function but not a name it declared
+# `local`. A trap whose action is one word names `$v` when the function of that
+# name does. A function is its definition line, or the next when its brace
+# opens there, up to the line holding its closing brace at the definition's
+# indent, or that one line when it closes there. Grepping a file for any `trap`
+# misses a second temp file beside a trapped one, two of the three incidents
+# (#1468, #1498). Exempt: a
 # statement carrying `# mktemp-checked: <reason>` the same way, for a callee
 # that takes an explicit `rm -f` under its caller's RETURN trap, or a file a
 # sourcing script's trap removes.
@@ -65,15 +68,17 @@ for f in "$@"; do
   out=$(awk -v mode="$mode" -v q="'" '
     # Names $v: a "$v" or "${v" not followed by more of a name.
     function names(text, v) { return text ~ ("\\$\\{?" v "([^A-Za-z0-9_]|$)") }
-    function mktemp_lint(   i, l, d, k, ind, op, cl, o, c, s, t, rest, act, sig, a, v, sc, ok, m, mt) {
+    function mktemp_lint(   i, l, d, k, ind, op, cl, o, c, s, t, rest, act, sig, a, v, sc, ok, m, mt, loc) {
       # Scopes: fn[i] is the function raw line i sits in, 0 at top level.
       d = 0; nfn = 0
       for (i = 1; i <= NR; i++) {
         l = raw[i]
         fn[i] = d ? stk[d] : 0
         if (l ~ /^[ \t]*#/) continue
+        # A definition whose brace opens alone on the next line.
+        if (l ~ /\(\)[ \t]*$/ && i < NR && raw[i + 1] ~ /^[ \t]*[{(][ \t]*$/) { k = raw[i + 1]; sub(/^[ \t]*/, "", k); l = l " " k; i++; fn[i] = 0 }
         if (match(l, /^[ \t]*(function[ \t]+[A-Za-z_][A-Za-z0-9_:.-]*[ \t]*(\(\))?|[A-Za-z_][A-Za-z0-9_:.-]*[ \t]*\(\))[ \t]*[{(]/)) {
-          nfn++; fn[i] = nfn
+          nfn++; fn[i] = nfn; if (fn[i - 1] == 0 && raw[i] != l) fn[i - 1] = nfn
           k = l; sub(/^[ \t]*(function[ \t]+)?/, "", k); sub(/[ \t({].*$/, "", k); fname[nfn] = k; body[nfn] = l
           ind = l; sub(/[^ \t].*$/, "", ind)
           op = substr(l, RSTART + RLENGTH - 1, 1); cl = (op == "{") ? "}" : ")"
@@ -90,10 +95,14 @@ for f in "$@"; do
       ntr = 0
       for (s = 1; s <= n; s++) {
         t = st[s]
-        while (match(t, /(^|[ \t;&|({])trap[ \t]+/)) {
+        while (match(t, /(^|[ \t;&|({])trap[ \t]+(--[ \t]+)?/)) {
           t = substr(t, RSTART + RLENGTH)
           if (substr(t, 1, 1) == q) { act = substr(t, 2); sub(q ".*$", "", act); rest = substr(t, length(act) + 3) }
-          else if (t ~ /^"/) { act = substr(t, 2); sub(/".*$/, "", act); rest = substr(t, length(act) + 3) }
+          else if (t ~ /^"/) {
+            # Up to the first quote no backslash escapes.
+            for (k = 2; k <= length(t) && !(substr(t, k, 1) == "\"" && substr(t, k - 1, 1) != "\\"); k++) ;
+            act = substr(t, 2, k - 2); rest = substr(t, k + 1)
+          }
           else { act = t; sub(/[ \t;].*$/, "", act); rest = substr(t, length(act) + 1)
                  for (k = 1; k <= nfn; k++) if (fname[k] == act) act = act "\n" body[k] }
           sig = rest; sub(/[;&|].*$/, "", sig)
@@ -106,12 +115,14 @@ for f in "$@"; do
         mt = st[s] " " ab[s]
         if (mt ~ /#[ \t]*mktemp-checked:[ \t]*[^ \t]/) continue
         sc = fn[ln[s]]
-        while (match(t, /(^|[ \t;&|(])[A-Za-z_][A-Za-z0-9_]*="?\$\([ \t]*(command[ \t]+)?mktemp([ \t)]|$)/)) {
+        while (match(t, /(^|[ \t;&|(])[A-Za-z_][A-Za-z0-9_]*="?(\$\(|`)[ \t]*((command|env)[ \t]+)?([A-Za-z_][A-Za-z0-9_]*=[^ \t]*[ \t]+)*mktemp([ \t)`]|$)/)) {
           a = substr(t, RSTART, RLENGTH); t = substr(t, RSTART + RLENGTH)
           v = a; sub(/^[ \t;&|(]/, "", v); sub(/=.*$/, "", v)
+          # A top-level trap cannot reach a name the function declared local.
+          loc = sc && body[sc] ~ ("(^|[\n;&|( \t])(local|declare)[ \t]+([^\n;&|]*[ \t])?" v "([ \t=;]|$|\n)")
           ok = 0
           for (m = 1; m <= ntr; m++)
-            if (names(tact[m], v) && ((tsc[m] == sc && tsig[m] ~ /(^|[ \t])(RETURN|EXIT)([ \t]|$)/) || (tsc[m] == 0 && tsig[m] ~ /(^|[ \t])EXIT([ \t]|$)/))) ok = 1
+            if (names(tact[m], v) && ((tsc[m] == sc && tsig[m] ~ /(^|[ \t])(RETURN|EXIT|0)([ \t]|$)/) || (tsc[m] == 0 && !loc && tsig[m] ~ /(^|[ \t])(EXIT|0)([ \t]|$)/))) ok = 1
           if (!ok) printf "%s:%d: $%s holds a mktemp file no trap in its scope names; add an EXIT trap at top level or a RETURN trap in its function, or mark a callee under its caller" q "s RETURN trap with a `# mktemp-checked: <reason>` marker\n", FILENAME, ln[s], v
         }
       }

@@ -1,7 +1,7 @@
 # Standards: shell state and environment
 
-Split from [shell.md](shell.md) for its size limit; its scope binds these rules
-too: state writes, caller-set roots, tool probes and the Git floor.
+Split from [shell.md](shell.md) for its size limit, and bound by the same
+scope: state writes, caller-set roots, tool probes and the Git floor.
 
 - **A state write made in more than one step commits its mark last.** A ledger,
   cache or log written in steps persists the mark that says a step is done only
@@ -38,9 +38,10 @@ too: state writes, caller-set roots, tool probes and the Git floor.
   quota check exited 127 and failed open.
 - **Everything under `skills/` may assume Git 2.38, and probes a Git feature
   above it with a stated fallback.** 2.38 is the floor the code already relies
-  on with no fallback: `git merge-tree --write-tree` in the clean-gate walk, a
-  Git without which ship-run's `tooling` check refuses. A newer feature runs
-  only after a probe shows it works, and the code says what it does otherwise.
-  On #1501 `git worktree list -z` (Git 2.36) went in unprobed while no floor
-  was written down to judge it against; it sits under 2.38, and `cleanup`
-  probes it anyway, falling back to the newline form.
+  on with no fallback: ship-run's clean-gate walk (`covers` in
+  `run-file-phase-gates.sh`) runs `git merge-tree --write-tree` and fails closed
+  without it, and the `tooling` check refuses such a Git in a cloud or
+  unattended run. A newer feature runs only after a probe shows it works, and
+  the code says what it does otherwise; a feature at or under the floor needs
+  no probe. On #1501 `git worktree list -z` (Git 2.36) went in unprobed while
+  no floor was written down to judge it against.

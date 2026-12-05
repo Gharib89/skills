@@ -214,9 +214,10 @@ exceptions bound these rules.
   under `skills/` unless a trap in its scope names `$v` (a RETURN or EXIT trap
   in the same function, or an EXIT trap at top level), or a
   `# mktemp-checked: <reason>` marker sits on a line of the statement or the
-  comment line above it, the reason required: the callee takes one. A trap for
-  another file in the same scope does not count, the shape of two of the three
-  breaches review caught (#1441, #1468, #1498).
+  comment line above it, the reason required. The marker is for the callee case
+  above and for a file whose removal is a sourcing script's trap. A trap for
+  another file in the same scope does not count: that was the shape of #1468
+  and #1498, two of the three breaches review caught (with #1441).
 
 ## State and environment
 

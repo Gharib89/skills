@@ -140,7 +140,8 @@ w m-func-other.sh 'call() {
 }'
 lint mktemp "$fixture/m-func-other.sh"
 check_rc "a temp file beside a RETURN trap for another variable fails" 1 "$rc"
-case $out in *'m-func-other.sh:4:'*) check "and names that line alone" 0 0 ;; *) check "and names that line alone" 'line 4 only' "$out" ;; esac
+case $out in *'m-func-other.sh:4:'*) check "and names line 4" 0 0 ;; *) check "and names line 4" 'line 4' "$out" ;; esac
+case $out in *'m-func-other.sh:3:'*) check "and not the trapped line 3" 'no line 3' "$out" ;; *) check "and not the trapped line 3" 0 0 ;; esac
 w m-other-scope.sh 'a() { f=$(mktemp); trap '"'"'rm -f "$f"; trap - RETURN'"'"' RETURN; }
 b() {
   f=$(mktemp)
@@ -148,6 +149,25 @@ b() {
 }'
 lint mktemp "$fixture/m-other-scope.sh"
 check_rc "a RETURN trap in another function does not clear it" 1 "$rc"
+w m-local.sh 'trap '"'"'rm -f "$f"'"'"' EXIT
+g() {
+  local f
+  f=$(mktemp)
+}'
+lint mktemp "$fixture/m-local.sh"
+check_rc "a top-level trap does not clear a name the function declared local" 1 "$rc"
+w m-nextline.sh 'trap '"'"'rm -f "$f"'"'"' EXIT
+g()
+{
+  local f; f=$(mktemp)
+}'
+lint mktemp "$fixture/m-nextline.sh"
+check_rc "a function whose brace opens on the next line is still a scope" 1 "$rc"
+for form in 'f=`mktemp`' 'f=$(TMPDIR=/x mktemp)' 'f=$(env TMPDIR=/x mktemp)'; do
+  w m-form.sh "$form"
+  lint mktemp "$fixture/m-form.sh"
+  check_rc "an untrapped $form fails" 1 "$rc"
+done
 w m-noreason.sh 'f=$(mktemp) # mktemp-checked:'
 lint mktemp "$fixture/m-noreason.sh"
 check_rc "a marker with no reason does not exempt" 1 "$rc"
@@ -177,7 +197,10 @@ callee() {
   x=$(mktemp) # mktemp-checked: removed on the single exit path below
   rm -f "$h" "$x"
 }
-# mktemp in a comment is no temp file'
+# mktemp in a comment is no temp file
+dq=$(mktemp); trap "rm -f \"$dq\"" EXIT
+dd=$(mktemp); trap -- '"'"'rm -f "$dd"'"'"' EXIT
+zero=$(mktemp); trap '"'"'rm -f "$zero"'"'"' 0'
 lint mktemp "$fixture/m-ok.sh"
 check_rc "trapped, cleanup-function, global and marked temp files pass" 0 "$rc"
 check "with no output" "" "$out"
