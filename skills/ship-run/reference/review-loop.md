@@ -9,13 +9,13 @@
 
 The review gate is phase 4's self-review plus green CI; the reviewers under the
 profile's `## Reviewers` are a second pair of eyes on top of it. So phase 7 is
-best-effort, the steps below its bounds. A reviewer that answers nothing costs
+best-effort. A reviewer that answers nothing costs
 one bounded wait, not an investigation. Zero reviewers: skip the phase. Every
 reviewer whose `Fallback-for:` reads `None.` goes first, and a fallback is
 driven per [Fallbacks](review-unconverged.md#fallbacks). A reviewer
 re-reads the **whole PR** each round: treat each round as a fresh read of the
 committed tree. [review-loop-examples.md](review-loop-examples.md) maps Copilot,
-Codex and other brands onto this loop.
+Codex, other brands and Azure DevOps votes onto this loop.
 
 ## The round
 
@@ -111,7 +111,7 @@ notice the rule did not admit (cite it on the `## Review` line, never as its
 - **Exit 1 beside a landed round is still the answer.** A non-null
   `landed_by` with `done: false` and no `status` is triaged like any other,
   even with `pending_checks` or a since-rule round's
-  `stale: true` (host on another head).
+  `stale: true`.
 
 ## Triage, fix, reply
 
@@ -142,9 +142,10 @@ notice the rule did not admit (cite it on the `## Review` line, never as its
   body finding with no thread. A finding about the PR body is fixed through the
   writes [pr-body.md](pr-body.md) names. A reply or comment the run posted that
   proves wrong is corrected by a new one through the mechanic that posted it
-  (`reply-thread` in the same thread), opening `Correction:` and naming what the
-  earlier one got wrong. No mechanic edits a posted comment, so the run never
-  edits one by hand, even when asked: the correction answers that ask, keeping
+  (`reply-thread` in the same thread, `comment-pr` or `comment-issue`), opening
+  `Correction:` and naming what the earlier one got wrong. No mechanic edits or
+  deletes a posted comment, so the run never does either by hand, even when
+  asked: the correction answers that ask, keeping
   the first claim on record. With the correction,
   a `## Review` line repeating the wrong claim is rewritten through
   `update-pr-body`, and a wrong Evidence line is answered by a `run-file note
