@@ -65,6 +65,24 @@ _invoke() { # <runner> <http-method> <area> <resource> <api-version> [--route-pa
   local r=$1 m=$2 area=$3 res=$4 v=$5; shift 5
   "$r" devops invoke "${ORG[@]}" --http-method "$m" --area "$area" --resource "$res" --api-version "$v" "$@"
 }
+# Create-then-verify (#1526), the Azure DevOps counterpart of `_gh_create_verify`
+# <post-fn> <find-fn>: the POST runs once, never retried, since a 5xx can be the
+# response lost on the way back from a POST that landed. After a failed POST the
+# <find-fn> re-reads the target and prints the row this call left, or nothing;
+# the row is the answer and no second POST goes out. Unlike the GitHub twin, a
+# read-back that finds nothing is reported, not retried: a run's own retry is
+# the place to post again. A <find-fn> that fails is no answer about the POST
+# either way, so both report the failed POST's `{status}`, which is what the
+# caller's verdict names.
+_ado_create_verify() {
+  local out posted
+  if out=$("$1"); then printf '%s\n' "$out"; return 0; fi
+  posted=$out
+  sleep 2
+  out=$("$2") && [ -n "$out" ] && { printf '%s\n' "$out"; return 0; }
+  [ -z "$posted" ] || printf '%s\n' "$posted"
+  return 1
+}
 invoke()  { _invoke azx "$@"; }
 invokew() { _invoke azw "$@"; }
 
@@ -191,7 +209,23 @@ host_issue_remove_label() {
     | [{method: "PATCH", uri: $u, headers: {"Content-Type": "application/json-patch+json"}, body: .}]' <<<"$cur" > "$f"
   invoke POST wit batch 7.1 --in-file "$f" | jq -e '.value[0].code | . >= 200 and . < 300' >/dev/null
 }
-host_issue_comment() { AZW_TRIES=1 _quiet azw boards work-item update "${ORG[@]}" --id "$1" --discussion "$2"; }
+# A comment this identity left since the attempt began, found by its text: the
+# discussion is stored as the HTML it was posted as, so the text is matched by
+# containment, not equality.
+host_issue_comment() { # <id> <text>
+  local id=$1 text=$2 start out
+  start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  _comment_post() { AZW_TRIES=1 _quiet azw boards work-item update "${ORG[@]}" --id "$id" --discussion "$text"; }
+  _comment_find() {
+    local me; me=$(host_identity) || return 1
+    invoke GET wit comments 7.1-preview --route-parameters project="$SHIP_PROJECT" workItemId="$id" \
+      | jq --arg me "$me" --arg t "$text" --arg s "$start" "$SHIP_LOGIN_NORM"'
+          [.comments[] | select((.text | contains($t)) and (.createdDate | '"$_utc"') >= $s
+            and ((.createdBy | if (.uniqueName // "") != "" then .uniqueName else .displayName end) // "" | norm) == ($me | norm))]
+          | last | select(. != null) | {id}'
+  }
+  out=$(_ado_create_verify _comment_post _comment_find) || { printf '%s\n' "$out"; return 1; }
+}
 host_issue_close()   { azx boards work-item update "${ORG[@]}" --id "$1" --state "$ADO_CLOSED" >/dev/null; }
 # Markdown body goes in as preformatted HTML: the description field is HTML.
 _html_pre() { jq -Rs '"<pre>" + (. | gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")) + "</pre>"' -r "$1"; }

@@ -158,14 +158,22 @@ host_pr_request_review() { # <pr> <login>
 host_pr_requested_at() { return 1; }
 # A closed thread: visible, and a comment-resolution policy reads it as settled.
 host_pr_comment() { # <pr> <body-file>
-  local f out; f=$(mktemp); trap 'rm -f "$f"; trap - RETURN' RETURN
-  jq -n --rawfile b "$2" '{comments: [{parentCommentId: 0, content: $b, commentType: 1}], status: "closed"}' > "$f"
-  out=$(AZW_TRIES=1 invokew POST git pullRequestThreads 7.1 --route-parameters project="$SHIP_PROJECT" repositoryId="$SHIP_REPO" pullRequestId="$1" --in-file "$f")
-  local rc=$?; rm -f "$f"; [ $rc -eq 0 ] || { printf '%s\n' "$out"; return 1; }
+  local pr=$1 file=$2 f out start; f=$(mktemp); trap 'rm -f "$f"; trap - RETURN' RETURN
+  start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  jq -n --rawfile b "$file" '{comments: [{parentCommentId: 0, content: $b, commentType: 1}], status: "closed"}' > "$f"
+  _comment_post() { AZW_TRIES=1 invokew POST git pullRequestThreads 7.1 --route-parameters project="$SHIP_PROJECT" repositoryId="$SHIP_REPO" pullRequestId="$pr" --in-file "$f"; }
+  # A closed thread this identity opened with this body since the attempt began.
+  _comment_find() {
+    local me; me=$(host_identity) || return 1
+    _threads_raw "$pr" | jq --arg me "$me" --rawfile b "$file" --arg s "$start" "$SHIP_LOGIN_NORM"'
+      [.value[] | select(.comments[0].content == $b and (.comments[0].publishedDate | '"$_utc"') >= $s
+        and ('"$_author_login"' // "" | norm) == ($me | norm))] | last | select(. != null)'
+  }
+  out=$(_ado_create_verify _comment_post _comment_find) || { printf '%s\n' "$out"; return 1; }
   # The comment's time comes off the POST response, so the window `poll-pr
   # --since` opens is bounded by the host's clock: a local clock running ahead
   # would strand the round. The thread's own publishedDate is the fallback.
-  jq --arg u "$(_pr_url "$1")" '{id: .id, url: ($u + "?discussionId=" + (.id | tostring)),
+  jq --arg u "$(_pr_url "$pr")" '{id: .id, url: ($u + "?discussionId=" + (.id | tostring)),
       created_at: ((.comments[0].publishedDate // .publishedDate) | if . then '"$_utc"' else null end)}' <<<"$out"
 }
 host_pr_set_body() { # <pr> <body-file>
