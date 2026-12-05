@@ -83,7 +83,8 @@ printed.
 
 **A turn never ends on a plan line.** It ends on a stop from the table below
 (the merge gate included) or on a wait its last line names: a background job or
-subagent whose notification resumes the run. A line saying what comes next is
+subagent whose notification resumes the run, where the [run
+contract](#the-run-contract) lets it. A line saying what comes next is
 followed by doing it in the same turn. When that job or subagent comes back,
 announce its end in one line before the next step, so the human sees the run
 move on.

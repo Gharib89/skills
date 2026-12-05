@@ -62,31 +62,30 @@ nearest available tier rather than running everything on one model.
 
 ## While a subagent is out
 
-Dispatch a composed skill's subagents, then **end the turn**. The completion
-notification resumes the run on its own; a poll loop or output-file read buys
-nothing; the only sleep a run starts is a timer below. On Codex, call
-`wait_agent` until every agent has reported instead
-([run contract](../SKILL.md#the-run-contract)).
+Dispatch a composed skill's subagents, then **end the turn** where the [run
+contract](../SKILL.md#the-run-contract) lets it: the completion notification
+resumes the run, and a poll loop or output-file read buys nothing.
+Elsewhere, on Codex call `wait_agent` until every agent has reported.
 
 **Every subagent call has a time limit**, implementation, fix and review agents
 alike: preflight's `subagent_limit`, in minutes. Each dispatch, one call or a
 round's several, gets one timer: a background `sleep <limit × 60>; echo timer:
 <labels>` whose command time limit exceeds it, each call's `<label>` its role
 and round (`execute`, `standards 2`). The last call back stops the timer. On
-Codex the timer is `wait_agent`'s `timeout_ms`, `<limit × 60000>` (measured on
-0.174.0: it takes `timeout_ms`, default 30000, max 3600000), and a timeout with
-agents still out is the timer back. A
-timer back first: stop each call still out, record `run-file
-note Subagents "Cut: <label>: retried" --issue <issue>`, and dispatch those
-calls once more under a new timer. A review agent's second overrun records `Cut:
-<label>: did not complete` the same way, writes no Report file, and the run goes
-on: a phase-4 round records `Round: self-review <n>: <label> did not complete;
-no change` and ends the loop `Stop: self-review: cap at <HEAD>`, never `tree
-unchanged`, and a [local review](review-unconverged.md#the-local-review) writes
-its Report file as the one line `did not complete` and gives that as its line's
-`<result>`. An implementation or fix agent's second overrun records `Cut:
-<label>: stopped the run` and stops the run `red-after-retry: <label> past its
-time limit twice`.
+Codex the timer is a deadline `<limit × 60>` s after dispatch: each `wait_agent`
+call passes the time left as `timeout_ms`, at most 3600000 (measured on
+0.174.0), so a longer limit takes repeated calls, and the deadline passing with
+agents still out is the timer back. A timer back first: stop each call still
+out, record `run-file note Subagents "Cut: <label>: retried" --issue <issue>`,
+and dispatch those calls once more under a new timer. A review agent's second
+overrun records `Cut: <label>: did not complete` the same way, writes no Report
+file, and the run goes on: a phase-4 round records `Round: self-review <n>:
+<label> did not complete; no change` and ends the loop `Stop: self-review: cap
+at <HEAD>`, never `tree unchanged`, and a [local
+review](review-unconverged.md#the-local-review) writes its Report file as the
+one line `did not complete` and gives that as its line's `<result>`. An
+implementation or fix agent's second overrun records `Cut: <label>: stopped the
+run` and stops the run `red-after-retry: <label> past its time limit twice`.
 
 ## Once isolated
 
@@ -119,13 +118,12 @@ the record's path and the run's `scratch` root, and opens phase 0.
 
 The file is the run's **record**, the source of truth for where the run is and
 the home of the design and plan; it survives a mid-run context summary, so work
-straight through one, each phase at the width its lane gives it rather than the
-width the remaining context suggests. Every later call finds it from the issue
-alone, `--issue <issue>`, plus the same `--scratchpad` if init took one. The
-task list is its **display**, one harness task per item: create all ten from
-init's `items` in one parallel turn, then set phase 0 to its `mirror`.
-`run-file next <n>` closes the open phase and opens `<n>`, and `open`, `close`
-and `skip` flip one phase, each returning the `mirror` its task takes. A
+straight through one, each phase at its lane's width. Every later call finds it
+from the issue alone, `--issue <issue>`, plus the same `--scratchpad` if init
+took one. The task list is its **display**, one harness task per item: create
+all ten from init's `items` in one parallel turn, then set phase 0 to its
+`mirror`. `run-file next <n>` closes the open phase and opens `<n>`, and `open`,
+`close` and `skip` flip one phase, each returning the `mirror` its task takes. A
 Verification whose `Applies when:` you judged false takes `close 3 --result
 <name>=n/a`. One the PR adds to the profile owes a result too, since the merge
 gate judges the profile's headings: pass it to `close 3` with the rest, never to
