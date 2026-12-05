@@ -65,6 +65,9 @@ _invoke() { # <runner> <http-method> <area> <resource> <api-version> [--route-pa
   local r=$1 m=$2 area=$3 res=$4 v=$5; shift 5
   "$r" devops invoke "${ORG[@]}" --http-method "$m" --area "$area" --resource "$res" --api-version "$v" "$@"
 }
+# Seconds a read-back looks behind the attempt's start: the host stamps the
+# comment, so a local clock running ahead of it must not hide one that landed.
+SKEW=300
 # Create-then-verify (#1526), the Azure DevOps counterpart of `_gh_create_verify`
 # <post-fn> <find-fn>: the POST runs once, never retried, since a 5xx can be the
 # response lost on the way back from a POST that landed. After a failed POST the
@@ -214,19 +217,19 @@ host_issue_remove_label() {
     | [{method: "PATCH", uri: $u, headers: {"Content-Type": "application/json-patch+json"}, body: .}]' <<<"$cur" > "$f"
   invoke POST wit batch 7.1 --in-file "$f" | jq -e '.value[0].code | . >= 200 and . < 300' >/dev/null
 }
-# A comment this identity left since the attempt began, found by its text: the
+# A comment this identity left since the attempt began (less SKEW, above), found by its text: the
 # discussion is stored as the HTML it was posted as, so the text is matched by
 # containment, not equality.
 host_issue_comment() { # <id> <text>
   local id=$1 text=$2 start out
-  start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  start=$(( $(date -u +%s) - SKEW ))
   _comment_post() { AZW_TRIES=1 _quiet azw boards work-item update "${ORG[@]}" --id "$id" --discussion "$text"; }
   _comment_find() {
     local me raw; me=$(host_identity) || return 1
     raw=$(invoke GET wit comments 7.1-preview --route-parameters project="$SHIP_PROJECT" workItemId="$id") || return 1
     jq -e '.comments | type == "array"' <<<"$raw" >/dev/null || return 1  # a read that answered nothing is no verdict
-    jq --arg me "$me" --arg t "$text" --arg s "$start" "$SHIP_LOGIN_NORM"'
-          [.comments[] | select((.text | contains($t)) and (.createdDate | '"$_utc"') >= $s
+    jq --arg me "$me" --arg t "$text" --argjson s "$start" "$SHIP_LOGIN_NORM"'
+          [.comments[] | select((.text | contains($t)) and ((.createdDate // empty) | '"$_utc"' | fromdateiso8601) >= $s
             and ((.createdBy | if (.uniqueName // "") != "" then .uniqueName else .displayName end) // "" | norm) == ($me | norm))]
           | last | select(. != null) | {id}' <<<"$raw"
   }

@@ -159,16 +159,18 @@ host_pr_requested_at() { return 1; }
 # A closed thread: visible, and a comment-resolution policy reads it as settled.
 host_pr_comment() { # <pr> <body-file>
   local pr=$1 file=$2 f out start; f=$(mktemp); trap 'rm -f "$f"; trap - RETURN' RETURN
-  start=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  start=$(( $(date -u +%s) - SKEW ))
   jq -n --rawfile b "$file" '{comments: [{parentCommentId: 0, content: $b, commentType: 1}], status: "closed"}' > "$f"
   _comment_post() { AZW_TRIES=1 invokew POST git pullRequestThreads 7.1 --route-parameters project="$SHIP_PROJECT" repositoryId="$SHIP_REPO" pullRequestId="$pr" --in-file "$f"; }
-  # A closed thread this identity opened with this body since the attempt began.
+  # A closed thread this identity opened with this body since the attempt began,
+  # less SKEW: the host stamps publishedDate, so a local clock running ahead
+  # would drop a comment that landed and the retry would post it twice.
   _comment_find() {
     local me raw; me=$(host_identity) || return 1
     raw=$(_threads_raw "$pr") || return 1
     jq -e '.value | type == "array"' <<<"$raw" >/dev/null || return 1  # a read that answered nothing is no verdict
-    jq --arg me "$me" --rawfile b "$file" --arg s "$start" "$SHIP_LOGIN_NORM"'
-      [.value[] | select(.comments[0].content == $b and (.comments[0].publishedDate | '"$_utc"') >= $s
+    jq --arg me "$me" --rawfile b "$file" --argjson s "$start" "$SHIP_LOGIN_NORM"'
+      [.value[] | select(.comments[0].content == $b and ((.comments[0].publishedDate // empty) | '"$_utc"' | fromdateiso8601) >= $s
         and ('"$_author_login"' // "" | norm) == ($me | norm))] | last | select(. != null)' <<<"$raw"
   }
   out=$(_ado_create_verify _comment_post _comment_find) || { printf '%s\n' "$out"; return 1; }

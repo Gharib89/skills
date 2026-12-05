@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.93.0 (2026-12-05)
+
+### Features
+
+- **ship-run**: The review loop re-reads the PR body after each push and reads the host head through
+  poll-pr --sha ([#1558](https://github.com/Gharib89/skills/pull/1558),
+  [`7f9ceb6`](https://github.com/Gharib89/skills/commit/7f9ceb66f7756056945e5d8d4e43d55bc1ef2a09))
+
+
 ## v0.92.2 (2026-12-05)
 
 ### Chores
