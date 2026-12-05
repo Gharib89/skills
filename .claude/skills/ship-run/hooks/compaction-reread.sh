@@ -39,7 +39,7 @@ unread=$(jq -rs -L "$here" --arg skill "${here%/hooks}" 'include "reread";
   "$transcript" 2>/dev/null) || exit 0
 [ -n "$unread" ] || exit 0
 {
-  echo 'ship-run: this session was compacted, so this run-file call is held. Read each file below in full (Read tool or cat), then send the same run-file command again:'
+  echo 'ship-run: this session was compacted, so this run-file call is held. Read each file below in full, then send the same run-file command again:'
   while IFS= read -r file; do printf '  %s\n' "$file"; done <<<"$unread"
 } >&2
 exit 2
