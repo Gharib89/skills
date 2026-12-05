@@ -92,16 +92,10 @@ failed=0
 fail() { printf '%s\n' "$1"; failed=1; }
 if [ "$mode" = compaction ]; then
   # Read before any verdict: an unreadable transcript is tooling, not a failed check.
-  resumed=$(jq -rs --arg run "/ship-$issue/run.md" '
-    def text: if type == "string" then . else [.[]? | .text? // empty] | join("\n") end;
-    # A read is a Read of a path ending <p>, or a Bash read command (Ship reads
-    # references with `sed -n`) whose arguments, before any separator, end one in
-    # <p>; a sed or awk -i edit, or a redirect into <p>, is a write, not a read.
-    def reads($p): .message.content[]? | select(.type? == "tool_use")
-      | (.name == "Read" and ((.input.file_path? // "") | endswith($p)))
-        or (.name == "Bash" and ((.input.command? // "")
-          | test("(^|[\n;&|(])\\s*((cat|head|tail|grep|less)\\s|(sed|awk)\\s(?!([^\n;&|]*\\s)?-i))[^\n;&|>]*" + ($p | gsub("\\."; "\\.")) + "([\\s;&|)\"\u0027]|$)")));
-    [to_entries[] | select(.value.type == "system" and .value.subtype == "compact_boundary") | .key] as $bs
+  # What counts as a re-read is ship-run's own definition, the one its
+  # compaction-reread hook enforces.
+  resumed=$(jq -rs -L "$(dirname "${BASH_SOURCE[0]}")/../skills/ship-run/hooks" --arg run "/ship-$issue/run.md" 'include "reread";
+    boundaries as $bs
     | ($bs | last) as $b
     | if $b == null then "compaction: no compact boundary in the transcript" else
         (if ($bs | length) == 1 then empty else "compaction: \($bs | length) compact boundaries in the transcript, want 1" end),
@@ -109,15 +103,12 @@ if [ "$mode" = compaction ]; then
         (if any(.[$b + 1:][]; .type == "attachment" and .attachment.type? == "invoked_skills"
             and any(.attachment.skills[]?; .name? == "ship-run")) then empty
          else "compaction: no invoked_skills attachment naming ship-run after the boundary" end),
-        (([.[:$b][] | select(.type == "user") | .message.content[]? | select(.type? == "tool_result") | .content | text
-          | scan("\"read\": ?\"(reference/[A-Za-z0-9._-]+\\.md)\"") | .[0]] | last) as $ref
-        | [.[$b + 1:][] | select(.type == "assistant")] as $after
+        (flip_read_before($b) as $ref
         # The compaction re-attaching the Run file with its content is a re-read too.
-        | (if any($after[]; reads($run)) or any(.[$b + 1:][]; .type == "attachment" and .attachment.type? == "file"
-              and ((.attachment.filename? // "") | endswith($run)) and (.attachment.content? != null))
+        | (if read_after($run; $b) or attached_after($run; $b)
            then empty else "compaction: the Run file was not re-read after the boundary" end),
           (if $ref == null then "compaction: no flip named a reference before the boundary"
-           elif any($after[]; reads("ship-run/" + $ref)) then empty else "compaction: \($ref) was not re-read after the boundary" end))
+           elif read_after("ship-run/" + $ref; $b) then empty else "compaction: \($ref) was not re-read after the boundary" end))
       end' "${TRANSCRIPT:-}" 2>/dev/null) || { echo "transcript unreadable: ${TRANSCRIPT:-}" >&2; exit 2; }
 fi
 

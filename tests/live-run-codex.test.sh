@@ -54,6 +54,8 @@ check "a codex turn.failed is unavailable, naming codex" '{"result":"unavailable
 rc=2' "$(drive auth)"
 check "codex exiting 0 with no reply is unavailable" '{"result":"unavailable","reason":"codex exec output unreadable"}
 rc=2' "$(drive happy garbled)"
+check "codex's own default runs every path but compaction and stranger-thread" '["ambiguous","defect","happy","head-moved","merge-policy","no-issue","red","reviewer-outage","skipped-self-review"]' \
+  "$(DEFAULT_PATHS=1 DRIVE_KEEP='[.per_path[].path]' drive happy ambiguous defect-holds red-stops happy summarized | head -n 1)"
 check "compaction is unavailable on codex" '{"result":"unavailable","reason":"compaction runs only on claude"}
 rc=2' "$(PATHS=compaction drive compaction)"
 check "stranger-thread is unavailable on codex" '{"result":"unavailable","reason":"stranger-thread runs only on claude"}
