@@ -96,7 +96,7 @@ notice the rule did not admit (cite it on the `## Review` line, never as its
   `--brief --full <id>` for that round or thread before triage. Pass every id
   you will triage in one comma-separated `--full` list, so each thread is read
   whole.
-- **When the host shows another head than `HEAD`**, pass it as `--sha`:
+- **When the host is on another head (`stale: true`)**, pass it as `--sha`:
   `poll-pr <pr> --reviewer <name> --brief --full <ids> --sha <head_sha>`, with
   `<head_sha>` from `read-pr`, answers that head's rounds at once.
 - **Findings live in the body as well as in threads**, and a reviewer's reply to
