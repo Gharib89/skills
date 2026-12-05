@@ -63,6 +63,8 @@ check_rc "a Bash re-read of a Run file under a state path like s(t)a+te passes" 
   "$(run_file='/s/s(t)a+te/ship-7/run.md'; hook "$(transcript "[{\"command\": \"cat '$run_file'\"}, $ref]")")"
 check_rc "and a read of a path its regex would match does not count" 2 \
   "$(run_file='/s/s(t)a+te/ship-7/run.md'; hook "$(transcript "[{\"command\": \"cat /s/staate/ship-7/run.md\"}, $ref]")")"
+check_rc "a re-read of a Run file under a state path holding a quote and a backslash passes" 0 \
+  "$(run_file='/s/q"b\k/ship-7/run.md'; hook "$(transcript "$(jq -cn --arg f "$run_file" --argjson r "$ref" '[{file_path: $f}, $r]')")")"
 
 # SKILL.md's frontmatter wires only the merge-form guard, which runs this hook first.
 hook=$PWD/skills/ship-run/hooks/merge-form-guard.sh

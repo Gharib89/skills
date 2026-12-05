@@ -20,10 +20,11 @@ def boundaries: [to_entries[] | select(.value.type == "system" and .value.subtyp
 
 # The last value a tool result before index $b printed under "<key>" matching
 # <pattern>: `run_file` for the Run file, `read` for the last flip's reference.
+# <pattern> matches the JSON-encoded value, which is decoded before it returns.
 def printed($key; $pattern; $b): [.[:$b][] | select(.type == "user") | .message.content[]?
   | select(.type? == "tool_result") | .content | text
-  | scan("\"" + $key + "\": ?\"(" + $pattern + ")\"") | .[0]] | last;
-def run_file_before($b): printed("run_file"; "[^\"]+"; $b);
+  | scan("\"" + $key + "\": ?\"(" + $pattern + ")\"") | .[0] | "\"" + . + "\"" | fromjson] | last;
+def run_file_before($b): printed("run_file"; "(?:[^\"\\\\]|\\\\.)+"; $b);
 def flip_read_before($b): printed("read"; "reference/[A-Za-z0-9._-]+\\.md"; $b);
 
 # After index $b, a tool call read <p>.
