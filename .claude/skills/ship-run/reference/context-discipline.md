@@ -3,12 +3,12 @@
 ## Contents
 
 - [Model tiers](#model-tiers)
-- [While a subagent is out, end the turn](#while-a-subagent-is-out-end-the-turn)
+- [While a subagent is out](#while-a-subagent-is-out)
 - [Once isolated](#once-isolated)
 - [The Run file](#the-run-file)
 
 What bloats the window is raw tool output landing in the main thread, not the
-work itself, so spend tokens on decisions, not dumps. The levers and the model
+work itself. The levers and the model
 tiers below are defaults you apply with judgment. What stays required: the
 scratch directory and Report file each subagent prompt names, edits under the
 worktree prefix, the ten tasks created at `init`, and what the Run file's
@@ -26,14 +26,13 @@ levers, in rough order of impact:
   shapes") and read only the exact lines you will edit: a file you only need to
   *understand* stays out of main context. Ask neutral, current-state questions
   that want file and line pointers back, and keep the intended change in the
-  main thread: a brief that names the change gets back a reading bent toward it.
+  main thread.
 - **One reference file per call.** Files chained in one `cat` can pass the
   persist limit, costing a re-read each.
 - **Read the profile by `##` section**, naming the heading (`## Reviewers`,
   say) in a section-scoped `awk` or `sed -n`, for the sections a phase uses,
   rather than the whole file.
-- **Investigate inside the worktree from the start**, so every file you read is
-  the copy you will edit.
+- **Investigate inside the worktree from the start**.
 - **Targeted test nodes during the loop; the full suite only at the local
   gate.** A failing test file is named on the full run's last lines: read it
   there and re-run only that file through the runner the full check calls, never
@@ -61,7 +60,7 @@ rule.
 When you invoke `code-review`, tier its two axes yourself. Fall back to the
 nearest available tier rather than running everything on one model.
 
-## While a subagent is out, end the turn
+## While a subagent is out
 
 Dispatch a composed skill's subagents, then **end the turn**. The completion
 notification resumes the run on its own; a poll loop or output-file read buys
@@ -73,7 +72,10 @@ nothing; the only sleep a run starts is a timer below. On Codex, call
 alike: preflight's `subagent_limit`, in minutes. Each dispatch, one call or a
 round's several, gets one timer: a background `sleep <limit × 60>; echo timer:
 <labels>` whose command time limit exceeds it, each call's `<label>` its role
-and round (`execute`, `standards 2`). The last call back stops the timer. A
+and round (`execute`, `standards 2`). The last call back stops the timer. On
+Codex the timer is `wait_agent`'s `timeout_ms`, `<limit × 60000>` (measured on
+0.174.0: it takes `timeout_ms`, default 30000, max 3600000), and a timeout with
+agents still out is the timer back. A
 timer back first: stop each call still out, record `run-file
 note Subagents "Cut: <label>: retried" --issue <issue>`, and dispatch those
 calls once more under a new timer. A review agent's second overrun records `Cut:
@@ -151,7 +153,7 @@ subagent's write to a file named `report*.md`
 only the path and a summary of at most five lines. No file at the named path
 is a report that failed to arrive, a red that SKILL.md's stops govern, except a
 review agent cut twice
-[at the time limit](#while-a-subagent-is-out-end-the-turn), whose round is
+[at the time limit](#while-a-subagent-is-out), whose round is
 recorded and the run goes on. An inline pass writes the same file itself before
 dispositioning. The Run file's
 `## Design and plan` names every round's paths as each round is dispatched;
