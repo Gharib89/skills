@@ -165,20 +165,23 @@ lint mktemp "$fixture/m-nextline.sh"
 check_rc "a function whose brace opens on the next line is still a scope" 1 "$rc"
 w m-gnu.sh 'g()
   {
-    f=$(mktemp)
-    trap '"'"'rm -f "$f"; trap - RETURN'"'"' RETURN
+    trap '"'"'rm -f "$h"; trap - RETURN'"'"' RETURN
   }
-h=$(mktemp); trap '"'"'rm -f "$h"'"'"' EXIT'
+h=$(mktemp)'
 lint mktemp "$fixture/m-gnu.sh"
-check_rc "an indented next-line brace closes its function, so later top-level traps count" 0 "$rc"
-w m-declare.sh 'trap '"'"'rm -f "$f" "$g"'"'"' EXIT
+check_rc "an indented next-line brace closes its function, so its RETURN trap does not reach a later top-level file" 1 "$rc"
+w m-declare.sh 'trap '"'"'rm -f "$f" "$g" "$k"'"'"' EXIT
 a() { declare -g f; f=$(mktemp); }
 b() {
   typeset g
   g=$(mktemp)
+}
+c() {
+  local msg="two words" k
+  k=$(mktemp)
 }'
 lint mktemp "$fixture/m-declare.sh"
-case $out in *'m-declare.sh:5:'*) check "typeset is local and declare -g is not" 1 "$rc" ;; *) check "typeset is local and declare -g is not" 'line 5 only' "$out" ;; esac
+case $out in *'m-declare.sh:5:'*'m-declare.sh:9:'*) check "typeset and a local after a spaced value are local" 1 "$rc" ;; *) check "typeset and a local after a spaced value are local" 'lines 5 and 9' "$out" ;; esac
 case $out in *'m-declare.sh:2:'*) check "and declare -g is not flagged" 'no line 2' "$out" ;; *) check "and declare -g is not flagged" 0 0 ;; esac
 w m-esc.sh 'f=$(mktemp)
 trap "echo \\" EXIT; trap '"'"'rm -f "$f"'"'"' EXIT'

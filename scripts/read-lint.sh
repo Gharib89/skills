@@ -122,7 +122,8 @@ for f in "$@"; do
           v = a; sub(/^[ \t;&|(]/, "", v); sub(/=.*$/, "", v)
           # A top-level trap cannot reach a name the function declared local.
           # `declare -g` declares a global, so a flag holding g is no local.
-          loc = sc && body[sc] ~ ("(^|[\n;&|( \t])(local|declare|typeset)([ \t]+-[A-Za-fh-z]+)*([ \t]+[A-Za-z_][A-Za-z0-9_]*(=[^ \t;&|\n]*)?)*[ \t]+" v "([ \t=;]|$|\n)")
+          loc = sc && body[sc] ~ ("(^|[\n;&|( \t])(local|declare|typeset)[ \t]+([^\n;&|]*[ \t])?" v "([ \t=;]|$|\n)") \
+            && body[sc] !~ ("(^|[\n;&|( \t])declare[ \t]+(-[A-Za-z]+[ \t]+)*-[A-Za-z]*g[A-Za-z]*[ \t]+([^\n;&|]*[ \t])?" v "([ \t=;]|$|\n)")
           ok = 0
           for (m = 1; m <= ntr; m++)
             if (names(tact[m], v) && ((tsc[m] == sc && tsig[m] ~ /(^|[ \t])(RETURN|EXIT|0)([ \t]|$)/) || (tsc[m] == 0 && !loc && tsig[m] ~ /(^|[ \t])(EXIT|0)([ \t]|$)/))) ok = 1
