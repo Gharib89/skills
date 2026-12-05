@@ -162,6 +162,12 @@ check "a new Codex hook template names codex-hook" \
   '[{"section":"pr-template","template":"pull_request_template.md"},{"section":"codex-hook","template":"codex-hooks.json"}]' \
   "$(bash "$plan" "$repo" "$tmp/heads.json" | jq -c .sections)"
 rm "$setup/codex-hooks.json"
+# So is the Codex config template.
+echo '[x]' > "$setup/codex-config.toml"
+check "a new Codex config template names codex-config" \
+  '[{"section":"pr-template","template":"pull_request_template.md"},{"section":"codex-config","template":"codex-config.toml"}]' \
+  "$(bash "$plan" "$repo" "$tmp/heads.json" | jq -c .sections)"
+rm "$setup/codex-config.toml"
 
 # With the templates reverted, setup-skills' SKILL.md is the one change left.
 git -C "$repo" checkout -q -- .claude/skills/setup-skills/pull_request_template.md

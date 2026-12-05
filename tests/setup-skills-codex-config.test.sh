@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# setup-skills' codex-config mechanic (#1553): it writes the Codex config entry
+# that makes ship's record root writable under the workspace-write sandbox into a
+# consumer checkout, merging into a config the owner already has, creates the
+# root folder, and a rerun changes nothing.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+source tests/lib.sh
+
+cfg=skills/setup-skills/scripts/codex-config.sh
+template=skills/setup-skills/codex-config.toml
+work=$(mktemp -d); trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
+export HOME=$work/home
+mkdir -p "$HOME"
+
+# This repo's own Codex config is the template, so the entry has one source.
+check "this repo's .codex/config.toml is the template" same "$(cmp -s .codex/config.toml "$template" && echo same)"
+
+# A checkout with no config gets the template, and the root folder exists after.
+mkdir -p "$work/a"
+check "an absent file is created" created "$(bash "$cfg" "$work/a" | jq -r .action)"
+check "it is the template, byte for byte" same "$(cmp -s "$work/a/.codex/config.toml" "$template" && echo same)"
+check "the record root's folder is created" yes "$(test -d "$HOME/.local/state/ship" && echo yes)"
+check "a rerun writes nothing" unchanged "$(bash "$cfg" "$work/a" | jq -r .action)"
+
+# A config holding the owner's own keys keeps them, and gains the entry once.
+mkdir -p "$work/b/.codex"
+printf 'model = "x"\n\n[features]\nhooks = true\n' > "$work/b/.codex/config.toml"
+f=$work/b/.codex/config.toml
+check "an existing file is merged" merged "$(bash "$cfg" "$work/b" | jq -r .action)"
+check "the owner's keys survive and the table is appended" \
+  "$(printf 'model = "x"\n\n[features]\nhooks = true\n\n'; cat "$template")" "$(cat "$f")"
+cp "$f" "$work/b.first"
+check "a rerun of the merge writes nothing" unchanged "$(bash "$cfg" "$work/b" | jq -r .action)"
+check "and leaves the file byte-identical" same "$(cmp -s "$f" "$work/b.first" && echo same)"
+
+# An existing [sandbox_workspace_write] table gains the key under its header.
+printf '[sandbox_workspace_write]\nnetwork_access = true\n\n[tui]\nx = 1\n' > "$f"
+chmod 640 "$f"
+check "a table without the key is merged" merged "$(bash "$cfg" "$work/b" | jq -r .action)"
+check "the key lands in that table, its other keys kept" \
+  "$(printf '[sandbox_workspace_write]\n'; sed -n 2p "$template"; printf 'network_access = true\n\n[tui]\nx = 1\n')" "$(cat "$f")"
+check "the merge leaves no temporary file" '' "$(find "$work/b/.codex" -name 'config.toml.*')"
+check "and keeps the file's mode" 640 "$(stat -c %a "$f" 2>/dev/null || stat -f %Lp "$f")"
+
+# writable_roots the owner already set is never edited by hand-rolled TOML.
+mkdir -p "$work/c/.codex"
+printf '[sandbox_workspace_write]\nwritable_roots = ["/opt/x"]\n' > "$work/c/.codex/config.toml"
+out=$(bash "$cfg" "$work/c" 2>/dev/null); rc=$?
+check_rc "an existing writable_roots exits 1" 1 "$rc"
+check "its error names the entry to add" yes \
+  "$(grep -qF '"~/.local/state/ship"' <<<"$(jq -r .error <<<"$out")" && echo yes || echo no)"
+check "and leaves the file as it was" '[sandbox_workspace_write]
+writable_roots = ["/opt/x"]' "$(cat "$work/c/.codex/config.toml")"
+
+# A root folder that cannot be created writes nothing, so a rerun can finish.
+rm -rf "$HOME/.local"; mkdir -p "$HOME/.local"; chmod a-w "$HOME/.local"
+mkdir -p "$work/d"
+if [ "$(id -u)" -ne 0 ]; then
+  out=$(bash "$cfg" "$work/d" 2>/dev/null); rc=$?
+  check_rc "an uncreatable root folder exits 1" 1 "$rc"
+  check "its error names the folder" yes "$(grep -qF "$HOME/.local/state/ship" <<<"$(jq -r .error <<<"$out")" && echo yes || echo no)"
+  check "and no config is written" no "$(test -e "$work/d/.codex/config.toml" && echo yes || echo no)"
+else
+  skipped "uncreatable root folder: root writes through a-w"
+fi
+chmod u+w "$HOME/.local"
+
+check_rc "a bare call exits 2" 2 "$(bash "$cfg" >/dev/null 2>&1; echo $?)"
+
+finish
