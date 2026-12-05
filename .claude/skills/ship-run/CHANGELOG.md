@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.95.0 (2026-12-05)
+
+### Features
+
+- **ship-run**: A run admits the super agent's merge-gate ruling where its profile names it
+  ([#1564](https://github.com/Gharib89/skills/pull/1564),
+  [`9d8f7d0`](https://github.com/Gharib89/skills/commit/9d8f7d0f8380bd7e6833a7529c88c198c6b6236d))
+
+
 ## v0.94.1 (2026-12-05)
 
 ### Bug Fixes
