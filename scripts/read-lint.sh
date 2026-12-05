@@ -109,6 +109,8 @@ for f in "$@"; do
             act = substr(t, 2, k - 2); rest = substr(t, k + 1)
           }
           else { act = t; sub(/[ \t;].*$/, "", act); rest = substr(t, length(act) + 1) }
+          # `trap -p` and `trap -l` print; they set no trap.
+          if (act ~ /^-[pl]$/) { t = rest; continue }
           for (k = 1; k <= nfn; k++) if (fname[k] == act) act = act "\n" body[k]
           sig = rest; sub(/[;&|].*$/, "", sig)
           # Signals as " W1 W2 ", signal 0 read as EXIT.

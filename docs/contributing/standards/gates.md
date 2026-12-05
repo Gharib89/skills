@@ -83,7 +83,8 @@ do to pass.
   `# paged: <reason>`, per the `read-verdict` and `list-paging` gates
   (`scripts/read-lint.sh`, the forms in [shell.md](shell.md)).
 - A temp file under `skills/` that a caller's or a sourcing script's trap
-  removes, or an `rm -f` before a later trap replaces its own, carrying
+  removes, or one an `rm -f` removes before a later trap replaces the trap
+  naming it, carrying
   `# mktemp-checked: <reason>`, per the `mktemp-trap` gate
   (`scripts/read-lint.sh mktemp`, the form in [shell.md](shell.md)).
 - A PR whose diff changes a skill's `description`, or a mechanic's usage line or
