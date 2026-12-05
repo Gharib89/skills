@@ -116,16 +116,15 @@ or a ruling scoped to its repo (`ledger.sh --ledger <ledger> scoped --repo
 '<the quote>' --head <head> --issue <issue>`, each `'` in the quote
 written `'\''`, then merge through
 `.claude/skills/ship-run/scripts/merge.sh`, each its own command from the
-worktree root, and name the waiver in its PR body. A hold none matches follows
-the fleet file's `merge_gate_ruler`. `owner` (the default, and a fleet file
-without the key): record a need with `--reason merge-gate`, its options to
-merge, rework or hold
+worktree root, and name the waiver in its PR body. The run admits a waiver or
+ruling you send only where its own profile names you
+([setup](setup.md#fleet-keys-the-owner-sets)); a run that still holds is a
+need with `--reason merge-gate`. A hold none matches follows the fleet file's
+`merge_gate_ruler`. `owner` (the default, and a fleet file without the key):
+record a need with `--reason merge-gate`, its options to merge, rework or hold
 ([a need](status-block.md#a-need)). `super-agent`: you rule on the hold,
 record it with `ledger.sh ruling`, tell the run in its thread as the gate-hold
-step-in, and say it in the next status block. The run admits it only where its
-own profile names you ([setup](setup.md#fleet-keys-the-owner-sets)); a run
-that still holds is a need with `--reason merge-gate`. A ruling you cannot
-defend is
+step-in, and say it in the next status block. A ruling you cannot defend is
 the owner's: record a need with `--reason merge-gate`.
 
 A hold on a failure the PR did not cause (a red check on the base, a script the
