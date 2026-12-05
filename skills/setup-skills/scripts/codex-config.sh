@@ -29,7 +29,8 @@
 #
 # stdout: {"file": "<path>", "action": "created"|"merged"|"unchanged"}
 # exit: 0 · 1 a file the merge cannot edit, an uncreatable root folder, or a
-#   failed write · 2 usage, or an unreadable template
+#   failed write · 2 usage, an unreadable template, or a merge plan this
+#   script does not know (a bug in it)
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../../ship-run/scripts/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
@@ -54,8 +55,8 @@ codex_create
 # shellcheck disable=SC2016 # awk program, not shell
 toml='
   BEGIN { sq_root = root; gsub(/"/, "\047", sq_root) }
-  /\r/ || /"""|\047\047\047/ { unreadable = 1 }
   { code = $0; sub(/[ \t]*#.*$/, "", code) }
+  /\r/ || code ~ /"""|\047\047\047/ { unreadable = 1 }
   code ~ /^[ \t]*\[/ { header = code; gsub(/[ \t"\047]/, "", header)
     in_table = header == "[sandbox_workspace_write]"; table_seen = table_seen || in_table
     print_line(); if (mode == "edit" && in_table && act == "insert") print entry; next }
@@ -85,8 +86,8 @@ append_table() { cat "$file"; printf '\n'; cat "$template"; }
 act=$(awk -v mode=plan -v root="$root" "$toml" "$file") || ship_fail "cannot read $file"
 case $act in
   unchanged) codex_answer unchanged ;;
-  refuse) ship_fail "$file sets sandbox_workspace_write.writable_roots in a form this merge does not edit: add $root to it by hand" ;;
+  refuse) ship_fail "$file is in a form this merge does not edit (a multi-line or non-table writable_roots, CRLF endings, or a multi-line string): add $root to sandbox_workspace_write.writable_roots by hand" ;;
   append) codex_replace append_table ;;
   insert | extend) codex_replace awk -v mode=edit -v act="$act" -v root="$root" -v entry="$entry" "$toml" "$file" ;;
-  *) ship_fail "cannot read $file" ;;
+  *) ship_tooling "codex-config: unexpected merge plan '$act' for $file" ;;
 esac

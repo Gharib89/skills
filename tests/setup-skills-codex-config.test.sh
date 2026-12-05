@@ -100,6 +100,9 @@ writable_roots = ['~/.local/state/ship']" "a single-quoted root"
 merge_case "[sandbox_workspace_write]
 writable_roots = [\"~/.local/state/ship-old\"]" merged "[sandbox_workspace_write]
 writable_roots = [\"~/.local/state/ship-old\", $root]" "a near-miss root"
+merge_case "x = 1 # see \"\"\"" merged "x = 1 # see \"\"\"
+
+$(cat "$template")" "triple quotes in a comment"
 refuse_case "$(printf '[sandbox_workspace_write]\r\nnetwork_access = true\r')" "CRLF line endings"
 refuse_case 'note = """
 [sandbox_workspace_write]
