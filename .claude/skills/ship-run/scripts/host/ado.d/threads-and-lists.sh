@@ -8,9 +8,9 @@
 # comment instead of threading under the finding.
 #
 # The POST goes direct rather than through `invoke`, whose azx retry would post
-# a second identical disposition when a slow success is read as a failure. Per
-# this adapter's rule, a failed create re-reads the thread for the comment that
-# success left, and only then posts again.
+# a second identical disposition when a slow success is read as a failure. A
+# failed POST goes through `_ado_create_verify`: the thread is re-read for the
+# comment that success left, and no second POST goes out.
 host_pr_reply_thread() { # <pr> <thread-id> <body-file>
   local pr=$1 thread=$2 file=$3 f root me
   me=$(host_identity) || return 1
@@ -23,29 +23,20 @@ host_pr_reply_thread() { # <pr> <thread-id> <body-file>
     AZW_TRIES=1 _quiet invokew POST git pullRequestThreadComments 7.1 --route-parameters project="$SHIP_PROJECT" repositoryId="$SHIP_REPO" \
       pullRequestId="$pr" threadId="$thread" --in-file "$f"
   }
-  # Exit 0 the reply is there, 1 the thread carries no such child, 2 the thread
-  # could not be read. An unknown is not an absence, so only a successful read
-  # licenses a second POST. The match is keyed to parentCommentId and to this
-  # identity: a disposition quoting the finding verbatim would otherwise match
-  # the root comment, and someone else's identical text would stand in for a
-  # reply this run left unposted.
-  _reply_landed() {
-    local raw; raw=$(_thread_raw "$pr" "$thread") || return 2
-    jq -e --argjson p "$root" --arg me "$me" --rawfile b "$file" \
+  # Prints a row when the thread carries this identity's reply, nothing when it
+  # does not, and fails when the thread cannot be read. The match is keyed to
+  # parentCommentId and to this identity: a disposition quoting the finding
+  # verbatim would otherwise match the root comment, and someone else's
+  # identical text would stand in for a reply this run left unposted.
+  _reply_find() {
+    local raw; raw=$(_thread_raw "$pr" "$thread") || return 1
+    jq --argjson p "$root" --arg me "$me" --rawfile b "$file" \
       "$SHIP_LOGIN_NORM"'[.comments[] | select(.parentCommentId == $p and .content == $b
                  and ((if (.author.uniqueName // "") != "" then .author.uniqueName else .author.displayName end) // "" | norm) == ($me | norm))]
-       | length > 0' >/dev/null <<<"$raw"
+       | last | select(. != null) | {id}' <<<"$raw"
   }
   local st
-  if ! st=$(_post_reply); then
-    sleep 2
-    _reply_landed; local landed=$?
-    case $landed in
-      0) ;;                            # the reply is there: the lost response was a success
-      1) st=$(_post_reply) || { printf '%s\n' "$st"; return 1; } ;;  # a read that found none: post again
-      *) printf '%s\n' "$st"; return 1 ;;  # 2, or a jq error: unknown, so report no reply
-    esac
-  fi
+  st=$(_ado_create_verify _post_reply _reply_find) || { printf '%s\n' "$st"; return 1; }
   jq -n --arg u "$(_pr_url "$pr")" --arg t "$thread" '{replied: true, url: ($u + "?discussionId=" + $t)}'
 }
 host_pr_resolve_thread() { # <pr> <thread-id>

@@ -59,13 +59,17 @@ check_rc "pr comment: a failed read-back reports failure" 1 $rc
 check "pr comment: with the POST's status, not a verdict of its own" 503 "$(jq -r .status <<<"$out")"
 check "pr comment: and no second POST" 1 "$(posts)"
 
-# An identical comment from before the attempt, or from someone else, is not the
-# one this call posted.
+# An identical comment is not the one this call posted when it predates the
+# attempt, or when someone else left it: one violation per fixture.
 reset; LANDED=$(jq -n --argjson t "$(thread 'a comment
-' me@x 2000-01-01T00:00:00Z)" --argjson u "$(thread 'a comment
-' other@x $FUTURE)" '{value: [$t, $u]}')
+' me@x 2000-01-01T00:00:00Z)" '{value: [$t]}')
 host_pr_comment 7 "$work/body.md" >/dev/null; rc=$?
-check_rc "pr comment: an old or foreign twin does not stand in for the post" 1 $rc
+check_rc "pr comment: a twin from before the attempt does not stand in for the post" 1 $rc
+
+reset; LANDED=$(jq -n --argjson u "$(thread 'a comment
+' other@x $FUTURE)" '{value: [$u]}')
+host_pr_comment 7 "$work/body.md" >/dev/null; rc=$?
+check_rc "pr comment: someone else's twin does not stand in for the post" 1 $rc
 
 # Work-item comment
 posted_comment() { # <author> <date>
@@ -90,19 +94,34 @@ check "issue comment: and no second POST" 1 "$(posts)"
 
 reset; LANDED=$(posted_comment other@x $FUTURE)
 host_issue_comment 7 hi >/dev/null; rc=$?
-check_rc "issue comment: a foreign twin does not stand in for the post" 1 $rc
+check_rc "issue comment: someone else's twin does not stand in for the post" 1 $rc
 
-# Thread reply: the same three answers, from its own read-back of the thread.
+reset; LANDED=$(posted_comment me@x 2000-01-01T00:00:00Z)
+host_issue_comment 7 hi >/dev/null; rc=$?
+check_rc "issue comment: a twin from before the attempt does not stand in for the post" 1 $rc
+
+# Thread reply: the thread is the read-back, and the root read comes first.
 _thread_raw() { echo GET >> "$calls"; [ "$READ" = ok ] || return 1; printf '%s' "$LANDED"; }
 reply_thread() { jq -n --arg a "$1" '{comments: [{id: 3}, {id: 4, parentCommentId: 3, content: "a comment\n", author: {uniqueName: $a}}]}'; }
 reset; LANDED=$(reply_thread me@x)
 out=$(host_pr_reply_thread 7 41 "$work/body.md"); rc=$?
 check_rc "reply: a lost response that landed succeeds" 0 $rc
+check "reply: answers replied" true "$(jq -r .replied <<<"$out")"
 check "reply: posted once" 1 "$(posts)"
 
 reset; LANDED='{"comments": [{"id": 3}]}'
 out=$(host_pr_reply_thread 7 41 "$work/body.md" 2>/dev/null); rc=$?
 check_rc "reply: nothing found reports failure" 1 $rc
 check "reply: with the POST's status" 503 "$(jq -r .status <<<"$out")"
+check "reply: and no second POST" 1 "$(posts)"
+
+# The root read must succeed for the POST to go out, so the case where only the
+# read-back fails is the second read: the stub fails from its second call on.
+reset; LANDED='{"comments": [{"id": 3}]}'
+_thread_raw() { echo GET >> "$calls"; [ "$(grep -c GET "$calls")" -lt 2 ] || return 1; printf '%s' "$LANDED"; }
+out=$(host_pr_reply_thread 7 41 "$work/body.md" 2>/dev/null); rc=$?
+check_rc "reply: a failed read-back reports failure" 1 $rc
+check "reply: with the POST's status" 503 "$(jq -r .status <<<"$out")"
+check "reply: and no second POST" 1 "$(posts)"
 
 finish
