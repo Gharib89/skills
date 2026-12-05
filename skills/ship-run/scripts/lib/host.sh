@@ -48,7 +48,9 @@
 #   host_issue_unassign <n> <identity>
 #   host_issue_add_label <n> <label>
 #   host_issue_remove_label <n> <label>  (no-op success when absent)
-#   host_issue_comment <n> <body>        (fails with {status})
+#   host_issue_comment <n> <body>        (fails with {status}; on Azure DevOps, which reads
+#                                           a failed post back before it reports, a read-back
+#                                           that itself failed adds detail: "unavailable")
 #   host_issue_close <n>
 #   host_issue_create <title> <body-file> <label> -> {number,url}
 #   host_issue_body <n>                  -> {body} the body as markdown. On Azure DevOps, a

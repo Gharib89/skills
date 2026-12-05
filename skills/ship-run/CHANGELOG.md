@@ -7,6 +7,24 @@ released version. See
 
 <!-- version list -->
 
+## v0.93.3 (2026-12-05)
+
+### Bug Fixes
+
+- **ship-run**: A Codex run waits on its subagents with wait_agent inside the turn
+  ([#1561](https://github.com/Gharib89/skills/pull/1561),
+  [`d020645`](https://github.com/Gharib89/skills/commit/d020645c251a5eeb2f689ac4df64a1e20fd88bb9))
+
+
+## v0.93.2 (2026-12-05)
+
+### Bug Fixes
+
+- **ship-run**: Azure DevOps comment creates read back after a failed post instead of reporting it
+  lost ([#1556](https://github.com/Gharib89/skills/pull/1556),
+  [`eceaea3`](https://github.com/Gharib89/skills/commit/eceaea3b4c022b6c33d2461fd044400fa3331714))
+
+
 ## v0.93.1 (2026-12-05)
 
 ### Chores

@@ -9,7 +9,7 @@ hooks:
         - type: command
           command: 'g="$CLAUDE_PROJECT_DIR/.claude/skills/ship-run/hooks/merge-form-guard.sh"; [ -f "$g" ] || g="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/ship-run/hooks/merge-form-guard.sh"; [ -f "$g" ] || exit 0; exec bash "$g"'
 metadata:
-  version: 0.93.1
+  version: 0.93.3
   profile-schema: "5"
   composes: mattpocock/skills#f3fc5632f401156837ee3872f14fe33ccf1024ea:tdd mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa:codebase-design mattpocock/skills#c55ee46073ed923f86ce59a5eb3b6d895095d1b7:writing-for-agents mattpocock/skills#58af1d77d729302e277e034758973e42561a63f8:code-review upstash/context7#9169e8b29fd744758e1fe2d3a2e826177b61b7a9:find-docs humanlayer/skills#ca7c8088db69e315a8b2deea43820270457f8f3c:show-me
 ---
@@ -83,7 +83,8 @@ printed.
 
 **A turn never ends on a plan line.** It ends on a stop from the table below
 (the merge gate included) or on a wait its last line names: a background job or
-subagent whose notification resumes the run. A line saying what comes next is
+subagent whose notification resumes the run, where the [run
+contract](#the-run-contract) lets it. A line saying what comes next is
 followed by doing it in the same turn. When that job or subagent comes back,
 announce its end in one line before the next step, so the human sees the run
 move on.
@@ -213,7 +214,10 @@ Whoever launched the run:
 - A turn that ends only to wait on the run's own background work (a check, CI, a
   subagent) ends with this line, word for word, as its last line,
   without the backticks: `Waiting on my own background work.` Under T3 Code
-  it first calls `t3_background_wait` on each task it waits on.
+  it first calls `t3_background_wait` on each task it waits on. Only a launcher
+  that wakes the session when the work finishes (Claude Code, a T3 thread)
+  allows that line; under `codex exec` or any one-turn launch the run waits
+  inside the turn, on Codex with `wait_agent`.
 - A run that starts in a worktree on a branch ending `-<issue>` works there, on
   that branch, and makes no other: the PR is found by that branch.
 - The last message ends on the PR URL and the gate state, or on the stop reason
