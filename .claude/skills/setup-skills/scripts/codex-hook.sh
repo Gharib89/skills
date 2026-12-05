@@ -24,8 +24,8 @@ ship_help "$usage" "$@"
 [ $# -eq 1 ] && [ -d "$1" ] || ship_tooling "$usage"
 template=$(dirname "${BASH_SOURCE[0]}")/../codex-hooks.json
 file=$1/.codex/hooks.json
-# shellcheck source=codex-file.sh
-source "$(dirname "${BASH_SOURCE[0]}")/codex-file.sh"
+# shellcheck source=lib/codex-file.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/codex-file.sh"
 
 codex_create
 jq -e 'type == "object" and ((.hooks // {}) | type == "object") and ((.hooks.PreToolUse // []) | type == "array")

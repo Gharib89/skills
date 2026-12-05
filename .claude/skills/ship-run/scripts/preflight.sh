@@ -79,7 +79,10 @@
 #   (the canary only) · sandbox mode: cannot write <git dir>; <mode> (only on a
 #   runtime that names a sandbox mode in lib/runtime.sh, when a probe write into
 #   a git directory fails. On that runtime a failed host call is
-#   host-unreachable, with <mode> after its detail)
+#   host-unreachable, with <mode> after its detail) · record root not writable:
+#   <root>; <fix> (on that runtime, when the record root cannot be created or
+#   written; <fix> from lib/runtime.sh) · record root not writable: cannot
+#   resolve it (cksum failed)
 #   warnings[] holds, on Claude Code outside a cloud sandbox, one line per
 #   personal skill copy that shadows ship or a skill it composes and differs
 #   from the project copy or cannot be compared with it (an identical copy is
@@ -201,7 +204,8 @@ if [ -n "$mode" ]; then
     rm -f "$t"
   done
   # The record root too, created when missing: a sandbox that leaves it
-  # read-only would fail run-file init after the claim (#1553).
+  # read-only would fail run-file init after the claim (#1553). Outside a git
+  # checkout preflight stopped above, so a failure here is cksum's (status 2).
   if ! rr=$(ship_record_root); then
     reasons+=("record root not writable: cannot resolve it (cksum failed)")
   elif ! { mkdir -p "$rr" 2>/dev/null && t=$(mktemp "$rr/ship-write-probe.XXXXXX" 2>/dev/null); }; then

@@ -1,6 +1,6 @@
 # Codex files
 
-The two files [setup-skills](../SKILL.md) step 5 writes so a ship run works on Codex. A setup section re-run naming `codex-hook` or `codex-config` runs the matching one. Codex reads both only in a project the owner has trusted, at Codex's trust prompt or with `codex --trust`.
+The two files [setup-skills](../SKILL.md) step 5 writes so a ship run works on Codex. A setup section re-run naming `codex-hook` or `codex-config` runs the matching one. Codex reads both only in a project the owner has trusted, at Codex's trust prompt or with `codex exec --trust`.
 
 ## Codex hook
 

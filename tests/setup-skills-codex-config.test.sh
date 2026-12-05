@@ -90,6 +90,20 @@ refuse_case "[sandbox_workspace_write]
 writable_roots = [
   \"/opt/x\",
 ]" "a multi-line writable_roots"
+merge_case "[\"sandbox_workspace_write\"]
+network_access = true" merged "[\"sandbox_workspace_write\"]
+writable_roots = [$root]
+network_access = true" "a quoted header"
+merge_case "[sandbox_workspace_write]
+writable_roots = ['~/.local/state/ship']" unchanged "[sandbox_workspace_write]
+writable_roots = ['~/.local/state/ship']" "a single-quoted root"
+merge_case "[sandbox_workspace_write]
+writable_roots = [\"~/.local/state/ship-old\"]" merged "[sandbox_workspace_write]
+writable_roots = [\"~/.local/state/ship-old\", $root]" "a near-miss root"
+refuse_case "$(printf '[sandbox_workspace_write]\r\nnetwork_access = true\r')" "CRLF line endings"
+refuse_case 'note = """
+[sandbox_workspace_write]
+"""' "a multi-line string"
 refuse_case "sandbox_workspace_write.writable_roots = [\"/opt/x\"]" "a dotted top-level key"
 refuse_case "sandbox_workspace_write = { writable_roots = [\"/opt/x\"] }" "an inline table"
 
@@ -105,6 +119,15 @@ else
   skipped "uncreatable root folder: root writes through a-w"
 fi
 chmod u+w "$HOME/.local"
+
+if [ "$(id -u)" -ne 0 ]; then
+  rm -rf "$work/f"; mkdir -p "$work/f/.codex"; printf 'x = 1\n' > "$work/f/.codex/config.toml"
+  chmod a-r "$work/f/.codex/config.toml"
+  check_rc "an unreadable file exits 1" 1 "$(bash "$cfg" "$work/f" >/dev/null 2>&1; echo $?)"
+  chmod u+r "$work/f/.codex/config.toml"
+else
+  skipped "unreadable file: root reads through a-r"
+fi
 
 check_rc "a bare call exits 2" 2 "$(bash "$cfg" >/dev/null 2>&1; echo $?)"
 
