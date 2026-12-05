@@ -192,6 +192,12 @@ for form in 'f=`mktemp`' 'f=$(TMPDIR=/x mktemp)' 'f=$(env TMPDIR=/x mktemp)'; do
   lint mktemp "$fixture/m-form.sh"
   check_rc "an untrapped $form fails" 1 "$rc"
 done
+w m-toplevel-return.sh 'f=$(mktemp); trap '"'"'rm -f "$f"'"'"' RETURN'
+lint mktemp "$fixture/m-toplevel-return.sh"
+check_rc "a top-level RETURN trap is no exit cleanup" 1 "$rc"
+w m-commented.sh 'f=$(mktemp) # trap '"'"'rm -f "$f"'"'"' EXIT'
+lint mktemp "$fixture/m-commented.sh"
+check_rc "a trap in a trailing comment is no trap" 1 "$rc"
 w m-noreason.sh 'f=$(mktemp) # mktemp-checked:'
 lint mktemp "$fixture/m-noreason.sh"
 check_rc "a marker with no reason does not exempt" 1 "$rc"
@@ -201,6 +207,9 @@ trap '"'"'rm -rf "$tmp"'"'"' EXIT
 log=$(mktemp) err=$(mktemp); trap '"'"'rm -f "$log" "$err"'"'"' EXIT
 cleanup() { rm -f "$buf"; }
 trap cleanup EXIT INT
+qclean() { rm -f "$qb"; }
+trap '"'"'qclean'"'"' EXIT
+qb=$(mktemp)
 buf=$(command mktemp)
 one() { local f; f=$(mktemp); trap '"'"'rm -f "$f"; trap - RETURN'"'"' RETURN; echo "$f"; }
 two() {

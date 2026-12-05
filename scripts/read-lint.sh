@@ -96,7 +96,7 @@ for f in "$@"; do
       # Traps: each one, its scope, its signals and what its action reads.
       ntr = 0
       for (s = 1; s <= n; s++) {
-        t = st[s]
+        t = st[s]; sub(/[ \t]#.*$/, "", t)
         while (match(t, /(^|[ \t;&|({])trap[ \t]+(--[ \t]+)?/)) {
           t = substr(t, RSTART + RLENGTH)
           if (substr(t, 1, 1) == q) { act = substr(t, 2); sub(q ".*$", "", act); rest = substr(t, length(act) + 3) }
@@ -105,8 +105,8 @@ for f in "$@"; do
             for (k = 2; k <= length(t) && substr(t, k, 1) != "\""; k++) if (substr(t, k, 1) == "\\") k++
             act = substr(t, 2, k - 2); rest = substr(t, k + 1)
           }
-          else { act = t; sub(/[ \t;].*$/, "", act); rest = substr(t, length(act) + 1)
-                 for (k = 1; k <= nfn; k++) if (fname[k] == act) act = act "\n" body[k] }
+          else { act = t; sub(/[ \t;].*$/, "", act); rest = substr(t, length(act) + 1) }
+          for (k = 1; k <= nfn; k++) if (fname[k] == act) act = act "\n" body[k]
           sig = rest; sub(/[;&|].*$/, "", sig)
           ntr++; tsc[ntr] = fn[ln[s]]; tsig[ntr] = sig; tact[ntr] = act
           t = rest
@@ -126,7 +126,7 @@ for f in "$@"; do
             && body[sc] !~ ("(^|[\n;&|( \t])declare[ \t]+(-[A-Za-z]+[ \t]+)*-[A-Za-z]*g[A-Za-z]*[ \t]+([^\n;&|]*[ \t])?" v "([ \t=;]|$|\n)")
           ok = 0
           for (m = 1; m <= ntr; m++)
-            if (names(tact[m], v) && ((tsc[m] == sc && tsig[m] ~ /(^|[ \t])(RETURN|EXIT|0)([ \t]|$)/) || (tsc[m] == 0 && !loc && tsig[m] ~ /(^|[ \t])(EXIT|0)([ \t]|$)/))) ok = 1
+            if (names(tact[m], v) && ((sc && tsc[m] == sc && tsig[m] ~ /(^|[ \t])(RETURN|EXIT|0)([ \t]|$)/) || (tsc[m] == 0 && !loc && tsig[m] ~ /(^|[ \t])(EXIT|0)([ \t]|$)/))) ok = 1
           if (!ok) printf "%s:%d: $%s holds a mktemp file no trap in its scope names; add an EXIT trap at top level or a RETURN trap in its function, or mark a callee under its caller" q "s RETURN trap with a `# mktemp-checked: <reason>` marker\n", FILENAME, ln[s], v
         }
       }
