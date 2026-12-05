@@ -209,21 +209,23 @@ w m-noreason.sh 'f=$(mktemp) # mktemp-checked:'
 lint mktemp "$fixture/m-noreason.sh"
 check_rc "a marker with no reason does not exempt" 1 "$rc"
 
+# The flagged line numbers in $out, space-separated.
+flagged() { printf '%s\n' "$out" | sed -n 's/^[^:]*:\([0-9]*\):.*/\1/p' | tr '\n' ' ' | sed 's/ $//'; }
 w m-replaced-exit.sh 'a=$(mktemp); trap '"'"'rm -f "$a"'"'"' EXIT
 b=$(mktemp); trap '"'"'rm -f "$b"'"'"' EXIT'
 lint mktemp "$fixture/m-replaced-exit.sh"
-check "a top-level EXIT trap a later one replaced does not clear its file" "$fixture/m-replaced-exit.sh:1:" "${out%% *}"
+check "a top-level EXIT trap a later one replaced does not clear its file, the last one does" "1" "$(flagged)"
 w m-replaced-return.sh 'f() {
   local x y
   x=$(mktemp); trap '"'"'rm -f "$x"; trap - RETURN'"'"' RETURN
   y=$(mktemp); trap '"'"'rm -f "$y"; trap - RETURN'"'"' RETURN
 }'
 lint mktemp "$fixture/m-replaced-return.sh"
-check "a RETURN trap a later one in the function replaced does not clear its file" "$fixture/m-replaced-return.sh:3:" "${out%% *}"
+check "a RETURN trap a later one in the function replaced does not clear its file, the last one does" "3" "$(flagged)"
 w m-replaced-fn.sh 'a=$(mktemp); trap '"'"'rm -f "$a"'"'"' EXIT
 g() { b=$(mktemp); trap '"'"'rm -f "$b"'"'"' EXIT; }'
 lint mktemp "$fixture/m-replaced-fn.sh"
-check "an EXIT trap set in a function replaces the top-level one" "$fixture/m-replaced-fn.sh:1:" "${out%% *}"
+check "an EXIT trap set in a function replaces the top-level one and clears its own file" "1" "$(flagged)"
 w m-print.sh 'a=$(mktemp); trap '"'"'rm -f "$a"'"'"' EXIT
 trap -p EXIT; trap -l'
 lint mktemp "$fixture/m-print.sh"
