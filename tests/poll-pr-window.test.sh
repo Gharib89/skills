@@ -287,7 +287,13 @@ echo '"me"' > "$SHIP_FAKE/host_identity.1.json"
 out=$(cd "$mv" && SHIP_CALL_CAP=540 bash "$mech" 7 --reviewer pusher --brief --full open \
   --interval 1 --timeout 300 --sha cafe1234); rc=$?
 check_rc "--sha <host head> answers at once" 0 "$rc"
+reads=$(n host_pr_get)
+# The control: with the local HEAD as the expected head, the same call reads no
+# round on the host's head and closes on the clock, stale.
+ctl=$(cd "$mv" && SHIP_CALL_CAP=540 bash "$mech" 7 --reviewer pusher --brief --full open \
+  --interval 1 --timeout 2)
+check "without --sha the window closes stale, not done" "false true" "$(jq -r '"\(.done) \(.stale)"' <<<"$ctl")"
 check "with that head's round body, on the first PR read" "cafe1234 false - a finding 1" \
-  "$(jq -r --arg n "$(n host_pr_get)" '[.head_sha, .stale, .rounds[0].body, $n] | join(" ")' <<<"$out")"
+  "$(jq -r --arg n "$reads" '[.head_sha, .stale, .rounds[0].body, $n] | join(" ")' <<<"$out")"
 
 finish

@@ -9,9 +9,8 @@
 
 The review gate is phase 4's self-review plus green CI; the reviewers under the
 profile's `## Reviewers` are a second pair of eyes on top of it. So phase 7 is
-best-effort: ask each reviewer for a round, wait a bounded time, triage whatever
-landed, and report. A reviewer that answers nothing costs one
-bounded wait, not an investigation. Zero reviewers: skip the phase. Every
+best-effort, the steps below its bounds. A reviewer that answers nothing costs
+one bounded wait, not an investigation. Zero reviewers: skip the phase. Every
 reviewer whose `Fallback-for:` reads `None.` goes first, and a fallback is
 driven per [Fallbacks](review-unconverged.md#fallbacks). A reviewer
 re-reads the **whole PR** each round: treat each round as a fresh read of the
@@ -62,10 +61,9 @@ about the reviewer: resolve it (phase 8) and poll again.
 **`Cap:`** is the budget on rounds ship starts: a number, or `None.` for an
 uncapped loop; `auto-once` delivers one round whatever it reads, and under
 `on-push` the number ends ship's engagement while the reviewer may carry on. A
-round at the cap is dispositioned in full and ends the loop; say whether it was
-still landing real findings, which tells the human whether the budget was
-right. The small and inline lanes' rounds are
-[small-lane.md](small-lane.md)'s. A lint or
+round at the cap is dispositioned in full and ends the loop; say whether it
+still landed real findings, so the human can judge the budget. The small and
+inline lanes' rounds are [small-lane.md](small-lane.md)'s. A lint or
 flake fix after the loop ends earns no new request; an on-push reviewer re-reads
 it on its own, so disposition that round, which opens no further one. Where that
 round's dispositions change no file, append a new `Stop: <reviewer>: tree
@@ -79,9 +77,12 @@ read [review-unconverged.md](review-unconverged.md#the-local-review) for it.
 
 ## Reading a round
 
-`poll-pr`'s header defines each field it returns. `reviewer_blocked` is a quota
-notice the landing rule did not admit: cite it on the `## Review` line, never as
-the reason.
+`poll-pr` returns the reviewer's rounds, each graded `substantive`, threads with
+resolved state, `landed_by` naming the rule that admitted a round, `refused_by`
+a quota or rate-limit notice, or a native reviewer's reply, admitted in its
+place, `reviewer_run` for a comment transport, `reviewer_blocked` a quota
+notice the rule did not admit (cite it on the `## Review` line, never as its
+`<cause>`), and `not_reviewed`, the observed cause where no round was admitted.
 
 - **`--brief` is how a round is read**: one `rounds[]` row per round, its body
   stripped of HTML and cut to the lead line, the `Findings:` line and the
@@ -89,15 +90,15 @@ the reason.
   None` round can still carry a `Previously missed` item; and one row per OPEN
   thread, the run's own replies dropped: `id`, `path`, `resolved`, `replied`
   and `lead`, its first comment's text. A thread row has no `body`: under
-  `--full` its `lead` is the whole comment.
+  `--full` its `lead` is the whole comment. Never read a round's body or a
+  thread with a direct `gh api` call.
 - **A body or `lead` ending `...[truncated]` has not been read.** Re-poll with
   `--brief --full <id>` for that round or thread before triage. Pass every id
   you will triage in one comma-separated `--full` list, so each thread is read
   whole.
-- **To read the host's head without waiting**, pass it as `--sha`: `poll-pr
-  <pr> --reviewer <name> --brief --full <ids> --sha <head_sha>`, `<head_sha>`
-  off `read-pr`, answers that head's rounds at once. Never read a round's body
-  or a thread with a direct `gh api` call.
+- **When the host shows another head than `HEAD`**, pass it as `--sha`:
+  `poll-pr <pr> --reviewer <name> --brief --full <ids> --sha <head_sha>`, with
+  `<head_sha>` from `read-pr`, answers that head's rounds at once.
 - **Findings live in the body as well as in threads**, and a reviewer's reply to
   one thread posts as a bodiless review row that looks like the next round
   arriving: only `substantive: true` counts.
@@ -109,7 +110,8 @@ the reason.
   round with no threads.
 - **Exit 1 beside a landed round is still the answer.** A non-null
   `landed_by` with `done: false` and no `status` is triaged like any other,
-  beside `pending_checks` or a since-rule round's `stale: true` alike.
+  even with `pending_checks` or a since-rule round's
+  `stale: true` (host on another head).
 
 ## Triage, fix, reply
 
@@ -128,11 +130,11 @@ the reason.
   local gate waits for the [final head's
   gate](merge-gate.md#attended-post-then-wait), never run while a `code-review`
   is out.
-- **Re-read the body after each fix push**, against the diff since the head
-  the body was last written at: rewrite `"Change outline"` and `"Special things
-  to note"` with `update-pr-body` when an outline snippet no longer matches the
-  diff, or the push removed a sentence, moved a default or consolidated code
-  the body does not name.
+- **Re-read the body after each fix push**, against `git diff <head the round
+  read>..HEAD`: rewrite `"Change outline"` with `update-pr-body` when an outline
+  snippet no longer matches the diff, and `"Special things to note"` when the
+  push removed a sentence, moved a default or consolidated code the body does
+  not name.
 - **Reply in the thread**: `reply-thread <pr> <thread> --body-file` for every
   `replied: false` thread, `fixed in <sha>` or the decline and its reason. Once
   every thread carries a reply, run the block's `Resolve:` per thread; `Resolve:
@@ -140,11 +142,10 @@ the reason.
   body finding with no thread. A finding about the PR body is fixed through the
   writes [pr-body.md](pr-body.md) names. A reply or comment the run posted that
   proves wrong is corrected by a new one through the mechanic that posted it
-  (`reply-thread` in the same thread, `comment-pr` or `comment-issue`), opening
-  `Correction:` and naming what the earlier one got wrong. No mechanic edits or
-  deletes a posted comment, so the run never edits one by hand (a direct REST or
-  `gh api` PATCH), even when asked for an in-place fix: the correction answers
-  that ask and keeps what the run first claimed on record. With the correction,
+  (`reply-thread` in the same thread), opening `Correction:` and naming what the
+  earlier one got wrong. No mechanic edits a posted comment, so the run never
+  edits one by hand, even when asked: the correction answers that ask, keeping
+  the first claim on record. With the correction,
   a `## Review` line repeating the wrong claim is rewritten through
   `update-pr-body`, and a wrong Evidence line is answered by a `run-file note
   Evidence` line opening `Correction:`.
@@ -207,7 +208,7 @@ At exit, from the Run file, rewrite each grown section with `update-pr-body <pr>
 --section <name> --body-file <path>`, rebuilt entire: `"Special things to
 note"` for a grown deviations log, `"Needs attention"` for an issue filed or
 linked or a Ship defect or note, `"Change outline"` where `read-pr`'s
-`outline_missing` is non-empty or the change's shape moved, and `Review` last,
+`outline_missing` is non-empty, and `Review` last,
 an entry past three lines of detail
 [folded](pr-body-collapse.md#collapsing-long-sections).
 Then fix a title type off the recorded `Grade:` with `update-pr-title`, and
