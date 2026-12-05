@@ -1,7 +1,8 @@
 # Phase 7: worked examples of reviewer blocks
 
 Read this file only when a reviewer block names Copilot, Codex or another
-brand this page maps. Brand-level detail lives in the host adapters; these show
+brand this page maps, or the host is Azure DevOps. Brand-level detail lives in
+the host adapters; these show
 how a reviewer maps onto the [review loop](review-loop.md) only.
 
 - **GitHub Copilot as `on-request`**: requested under one login, reviewing under
@@ -12,6 +13,9 @@ how a reviewer maps onto the [review loop](review-loop.md) only.
   `refused_by` and the reviewer exits `not reviewed: blocked`, with no second
   request sent. `never-queued` is the cause only where the request does not
   read back.
+- **An Azure DevOps reviewer that only votes**: a vote carries no time, so
+  under the since rule such a reviewer reads `silent`; its threads are stamped
+  and land normally.
 - **CodeRabbit as `on-push`**: reviews every push; `Resolve:` is its resolve
   comment, posted once every thread carries a reply.
 - **Claude Code on GitHub Actions as an `on-request` fallback**: a comment of
