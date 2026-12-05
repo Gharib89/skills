@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.93.2 (2026-12-05)
+
+### Bug Fixes
+
+- **ship-run**: Azure DevOps comment creates read back after a failed post instead of reporting it
+  lost ([#1556](https://github.com/Gharib89/skills/pull/1556),
+  [`eceaea3`](https://github.com/Gharib89/skills/commit/eceaea3b4c022b6c33d2461fd044400fa3331714))
+
+
 ## v0.93.1 (2026-12-05)
 
 ### Chores
