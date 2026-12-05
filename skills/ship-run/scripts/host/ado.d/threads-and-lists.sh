@@ -64,7 +64,7 @@ host_pr_resolve_thread() { # <pr> <thread-id>
 # the caller's (docs/contributing/standards/shell.md, "Every mktemp is paired").
 _pr_patch() {
   local run=$1 h rc auth=(--resource 499b84ac-1321-427f-aa17-267ca6975798)
-  h=$(mktemp)
+  h=$(mktemp) # mktemp-checked: under the caller's RETURN trap; the rm -f below is its one exit
   jq -n '{"Content-Type": "application/json"} + (env.AZURE_DEVOPS_EXT_PAT // "" |
     if . == "" then {} else {Authorization: ("Basic " + (":" + . | @base64))} end)' > "$h"
   [ -z "${AZURE_DEVOPS_EXT_PAT:-}" ] || auth=(--skip-authorization-header)

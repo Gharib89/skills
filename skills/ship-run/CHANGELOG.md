@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.93.1 (2026-12-05)
+
+### Chores
+
+- **standards**: A gate ties each mktemp under skills/ to its trap, and the shell standards state
+  the Git floor ([#1557](https://github.com/Gharib89/skills/pull/1557),
+  [`e964763`](https://github.com/Gharib89/skills/commit/e964763ea037bd91a32b09e590b5e3744e54b58c))
+
+
 ## v0.93.0 (2026-12-05)
 
 ### Features

@@ -150,8 +150,9 @@ checks.
 
 - A diff touching a shell script (`*.sh`, or a shell block in a workflow):
   [standards/shell.md](standards/shell.md), the mechanic contract and its
-  header, Bash 3.2, traps, host calls, quoting, failed reads, state writes,
-  caller-set roots, tool probes and matching.
+  header, Bash 3.2, traps, host calls, quoting, failed reads and matching, and
+  [standards/shell-state.md](standards/shell-state.md), state writes,
+  caller-set roots, tool probes and the Git floor.
 - A diff touching JavaScript (`*.js`, `*.mjs`, `*.cjs`, `*.jsx`): no language
   file, since every rule that binds Node code already sits in the reviewer
   section above, such as the `eslint-disable` suppression, the probe-keyed
