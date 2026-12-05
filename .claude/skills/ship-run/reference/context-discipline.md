@@ -18,8 +18,8 @@ mechanics refuse.
 only when the raw output you would ingest dwarfs the conclusion you need: a
 multi-file map, a verification run, CI logs. When you can already point at the
 target (one or two known files, a single test node, one mechanic's projected
-JSON) work inline. A session with no subagent tools runs everything inline,
-still a complete run. The levers, in rough order of impact:
+JSON) work inline. A session with no subagent tools runs everything inline. The
+levers, in rough order of impact:
 
 - **Delegate reading, not just review.** Send the investigation to a cheap-tier
   subagent ("map how X, Y, Z connect; return signatures, call sites and data
@@ -52,8 +52,6 @@ rule.
 
 ## Model tiers
 
-Use the cheapest model that fits; reserve the strong tier for judgment.
-
 | Work | Model |
 |---|---|
 | Investigation and mapping | haiku |
@@ -67,7 +65,9 @@ nearest available tier rather than running everything on one model.
 
 Dispatch a composed skill's subagents, then **end the turn**. The completion
 notification resumes the run on its own; a poll loop or output-file read buys
-nothing; the only sleep a run starts is a timer below.
+nothing; the only sleep a run starts is a timer below. On Codex, call
+`wait_agent` until every agent has reported instead
+([run contract](../SKILL.md#the-run-contract)).
 
 **Every subagent call has a time limit**, implementation, fix and review agents
 alike: preflight's `subagent_limit`, in minutes. Each dispatch, one call or a
@@ -113,9 +113,7 @@ isolation, [implement.md](implement.md#phase-1-criteria-the-run-owes)) is the
 run's first write, placed by SKILL.md's [pipeline
 step](../SKILL.md#the-pipeline). Init reads the profile's `Tripwires:`, its
 Verification names, its reviewers and its `Legs:` into the checklist, prints
-the record's path and the run's `scratch` root, and opens phase 0. The record
-sits outside every checkout, so the gate never reads it and an isolated session
-can still write it.
+the record's path and the run's `scratch` root, and opens phase 0.
 
 The file is the run's **record**, the source of truth for where the run is and
 the home of the design and plan; it survives a mid-run context summary, so work
@@ -123,20 +121,18 @@ straight through one, each phase at the width its lane gives it rather than the
 width the remaining context suggests. Every later call finds it from the issue
 alone, `--issue <issue>`, plus the same `--scratchpad` if init took one. The
 task list is its **display**, one harness task per item: create all ten from
-init's `items` in one parallel turn, then set phase 0 to its `mirror`, so the
-human sees the phases still ahead and not only the open one. `run-file next <n>`
-closes the open phase and opens `<n>`, and `open`, `close` and `skip` flip one
-phase, each returning the `mirror` its task takes. A Verification whose
-`Applies when:` you judged false takes `close 3 --result <name>=n/a`. One the PR
-adds to the profile owes a result too, since the merge gate judges the
-profile's headings: pass it to `close 3` with the rest, never to `skip 3`, which
-settles only those init named. After phase 3 has closed or been skipped, a
-Verification heading a later phase's fix adds takes the same `close 3 --result`.
-A **small-lane** run keeps all ten items and `skip`s each collapsed phase,
-so the record shows a decision and not a gap; re-running `skip <n> "<reason>"`
-replaces a reason a wider diff outgrew, though phase 3's settled results keep
-the first skip's reason. A harness that refuses the task tools has answered: run
-on the file alone.
+init's `items` in one parallel turn, then set phase 0 to its `mirror`.
+`run-file next <n>` closes the open phase and opens `<n>`, and `open`, `close`
+and `skip` flip one phase, each returning the `mirror` its task takes. A
+Verification whose `Applies when:` you judged false takes `close 3 --result
+<name>=n/a`. One the PR adds to the profile owes a result too, since the merge
+gate judges the profile's headings: pass it to `close 3` with the rest, never to
+`skip 3`, which settles only those init named. After phase 3 has closed or been
+skipped, a Verification heading a later phase's fix adds takes the same `close 3
+--result`. A **small-lane** run keeps all ten items and `skip`s each collapsed
+phase; re-running `skip <n> "<reason>"` replaces a reason a wider diff outgrew,
+though phase 3's settled results keep the first skip's reason. A harness that
+refuses the task tools has answered: run on the file alone.
 
 **Every attested line goes through `run-file note <section> <line> --issue
 <issue>`** (`Round:`, `Stop:`, `Criterion <n>:`, `Noted:`, `Filed:`):

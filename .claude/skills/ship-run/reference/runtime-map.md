@@ -29,7 +29,7 @@ wrong runtime's rules. Every Codex value is labelled **measured** (on Codex
 
 | Role | Claude Code | Codex |
 |---|---|---|
-| Dispatch a subagent and collect its result | the `Agent` tool | `spawn_agent`, then `wait` (measured); the result comes back through the prompt's Report file |
+| Dispatch a subagent and collect its result | the `Agent` tool | `spawn_agent`, then `wait_agent` (measured on Codex 0.174.0, `codex debug prompt-input`: `wait` waits on exec cells, not agents); the result comes back through the prompt's Report file |
 | Load a composed skill | the `Skill` tool | read its `SKILL.md` at the path the session's skill list gives; there is no skill tool (measured: `codex debug prompt-input`) |
 | Enter and leave the run's worktree | `EnterWorktree` with `path` set to the printed path; `ExitWorktree` with `action: "keep"` | none: the session works at the printed path (inferred) |
 | The edit guard an isolated session runs under | `EnterWorktree`'s guard, inherited by every subagent: it refuses an Edit or Write to a path in the main checkout, and a Bash command running git it cannot prove targets the worktree | the `workspace-write` sandbox under auto-review; its config, agents and git folders are read-only to children (measured) |
