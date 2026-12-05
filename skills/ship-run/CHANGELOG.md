@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.92.2 (2026-12-05)
+
+### Chores
+
+- **live-run**: Ship-live-run proves Claude Code and Codex reach the same gates
+  ([#1554](https://github.com/Gharib89/skills/pull/1554),
+  [`e04de77`](https://github.com/Gharib89/skills/commit/e04de77805e096b7a63a27d91b7953ecc833962c))
+
+
 ## v0.92.1 (2026-12-04)
 
 ### Bug Fixes
