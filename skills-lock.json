@@ -152,7 +152,7 @@
     "super-agent": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "ee4607332091e33ec1fdda78a4f7debc7a2b862fd5071eab537b5cc47a197777"
+      "computedHash": "8e7a5ff52c7278e6ceb0c5fd4e705f14606e931bb5697d2013015cea1739c2e7"
     },
     "tdd": {
       "source": "mattpocock/skills",
