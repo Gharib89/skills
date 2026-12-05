@@ -209,42 +209,24 @@ exceptions bound these rules.
   REPLACES the caller's rather than nesting under it, so arming one disarms the
   caller's cleanup. The callee then takes an explicit `rm -f` instead, and only
   where it has a single exit path for that `rm` to sit on; the comment says
-  which caller's trap it is protecting.
+  which caller's trap it is protecting. The `mktemp-trap` gate
+  (`scripts/read-lint.sh mktemp`) fails a `v=$(mktemp ...)` in a shell file
+  under `skills/` unless a trap in its scope names `$v` (a RETURN trap in the
+  same function, or an EXIT trap at top level or in that function unless the
+  function declared `v` local, since a local is gone when EXIT fires; signal 0
+  reads as EXIT), or a `# mktemp-checked: <reason>` marker sits on a line of
+  the statement or the comment line above it, the reason required. Only the
+  last trap on a signal counts (EXIT across the file, RETURN in the function),
+  since a later one replaces it. The marker is for the callee case above, a
+  file whose removal is a sourcing script's trap, and a file an explicit `rm -f`
+  removes before a later trap replaces its own. A trap for another file in the
+  same scope does not count: that was the shape of #1468 and #1498, two of the
+  three breaches review caught (with #1441).
 
 ## State and environment
 
-- **A state write made in more than one step commits its mark last.** A ledger,
-  cache or log written in steps persists the mark that says a step is done only
-  after every step that can fail, rewrites a whole file through a temp file
-  created beside the target (`mktemp "$target.XXXXXX"`, since a rename across
-  filesystems is a copy) and a rename (an append to a log is the exception,
-  since it never truncates), and is idempotent when repeated or retried after an
-  interrupt. Otherwise a failure in the middle leaves a mark standing for work
-  that never happened, or a retry that skips it. On #1417 a state file
-  overwritten in place left a truncated file that loaded as `{}` and sent a
-  second wake; on #1421 `sa_update` persisted a need's `alerted` mark before the
-  alert append, so a failed append lost the alert for good; on #1438 `quota.sh`
-  saved the new wake before the history append, so a retry took the saved-wake
-  fast path and never appended; on #1443 `take B3` appended a `taken` event on
-  every repeat, so one point counted twice. The rule's test fails the middle
-  step, or interrupts it, and re-runs. A host write follows "A host create posts
-  once" above.
-- **A root the caller can set reaches every call and every generated unit that
-  reads under it.** A `--fleet`-style flag, an `XDG_*` variable or
-  `CLAUDE_CONFIG_DIR` is passed to each call and written into each unit (a
-  systemd timer, a hook command) that reads under it, and an unset or empty root
-  falls back to its default, never to an empty prefix. The bare invocation check
-  in "A mechanic whose bare invocation is a real run declares it" proves only
-  that a default path reads no machine file, not that a custom root arrives
-  everywhere. On #1412 an unset `CLAUDE_CONFIG_DIR` expanded to `/projects`; on
-  #1417 a custom `XDG_STATE_HOME` and `XDG_CONFIG_HOME` were not carried into
-  the timer unit; on #1432 the rule exclusion was fixed to `$HOME/.claude/rules`
-  though `sa_transcript_roots` accepts other roots; on #1436 a non-default
-  `--fleet <file>` was dropped on the `record` and `reconcile` paths.
-- **A tool outside POSIX and the repo's declared dependencies is probed before
-  use, with a stated fallback.** A missing tool never reads as a pass: an exit
-  127 fails closed. On #1441 GNU `timeout` is absent on default macOS, so every
-  quota check exited 127 and failed open.
+State writes, caller-set roots, tool probes and the Git floor are in
+[shell-state.md](shell-state.md).
 
 ## Matching and comparing
 

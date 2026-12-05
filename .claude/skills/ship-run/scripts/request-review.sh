@@ -69,6 +69,7 @@ if [ -n "$cmd" ]; then
   top=$(git rev-parse --show-toplevel) || ship_tooling "Quota-check runs from the checkout's top: not inside a git checkout"
   # A hung check must not hang phase 7, and GNU `timeout` is not on every host
   # (Bash 3.2 targets), so a background sleeper kills it past the limit: exit 143.
+  # mktemp-checked: its EXIT trap is reset below, after the rm -f that removes it
   out=$(mktemp) || ship_tooling "cannot write the check's output"
   (cd "$top" && exec bash -c "$cmd \"\$1\"" _ "$pr") >"$out" 2>/dev/null </dev/null &
   cpid=$!
