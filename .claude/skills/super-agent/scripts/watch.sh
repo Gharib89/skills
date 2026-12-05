@@ -153,6 +153,7 @@ fi
 # live pid counts only when its command line is a watch.sh, so a pid reused by
 # another process after a kill or a reboot does not block every later start.
 lock="$ledger.watch"
+# mktemp-checked: removed by the rm -f below before the lock trap replaces its EXIT trap
 mine=$(mktemp "$lock.XXXXXX") || sa_tooling "cannot take $lock"
 trap 'rm -f "$mine"' EXIT
 printf '%s\n' "$$" > "$mine"

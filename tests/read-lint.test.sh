@@ -209,15 +209,20 @@ w m-noreason.sh 'f=$(mktemp) # mktemp-checked:'
 lint mktemp "$fixture/m-noreason.sh"
 check_rc "a marker with no reason does not exempt" 1 "$rc"
 
+w m-replaced.sh 'a=$(mktemp); trap '"'"'rm -f "$a"'"'"' EXIT
+b=$(mktemp); trap '"'"'rm -f "$b"'"'"' EXIT
+f() {
+  local x y
+  x=$(mktemp); trap '"'"'rm -f "$x"; trap - RETURN'"'"' RETURN
+  y=$(mktemp); trap '"'"'rm -f "$y"; trap - RETURN'"'"' RETURN
+}'
+lint mktemp "$fixture/m-replaced.sh"
+check_rc "a trap a later one on the same signal replaced does not clear it" 1 "$rc"
+check "the replaced traps' files are flagged, the last traps' are not" "1 5" \
+  "$(printf '%s\n' "$out" | sed -n 's/^[^:]*:\([0-9]*\):.*/\1/p' | tr '\n' ' ' | sed 's/ $//')"
+
 w m-ok.sh 'tmp=$(mktemp -d) || exit 2
-trap '"'"'rm -rf "$tmp"'"'"' EXIT
-log=$(mktemp) err=$(mktemp); trap '"'"'rm -f "$log" "$err"'"'"' EXIT
-cleanup() { rm -f "$buf"; }
-trap cleanup EXIT INT
-qclean() { rm -f "$qb"; }
-trap '"'"'qclean'"'"' EXIT
-qb=$(mktemp)
-buf=$(command mktemp)
+log=$(mktemp) err=$(mktemp)
 one() { local f; f=$(mktemp); trap '"'"'rm -f "$f"; trap - RETURN'"'"' RETURN; echo "$f"; }
 two() {
   local e out
@@ -230,7 +235,6 @@ two() {
 glob() {
   g=$(mktemp)
 }
-trap '"'"'rm -f "$g"'"'"' EXIT
 callee() {
   # mktemp-checked: an explicit rm -f below, under two'"'"'s RETURN trap
   local h; h=$(mktemp)
@@ -238,12 +242,21 @@ callee() {
   rm -f "$h" "$x"
 }
 # mktemp in a comment is no temp file
-dq=$(mktemp); trap "rm -f \"$dq\"" EXIT
-dd=$(mktemp); trap -- '"'"'rm -f "$dd"'"'"' EXIT
-zero=$(mktemp); trap '"'"'rm -f "$zero"'"'"' 0'
-lint mktemp "$fixture/m-ok.sh"
-check_rc "trapped, cleanup-function, global and marked temp files pass" 0 "$rc"
-check "with no output" "" "$out"
+trap '"'"'rm -rf "$tmp"; rm -f "$log" "$err" "$g"'"'"' EXIT'
+w m-ok-fn.sh 'cleanup() { rm -f "$buf"; }
+trap cleanup EXIT INT
+buf=$(command mktemp)'
+w m-ok-qfn.sh 'qclean() { rm -f "$qb"; }
+trap '"'"'qclean'"'"' EXIT
+qb=$(mktemp)'
+w m-ok-dq.sh 'dq=$(mktemp); trap "rm -f \"$dq\"" EXIT'
+w m-ok-dd.sh 'dd=$(mktemp); trap -- '"'"'rm -f "$dd"'"'"' EXIT'
+w m-ok-zero.sh 'zero=$(mktemp); trap '"'"'rm -f "$zero"'"'"' 0'
+for ok in m-ok m-ok-fn m-ok-qfn m-ok-dq m-ok-dd m-ok-zero; do
+  lint mktemp "$fixture/$ok.sh"
+  check_rc "$ok: trapped, cleanup-function, global and marked temp files pass" 0 "$rc"
+  check "$ok: with no output" "" "$out"
+done
 
 check_rc "a missing file is a tooling error" 2 "$(bash scripts/read-lint.sh paging "$fixture/none.sh" >/dev/null 2>&1; echo $?)"
 

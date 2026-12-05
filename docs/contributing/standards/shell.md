@@ -214,12 +214,14 @@ exceptions bound these rules.
   under `skills/` unless a trap in its scope names `$v` (a RETURN trap in the
   same function, or an EXIT trap at top level or in that function unless the
   function declared `v` local, since a local is gone when EXIT fires; signal 0
-  reads as EXIT), or a
-  `# mktemp-checked: <reason>` marker sits on a line of the statement or the
-  comment line above it, the reason required. The marker is for the callee case
-  above and for a file whose removal is a sourcing script's trap. A trap for
-  another file in the same scope does not count: that was the shape of #1468
-  and #1498, two of the three breaches review caught (with #1441).
+  reads as EXIT), or a `# mktemp-checked: <reason>` marker sits on a line of
+  the statement or the comment line above it, the reason required. Only the
+  last trap on a signal counts (EXIT across the file, RETURN in the function),
+  since a later one replaces it. The marker is for the callee case above, a
+  file whose removal is a sourcing script's trap, and a file an explicit `rm -f`
+  removes before a later trap replaces its own. A trap for another file in the
+  same scope does not count: that was the shape of #1468 and #1498, two of the
+  three breaches review caught (with #1441).
 
 ## State and environment
 

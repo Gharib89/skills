@@ -40,15 +40,18 @@
 # `NAME=value` prefix) fails unless a trap in its scope names `$v`: a RETURN
 # trap in the same function, or an EXIT (or 0) trap at top level or in the same
 # function, which covers a global but not a name the function declared
-# `local`, `typeset` or `declare` without `-g` (gone when the EXIT trap fires). A trap whose action is one
+# `local`, `typeset` or `declare` without `-g` (gone when the EXIT trap fires).
+# Only the last trap set on a signal counts, since a later one replaces it:
+# EXIT across the file, RETURN within the function. A trap whose action is one
 # word names `$v` when the function of that name does. A function is its
 # definition line, or the next when its brace opens there, up to the line
 # holding its closing brace at that brace line's indent, or that one line when
 # it closes there. Grepping a file for any `trap` misses a second temp file
 # beside a trapped one, two of the three incidents (#1468, #1498). Exempt: a
 # statement carrying `# mktemp-checked: <reason>` the same way, for a callee
-# that takes an explicit `rm -f` under its caller's RETURN trap, or a file a
-# sourcing script's trap removes.
+# that takes an explicit `rm -f` under its caller's RETURN trap, a file a
+# sourcing script's trap removes, or one an `rm -f` removes before a later
+# trap replaces its own.
 #
 # stdout: one `<file>:<line>: ...` line per violation, nothing when clean
 # exit: 0 clean · 1 a violation · 2 tooling
@@ -68,7 +71,7 @@ for f in "$@"; do
   out=$(awk -v mode="$mode" -v q="'" '
     # Names $v: a "$v" or "${v" not followed by more of a name.
     function names(text, v) { return text ~ ("\\$\\{?" v "([^A-Za-z0-9_]|$)") }
-    function mktemp_lint(   i, l, d, k, ind, op, cl, o, c, s, t, rest, act, sig, a, v, sc, ok, m, mt, loc, nl) {
+    function mktemp_lint(   i, l, d, k, ind, op, cl, o, c, s, t, rest, act, sig, a, v, sc, ok, m, mt, loc, nl, w, nw, j, x, m2) {
       # Scopes: fn[i] is the function raw line i sits in, 0 at top level.
       d = 0; nfn = 0
       for (i = 1; i <= NR; i++) {
@@ -108,8 +111,21 @@ for f in "$@"; do
           else { act = t; sub(/[ \t;].*$/, "", act); rest = substr(t, length(act) + 1) }
           for (k = 1; k <= nfn; k++) if (fname[k] == act) act = act "\n" body[k]
           sig = rest; sub(/[;&|].*$/, "", sig)
+          # Signals as " W1 W2 ", signal 0 read as EXIT.
+          nw = split(sig, w, /[ \t]+/); sig = " "
+          for (j = 1; j <= nw; j++) if (w[j] != "") sig = sig (w[j] == "0" ? "EXIT" : w[j]) " "
           ntr++; tsc[ntr] = fn[ln[s]]; tsig[ntr] = sig; tact[ntr] = act
           t = rest
+        }
+      }
+      # A later trap on a signal replaces an earlier one: EXIT anywhere in the
+      # file, RETURN in the same function. Only the last keeps that signal.
+      for (m = 1; m <= ntr; m++) {
+        nw = split(tsig[m], w, " "); live[m] = " "
+        for (j = 1; j <= nw; j++) {
+          x = w[j]
+          for (m2 = m + 1; m2 <= ntr; m2++) if (index(tsig[m2], " " x " ") && (x == "EXIT" || tsc[m2] == tsc[m])) break
+          if (m2 > ntr) live[m] = live[m] x " "
         }
       }
       for (s = 1; s <= n; s++) {
@@ -126,7 +142,7 @@ for f in "$@"; do
             && body[sc] !~ ("(^|[\n;&|( \t])declare[ \t]+(-[A-Za-z]+[ \t]+)*-[A-Za-z]*g[A-Za-z]*[ \t]+([^\n;&|]*[ \t])?" v "([ \t=;]|$|\n)")
           ok = 0
           for (m = 1; m <= ntr; m++)
-            if (names(tact[m], v) && ((sc && tsc[m] == sc && tsig[m] ~ /(^|[ \t])RETURN([ \t]|$)/) || ((tsc[m] == 0 || tsc[m] == sc) && !loc && tsig[m] ~ /(^|[ \t])(EXIT|0)([ \t]|$)/))) ok = 1
+            if (names(tact[m], v) && ((sc && tsc[m] == sc && index(live[m], " RETURN ")) || ((tsc[m] == 0 || tsc[m] == sc) && !loc && index(live[m], " EXIT ")))) ok = 1
           if (!ok) printf "%s:%d: $%s holds a mktemp file no trap in its scope names; add an EXIT trap at top level or a RETURN trap in its function, or mark a callee under its caller" q "s RETURN trap with a `# mktemp-checked: <reason>` marker\n", FILENAME, ln[s], v
         }
       }
