@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.40.0 (2026-12-05)
+
+### Features
+
+- **ship-run**: A Codex run's record root is writable under the sandbox, and preflight refuses when
+  it is not ([#1560](https://github.com/Gharib89/skills/pull/1560),
+  [`7b2a61a`](https://github.com/Gharib89/skills/commit/7b2a61a2645b8fca3506d7bd7084af9d90454288))
+
+
 ## v0.39.0 (2026-12-04)
 
 ### Features
