@@ -100,3 +100,8 @@ repos:
         entry: scripts/read-lint.sh paging
         language: system
         files: ^skills/[^/]+/scripts/.*\.sh$
+      - id: mktemp-trap-lint
+        name: mktemp-trap-lint
+        entry: scripts/read-lint.sh mktemp
+        language: system
+        files: ^skills/.*\.sh$
