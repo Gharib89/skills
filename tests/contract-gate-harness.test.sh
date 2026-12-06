@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/contract-check.sh checks 7 to 9: the setup-harness catalog format, the
-# two profile lines setup-skills parses and the harness schema number's four
+# three profile lines setup-skills parses and the harness schema number's four
 # places. Split from tests/contract-gate.test.sh; the shared fixtures are in
 # tests/contract-gate-lib.sh.
 set -uo pipefail
@@ -164,7 +164,48 @@ d=$(harness_tree catalog-lsp-reason)
 run "$inert" "$d"
 check "a Local-only: with no reason is named" 0 "$(named "catalog $d/setup-harness/catalog/py.md: ### pyright: Local-only: wants its reason")"
 
-# 8. The two profile lines setup-skills parses are frozen in the template.
+# A repo entry (secret scanners) claims no files: its Signals are config names
+# and binaries on PATH, its one role is secrets, and that role is commit only.
+repo_entry() { # <case-dir>: adds a valid repo entry
+  { printf '# Scan\n\n## Signals\nKind: repo\nNames: .scan.toml\nBinaries: scan\n\n## secrets\n'
+    tool_block scan commit
+  } > "$1/setup-harness/catalog/scan.md"
+}
+d=$(harness_tree catalog-repo); repo_entry "$d"
+run "$inert" "$d"
+check_rc "a repo entry with a commit-rung secrets tool passes" 0 "$rc"
+
+d=$(harness_tree catalog-repo-binaries); repo_entry "$d"
+sed -i.bak '/^Binaries:/d' "$d/setup-harness/catalog/scan.md"
+run "$inert" "$d"
+check "a repo entry missing its Binaries: signal is named" 0 "$(named "catalog $d/setup-harness/catalog/scan.md: ## Signals: missing Binaries:")"
+
+d=$(harness_tree catalog-stack-binaries)
+sed -i.bak 's/^Workspace: None.$/Workspace: None.\nBinaries: x/' "$d/setup-harness/catalog/py.md"
+run "$inert" "$d"
+check "a stack entry carrying a repo entry's Binaries: is named" 0 "$(named "catalog $d/setup-harness/catalog/py.md: ## Signals: Binaries: is a repo entry's")"
+
+d=$(harness_tree catalog-repo-role); repo_entry "$d"
+{ printf '## lint\n'; tool_block x edit; } >> "$d/setup-harness/catalog/scan.md"
+run "$inert" "$d"
+check "a repo entry with a role beyond secrets is named" 0 "$(named "catalog $d/setup-harness/catalog/scan.md: ## lint: a repo entry carries secrets only")"
+
+d=$(harness_tree catalog-secrets-stack)
+{ printf '## secrets\n'; tool_block x commit; } >> "$d/setup-harness/catalog/py.md"
+run "$inert" "$d"
+check "a secrets role outside a repo entry is named" 0 "$(named "catalog $d/setup-harness/catalog/py.md: ## secrets: only a repo entry carries secrets")"
+
+d=$(harness_tree catalog-secrets-rung); repo_entry "$d"
+sed -i.bak 's/^Rung: commit/Rung: edit/' "$d/setup-harness/catalog/scan.md"
+run "$inert" "$d"
+check "a secrets tool off the commit rung is named" 0 "$(named "catalog $d/setup-harness/catalog/scan.md: ### scan: secrets is commit only")"
+
+d=$(harness_tree catalog-unproven); repo_entry "$d"
+sed -i.bak 's/^Traps: None.$/Unproven:\nTraps: None./' "$d/setup-harness/catalog/scan.md"
+run "$inert" "$d"
+check "an Unproven: with no reason is named" 0 "$(named "catalog $d/setup-harness/catalog/scan.md: ### scan: Unproven: wants its reason")"
+
+# 8. The three profile lines setup-skills parses are frozen in the template.
 d=$(harness_tree frozen-location)
 sed -i.bak 's/^Location:/Path:/' "$d/setup-harness/templates/harness-profile.md"
 run "$inert" "$d"
@@ -176,6 +217,11 @@ sed -i.bak 's/^## Cloud$/## Remote/' "$d/setup-harness/templates/harness-profile
 run "$inert" "$d"
 check "a renamed ## Cloud loses its Setup: line, named" 0 "$(named "harness profile template: ## Cloud has no Setup: line")"
 
+d=$(harness_tree frozen-scanner)
+sed -i.bak 's/^Scanner:/Scan:/' "$d/setup-harness/templates/harness-profile.md"
+run "$inert" "$d"
+check "a profile template without Scanner: is named" 0 "$(named "harness profile template: ## Secrets has no Scanner: line")"
+
 # 9. The harness schema number agrees in its four places. Each case moves one
 # of them, because any one moving alone is the drift a Schema bump invites.
 d=$(harness_tree schema-agrees)
@@ -186,7 +232,7 @@ d=$(harness_tree schema-metadata)
 sed -i.bak 's/^  harness-schema: .*/  harness-schema: 9/' "$d/setup-harness/SKILL.md"
 run "$inert" "$d"
 check_rc "a moved metadata.harness-schema fails" 1 "$rc"
-check "and names all four places" 0 "$(named "harness schema disagrees: SKILL.md metadata.harness-schema 9, templates/harness-profile.md Schema: 3, scripts/harness-profile-check.sh schema=3, harness-schema.md entry '## Schema 9' missing")"
+check "and names all four places" 0 "$(named "harness schema disagrees: SKILL.md metadata.harness-schema 9, templates/harness-profile.md Schema: 4, scripts/harness-profile-check.sh schema=4, harness-schema.md entry '## Schema 9' missing")"
 
 d=$(harness_tree schema-template)
 sed -i.bak 's/^Schema: .*/Schema: 9/' "$d/setup-harness/templates/harness-profile.md"
@@ -199,9 +245,9 @@ run "$inert" "$d"
 check "a moved checker literal is named" 0 "$(named "scripts/harness-profile-check.sh schema=9,")"
 
 d=$(harness_tree schema-entry)
-sed -i.bak 's/^## Schema 3$/## Schema three/' "$d/setup-harness/harness-schema.md"
+sed -i.bak 's/^## Schema 4$/## Schema four/' "$d/setup-harness/harness-schema.md"
 run "$inert" "$d"
-check "a missing harness-schema.md entry is named" 0 "$(named "harness-schema.md entry '## Schema 3' missing")"
+check "a missing harness-schema.md entry is named" 0 "$(named "harness-schema.md entry '## Schema 4' missing")"
 
 d=$(harness_tree schema-missing)
 sed -i.bak '/^schema=/d' "$d/setup-harness/scripts/harness-profile-check.sh"

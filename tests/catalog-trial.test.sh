@@ -154,6 +154,30 @@ out=$(cd "$root" && PATH="$root/bin:$PATH" bash scripts/catalog-trial.sh pinned 
 check "a Done test: passing on the installed version passes, one matching only a longer version fails" "pinned good: pass
 pinned stale: fail (done test)" "$out"
 
+# A commit-rung tool scans what is staged, so the trial stages the planted
+# files before running it, and the clean run, with nothing staged, must pass.
+# {files} is then the staged files. An Unproven: tool is reported, not tried.
+printf '#!/bin/sh\nfor f in $(git diff --cached --name-only); do grep -q BAD "$f" && exit 1; done; exit 0\n' > "$root/bin/staged"
+printf '#!/bin/sh\n[ $# -gt 0 ] || exit 0; exec lint "$@"\n' > "$root/bin/named-scan"
+chmod +x "$root/bin/staged" "$root/bin/named-scan"
+: > "$fixture/installs"
+{ printf '# Scan\n\n## Signals\nKind: repo\nNames: .scan.toml\nBinaries: staged\n\n## secrets\n'
+  tool staged 'staged' | sed 's/^Rung: edit$/Rung: commit/'
+  tool named-scan 'named-scan {files}' | sed 's/^Rung: edit$/Rung: commit/'
+  tool guess 'false' | sed 's/^Rung: edit$/Rung: commit/; s/^Traps: None.$/Unproven: from docs only\nTraps: None./'
+} > "$root/skills/setup-harness/catalog/scan.md"
+seed=$root/tests/fixtures/catalog/scan
+mkdir -p "$seed/clean" "$seed/bad/staged" "$seed/bad/named-scan"
+echo fine > "$seed/clean/a.txt"
+echo BAD > "$seed/bad/staged/leak.txt"
+echo BAD > "$seed/bad/named-scan/leak.txt"
+out=$(cd "$root" && PATH="$root/bin:$PATH" bash scripts/catalog-trial.sh scan 2>/dev/null); rc=$?
+check "a commit-rung tool is run on the staged planted files, an Unproven: one is not tried" "scan staged: pass
+scan named-scan: pass
+scan guess: unproven (from docs only)" "$out"
+check "the Unproven: tool is not installed" "installed staged
+installed named-scan" "$(cat "$fixture/installs")"
+
 out=$(cd "$root" && bash scripts/catalog-trial.sh nope 2>/dev/null); rc=$?
 check_rc "an entry that does not exist is a usage error" 2 "$rc"
 

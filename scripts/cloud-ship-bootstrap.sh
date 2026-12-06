@@ -12,9 +12,10 @@
 # exit: 0 done, or not a cloud session and no --local · non-zero a step failed,
 # which ship reads as `bootstrap-failed`
 #
-# The harness cloud setup installs what check.sh runs. This file adds only what
-# Ship alone needs: the secrets scanner the local gate runs, and the repo's own
-# Ship-only steps below. A step belongs to the harness cloud setup unless it
+# The harness cloud setup installs what check.sh runs, and the secrets scanner
+# where the harness profile's `Scanner:` names one. This file adds only what
+# Ship alone needs: that scanner where the harness wires none, and the repo's
+# own Ship-only steps below. A step belongs to the harness cloud setup unless it
 # needs something only Ship has. Bash 3.2.
 set -euo pipefail
 local_flag=; [ "${1:-}" != --local ] || local_flag=--local
@@ -25,7 +26,9 @@ cd "$(git rev-parse --show-toplevel)"
 # SCANNER: the executable name of the scanner the local gate's `secrets` gate
 # runs (`gitleaks`), looked up with `command -v`. SCANNER_INSTALL: how to
 # install it when missing, `apt_install <package>` or a registry's own install
-# (`pipx install detect-secrets`).
+# (`pipx install detect-secrets`), or `:` where the harness profile's `Scanner:`
+# names this scanner, since the harness cloud setup above installs it at its
+# pin and a second install would be a second definition.
 SCANNER=gitleaks
 SCANNER_INSTALL='apt_install gitleaks'
 # <<< setup-skills configuration

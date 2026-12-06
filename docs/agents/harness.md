@@ -1,6 +1,6 @@
 # Harness profile
 
-Schema: 3
+Schema: 4
 
 Written by `/setup-harness`, which reads it back on a re-run. Facts sit on `Label:` lines; prose under a heading is yours and nothing parses it. A budget override reads `override <N>s: <reason>`.
 
@@ -34,6 +34,12 @@ Verdict: cloud-first
 Setup: .claude/hooks/cloud-setup.sh
 Allowlist: None.
 Proof: 2feca7bfc75121cd7266074b2a8fce112328e544
+
+## Secrets
+
+Scanner: None.
+
+Ship's local gate runs this repo's secrets scan (`gitleaks detect` over `base..HEAD`), installed by Ship's cloud bootstrap; the harness wires no commit hook for it yet.
 
 ## Excluded
 
