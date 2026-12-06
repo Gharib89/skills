@@ -17,6 +17,10 @@
 # and public-API tools run on `full` only, and a language server sits on no
 # rung, takes no hook and is `Local-only:` with its reason, because it answers
 # Claude's `LSP` calls rather than a check and no cloud session starts one.
+# A repo entry (the secret scanners) claims no files: its Signals are the
+# config names and binaries on PATH that detect it, its one role is `secrets`,
+# found nowhere else, and that role runs only at commit, where a staged scan has
+# something to see. An `Unproven:` tool names why, as a `Local-only:` one does.
 harness=$skills/setup-harness
 if [ -d "$harness/catalog" ]; then
   for entry in "$harness"/catalog/*.md; do
@@ -32,17 +36,18 @@ if [ -d "$harness/catalog" ]; then
     }
     function close_signals(  i, n, want) {
       if (!signals) return
-      want = kind == "file kind" ? "Kind|Names|Paths|Extensions|Shebangs" : "Kind|Manifest|Lockfile|Workspace|Extensions|Shebangs|Runtime version|Library"
+      want = kind == "file kind" ? "Kind|Names|Paths|Extensions|Shebangs" : kind == "repo" ? "Kind|Names|Binaries" : "Kind|Manifest|Lockfile|Workspace|Extensions|Shebangs|Runtime version|Library"
       n = split(want, w, "|")
       for (i = 1; i <= n; i++) if (!(w[i] in sig)) bad("## Signals: missing " w[i] ":")
-      if (kind != "stack" && kind != "file kind") bad("## Signals: Kind: want stack or file kind, got " kind)
+      if (kind != "stack" && kind != "file kind" && kind != "repo") bad("## Signals: Kind: want stack, file kind or repo, got " kind)
+      if (kind != "repo" && ("Binaries" in sig)) bad("## Signals: Binaries: is a repo entry\047s")
       if (kind == "stack") { if ("Names" in sig) bad("## Signals: Names: is a file kind\047s"); if ("Paths" in sig) bad("## Signals: Paths: is a file kind\047s") }
       if (kind == "file kind" && ("Library" in sig)) bad("## Signals: Library: is a stack\047s")
       signals = 0
     }
     BEGIN {
       nt = split("Publisher|Tier|Evidence|Rung|Run|Hook|Pin|Route|Constraints|Traps", tl, "|")
-      roles = "|lint|format|typecheck|test runner|affected tests|language server|browser|public API|"
+      roles = "|lint|format|typecheck|test runner|affected tests|language server|browser|public API|secrets|"
     }
     /^## / {
       close_tool(); close_signals()
@@ -50,6 +55,8 @@ if [ -d "$harness/catalog" ]; then
       if (!headings++) { if (role == "Signals") signals = 1; else bad("first ## heading is not ## Signals"); next }
       if (index(roles, "|" role "|") == 0) bad("## " role ": not a role")
       else if (kind == "file kind" && role != "lint" && role != "format") bad("## " role ": a file kind carries lint and format only")
+      else if (kind == "repo" && role != "secrets") bad("## " role ": a repo entry carries secrets only")
+      else if (kind != "repo" && role == "secrets") bad("## secrets: only a repo entry carries secrets")
       next
     }
     /^### / { close_tool(); tool = substr($0, 5); next }
@@ -63,10 +70,11 @@ if [ -d "$harness/catalog" ]; then
       if (label == "Done test" && v !~ /^`[^`|\047]+`$/) bad("### " tool ": Done test: want one backticked command with no | or \047")
       if (label == "Hook" && role == "language server" && v != "None.") bad("### " tool ": a language server takes Hook: None.")
       if (label == "Hook" && role != "language server" && v == "None.") bad("### " tool ": Hook: None. is for a language server only")
-      if (label == "Local-only" && v == "") bad("### " tool ": Local-only: wants its reason")
+      if ((label == "Local-only" || label == "Unproven") && v == "") bad("### " tool ": " label ": wants its reason")
       if (label == "Files") { n = split(v, fx, " "); for (i = 1; i <= n; i++) if (index(exts, " " fx[i] " ") == 0) bad("### " tool ": Files: " fx[i] " is not in Extensions:") }
       if (label != "Rung") next
       if (role == "language server") { if (v != "None.") bad("### " tool ": a language server takes Rung: None.") }
+      else if (role == "secrets") { if (v != "commit") bad("### " tool ": secrets is commit only") }
       else if (v != "edit" && v != "turn" && v != "full") bad("### " tool ": Rung: want edit, turn or full, got " v)
       else if (kind == "file kind" && v == "turn") bad("### " tool ": a file kind takes no turn rung")
       else if ((role == "browser" || role == "public API") && v != "full") bad("### " tool ": " role " is full only")
@@ -76,15 +84,16 @@ if [ -d "$harness/catalog" ]; then
   done
 fi
 
-# 8. setup-skills reads two lines of a harness profile with no schema check,
-# in its harness detection and in its cloud bootstrap template, `Location:`
-# under `## Check entry point` and `Setup:` under `## Cloud`, so they are
+# 8. setup-skills reads three lines of a harness profile with no schema check,
+# in its harness detection and in its cloud bootstrap and local-gate fills,
+# `Location:` under `## Check entry point`, `Setup:` under `## Cloud` and
+# `Scanner:` under `## Secrets`, so they are
 # frozen across every harness schema:
-# renaming either is a major of both skills in one PR. The profile template is
+# renaming one is a major of both skills in one PR. The profile template is
 # where a rename would start.
 if [ -d "$harness" ]; then
   tmpl=$harness/templates/harness-profile.md
-  for pair in "Check entry point:Location" "Cloud:Setup"; do
+  for pair in "Check entry point:Location" "Cloud:Setup" "Secrets:Scanner"; do
     awk -v h="## ${pair%%:*}" -v l="${pair#*:}: " '
       /^## / { in_h = ($0 == h); next }
       in_h && index($0, l) == 1 { found = 1 }

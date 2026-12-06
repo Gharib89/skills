@@ -7,7 +7,10 @@
 # seed file, then lay bad/<tool>/ over that copy and run it on the planted
 # files, which must fail or change one. A tool marked `Unavailable:` or
 # `Local-only:` is reported and not tried, the trial running in a cloud
-# session. <tool> is the `###` heading, lower-cased, with each run of other
+# session, and so is one marked `Unproven:`, whose command is from docs. A
+# `Rung: commit` tool scans what is staged: the clean run stages nothing, the
+# bad run stages the planted files first, and its {files} is the staged files.
+# <tool> is the `###` heading, lower-cased, with each run of other
 # characters turned into `-`. {files} is every seed file the entry claims,
 # by `Extensions:`, `Names:` (a basename at any depth) or `Paths:` (a glob
 # on the seed-relative path); a tool with its own `Files:` gets only the
@@ -26,7 +29,7 @@
 # is required before an entry merges and on any later PR touching one.
 #
 # stdout: one line per tool, `<entry> <tool>: pass | fail (<why>) |
-#   unavailable (<why>) | local-only (<why>)`
+#   unavailable (<why>) | local-only (<why>) | unproven (<why>)`
 # exit: 0 every tried tool passed · 1 a tool failed · 2 usage
 set -uo pipefail
 shopt -u patsub_replacement 2>/dev/null || :
@@ -79,10 +82,10 @@ signal() { sed -n "s/^$2: //p" "$catalog/$1.md" | head -n 1 | sed 's/^None\.$//'
 # git for the clean copy's baseline, deaf to the host's hooks, signing and identity.
 g() { git -c core.hooksPath=/dev/null -c commit.gpgSign=false -c tag.gpgSign=false -c user.name=trial -c user.email=trial@example.invalid "$@"; }
 
-# <entry> <tool> <pin> <route> <run> <skip> <only> <donetest>: a non-empty <skip> is the
-# verdict of a tool that is not tried; a non-empty <only> is its Files:.
+# <entry> <tool> <pin> <route> <run> <skip> <only> <donetest> <rung>: a non-empty
+# <skip> is the verdict of a tool that is not tried; a non-empty <only> is its Files:.
 trial() {
-  local entry=$1 tool=$2 pin=$3 route=$4 run=$5 skip=$6 only=$7 donetest=$8 s version='' before files
+  local entry=$1 tool=$2 pin=$3 route=$4 run=$5 skip=$6 only=$7 donetest=$8 rung=$9 s version='' before files
   local e=$exts n=$names p=$paths
   [ -n "$only" ] && e=$only n='' p=''
   s=$(slug "$tool")
@@ -109,6 +112,7 @@ trial() {
     echo "$entry $s: fail (done test)"; rm -rf "$work"; return 1
   fi
   files=$(files_in "$work" "$e" "$n" "$p")
+  [ "$rung" != commit ] || files=''
   before=$(snapshot "$work" "$seeds/$entry/clean")
   run=${run//\{member\}/.}
   run=${run//\{package\}/seed}
@@ -118,6 +122,11 @@ trial() {
   fi
   cp -R "$seeds/$entry/bad/$s/." "$work/"
   files=$(files_in "$seeds/$entry/bad/$s" "$e" "$n" "$p")
+  if [ "$rung" = commit ]; then
+    (cd "$work" && g add -A) >&2 || { echo "$entry $s: fail (git stage)"; rm -rf "$work"; return 1; }
+    files=$(cd "$work" && git diff --cached --name-only | while IFS= read -r f; do printf '%q ' "$f"; done)
+    files=${files% }
+  fi
   before=$(snapshot "$work" "$seeds/$entry/clean" "$seeds/$entry/bad/$s")
   if (cd "$work" && PATH=$work/node_modules/.bin:$PATH bash -c "${run//\{files\}/$files}") >&2 && [ "$(snapshot "$work" "$seeds/$entry/clean" "$seeds/$entry/bad/$s")" = "$before" ]; then
     echo "$entry $s: fail (passed on bad/$s)"; rm -rf "$work"; return 1
@@ -138,20 +147,22 @@ trap 'rm -rf "$work"' EXIT
 rc=0
 for entry in $entries; do
   exts=$(signal "$entry" Extensions) names=$(signal "$entry" Names) paths=$(signal "$entry" Paths)
-  tool='' pin='' route='' run='' skip='' only='' donetest=''
+  tool='' pin='' route='' run='' skip='' only='' donetest='' rung=''
   while IFS= read -r line; do
     case $line in
       '### '* | '## '* | __END__)
-        [ -n "$tool" ] && { trial "$entry" "$tool" "$pin" "$route" "$run" "$skip" "$only" "$donetest" < /dev/null || rc=1; }
-        tool='' pin='' route='' run='' skip='' only='' donetest=''
+        [ -n "$tool" ] && { trial "$entry" "$tool" "$pin" "$route" "$run" "$skip" "$only" "$donetest" "$rung" < /dev/null || rc=1; }
+        tool='' pin='' route='' run='' skip='' only='' donetest='' rung=''
         case $line in '### '*) tool=${line#\#\#\# } ;; esac ;;
       'Pin: '*) pin=${line#Pin: } ;;
+      'Rung: '*) rung=${line#Rung: } ;;
       'Files: '*) only=${line#Files: } ;;
       'Route: '*) route=$(cmd "$line") ;;
       'Done test: '*) donetest=$(cmd "$line") ;;
       'Run: '*) run=$(cmd "$line") ;;
       'Unavailable: '*) skip="unavailable (${line#Unavailable: })" ;;
       'Local-only: '*) skip="local-only (${line#Local-only: })" ;;
+      'Unproven: '*) skip="unproven (${line#Unproven: })" ;;
     esac
   done <<EOF
 $(cat "$catalog/$entry.md")

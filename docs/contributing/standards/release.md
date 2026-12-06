@@ -78,11 +78,12 @@ below lands as a minor
   `skills/setup-harness/templates/harness-profile.md` and the `schema=` literal
   and grammar in `skills/setup-harness/scripts/harness-profile-check.sh`, and is
   graded a setup-harness major. The `contract` gate's schema-equality check
-  (check 9) fails when the four disagree. Two lines are frozen across every
+  (check 9) fails when the four disagree. Three lines are frozen across every
   schema, because `setup-skills` reads them with no schema check: `Location:`
-  under `## Check entry point` and `Setup:` under `## Cloud`. Renaming either is
-  a major of both skills in one PR; the `contract` gate's frozen-lines check
-  (check 8) fails when the profile template lacks either.
+  under `## Check entry point`, `Setup:` under `## Cloud` and `Scanner:` under
+  `## Secrets`. Renaming one is a major of both skills in one PR; the
+  `contract` gate's frozen-lines check (check 8) fails when the profile template
+  lacks one.
 - **Adding to `composes` or moving a pin is breaking, removing is additive.**
   The direction is inverted relative to every other item, so read it before
   grading one. Adding a skill to `ship-run`'s `metadata.composes` line is a

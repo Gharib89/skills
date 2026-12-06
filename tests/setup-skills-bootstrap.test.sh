@@ -115,4 +115,19 @@ check "scripts/cloud-ship-bootstrap.sh is the template outside the regions the r
 check "scripts/cloud-ship-bootstrap.sh installs gitleaks, the secrets gate's scanner" "SCANNER=gitleaks
 SCANNER_INSTALL='apt_install gitleaks'" "$(grep -E '^SCANNER(_INSTALL)?=' scripts/cloud-ship-bootstrap.sh)"
 
+# A harness profile whose `Scanner:` names the scanner fills SCANNER_INSTALL
+# with `:`: the harness cloud setup owns that install, so the bootstrap installs
+# nothing itself and fails when the setup left the scanner missing.
+sed "s|__SCANNER__|ownscan|; s|__SCANNER_INSTALL__|:|" \
+  skills/setup-skills/cloud-ship-bootstrap.sh > "$d/scripts/cloud-ship-bootstrap.sh"
+printf '#!%s\necho setup "$@" >> "$CALLS"\n[ -z "${SETUP_MAKES:-}" ] || { printf "#!/bin/sh\\n" > "%s/ownscan"; chmod +x "%s/ownscan"; }\n' "$bash_bin" "$bin" "$bin" > "$d/scripts/cloud-setup.sh"
+profile scripts/cloud-setup.sh
+rm -f "$bin/ownscan"
+boot SETUP_MAKES=1
+check_rc "a scanner the harness cloud setup installs: exit 0" 0 "$rc"
+check "and the bootstrap installs no second copy" "setup" "$calls"
+rm -f "$bin/ownscan"
+boot
+check_rc "a scanner the harness setup left missing fails the bootstrap" 1 "$rc"
+
 finish
