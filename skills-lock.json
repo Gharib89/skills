@@ -135,7 +135,7 @@
     "setup-skills": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "30a8c291eb82003bea40b160ec5b6cc7b0835c01cd72452d42f44688f83137d6"
+      "computedHash": "78cd71b785ffe79ce761a5f6330f37c761cc47ac37877055ea4f7705a5b73029"
     },
     "ship-run": {
       "source": ".",
