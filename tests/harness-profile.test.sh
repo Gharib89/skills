@@ -93,7 +93,7 @@ run "$(variant nosecrets '/^## Secrets/,/^Scanner:/d')"
 check "a missing ## Secrets is named" "headings out of order or missing: want Claude Code, Check entry point, Budgets, Cloud, Secrets, Excluded, Roots, Local-only, Declined" "$out"
 
 run "$(variant scanner 's/^Scanner: None./Scanner: gitleaks on PATH/')"
-check "a scanner that is not a catalog name is named" "## Secrets: Scanner: want <scanner> or None., got gitleaks on PATH" "$out"
+check "a scanner not shaped like a catalog name is named" "## Secrets: Scanner: want <scanner> or None., got gitleaks on PATH" "$out"
 
 run "$(variant floor 's/^Floor: 2.1.277/Floor: latest/')"
 check "a floor that is not a version is named" "## Claude Code: Floor: want <major>.<minor>.<patch>, got latest" "$out"

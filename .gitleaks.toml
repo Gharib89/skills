@@ -23,4 +23,4 @@ id = "generic-api-key"
 # copies it into a scratch repo with no config, where gitleaks must catch it.
 [[allowlists]]
 description = "setup-harness catalog trial seed for the secrets entry"
-paths = ['''^tests/fixtures/catalog/secrets/''']
+paths = ['''^tests/fixtures/catalog/secrets/bad/gitleaks/settings\.env$''']

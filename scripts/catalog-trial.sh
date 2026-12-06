@@ -9,7 +9,8 @@
 # `Local-only:` is reported and not tried, the trial running in a cloud
 # session, and so is one marked `Unproven:`, whose command is from docs. A
 # `Rung: commit` tool scans what is staged: the clean run stages nothing, the
-# bad run stages the planted files first, and its {files} is the staged files. <tool> is the `###` heading, lower-cased, with each run of other
+# bad run stages the planted files first, and its {files} is the staged files.
+# <tool> is the `###` heading, lower-cased, with each run of other
 # characters turned into `-`. {files} is every seed file the entry claims,
 # by `Extensions:`, `Names:` (a basename at any depth) or `Paths:` (a glob
 # on the seed-relative path); a tool with its own `Files:` gets only the
