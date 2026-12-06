@@ -14,8 +14,8 @@ job" and every glossary and ADR write. With either one not installed, print
 these for the human and stop:
 
 ```sh
-npx skills@1.8.1 add mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa --skill grilling --agent claude-code -y
-npx skills@1.8.1 add mattpocock/skills#adadb05629fd2a12717e1db6b4aa698116b6c3c9 --skill domain-modeling --agent claude-code -y
+npx skills@1.8.1 add mattpocock/skills#f72828b1963140a33111a18bb3c4c64ebac305bc --skill grilling --agent claude-code -y
+npx skills@1.8.1 add mattpocock/skills#f72828b1963140a33111a18bb3c4c64ebac305bc --skill domain-modeling --agent claude-code -y
 ```
 
 This skill replaces only two things in them: how a
