@@ -8,7 +8,7 @@ description: >-
   to catch a repo up.
 disable-model-invocation: true
 metadata:
-  version: 0.12.0
+  version: 0.13.0
   composes: mattpocock/skills#f72828b1963140a33111a18bb3c4c64ebac305bc:setup-matt-pocock-skills
 ---
 
