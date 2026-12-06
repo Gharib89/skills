@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.17.0 (2026-12-06)
+
+### Features
+
+- **setup-harness**: Wire the detected secrets scanner as a staged-changes commit hook
+  ([#1568](https://github.com/Gharib89/skills/pull/1568),
+  [`33e7b65`](https://github.com/Gharib89/skills/commit/33e7b65d2ea519a2ffded2c6c5e67a3289146bfb))
+
+
 ## v0.16.1 (2026-12-03)
 
 ### Bug Fixes
