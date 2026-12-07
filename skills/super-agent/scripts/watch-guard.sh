@@ -59,10 +59,13 @@ esac
 if [ "$active" = true ]; then log pass; exit 0; fi
 
 watcher="bash $(sa_shq "$here/watch.sh") --ledger $(sa_shq "$ledger") --fleet $(sa_shq "$fleet") --timeout 7000"
+# The quota file and instance id are the session's (SKILL.md step 5); the guard
+# cannot know them, so it names them for the model to add.
+flags="adding step 5's \`--quota <file> --instance <id>\`"
 if [ "$owed" = reconcile ]; then
-  what="$open open entries have no observed state yet. Run \`bash $(sa_shq "$here/reconcile.sh") --ledger $(sa_shq "$ledger") --fleet $(sa_shq "$fleet")\`, then start the watcher with \`$watcher\`"
+  what="$open open entries have no observed state yet. Run \`bash $(sa_shq "$here/reconcile.sh") --ledger $(sa_shq "$ledger") --fleet $(sa_shq "$fleet")\`, then start the watcher with \`$watcher\`, each $flags,"
 else
-  what="$open open entries and no watcher is running. Start it with \`$watcher\`"
+  what="$open open entries and no watcher is running. Start it with \`$watcher\`, $flags,"
 fi
 log block
 jq -cn --arg r "Watch guard: $what in the background (Bash run_in_background true, timeout 7200000), then end the turn." '{decision: "block", reason: $r}'

@@ -253,6 +253,8 @@ out=$(W --timeout 5 2>/dev/null); rc=$?
 check_rc "a second start while one runs exits 0: no fault to wake a turn for" 0 "$rc"
 check "and returns at once, starting nothing" true "$([ $((SECONDS - t0)) -lt 3 ] && echo true || echo false)"
 check "and reports the one running, the pid the lock holds" "$(cat "$led.watch")" "$(jq -r .running <<<"$out")"
+check "as an answer with no error key: started false" "false false" \
+  "$(jq -r '(has("error") | tostring) + " " + (.started | tostring)' <<<"$out")"
 # The lock holds the watcher's own pid; $first is only the subshell `W` runs in,
 # so killing it leaves the watcher polling past the file's end, where the fake gh
 # in $tmp is gone and it reaches the host stub.

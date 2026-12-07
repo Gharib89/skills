@@ -91,8 +91,8 @@
 #         machine, reason, since} for a machine unreadable 300 s; {key: null, thread: null, event: "timeout",
 #         watching, unobserved} once --timeout passes, `watching` the keys it
 #         polled and `unobserved` the open keys it skipped
-#         a watcher already running is {error, running: <pid, or null when
-#         its lock reads empty>}
+#         a watcher already running is {started: false, running: <pid, or
+#         null when its lock reads empty>}
 #         `--owed`: {owed: watcher|reconcile|none, open: <the open entries counted>}
 #         `event` is one of pr-merged, pr-closed, pending-approval,
 #         run-finished, stall-window, pr-opened, checks-finished,
@@ -173,7 +173,7 @@ for try in 1 2; do
   if ln "$mine" "$lock" 2>/dev/null; then break; fi
   pid=$(cat "$lock" 2>/dev/null)
   if watcher_alive "$lock"; then
-    jq -cn --arg p "$pid" '{error: "a watcher already runs on this ledger", running: (if $p == "" then null else ($p | tonumber) end)}'
+    jq -cn --arg p "$pid" '{started: false, running: (if $p == "" then null else ($p | tonumber) end)}'
     exit 0
   fi
   rm -f "$lock"
