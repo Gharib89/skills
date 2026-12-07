@@ -23,7 +23,8 @@
 #    `t3 thread show` from an earlier local entry of the same repo), then `launch.sh
 #    record`. A `waiting` answer is silent; any other refusal is an `escalate` row, its
 #    reason the need word for launch's reason (`no-owner-skill`, `no-instance`,
-#    `stale-ship`, else `launch`). No project is `no-project`, before
+#    `stale-ship`, else `launch`; a launch that answers no JSON line is `error`, its
+#    stderr's last lines the detail). No project is `no-project`, before
 #    launch runs. A remote placement, and a start that fails, are undone (the entry
 #    dropped, the waiting row put back as it was) and escalate as `launch`, its detail
 #    naming what happened. Task rows stay `ready` for the model: a scratch task has no
@@ -167,16 +168,19 @@ if [ -n "$fleet" ] && [ -n "$quota" ] && [ -n "$machine" ] && [ -n "$own" ]; the
     [ -n "$qread" ] || { bash "$here/quota.sh" --fleet "$fleet" --save "$quota" --wake "wake-${SA_WAKE_ID:-$(sa_now_s)}" >/dev/null 2>&1; qread=1; }
     lf="$(dirname "$ledger")/launch-$(tr '/#' '--' <<<"$key").json"
     ans=$(bash "$here/launch.sh" "$key" --fleet "$fleet" --ledger "$ledger" --quota "$quota" --machine "$machine" \
-      --thread "$own" "${scope[@]}" --out "$lf" 2>/dev/null); lrc=$?
+      --thread "$own" "${scope[@]}" --out "$lf" 2>"$lf.err"); lrc=$?
     ans=$(grep '^{"' <<<"$ans" | tail -1)
+    lerr=$(tail -3 "$lf.err" 2>/dev/null); rm -f "$lf.err"
     if [ "$lrc" -ne 0 ] || [ "$(jq -r .launch <<<"$ans" 2>/dev/null)" != true ]; then
-      reason=$(jq -r '.reason // "error"' <<<"$ans" 2>/dev/null || echo error)
+      # No answer line (launch died) reads as `error`, its stderr's tail the detail.
+      [ -n "$ans" ] || ans=null
+      reason=$(jq -r '.reason // "error"' <<<"$ans" 2>/dev/null); [ -n "$reason" ] || reason=error
       [ "$reason" = waiting ] && continue
       case $reason in
         no_owner_skill|no_instance|stale_ship) word=${reason//_/-} ;;
         *) word=launch ;;
       esac
-      escalate "$key" "$word" "$(jq -c --arg r "$reason" '{launch: $r, detail: .detail}' <<<"${ans:-{\}}" 2>/dev/null || jq -cn --arg r "$reason" '{launch: $r}')"
+      escalate "$key" "$word" "$(jq -c --arg r "$reason" --arg e "$lerr" '{launch: $r, detail: (.detail // .error // (if $e == "" then null else $e end))}' <<<"$ans" 2>/dev/null || jq -cn --arg r "$reason" --arg e "$lerr" '{launch: $r, detail: $e}')"
       continue
     fi
     env=$(jq -r '.args.environmentId // empty' <<<"$ans")

@@ -51,6 +51,15 @@ check "the entry launch wrote is dropped and the row put back" "queued false" "$
 check "the cleanup still went through" false "$(jq '.entries["acme/widgets#3"].cleanup_owed' "$led")"
 check "the watcher runs" yes "$(watcher_runs)"
 
+# --- a launch that dies with no answer line -------------------------------------------
+fresh
+cp -R "$s" "$tmp/dead" && printf '#!/usr/bin/env bash\necho "launch: died" >&2; exit 1\n' > "$tmp/dead/launch.sh"
+out=$(s=$tmp/dead W)
+check "a launch that answers no JSON line is an escalate row, reason error, its stderr the detail" \
+  '{"reason":"launch","launch":"error","detail":"launch: died"}' \
+  "$(J | jq -c '.summary.escalate[] | select(.key == "acme/widgets#9") | {reason, launch: .detail.launch, detail: .detail.detail}')"
+sa_stop_watcher "$led"
+
 # --- a placement on another machine is the model's -------------------------------
 fresh
 sa_load 9 1024
