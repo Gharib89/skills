@@ -74,7 +74,7 @@ jq -cn --slurpfile f "$fleet" --argjson week "$week" --arg m "$morning" --arg d 
   (if $d == "" then $week[-1] else ($d | tonumber) end) as $d
   | {morning: {title: "Super agent morning report", bind: "this-thread",
      schedule: {type: "fixed_time", timeOfDay: $m, weekdays: $week},
-     prompt: "Morning report: first count the missing scorecard rows, scripts/scorecard.sh row --ledger <ledger> (a failure is said in chat, never a hold), then run the weekly review step, scripts/scorecard.sh review --once --ledger <ledger>, which once a week records each target the last full week missed as a ledger need (a failure is said in chat, never a hold), then run scripts/handover.sh --due: when its `due` is true, hand over, the steps of SKILL.md Handover in order; otherwise hand over nothing. The thread that runs on then posts the status.sh --digest block as printed."},
+     prompt: "Morning report: first count the missing scorecard rows, scripts/scorecard.sh row --ledger <ledger> (a failure is said in chat, never a hold), then run the weekly review step, scripts/scorecard.sh review --once --ledger <ledger>, which once a week records each finding of the last full week (a missed target, an unused guard and the like) as a ledger need (a failure is said in chat, never a hold), then run scripts/handover.sh --due: when its `due` is true, hand over, the steps of SKILL.md Handover in order; otherwise hand over nothing. The thread that runs on then posts the status.sh --digest block as printed."},
    backstop: {title: "Super agent backstop", bind: "this-thread",
      schedule: {type: "interval", everyMs: 3600000}, enabled: $linked,
      prompt: "Backstop: run scripts/wake.sh and follow SKILL.md step 4"},

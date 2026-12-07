@@ -135,7 +135,7 @@ One class of mistake or gap seen in two or more tickets. It is filed once as an 
 _Avoid_: pattern, trend, retro item
 
 **Scorecard**:
-The daily row `scorecard.sh` counts from the ledger, the guard and timer logs and the super agent's own transcript (workload, messages, needs, questions, wakes and tokens), stamped with the skill version that ran the day; and the weekly review (`review --once`), a morning report step that once a week records a ledger need for each target the last full week missed. A new super-agent version is judged by these counts, not by a model's reading.
+The daily row `scorecard.sh` counts from the ledger, the guard and timer logs and the super agent's own transcript (workload, messages, needs, questions, wakes and tokens), stamped with the skill version that ran the day; and the weekly review (`review --once`), a morning report step that once a week records a ledger need for each line of the review's `needs`: a missed target, an unused guard and the like. A new super-agent version is judged by these counts, not by a model's reading.
 _Avoid_: metrics, dashboard, report card
 
 **Replay case**:
