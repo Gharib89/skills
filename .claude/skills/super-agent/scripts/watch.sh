@@ -30,7 +30,8 @@
 # a thread stopped on one: T3 resumes it then, so it raises no `run-finished` either); an entry already at 3 stalls is
 # escalated, so its window stays quiet, and so does an owner-run or interactive entry's.
 # An owner-run entry (`ledger take`) is read from GitHub alone and wakes only on its PR
-# merging; an owner-run task is not read at all. A steered entry (the owner spoke last)
+# merging, or, ticket or task, on `owner-run-due` (3 days owner-run, not yet reminded: see
+# watch.d/woken.sh); an owner-run task is otherwise not read at all. A steered entry (the owner spoke last)
 # keeps its `stall-window`, the wake on which reconcile lists its `owner-steered` row, once per
 # window (timed from the later of its rest and `steered_asked_at`, the last reconcile that found it
 # due; an entry with no rest, at a merge gate, has no window) until that need is recorded: with the need in the ledger its window is quiet.
@@ -95,7 +96,7 @@
 #         null when its lock reads empty>}
 #         `--owed`: {owed: watcher|reconcile|none, open: <the open entries counted>}
 #         `event` is one of pr-merged, pr-closed, pending-approval,
-#         run-finished, stall-window, pr-opened, checks-finished,
+#         run-finished, stall-window, owner-run-due, pr-opened, checks-finished,
 #         thread-mismatch, thread-unreadable, pr-unreadable, machine-unreadable or timeout
 # exit: 0 a change, the timeout, a watcher already running or an `--owed` answer · 1 no open
 #       entry, or none `reconcile` has observed yet · 2 usage, an unreadable
@@ -234,10 +235,14 @@ while :; do
     key=$(jq -r .key <<<"$entry") thread=$(jq -r .thread <<<"$entry")
     read_ok=false event=''
     owner_run=$(jq -r '.owner_run == true' <<<"$entry")
-    # an owner-run task's thread is the owner's until `drop`: nothing to read
-    [ "$owner_run" = true ] && [ "$(jq -r '.kind // "ship"' <<<"$entry")" = task ] && continue
     env=$(jq -r '.environment_id // empty' <<<"$entry")
-    if [ "$owner_run" = true ] || { [ -n "$env" ] && jq -e --arg e "$env" 'has($e)' <<<"$sa_remote_down" >/dev/null; }; then
+    if owner_run_due "$entry"; then
+      # the reminder is the owner's clock, not the thread's: nothing to read
+      read_ok=true event=owner-run-due obs=$(jq -c '.observed' <<<"$entry")
+    elif [ "$owner_run" = true ] && [ "$(jq -r '.kind // "ship"' <<<"$entry")" = task ]; then
+      # an owner-run task's thread is the owner's until `drop`: nothing to read
+      continue
+    elif [ "$owner_run" = true ] || { [ -n "$env" ] && jq -e --arg e "$env" 'has($e)' <<<"$sa_remote_down" >/dev/null; }; then
       # owner-run, or on a machine this poll could not read: GitHub only, over the thread
       # fields of the last reconcile (`stale`); an owner-run thread is the owner's, so only its PR merging wakes
       if sa_pr_of "$entry"; then
