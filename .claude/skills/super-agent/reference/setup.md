@@ -132,7 +132,10 @@ about 36k of it never used) to a target of 32k:
 - it excludes the global rules files, everything under `rules/` in the config
   root the pinned thread runs under (`~/.claude` by default; the global
   CLAUDE.md stays);
-- it switches off every skill but `super-agent`;
+- it switches off every skill but `super-agent`, and sets to false in
+  `enabledPlugins` each installed plugin whose skill it switches off (the
+  override does not reach a plugin's skills, measured), except `smart-compact`
+  and `t3-code`;
 - it denies every MCP server but `t3-code` and `smart-compact`.
 
 The skills come from the first request of the newest transcript that loaded this
