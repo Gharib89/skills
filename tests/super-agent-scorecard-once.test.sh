@@ -42,6 +42,12 @@ out=$(O 2>/dev/null); rc=$?
 check "a review that fails exits 2 naming why, and marks no week" "2 true absent" \
   "$rc $(jq -r '.error | contains("no row for 2026-11-15")' <<<"$out") $([ -f "$mark" ] && echo present || echo absent)"
 
+cp -r "$s/.." "$tmp/sa" && mv "$tmp/sa/scripts/scorecard.sh" "$tmp/sa/scripts/scorecard-real.sh"
+printf '#!/usr/bin/env bash\n[ "$2" = --once ] && exec bash %q "$@"\nexit 1\n' "$tmp/sa/scripts/scorecard-real.sh" > "$tmp/sa/scripts/scorecard.sh"
+out=$(SA_NOW=$now bash "$tmp/sa/scripts/scorecard.sh" review --once --ledger "$led" --targets "$tmp/targets.json" 2>/dev/null); rc=$?
+check "a review that dies with no output still answers JSON naming it, and marks no week" '2 {"error":"the review failed"} absent' \
+  "$rc $out $([ -f "$mark" ] && echo present || echo absent)"
+
 check "--once reviews only the last full week: --week is refused" 2 "$(O --week 2026-11-02 >/dev/null 2>&1; echo $?)"
 check "--once is review's alone" 2 "$(bash "$sc" row --once --ledger "$led" >/dev/null 2>&1; echo $?)"
 finish

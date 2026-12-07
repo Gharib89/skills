@@ -18,9 +18,8 @@
 # (`--from`), the ledger, the skill versions, and one line per open entry, open
 # need and waiting row. First it counts the scorecard rows still missing through
 # the previous day (`scorecard row --thread <--from>`; the morning report wake
-# has usually counted them already, and no day is counted twice). The weekly
-# review is the morning report's own step (`scorecard review --once`), not the
-# handover's. A scorecard that fails is reported, never a reason to hold the handover. --projects is the
+# has usually counted them already, and no day is counted twice). A scorecard
+# that fails is reported, never a reason to hold the handover. --projects is the
 # saved `t3_project_list` answer, or a bare array of the rows of all its pages: the
 # successor launches in the project whose workspace is the super agent folder
 # (`home.project_id`). Each of these is a Needs you line: a missing project, a guard

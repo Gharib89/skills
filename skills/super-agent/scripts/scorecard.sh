@@ -51,7 +51,8 @@
 #         followed a passed request; each of the other three from the logs beside the
 #         ledger, null with no log), one line per row to raise; `week`
 #         is the first and last work day read for a window of work days ·
-#         `review --once` (`scorecard.d/once.sh`) that answer, or null when its mark holds the week
+#         `review --once` (`scorecard.d/once.sh`) the review of the last full
+#         week, or null when its mark holds that week
 # exit: 0 answered · 2 usage, a need --once could not record or a mark it could
 #       not write, an unreadable ledger, fleet or posture file, no thread id, no transcript
 #       for it, an unread version, a malformed transcript, log, trial table, quota or review-check history, targets or
