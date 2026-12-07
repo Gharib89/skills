@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.66.0 (2026-12-07)
+
+### Features
+
+- **super-agent**: One wake command carries out a routine wake
+  ([#1578](https://github.com/Gharib89/skills/pull/1578),
+  [`e7b8d91`](https://github.com/Gharib89/skills/commit/e7b8d91a914eec119695d8de44fc19e78dcd5a1e))
+
+
 ## v0.65.2 (2026-12-07)
 
 ### Bug Fixes
