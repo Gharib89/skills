@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.65.0 (2026-12-07)
+
+### Features
+
+- **super-agent**: A hook compacts the pinned thread at 150k, and the handover runs only on a stale
+  skill copy ([#1573](https://github.com/Gharib89/skills/pull/1573),
+  [`d6e3424`](https://github.com/Gharib89/skills/commit/d6e342422f949a0c09e5581ea38e133daebc49c7))
+
+
 ## v0.64.0 (2026-12-07)
 
 ### Features

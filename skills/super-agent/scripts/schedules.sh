@@ -11,7 +11,8 @@
 # (default 08:00) on the fleet file's `work_week` (weekday numbers, 0 is
 # Sunday, in week order; default Monday to Friday). Every fire first counts the
 # scorecard rows still missing (`scorecard.sh row`, whether or not a handover
-# follows), then starts the daily handover to a fresh super-agent thread; each
+# follows), then hands over to a fresh super-agent thread only when
+# `handover.sh --due` says the loaded skill copy is stale; each
 # retro-run runs weekly
 # on `--retro-day` (default the work week's last day) at 09:00 in that repo's
 # own T3 project. The prompts
@@ -65,7 +66,7 @@ jq -cn --slurpfile f "$fleet" --argjson week "$week" --arg m "$morning" --arg d 
   (if $d == "" then $week[-1] else ($d | tonumber) end) as $d
   | {morning: {title: "Super agent morning report", bind: "this-thread",
      schedule: {type: "fixed_time", timeOfDay: $m, weekdays: $week},
-     prompt: "Morning report: first count the missing scorecard rows, scripts/scorecard.sh row --ledger <ledger> (a failure is said in chat, never a hold), then start the daily handover, the steps of SKILL.md Daily handover in order. The successor it launches posts the status.sh --digest block as printed."},
+     prompt: "Morning report: first count the missing scorecard rows, scripts/scorecard.sh row --ledger <ledger> (a failure is said in chat, never a hold), then run scripts/handover.sh --due: when its `due` is true, hand over, the steps of SKILL.md Handover in order; otherwise hand over nothing. The thread that runs on then posts the status.sh --digest block as printed."},
    backstop: {title: "Super agent backstop", bind: "this-thread",
      schedule: {type: "interval", everyMs: 3600000}, enabled: $linked,
      prompt: "Backstop: run scripts/pulse.sh and follow SKILL.md step 4"},

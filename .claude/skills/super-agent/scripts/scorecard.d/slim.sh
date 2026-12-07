@@ -6,7 +6,7 @@
 # transcript is never held whole: a user entry's text (null for a tool result),
 # an assistant entry's usage, texts and tool calls.
 slim=$(for i in ${files[@]+"${!files[@]}"}; do
-  jq -cR --argjson f "$i" 'fromjson? // empty | select(type == "object" and (.isSidechain | not))
+  jq -cR --argjson f "$i" "$sa_jq_real_call"'fromjson? // empty | select(type == "object" and (.isSidechain | not))
     | if .type == "user" then (.message.content) as $c
       | {f: $f, ts: .timestamp, u: true, origin: (.origin.kind? // null),
          skip: ((.isCompactSummary // false) or (.isMeta // false)), compact: (.isCompactSummary // false),
@@ -14,7 +14,7 @@ slim=$(for i in ${files[@]+"${!files[@]}"}; do
            elif ($c | type) == "array" then (if any($c[]; .type? == "tool_result") then null
              else [$c[] | select(.type? == "text") | .text] | join(" ") end)
            else null end)}
-    elif .type == "assistant" and .message.model != "<synthetic>" then .message as $m
+    elif real_call then .message as $m
       | {f: $f, ts: .timestamp, id: $m.id,
          use: ($m.usage // {} | {in: (.input_tokens // 0), cw: (.cache_creation_input_tokens // 0),
            cr: (.cache_read_input_tokens // 0), out: (.output_tokens // 0)}),

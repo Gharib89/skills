@@ -130,14 +130,6 @@ _Avoid_: backlog, orphan issue
 One class of mistake or gap seen in two or more tickets. It is filed once as an issue in the repo it hits and ordered before the work it would hit, never fixed per ticket; a find that holds across repos is proposed to the owner as a global rule instead.
 _Avoid_: pattern, trend, retro item
 
-**Daily handover**:
-The morning report's hand-off from the running super agent thread to a fresh one it launches with a bearings file, refreshing a stale super-agent copy first; the old thread then settles and the owner pins the new one. Only one super agent runs on a ledger at a time.
-_Avoid_: rollover, rotation
-
-**Bearings file**:
-The Markdown file `handover.sh` writes from the ledger for the successor: the predecessor thread, the ledger, the skill versions, and the open entries, needs and waiting rows. It is a starting summary; the ledger stays the record.
-_Avoid_: handoff notes, state dump
-
 **Scorecard**:
 The daily row `scorecard.sh` counts from the ledger, the guard and timer logs and the super agent's own transcript (workload, messages, needs, questions, wakes and tokens), stamped with the skill version that ran the day, and the weekly review that adds one line to the bearings file's Needs you list per number over its target. A new super-agent version is judged by these counts, not by a model's reading.
 _Avoid_: metrics, dashboard, report card
@@ -145,10 +137,6 @@ _Avoid_: metrics, dashboard, report card
 **Replay case**:
 A test that reproduces one dated super-agent incident from a hand-built fixture, `tests/super-agent-replay-<incident>.test.sh`, proven red on the incident's version before the fix makes it green.
 _Avoid_: regression fixture, incident test
-
-**Super agent folder**:
-The folder the pinned super agent thread runs in, `super-agent/home` under `$XDG_STATE_HOME` (`~/.local/state` when unset), holding the generated `.claude/settings.local.json` and `.claude/settings.json` that `setup.sh --write` and every daily handover rewrite. Its settings reach only that thread, so they carry the super agent's hooks, starting with the state guard, and the cut that lowers its context floor. The owner creates its T3 project once.
-_Avoid_: super agent workspace, pinned folder
 
 **Context floor**:
 The context the pinned super agent thread's first call reads after a fresh start or after a compaction; every later call reads at least that much. The scorecard counts both (`floor.fresh`, `floor.compacted`), and the super agent folder's settings lower it.

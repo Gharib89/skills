@@ -122,6 +122,8 @@ sa_guard_entry() { sa_hook_entry guard.sh 'Edit|Write|MultiEdit|NotebookEdit|Bas
 sa_call_guard_entry() { sa_hook_entry call-guard.sh 'mcp__t3-code__t3_thread_send|mcp__t3-code__t3_thread_send_attachments|mcp__t3-code__pull_request_merge|Bash'; }
 # A Stop hook's exit 2 blocks the stop, so a usage error in the watch guard is swallowed.
 sa_watch_guard_entry() { sa_hook_entry watch-guard.sh '' ' || true'; }
+# The compact guard's Stop entry. Stop hooks run in parallel (Claude Code hooks reference), so a wake over 150k with a watcher owed gets both blocks in one stop, and array order sets no precedence.
+sa_compact_guard_entry() { sa_hook_entry compact-guard.sh '' ' || true'; }
 # The owner-question hooks: the question flag (UserPromptSubmit) and the observe hook
 # (PreToolUse, every tool). Their exit 2 erases the prompt or refuses the call, so a
 # usage error is swallowed too.
@@ -193,28 +195,28 @@ sa_home_write_cut() {
 }
 
 # sa_home <write: true|false> [<projects file>]: the folder's JSON in $home,
-# {folder, settings, written, guard, call_guard, watch_guard, question_flag, observe, stale,
-# project_id, needs}. With write true the generated settings are rewritten whole (every hook
-# the super agent owns: the state guard, the call guard, the watch guard, the question flag
-# and the observe hook), so a run reproduces the same file and a hand edit there is lost;
+# {folder, settings, written, guard, call_guard, watch_guard, compact_guard, question_flag,
+# observe, stale, project_id, needs}. With write true the generated settings are rewritten whole
+# (every hook the super agent owns: the state guard, the call guard, the watch guard, the
+# compact guard, the question flag and the observe hook), so a run reproduces the same file and a hand edit there is lost;
 # then the cut's file (sa_home_cut; deleted instead while the folder holds `cut-off`),
 # and `written` is true only when both were written.
-# `guard`, `call_guard`, `watch_guard`, `question_flag` and `observe` say whether the file
+# `guard`, `call_guard`, `watch_guard`, `compact_guard`, `question_flag` and `observe` say whether the file
 # holds this copy's entry for each. The projects file is
 # every `projects` row of `t3_project_list` (its answer, or the rows of all its pages
 # as one array): `project_id` is the live project whose workspace is the folder, null
 # when none is. `needs` holds one `<key>: <action>` line per thing the owner fixes: a
-# missing hook entry (any of the five), a wake timer systemctl does not report running, a
+# missing hook entry (any of the six), a wake timer systemctl does not report running, a
 # stale or unreadable user-settings entry, a missing project, a cut not written.
 # shellcheck disable=SC2034  # home is read by the scripts that call it
 sa_home() {
-  local dir settings entry wentry qentry oentry centry cut_err cut_rc=0 written=false has whas qhas ohas chas stale pid=null needs='[]'
+  local dir settings entry wentry qentry oentry centry kentry cut_err cut_rc=0 written=false has whas qhas ohas chas khas stale pid=null needs='[]'
   dir=$(sa_home_dir) settings=$(sa_home_settings) entry=$(sa_guard_entry) wentry=$(sa_watch_guard_entry)
-  qentry=$(sa_question_flag_entry) oentry=$(sa_observe_entry) centry=$(sa_call_guard_entry)
+  qentry=$(sa_question_flag_entry) oentry=$(sa_observe_entry) centry=$(sa_call_guard_entry) kentry=$(sa_compact_guard_entry)
   # The bare write exits on a failure, so it runs in a subshell, its reason left on
   # stderr; a cut not written, or one switching no skill off, is a need.
-  if [ "$1" = true ] && (sa_write "$settings" "$(jq -cn --argjson e "$entry" --argjson w "$wentry" --argjson q "$qentry" --argjson o "$oentry" --argjson c "$centry" \
-    '{hooks: {PreToolUse: [$e, $o, $c], UserPromptSubmit: [$q], Stop: [$w]}}')") >/dev/null; then
+  if [ "$1" = true ] && (sa_write "$settings" "$(jq -cn --argjson e "$entry" --argjson w "$wentry" --argjson q "$qentry" --argjson o "$oentry" --argjson c "$centry" --argjson k "$kentry" \
+    '{hooks: {PreToolUse: [$e, $o, $c], UserPromptSubmit: [$q], Stop: [$w, $k]}}')") >/dev/null; then
     cut_err=$(sa_home_write_cut 2>&1 >/dev/null) || cut_rc=$?
     case $cut_rc in
       0) written=true ;;
@@ -228,6 +230,8 @@ sa_home() {
   qhas=$(jq --argjson e "$qentry" "$sa_jq_hook_has"'hook_has("UserPromptSubmit"; $e)' "$settings" 2>/dev/null) || qhas=false
   ohas=$(jq --argjson e "$oentry" "$sa_jq_hook_has"'hook_has("PreToolUse"; $e)' "$settings" 2>/dev/null) || ohas=false
   chas=$(jq --argjson e "$centry" "$sa_jq_hook_has"'hook_has("PreToolUse"; $e)' "$settings" 2>/dev/null) || chas=false
+  khas=$(jq --argjson e "$kentry" "$sa_jq_hook_has"'hook_has("Stop"; $e)' "$settings" 2>/dev/null) || khas=false
+  [ "$khas" = true ] || needs=$(jq -c --arg s "$settings" '. + ["Super agent folder: the compact guard\u0027s Stop hook is missing from \($s): run scripts/setup.sh --write"]' <<<"$needs")
   [ "$chas" = true ] || needs=$(jq -c --arg s "$settings" '. + ["Super agent folder: the call guard\u0027s PreToolUse entry is missing from \($s): run scripts/setup.sh --write"]' <<<"$needs")
   [ "$qhas" = true ] || needs=$(jq -c --arg s "$settings" '. + ["Super agent folder: the question flag\u0027s UserPromptSubmit hook is missing from \($s): run scripts/setup.sh --write"]' <<<"$needs")
   [ "$ohas" = true ] || needs=$(jq -c --arg s "$settings" '. + ["Super agent folder: the observe hook\u0027s PreToolUse entry is missing from \($s): run scripts/setup.sh --write"]' <<<"$needs")
@@ -246,6 +250,6 @@ sa_home() {
       and .deletedAt == null and .archivedAt == null) | .id) // null' "$2") || sa_tooling "$2: a project row cannot be read"
     [ "$pid" != null ] || needs=$(jq -c --arg d "$dir" '. + ["Super agent folder: no T3 project has \($d) as its workspace: create one there once, in full access, and the next handover moves the super agent into it"]' <<<"$needs")
   fi
-  home=$(jq -cn --arg d "$dir" --arg s "$settings" --argjson w "$written" --argjson g "$has" --argjson cg "$chas" --argjson wg "$whas" --argjson qf "$qhas" --argjson ob "$ohas" --argjson st "$stale" --argjson p "$pid" --argjson n "$needs" \
-    '{folder: $d, settings: $s, written: $w, guard: $g, call_guard: $cg, watch_guard: $wg, question_flag: $qf, observe: $ob, stale: $st, project_id: $p, needs: $n}')
+  home=$(jq -cn --arg d "$dir" --arg s "$settings" --argjson w "$written" --argjson g "$has" --argjson cg "$chas" --argjson wg "$whas" --argjson kg "$khas" --argjson qf "$qhas" --argjson ob "$ohas" --argjson st "$stale" --argjson p "$pid" --argjson n "$needs" \
+    '{folder: $d, settings: $s, written: $w, guard: $g, call_guard: $cg, watch_guard: $wg, compact_guard: $kg, question_flag: $qf, observe: $ob, stale: $st, project_id: $p, needs: $n}')
 }

@@ -32,8 +32,20 @@ tool() { jq -cn --arg n "$1" --argjson i "${2:-{\}}" '{type: "tool_use", id: "t"
 
 out=$(R --day "$day" --transcript "$tmp/a.jsonl" --transcript "$tmp/b.jsonl")
 check "the fresh floor is the median first call of the day's sessions, the compacted one of the calls after each summary" \
-  '{"fresh":45000,"compacted":75000}' "$(jq -c .row.floor <<<"$out")"
+  '{"fresh":45000,"compacted":75000,"over_150k":0}' "$(jq -c .row.floor <<<"$out")"
 check "with no folder settings to read, the cut's count is null" null "$(jq -c .row.denied <<<"$out")"
+
+# One API message with two content blocks is one call; 150000 itself is not above the point.
+{ u "${day}T18:00:00Z" "start"; a "${day}T18:00:05Z" m7 150000; a "${day}T18:00:06Z" m8 150001; a "${day}T18:00:07Z" m8 150001
+  u "${day}T19:00:00Z" "Resume the super-agent loop: run SKILL.md's After a restart or compaction step."
+  a "${day}T19:00:05Z" m9 90000; a "${day}T19:00:09Z" m10 160000
+} > "$tmp/c.jsonl"
+out=$(R --day "$day" --transcript "$tmp/c.jsonl")
+check "the share of calls above 150k counts each API message once" '0.5' "$(jq -c .row.floor.over_150k <<<"$out")"
+check "a compaction's resume line starts a wake of its own cause" '{"compaction resume":1,"owner":1}' "$(jq -cS .row.wakes.by_cause <<<"$out")"
+out=$(R --day 2026-11-20 --transcript "$tmp/c.jsonl")
+check "a day with no calls has no share" null "$(jq -c .row.floor.over_150k <<<"$out")"
+check "the shipped targets hold the share above 150k to 10% or less" 0.1 "$(jq '."floor.over_150k".max' skills/super-agent/scorecard/targets.json)"
 
 mkdir -p "$XDG_STATE_HOME/super-agent/home/.claude"
 jq -n '{permissions: {deny: ["Artifact", "Agent", "mcp__claude_ai_Exa"]}, skillOverrides: {tdd: "off"}}' \
