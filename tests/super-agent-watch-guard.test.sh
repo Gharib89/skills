@@ -82,8 +82,8 @@ check "reconcile first: the count of open entries" 1 "$(grep -c '2 open' <<<"$ms
 check "and the reconcile command with this ledger's and fleet's paths" 1 \
   "$(grep -cF "reconcile.sh' --ledger '$led' --fleet '$fleet'" <<<"$msg")"
 check "then the watcher to start after it" 1 "$(grep -c 'watch.sh' <<<"$msg")"
-check "and step 5's quota and instance flags for both" 2 \
-  "$(grep -oE -- '--quota|--instance' <<<"$msg" | sort -u | wc -l)"
+check "and step 5's quota and instance flags for both commands" 1 \
+  "$(grep -c "\`, each adding step 5's \`--quota <file> --instance <id>\`" <<<"$msg")"
 
 # --- a hook that cannot judge allows the stop and leaves a log line ---------------
 rm -f "$log"; printf 'not json' > "$led"
