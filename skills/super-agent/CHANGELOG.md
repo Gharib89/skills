@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.63.1 (2026-12-07)
+
+### Bug Fixes
+
+- **super-agent**: Switch off the plugins whose skills the context floor cut turns off
+  ([#1572](https://github.com/Gharib89/skills/pull/1572),
+  [`c5a1be8`](https://github.com/Gharib89/skills/commit/c5a1be8e17aa767842fbdd75328f384d761dbbc0))
+
+
 ## v0.63.0 (2026-12-05)
 
 ### Features
