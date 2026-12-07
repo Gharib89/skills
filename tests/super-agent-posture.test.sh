@@ -41,8 +41,8 @@ check_rc "an unreadable fleet file exits 2" 2 "$(SA_NOW=$(at 'Mon 2026-11-23 13:
 for bad in '{"away":"x"}' '[1]' '{"back":{"at":"x"}}' '{"published":"maybe"}' '' '{}{}'; do
   reset; mkdir -p "$tmp/state"; printf '%s\n' "$bad" > "$post"
   out=$(P 'Mon 2026-11-23 13:50' show 2>/dev/null); rc=$?
-  check_rc "a posture file shaped $bad exits 2" 2 "$rc"
-  check "its JSON error names the file: $bad" true "$(jq --arg f "$post" '.error | startswith($f)' <<<"$out")"
+  check_rc "a posture file shaped ${bad:-(a blank line)} exits 2" 2 "$rc"
+  check "its JSON error names the file: ${bad:-(a blank line)}" true "$(jq --arg f "$post" '.error | startswith($f)' <<<"$out")"
 done
 check "a wrong field is named" true "$(jq '.error | contains("away")' <<<"$(printf '{"away":"x"}\n' > "$post"; P 'Mon 2026-11-23 13:50' show 2>/dev/null)")"
 
