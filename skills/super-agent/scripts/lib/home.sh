@@ -34,6 +34,12 @@ sa_loaded_skill() {
 # pinned thread's context floor (measured): the five tools it never needs denied,
 # the global rules files excluded (the global CLAUDE.md stays), every skill but
 # super-agent switched off and every MCP server but T3 and smart-compact denied.
+# `skillOverrides` drops built-in and account skills but not a skill an installed
+# plugin carries (measured, #1569): that plugin goes in `enabledPlugins` as false,
+# its `<plugin>@<marketplace>` key read from the config root's user settings and
+# installed plugins record (a listing name holds only the plugin). A prefix no
+# installed plugin matches (`anthropic-skills`), and `smart-compact` and `t3-code`,
+# which the thread uses, get none.
 # Skills come from the first request of the newest transcript that loaded this
 # skill (built-in and account skills are not on disk), servers from `claude mcp
 # list` run in the folder; neither lists `claude-in-chrome`, which is built in.
@@ -44,7 +50,7 @@ sa_loaded_skill() {
 # transcript's listing; `skills.json`). Exits 3, the cut still printed, when it
 # switches no skill off: no listing, found or saved, names one to switch off.
 sa_home_cut() {
-  local prev='{}' listing='{}' saved='{}' t='' f mcp servers rules
+  local prev='{}' listing='{}' saved='{}' t='' f mcp servers rules plugins
   if [ -f "$1" ]; then
     prev=$(jq -ce 'objects' "$1" 2>/dev/null) || { echo "$1: not a JSON object" >&2; return 1; }
   fi
@@ -71,15 +77,20 @@ sa_home_cut() {
   # The rules folder of the config root the pinned thread runs under: the found
   # transcript's, else the default one. `**` reaches subfolders (probed).
   rules=${t%/projects/*}; [ -n "$t" ] || rules=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+  plugins=$(jq -cn '[inputs | (.enabledPlugins // {}), (.plugins // {}) | objects | keys[]]' \
+    "$rules/settings.json" "$rules/plugins/installed_plugins.json" 2>/dev/null) || plugins='[]'
   local cut
-  cut=$(jq -cn --argjson p "$prev" --argjson s "$saved" --arg rules "$rules/rules/**" --argjson n "$servers" '
+  cut=$(jq -cn --argjson p "$prev" --argjson s "$saved" --arg rules "$rules/rules/**" --argjson n "$servers" --argjson k "$plugins" '
     def server: "mcp__" + gsub("[^A-Za-z0-9_-]"; "_");
     ($n - ["t3-code", "smart-compact"] | map(server)) as $servers
     | {permissions: {deny: (["Agent", "Artifact", "ListAgents", "ShareOnboardingGuide", "Workflow", "mcp__claude-in-chrome"]
         + $servers + [$p.permissions.deny[]? | strings] | unique)},
        claudeMdExcludes: ([$rules] + [$p.claudeMdExcludes[]? | strings] | unique),
        skillOverrides: ([($s | keys[]), ($p.skillOverrides // {} | objects | keys[])] - ["super-agent"] | unique
-         | map({key: ., value: "off"}) | from_entries)}')
+         | map({key: ., value: "off"}) | from_entries)} as $c
+    | ([$c.skillOverrides | keys[] | select(contains(":")) | split(":")[0]] - ["smart-compact", "t3-code"]) as $pre
+    | $c + {enabledPlugins: ([$k | unique[] | select(split("@")[0] as $n | any($pre[]; . == $n)) | {key: ., value: false}] | from_entries
+        + ($p.enabledPlugins // {} | objects))}')
   printf '%s\n' "$cut"
   jq -e '.skillOverrides != {}' <<<"$cut" >/dev/null \
     || { echo "no skill listing, found or saved, names a skill to switch off" >&2; return 3; }

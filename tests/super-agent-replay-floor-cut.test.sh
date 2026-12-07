@@ -38,6 +38,25 @@ check "every skill but super-agent is switched off" \
   '{"code-review":"off","eli5:eli5":"off","tdd":"off"}' "$(jq -c '.skillOverrides' "$cut")"
 check "the cut is a file of its own, so deleting it keeps the hooks" "3 null" "$(jq '.hooks.PreToolUse | length' "$hc") $(jq -c .permissions "$hc")"
 
+# Skills of an installed plugin ignore `skillOverrides` (measured, #1569): only
+# `enabledPlugins` drops them. A listing name `<plugin>:<skill>` is resolved to the
+# `<plugin>@<marketplace>` key the config root's installed plugins record holds.
+mkdir -p "$HOME/.claude/plugins"
+echo '{"plugins":{"eli5@claude-community":[{}],"smart-compact@claude-mods":[{}]}}' > "$HOME/.claude/plugins/installed_plugins.json"
+echo '{"enabledPlugins":{"html-plan@claude-community":true}}' > "$HOME/.claude/settings.json"
+sa_pinned_transcript "$HOME/.claude/projects/p/pinned.jsonl" '["code-review", "eli5:eli5", "html-plan:html-plan", "anthropic-skills:pdf", "smart-compact:compact", "super-agent", "tdd"]'
+S --write --name laptop >/dev/null
+check "a plugin that carries a skill switched off is itself switched off, whether the installed record or user settings names it" \
+  '{"eli5@claude-community":false,"html-plan@claude-community":false}' "$(jq -c '.enabledPlugins | with_entries(select(.key | test("^(eli5|html-plan)@")))' "$cut")"
+check "a built-in skill gets only a skillOverrides entry" "off null" \
+  "$(jq -r '.skillOverrides["code-review"]' "$cut") $(jq -c '.enabledPlugins["code-review"]' "$cut")"
+check "a listing prefix with no installed plugin, and an exempt plugin, get no enabledPlugins entry" "[\"eli5@claude-community\",\"html-plan@claude-community\"]" \
+  "$(jq -c '.enabledPlugins | keys' "$cut")"
+echo '{"enabledPlugins":{"x@y":false}}' > "$cut"
+S --write --name laptop >/dev/null
+check "enabledPlugins keeps what the cut file already holds" "true" "$(jq '.enabledPlugins["x@y"] == false' "$cut")"
+rm -f "$HOME/.claude/settings.json" "$HOME/.claude/plugins/installed_plugins.json"
+rm -f "$cut"
 
 H=$XDG_STATE_HOME/super-agent/home
 : > "$H/cut-off"
