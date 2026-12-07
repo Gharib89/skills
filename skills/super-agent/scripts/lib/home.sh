@@ -97,7 +97,7 @@ sa_home_cut() {
          | map({key: ., value: "off"}) | from_entries)} as $c
     | ([$c.skillOverrides | keys[] | select(contains(":")) | split(":")[0]] - $keep) as $pre
     | $c + {enabledPlugins: ([$k | unique[] | select(split("@")[0] | IN($pre[])) | {key: ., value: false}] | from_entries
-        + ($p.enabledPlugins // {} | objects))}')
+        + (($p.enabledPlugins | objects) // {}))}')
   printf '%s\n' "$cut"
   jq -e '.skillOverrides != {}' <<<"$cut" >/dev/null \
     || { echo "no skill listing, found or saved, names a skill to switch off" >&2; return 3; }

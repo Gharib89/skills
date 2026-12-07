@@ -55,6 +55,9 @@ check "a listing prefix with no installed plugin, and an exempt plugin, get no e
 echo '{"enabledPlugins":{"x@y":false}}' > "$cut"
 S --write --name laptop >/dev/null
 check "enabledPlugins keeps what the cut file already holds" "true" "$(jq '.enabledPlugins["x@y"] == false' "$cut")"
+echo '{"enabledPlugins":[]}' > "$cut"
+S --write --name laptop >/dev/null
+check "an enabledPlugins in the cut file that is no object is dropped, and the cut is still written" "true" "$(jq '.enabledPlugins["eli5@claude-community"] == false' "$cut")"
 rm -f "$HOME/.claude/settings.json" "$cut"
 out=$(S --write --name laptop 2>/dev/null)
 check "with no user settings file, the installed record alone still resolves the plugin" "true" "$(jq '.enabledPlugins["eli5@claude-community"] == false' "$cut")"
