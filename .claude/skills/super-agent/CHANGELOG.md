@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.65.1 (2026-12-07)
+
+### Bug Fixes
+
+- **super-agent**: The watcher wakes when an owner-run entry's 3-day reminder falls due
+  ([#1576](https://github.com/Gharib89/skills/pull/1576),
+  [`7ad43e9`](https://github.com/Gharib89/skills/commit/7ad43e93206627cc5ac84cc5270dc10efb5b3846))
+
+
 ## v0.65.0 (2026-12-07)
 
 ### Features
