@@ -65,6 +65,13 @@ out=$(s=$tmp/dead W)
 check "a launch that exits on a tooling error carries that error, not its stderr" \
   '{"reason":"launch","launch":"error","error":"cannot read acme/widgets#9"}' "$(D9)"
 sa_stop_watcher "$led"
+fresh
+printf '#!/usr/bin/env bash\necho "{\\"launch\\": false, \\"reason\\": \\"ask\\", \\"detail\\": \\"which area?\\"}"; echo noise >&2\n' > "$tmp/dead/launch.sh"
+out=$(s=$tmp/dead W)
+check "a refusal with a reason keeps its detail, and stderr is no error" \
+  '{"reason":"launch","launch":"ask","error":null,"detail":"which area?"}' \
+  "$(J | jq -c '.summary.escalate[] | select(.key == "acme/widgets#9") | {reason, launch: .detail.launch, error: .detail.error, detail: .detail.detail}')"
+sa_stop_watcher "$led"
 
 # --- a placement on another machine is the model's -------------------------------
 fresh

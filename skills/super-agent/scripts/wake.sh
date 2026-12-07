@@ -23,9 +23,10 @@
 #    `t3 thread show` from an earlier local entry of the same repo), then `launch.sh
 #    record`. A `waiting` answer is silent; any other refusal is an `escalate` row, its
 #    reason the need word for launch's reason (`no-owner-skill`, `no-instance`,
-#    `stale-ship`, else `launch`), its `detail.launch` launch's reason (`error` when
-#    launch printed no JSON line) and `detail.error` launch's `error`, else its
-#    stderr's last lines. No project is `no-project`, before
+#    `stale-ship`, else `launch`), its `detail.launch` launch's reason and
+#    `detail.detail` launch's detail. A launch that names no reason (no JSON line, or
+#    only an `error`) reads as `error`, `detail.error` its error, else its stderr's
+#    last lines. No project is `no-project`, before
 #    launch runs. A remote placement, and a start that fails, are undone (the entry
 #    dropped, the waiting row put back as it was) and escalate as `launch`, its detail
 #    naming what happened. Task rows stay `ready` for the model: a scratch task has no
@@ -181,7 +182,7 @@ if [ -n "$fleet" ] && [ -n "$quota" ] && [ -n "$machine" ] && [ -n "$own" ]; the
         no_owner_skill|no_instance|stale_ship) word=${reason//_/-} ;;
         *) word=launch ;;
       esac
-      escalate "$key" "$word" "$(jq -c --arg r "$reason" --arg e "$lerr" '{launch: $r, detail: .detail, error: (.error // (if $e == "" then null else $e end))}' <<<"$ans" 2>/dev/null \
+      escalate "$key" "$word" "$(jq -c --arg r "$reason" --arg e "$lerr" '{launch: $r, detail: .detail, error: (.error // (if .reason == null and $e != "" then $e else null end))}' <<<"$ans" 2>/dev/null \
         || jq -cn --arg r "$reason" --arg e "$lerr" '{launch: $r, detail: null, error: (if $e == "" then null else $e end)}')"
       continue
     fi

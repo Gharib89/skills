@@ -121,8 +121,8 @@ By `reason`:
     --thread <detail.thread> --ledger <ledger>`; only if that fails, record a
     need with `--reason launch`.
   - `start-failed` (the entry dropped, its row put back) and any other launch
-    reason (`error` when launch printed no answer): record the need,
-    `detail.error` its `--why`.
+    reason (`error` when launch names none): record the need, its `--why`
+    `detail.error`, else `detail.launch` with `detail.detail`.
 - `no-project`, `no-instance`, `no-owner-skill`, `stale-ship`, from the wake
   command's launch of a ready row (`detail.launch` launch's reason):
   record the need as for that launch refusal. The row stays queued, and the wake
