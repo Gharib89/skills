@@ -7,7 +7,6 @@
 # shellcheck disable=SC2154  # targets, week, from, work_days, fleet, now, card, dir, doc and ledger come from scorecard.sh
 [ -f "$targets" ] && jq -e 'type == "object" and all(.[]; type == "object" and (.max | type) == "number")' "$targets" >/dev/null 2>&1 \
   || sa_tooling "$targets: not a targets file, {<path>: {max: <number>}}"
-# The Monday of the week `$now` falls in, less 7 days: the last full week.
 # The days read: the seven of a week, where a week with no row at all is no review yet,
 # or the first $work_days days from $from whose weekday is in the fleet's work week.
 if [ -n "$from" ]; then
@@ -16,7 +15,7 @@ if [ -n "$from" ]; then
     | [limit($n; range(0; 7 * $n) | $s + . * 86400 | select(strftime("%w") | tonumber | IN($ww[])) | strftime("%Y-%m-%d"))]')
   label="work days from $from" strict=true
 else
-  [ -n "$week" ] || week=$(jq -rn --argjson n "$now" '($n - ($n | strftime("%u") | tonumber) * 86400 - 6 * 86400) | strftime("%Y-%m-%d")')
+  [ -n "$week" ] || week=$(last_full_week)
   win=$(jq -cn --arg w "$week" '($w | strptime("%Y-%m-%d") | mktime) as $s | [range(7) | $s + . * 86400 | strftime("%Y-%m-%d")]')
   label="week $week" strict=false
 fi
@@ -159,7 +158,7 @@ jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slu
                 | any($in[]; .day >= $a and .day <= $b); .)
             and ([$in[] | .guards[$g].blocks] | add // 0) == 0)
         | "Scorecard: the \($g) guard blocked nothing for four weeks; delete it?"]
-      + [$days[] | .ask_first.untold_calls[]? | "Scorecard: an ask-first \(.class) call at \(.at) had no ruling or cleared need before it: \(.call); read whether the owner told it."]
+      + [$days[] | .ask_first.untold_calls[]? | "Scorecard: an ask-first \(.class) call at \(.at) had no ruling or cleared need before it: \(.call | gsub("^\\s+|\\s+$"; "") | gsub("\\s*\\n\\s*"; " ")); read whether the owner told it."]
       + [$days[] | .questions.turns[]? | "Scorecard: the owner question at \(.at) (prompt \(.prompt_id)) held a changing call: \(.calls | map(.tool) | unique | join(", ")); read the turn and take its sender from t3_thread_read."])}' <<<"$rows" 2>"$dir/.scorecard-review.err" \
   || { e=$(sed -n 's/^jq: error ([^)]*): //p' "$dir/.scorecard-review.err" | head -n 1); rm -f "$dir/.scorecard-review.err"; sa_tooling "review failed: ${e:-jq error}"; }
 rm -f "$dir/.scorecard-review.err"

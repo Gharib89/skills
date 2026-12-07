@@ -18,9 +18,7 @@
 # (`--from`), the ledger, the skill versions, and one line per open entry, open
 # need and waiting row. First it counts the scorecard rows still missing through
 # the previous day (`scorecard row --thread <--from>`; the morning report wake
-# has usually counted them already, and no day is counted twice), and at the
-# first handover of a week runs
-# the weekly review, whose rows join the bearings' Needs you list. A scorecard
+# has usually counted them already, and no day is counted twice). A scorecard
 # that fails is reported, never a reason to hold the handover. --projects is the
 # saved `t3_project_list` answer, or a bare array of the rows of all its pages: the
 # successor launches in the project whose workspace is the super agent folder
@@ -31,12 +29,10 @@
 # stdout: `--due` {due, skill: {loaded, source, stale}}: `due` true only when `stale` is true,
 #         so an unread version is no verdict and nothing is due; it reads the two versions and
 #         writes nothing. Otherwise {bearings, skill: {loaded, source, stale}, refreshed, scorecard: {rows,
-#         error, review, review_error}, home: {folder, settings, written, guard,
+#         error}, home: {folder, settings, written, guard,
 #         call_guard, watch_guard, compact_guard, question_flag, observe, stale, project_id, needs}}: `bearings` the file written, `refreshed`
 #         true when the refresh ran and exited 0, `scorecard.rows` the days counted
-#         (null when it failed, `error` saying why), `review` the weekly review's
-#         rows on the first handover of a week, else null, `review_error` why the
-#         review failed (also a Needs you line), else null, `home` the super agent
+#         (null when it failed, `error` saying why), `home` the super agent
 #         folder (`stale` {settings, entries, unreadable} or null; `written`
 #         true only when the hooks and the context floor cut were both written,
 #         a cut not written, or one switching no skill off, a Needs you line)
@@ -80,20 +76,10 @@ jq -e "$sa_jq_projects"'all(project_rows[]; type == "object" and (.workspaceRoot
 # very file, and bash reads a script as it goes.
 {
 # The scorecard before the refresh, so the row is stamped with the version that
-# ran the day. The weekly review is reported once per week: `scorecard-reviewed`
-# holds the first day of the last week reviewed.
+# ran the day.
 card=$(bash "$(dirname "${BASH_SOURCE[0]}")/scorecard.sh" row --ledger "$ledger" --thread "$from") \
   || printf 'the scorecard row failed: %s\n' "$(jq -r .error <<<"$card" 2>/dev/null)" >&2
-review_error=null
-review=$(bash "$(dirname "${BASH_SOURCE[0]}")/scorecard.sh" review --ledger "$ledger") \
-  || { review_error=$(jq -c '.error // empty' <<<"$review" 2>/dev/null); review_error=${review_error:-'"the review failed"'}
-       printf 'the scorecard review failed: %s\n' "$(jq -r . <<<"$review_error")" >&2; review=''; }
-mark="$(dirname "$ledger")/scorecard-reviewed" week=''
-[ -z "$review" ] || week=$(jq -r .week.from <<<"$review")
-[ -n "$week" ] && [ "$(cat "$mark" 2>/dev/null)" != "$week" ] || { review=null week=''; }
-scorecard=$(jq -cn --argjson c "${card:-null}" --argjson r "$review" --argjson re "$review_error" \
-  '{rows: ($c.counted // null), error: ($c.error // null), review: (if $r == null then null else $r.needs end),
-    review_error: $re}')
+scorecard=$(jq -cn --argjson c "${card:-null}" '{rows: ($c.counted // null), error: ($c.error // null)}')
 skill=$(sa_skill_stale)
 refreshed=false rc=0
 if [ "$(jq -r .stale <<<"$skill")" = true ]; then
@@ -102,20 +88,16 @@ if [ "$(jq -r .stale <<<"$skill")" = true ]; then
 fi
 
 sa_home true "$projects"
-jq -r --arg from "$from" --arg l "$ledger" --argjson sk "$skill" --argjson r "$refreshed" --argjson sc "$scorecard" --argjson home "$home" "$sa_jq_open$sa_jq_waiting"'
+jq -r --arg from "$from" --arg l "$ledger" --argjson sk "$skill" --argjson r "$refreshed" --argjson home "$home" "$sa_jq_open$sa_jq_waiting"'
   def lines($xs): if ($xs | length) == 0 then ["None."] else $xs end;
   ["# Super agent bearings", "",
    "Handed over from thread \($from). Ledger: \($l).", "",
    "Skill: loaded \($sk.loaded // "unread"), source \($sk.source // "unread"), "
      + (if $r then "refreshed to \($sk.source)." elif $sk.stale == true then "stale, the refresh failed." else "no refresh." end), "",
    "## Open entries", ""] + lines([.entries[] | select(is_open) | "- \(.key) thread \(.thread) \(.stage)"])
-  + ["", "## Needs you", ""] + lines([((.needs // [])[] | "- \(.key): \(.action)"), (($sc.review // [])[] | "- \(.)"),
-      (if $sc.review_error then "- Scorecard: the weekly review failed: \($sc.review_error)" else empty end),
-      ($home.needs[] | "- \(.)")])
+  + ["", "## Needs you", ""] + lines([((.needs // [])[] | "- \(.key): \(.action)"), ($home.needs[] | "- \(.)")])
   + ["", "## Waiting", ""] + lines([waiting_list[] | "- \(.key): \(.reason)"])
   | join("\n")' <<<"$doc" > "$out" || sa_tooling "cannot write $out"
-# Marked only once the bearings hold the review's rows.
-[ -z "$week" ] || printf '%s\n' "$week" > "$mark" || printf 'cannot write %s\n' "$mark" >&2
 
 jq -cn --arg b "$out" --argjson sk "$skill" --argjson r "$refreshed" --argjson sc "$scorecard" --argjson home "$home" \
   '{bearings: $b, skill: $sk, refreshed: $r, scorecard: $sc, home: $home}'

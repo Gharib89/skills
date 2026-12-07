@@ -34,6 +34,8 @@ check "a morning report in this thread on weekdays at the work hours start, 09:0
   "$(jq -r '.morning | "\(.bind) \(.schedule.type) \(.schedule.timeOfDay) \(.schedule.weekdays | tojson)"' <<<"$out")"
 check "the morning prompt counts the missing scorecard rows first, every fire, then hands over only when handover.sh --due says so" true \
   "$(jq '.morning.prompt | startswith("Morning report: first count the missing scorecard rows, scripts/scorecard.sh row --ledger <ledger>") and contains("never a hold") and contains("scripts/handover.sh --due") and contains("`due` is true") and contains("hand over nothing")' <<<"$out")"
+check "the morning prompt runs the weekly review step after the row count, every fire, before the handover test" true \
+  "$(jq '.morning.prompt | (index("scorecard.sh row") < index("scorecard.sh review --once")) and (index("scorecard.sh review --once") < index("handover.sh --due"))' <<<"$out")"
 check "no schedule names a daily handover" false "$(jq '[.. | strings | select(test("daily handover"; "i"))] | length > 0' <<<"$out")"
 check "the morning prompt asks for the digest block" true "$(jq '.morning.prompt | contains("status.sh --digest")' <<<"$out")"
 check "one retro-run per active repo" "acme/widgets acme/gears" "$(jq -r '[.retro[].repo] | join(" ")' <<<"$out")"
