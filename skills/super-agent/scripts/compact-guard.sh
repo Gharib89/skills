@@ -37,6 +37,7 @@ unjudged() { log unjudged "$1"; exit 0; }
 
 command -v jq >/dev/null 2>&1 || unjudged "no jq"
 source "$here/_lib.sh" || unjudged "cannot source _lib.sh"
+source "$here/lib/context.sh" || unjudged "cannot source lib/context.sh"
 usage='usage: compact-guard [--ledger <file>]'
 sa_help "$usage" "$@"
 while [ $# -gt 0 ]; do
@@ -46,20 +47,19 @@ while [ $# -gt 0 ]; do
   esac
   shift 2
 done
-limit=150000
+limit=$sa_context_limit
 input=$(cat)
 active=$(jq -r 'if type == "object" and (.stop_hook_active | type) == "boolean" then .stop_hook_active else error("no boolean stop_hook_active") end' <<<"$input" 2>/dev/null) \
   || unjudged "the hook input is not a JSON object with a boolean stop_hook_active"
 path=$(jq -r '.transcript_path | strings' <<<"$input" 2>/dev/null)
 [ -n "$path" ] && [ -r "$path" ] || unjudged "the hook input names no readable transcript"
 # The tail holds the last call of a transcript too large to read whole.
-ctx=$(tail -n 400 "$path" | jq -R 'fromjson? // empty | select(type == "object" and .type == "assistant" and (.isSidechain | not)
-    and .message.model != "<synthetic>" and (.message.usage | type) == "object") | .message.usage
+ctx=$(tail -n 400 "$path" | jq -R "$sa_jq_real_call"' fromjson? // empty | select(real_call and (.message.usage | type) == "object") | .message.usage
   | (.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0)' 2>/dev/null | tail -n 1)
 case $ctx in ''|*[!0-9]*) unjudged "no real call with a usage in the transcript's tail" ;; esac
 [ "$ctx" -gt "$limit" ] || exit 0
 if [ "$active" = true ]; then log pass; exit 0; fi
 
 log block
-jq -cn --argjson c "$ctx" '{decision: "block", reason: ("Compact guard: the context is \($c / 1000 | floor)k, over the 150k point. Call compact_now (mcp__smart-compact__compact_now) with instructions: \"Keep only what the ledger does not hold: the owner'"'"'s unanswered asks and rulings not yet recorded in it.\" and resume: \"Resume the super-agent loop: run SKILL.md'"'"'s After a restart or compaction step.\", then end the turn.")}'
+jq -cn --argjson c "$ctx" --argjson l "$limit" '{decision: "block", reason: ("Compact guard: the context is \($c / 1000 | floor)k, over the \($l / 1000 | floor)k point. Call compact_now (mcp__smart-compact__compact_now) with instructions: \"Keep only what the ledger does not hold: the owner'"'"'s unanswered asks and rulings not yet recorded in it.\" and resume: \"Resume the super-agent loop: run SKILL.md'"'"'s After a restart or compaction step.\", then end the turn.")}'
 exit 0

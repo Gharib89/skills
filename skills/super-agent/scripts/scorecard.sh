@@ -57,6 +57,7 @@
 #       be read or written
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
+source "$(dirname "${BASH_SOURCE[0]}")/lib/context.sh" || sa_tooling "cannot source lib/context.sh"
 
 usage='usage: scorecard row --ledger <file> [--day <YYYY-MM-DD>] [--thread <id>] [--transcript <file>]... [--version <v>]... | scorecard review --ledger <file> [--week <YYYY-MM-DD> | --from <YYYY-MM-DD> --work-days <n> [--fleet <file>]] [--targets <file>]'
 sa_help "$usage" "$@"
@@ -134,7 +135,7 @@ if [ -z "$days_given" ] && [ -z "$(jq -r --arg d "$day" 'first(.[] | select(.ts 
   skipped+=("$day"); continue
 fi
 row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
-  --arg thread "${thread:-}" --arg nc "$patterns" --arg ncl "$sa_no_change_re" --argjson logs "$logs" --argjson timer "$timer" --argjson rlog "$rlog" --argjson clog "$clog" --argjson qlog "$qlog" --argjson cglog "$cglog" --argjson nlog "$nlog" --argjson cut "$cut" \
+  --arg thread "${thread:-}" --arg nc "$patterns" --arg ncl "$sa_no_change_re" --argjson logs "$logs" --argjson timer "$timer" --argjson rlog "$rlog" --argjson clog "$clog" --argjson qlog "$qlog" --argjson cglog "$cglog" --argjson nlog "$nlog" --argjson cut "$cut" --argjson limit "$sa_context_limit" \
   --slurpfile led <(printf '%s\n' "$doc") --slurpfile archive <(cat "$ledger.archive.jsonl" 2>/dev/null) --slurpfile sv <(cat "$dir/second-views.jsonl" 2>/dev/null) "$sa_jq_norm$sa_jq_open$sa_jq_changing$sa_jq_floor$sa_jq_wakes"'
   def wsum: reduce .[] as $t ({in: 0, cw: 0, cr: 0, out: 0}; .in += $t.in | .cw += $t.cw | .cr += $t.cr | .out += $t.out);
   def total: .in + .cw + .cr + .out;
@@ -188,7 +189,7 @@ row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
   | ([$ents[] | select((ended | epoch) as $e | $e != null and $e >= $d0 and $e < $d1)] | length) as $settled
   | ([$all | group_by(.f)[] | fresh_calls($day) | ctx] | median) as $fresh
   | ([$all | group_by(.f)[] | compacted_calls($day) | ctx] | median) as $compacted
-  | ([$calls | unique_by(.id)[] | ctx] | if length == 0 then null else (([.[] | select(. > 150000)] | length) / length * 100 | round) / 100 end) as $over
+  | ([$calls | unique_by(.id)[] | ctx] | if length == 0 then null else (([.[] | select(. > $limit)] | length) / length * 100 | round) / 100 end) as $over
   | (if $cut == null then null else {calls: [$calls[] | .tools[] | select(cut_call($cut))] | length} end) as $denied
   | ($wakes | map(.tok) | wsum) as $tok
   | ($wakes | map(select(.changed | not) | .tok) | wsum) as $nctok

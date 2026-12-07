@@ -122,7 +122,7 @@ sa_guard_entry() { sa_hook_entry guard.sh 'Edit|Write|MultiEdit|NotebookEdit|Bas
 sa_call_guard_entry() { sa_hook_entry call-guard.sh 'mcp__t3-code__t3_thread_send|mcp__t3-code__t3_thread_send_attachments|mcp__t3-code__pull_request_merge|Bash'; }
 # A Stop hook's exit 2 blocks the stop, so a usage error in the watch guard is swallowed.
 sa_watch_guard_entry() { sa_hook_entry watch-guard.sh '' ' || true'; }
-# The compact guard's Stop entry, after the watch guard's so a watcher owed is started first.
+# The compact guard's Stop entry. Stop hooks run in parallel (Claude Code hooks reference), so a wake over 150k with a watcher owed gets both blocks in one stop, and array order sets no precedence.
 sa_compact_guard_entry() { sa_hook_entry compact-guard.sh '' ' || true'; }
 # The owner-question hooks: the question flag (UserPromptSubmit) and the observe hook
 # (PreToolUse, every tool). Their exit 2 erases the prompt or refuses the call, so a

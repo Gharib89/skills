@@ -62,6 +62,9 @@ rm -f "$log"; { call 5 1000 200000; } > "$tr"
 out=$(PATH=$tmp/nojq bash "$s/compact-guard.sh" --ledger "$led" <<<"$(stop)"); rc=$?
 check "with no jq it allows and still logs" "0 empty unjudged" "$rc $([ -z "$out" ] && echo empty || echo said) $(jq -r .event "$log" 2>/dev/null)"
 
+check "the point and the real-call filter live in lib/context.sh alone, which the guard and the scorecard both source" "1 0" \
+  "$(grep -l 'sa_context_limit=150000' $s/lib/*.sh | wc -l) $(grep -l '150000' $s/compact-guard.sh $s/scorecard.sh $s/scorecard.d/*.sh | wc -l)"
+
 check "its hook entry swallows a usage error, since a Stop hook's exit 2 blocks the stop" 1 \
   "$(bash -c 'source "$1/_lib.sh"; sa_compact_guard_entry' _ "$PWD/$s" | jq -r '.hooks[0].command' | grep -c ' || true$')"
 
