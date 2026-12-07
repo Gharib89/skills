@@ -77,19 +77,25 @@ sa_home_cut() {
   # The rules folder of the config root the pinned thread runs under: the found
   # transcript's, else the default one. `**` reaches subfolders (probed).
   rules=${t%/projects/*}; [ -n "$t" ] || rules=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
-  plugins=$(jq -cn '[inputs | (.enabledPlugins // {}), (.plugins // {}) | objects | keys[]]' \
-    "$rules/settings.json" "$rules/plugins/installed_plugins.json" 2>/dev/null) || plugins='[]'
+  # A missing file holds no plugins; one that is no JSON is a failed read, never a verdict.
+  plugins='[]'
+  for f in "$rules/settings.json" "$rules/plugins/installed_plugins.json"; do
+    [ -f "$f" ] || continue
+    plugins=$(jq -c --argjson a "$plugins" '$a + [(.enabledPlugins // {}), (.plugins // {}) | objects | keys[]]' "$f" 2>/dev/null) \
+      || { echo "$f: cannot read its plugins" >&2; return 1; }
+  done
   local cut
   cut=$(jq -cn --argjson p "$prev" --argjson s "$saved" --arg rules "$rules/rules/**" --argjson n "$servers" --argjson k "$plugins" '
     def server: "mcp__" + gsub("[^A-Za-z0-9_-]"; "_");
-    ($n - ["t3-code", "smart-compact"] | map(server)) as $servers
+    ["t3-code", "smart-compact"] as $keep
+    | ($n - $keep | map(server)) as $servers
     | {permissions: {deny: (["Agent", "Artifact", "ListAgents", "ShareOnboardingGuide", "Workflow", "mcp__claude-in-chrome"]
         + $servers + [$p.permissions.deny[]? | strings] | unique)},
        claudeMdExcludes: ([$rules] + [$p.claudeMdExcludes[]? | strings] | unique),
        skillOverrides: ([($s | keys[]), ($p.skillOverrides // {} | objects | keys[])] - ["super-agent"] | unique
          | map({key: ., value: "off"}) | from_entries)} as $c
-    | ([$c.skillOverrides | keys[] | select(contains(":")) | split(":")[0]] - ["smart-compact", "t3-code"]) as $pre
-    | $c + {enabledPlugins: ([$k | unique[] | select(split("@")[0] as $n | any($pre[]; . == $n)) | {key: ., value: false}] | from_entries
+    | ([$c.skillOverrides | keys[] | select(contains(":")) | split(":")[0]] - $keep) as $pre
+    | $c + {enabledPlugins: ([$k | unique[] | select(split("@")[0] | IN($pre[])) | {key: ., value: false}] | from_entries
         + ($p.enabledPlugins // {} | objects))}')
   printf '%s\n' "$cut"
   jq -e '.skillOverrides != {}' <<<"$cut" >/dev/null \
