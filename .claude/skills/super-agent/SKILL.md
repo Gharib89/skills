@@ -142,8 +142,8 @@ watch that you did not launch is adopted in place of steps 1 and 2
    (`<file>` and `<id>` from
    [the status block](reference/status-block.md#every-wake)). Do each action
    it prints (Acting on the summary), post its text (or status's block
-   when this wake recorded a need), then start the watcher
-   again while an entry is open. **The text**, the lines after the JSON line
+   when this wake recorded a need), then rerun step 3's `--owed`
+   question. **The text**, the lines after the JSON line
    of a reconcile, pulse or watcher answer, is the wake's whole chat message:
    post it as printed, adding nothing. Run those scripts bare, never through a
    filter.
@@ -293,8 +293,8 @@ One fixed step, read from the ledger alone (never rebuild it from the
 transcript):
 `scripts/ledger.sh --ledger <ledger> self`, then
 `scripts/ledger.sh --ledger <ledger> list --open`, then `scripts/reconcile.sh`
-with step 5's flags, then start the watcher, then act on its answer as step 5
-does and launch its `ready` rows; `list`'s
+with step 5's flags, then act on its answer as step 5 does and launch its
+`ready` rows; `list`'s
 other `waiting` rows get a place rerun when a machine could have come back.
 Then check the morning report ([schedules](reference/lessons.md#schedules)
 step 6).

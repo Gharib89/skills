@@ -71,7 +71,8 @@ opening on the branch, its checks finishing, a merge, a close) and logs each
 failed read. After 5 minutes unread it exits once with `machine-unreadable`,
 naming the `machine`, the `reason` and `since`. Reconcile first, as on every
 watcher wake, then make one offer in chat naming the machine (check it or fix
-its `ssh` string), with no phone alert, and start the watcher again. Reconcile's
+its `ssh` string), with no phone alert, and ask `--owed` as SKILL.md's step 3
+does. Reconcile's
 `thread-unreadable` for that machine's entries during an outage you already
 offered needs no second offer. A restarted watcher does not offer the same
 outage again, and the next good read clears it with no wake.
