@@ -59,6 +59,10 @@ week 0 | jq -c 'if .day == "2026-11-11" then .call_guard = {refused: 2, told: 0,
   | .ask_first = {calls: 2, untold: 1, untold_calls: [{at: "2026-11-11T10:00:00Z", class: "issue", call: "gh issue close 9"}]} else . end' > "$card"
 check "the review sums merges refused and untold ask-first calls" '{"merge_refused":2,"untold":1}' "$(V | jq -c '{merge_refused: .call_guard.merge_refused, untold: .ask_first.untold}')"
 check "and lists the untold call for the owner to read" 1 "$(V | jq '[.needs[] | select(startswith("Scorecard: an ask-first issue call at 2026-11-11T10:00:00Z"))] | length')"
+week 0 | jq -c 'if .day == "2026-11-11" then .ask_first = {calls: 1, untold: 1, untold_calls: [{at: "2026-11-11T10:00:00Z", class: "issue", call: "gh issue close 9\n  --comment done\n"}]} else . end' > "$card"
+check "an untold call that spans lines is one need row, on one line" \
+  '["Scorecard: an ask-first issue call at 2026-11-11T10:00:00Z had no ruling or cleared need before it: gh issue close 9 --comment done; read whether the owner told it."]' \
+  "$(V | jq -c '[.needs[] | select(startswith("Scorecard: an ask-first"))]')"
 
 # --- the week's quota balance, from quota.jsonl beside the ledger -------------------------------------
 # One instance at its floor while another ended a weekly window with over 30% left is imbalanced (1).

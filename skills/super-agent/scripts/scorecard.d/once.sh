@@ -14,8 +14,7 @@ week=$(last_full_week) mark="$dir/scorecard-reviewed"
 [ "$(cat "$mark" 2>/dev/null)" != "$week" ] || { echo null; exit 0; }
 review=$(bash "$(dirname "${BASH_SOURCE[0]}")/../scorecard.sh" review --ledger "$ledger" --week "$week" --targets "$targets") \
   || { [ -z "$review" ] || { printf '%s\n' "$review"; exit 2; }; sa_tooling "the review failed"; }
-# A row can hold a newline (an untold call's raw command): each row is one need, flattened.
-lines=$(jq -r '.needs[] | gsub("\\s*\\n\\s*"; " ")' <<<"$review" 2>/dev/null) || sa_tooling "the review answer holds no needs list"
+lines=$(jq -r '.needs[]' <<<"$review" 2>/dev/null) || sa_tooling "the review answer holds no needs list"
 n=0
 while IFS= read -r line; do
   [ -n "$line" ] || continue

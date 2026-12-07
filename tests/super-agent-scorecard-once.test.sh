@@ -54,14 +54,6 @@ out=$(SA_NOW=$now bash "$tmp/sa/scripts/scorecard.sh" review --once --ledger "$l
 check "a review answer with no needs list is refused, and marks no week" '2 {"error":"the review answer holds no needs list"} absent' \
   "$rc $out $([ -f "$mark" ] && echo present || echo absent)"
 
-printf '{"needs":["Scorecard: an ask-first issue call had no ruling: gh issue close 9\\n  --comment done; read it."]}\n' > "$tmp/multi.json"
-printf '#!/usr/bin/env bash\n[ "$2" = --once ] && exec bash %q "$@"\ncat %q\n' "$tmp/sa/scripts/scorecard-real.sh" "$tmp/multi.json" > "$tmp/sa/scripts/scorecard.sh"
-SA_NOW=$now bash "$tmp/sa/scripts/scorecard.sh" review --once --ledger "$led" --targets "$tmp/targets.json" >/dev/null 2>&1
-check "a row that holds a newline is one need, its why on one line" \
-  '["Scorecard: an ask-first issue call had no ruling: gh issue close 9 --comment done; read it."]' \
-  "$(jq -c '[.needs[] | select(.key | startswith("task:review-2026-11-09")) | .why]' "$led")"
-rm -f "$mark"
-
 check "--once reviews only the last full week: --week is refused" 2 "$(O --week 2026-11-02 >/dev/null 2>&1; echo $?)"
 check "--once is review's alone" 2 "$(bash "$sc" row --once --ledger "$led" >/dev/null 2>&1; echo $?)"
 finish

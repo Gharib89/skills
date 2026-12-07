@@ -158,7 +158,7 @@ jq -c --argjson win "$win" --arg label "$label" --argjson strict "$strict" --slu
                 | any($in[]; .day >= $a and .day <= $b); .)
             and ([$in[] | .guards[$g].blocks] | add // 0) == 0)
         | "Scorecard: the \($g) guard blocked nothing for four weeks; delete it?"]
-      + [$days[] | .ask_first.untold_calls[]? | "Scorecard: an ask-first \(.class) call at \(.at) had no ruling or cleared need before it: \(.call); read whether the owner told it."]
+      + [$days[] | .ask_first.untold_calls[]? | "Scorecard: an ask-first \(.class) call at \(.at) had no ruling or cleared need before it: \(.call | gsub("^\\s+|\\s+$"; "") | gsub("\\s*\\n\\s*"; " ")); read whether the owner told it."]
       + [$days[] | .questions.turns[]? | "Scorecard: the owner question at \(.at) (prompt \(.prompt_id)) held a changing call: \(.calls | map(.tool) | unique | join(", ")); read the turn and take its sender from t3_thread_read."])}' <<<"$rows" 2>"$dir/.scorecard-review.err" \
   || { e=$(sed -n 's/^jq: error ([^)]*): //p' "$dir/.scorecard-review.err" | head -n 1); rm -f "$dir/.scorecard-review.err"; sa_tooling "review failed: ${e:-jq error}"; }
 rm -f "$dir/.scorecard-review.err"
