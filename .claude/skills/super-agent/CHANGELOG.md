@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.64.0 (2026-12-07)
+
+### Features
+
+- **super-agent**: The watcher exits only on a changed row or an owed action, and each wake posts
+  one script-printed text ([#1571](https://github.com/Gharib89/skills/pull/1571),
+  [`65b5a4f`](https://github.com/Gharib89/skills/commit/65b5a4f00aed78bc4585467d304fc3fd87ee9002))
+
+
 ## v0.63.1 (2026-12-07)
 
 ### Bug Fixes
