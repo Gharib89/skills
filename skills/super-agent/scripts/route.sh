@@ -13,7 +13,9 @@
 # other, such as cursor, grok or antigravity, launches only when named with --instance.
 # A candidate is skipped when the fleet file's provider entry for it holds
 # `route: false` (the owner keeps it out of route's picks; --instance still names
-# it, and --owner-go does not lift it), when its auth failed, the
+# it, and --owner-go does not lift it), when the fleet file holds a non-empty
+# `providers` that lacks its id (`not in the fleet file's providers`: a stale quota
+# read still listing a removed instance; --instance is refused the same way), when its auth failed, the
 # weekly bucket its model draws from is at 0 or under the weekly reserve
 # (`floors.weekly_reserve`, default 0.05; 0 when that bucket resets within 3600 s),
 # or its 5 hour bucket (the one with the least left, as `review-check` reads it), on
@@ -119,7 +121,8 @@ err=$(jq -r --arg j "$job" '
 
 jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg named "$named" --arg model "$model" \
   --argjson go "$go" --argjson now "$(sa_now_s)" --argjson routes "$(jq -c .routes "$fleet")" \
-  --argjson off "$(jq -c "$sa_jq_route_off"'route_off' "$fleet")" "$sa_quota_jq"'
+  --argjson off "$(jq -c "$sa_jq_route_off"'route_off' "$fleet")" \
+  --argjson keys "$(jq -c '.providers // {} | keys | if length == 0 then null else . end' "$fleet")" "$sa_quota_jq"'
   (.floors // {}) as $fl
   | [.providers | to_entries[] | {id: .key, driver: (.value.driver // .key), q: .value}] as $insts
   | def family($d; $m): ($m // "" | sub("^.*/"; "") | split("-")) as $t | if $d == "claude" then $t[1] else $t[0] end;
@@ -136,7 +139,8 @@ jq -c --arg job "$job" --arg size "$size" --argjson raise "${raise:-0}" --arg na
       | ([$c.bucket] + (if $c.i.driver == "claude" then [first($c.i.q.buckets[]? | select(.window == "weekly" and .id == "week"))] else [] end)
         | map(select(. != null) | . + {r: week_reserve(.; $f; $now)})) as $bs
       | ($c.i.q | five_bucket) as $s
-      | if $named == "" and ($c.i.id | IN($off[])) then "route false"
+      | if $keys != null and ($c.i.id | IN($keys[]) | not) then "not in the fleet file\u0027s providers"
+        elif $named == "" and ($c.i.id | IN($off[])) then "route false"
         elif $c.i.q.auth == "failed" then "auth failed"
         elif any($bs[]; .remaining == 0) then "weekly at 0"
         elif any($bs[]; .remaining < .r) then "weekly under the weekly reserve \(first($bs[] | select(.remaining < .r)) | .r)"

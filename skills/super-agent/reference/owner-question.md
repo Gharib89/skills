@@ -16,8 +16,8 @@ rule; this page holds what backs it.
   holds is said as recollection or as not known, never reconstructed.
 - No reconcile or wake command runs in it, unless the watch guard asks: the
   watcher compares against the last reconcile, so one here would move its
-  baseline and leave work already seen to wait for the next change or the hourly
-  backstop.
+  baseline and leave work already seen to wait for the watcher's next event (its
+  stall window included).
 
 ## The offered fix
 

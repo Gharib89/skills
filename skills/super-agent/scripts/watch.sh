@@ -31,7 +31,8 @@
 # a thread stopped on one: T3 resumes it then, so it raises no `run-finished` either); an entry already at 3 stalls is
 # escalated, so its window stays quiet, and so does an owner-run or interactive entry's.
 # An owner-run entry (`ledger take`) is read from GitHub alone and wakes only on its PR
-# merging; an owner-run task is not read at all. A steered entry (the owner spoke last)
+# merging, or, ticket or task, on `owner-run-due` (3 days owner-run, not yet reminded:
+# `sa_owner_run_due`, lib/owner-run.sh); an owner-run task is otherwise not read at all. A steered entry (the owner spoke last)
 # keeps its `stall-window`, the wake on which reconcile lists its `owner-steered` row, once per
 # window (timed from the later of its rest and `steered_asked_at`, the last reconcile that found it
 # due; an entry with no rest, at a merge gate, has no window) until that need is recorded: with the need in the ledger its window is quiet.
@@ -57,7 +58,7 @@
 # linked-machine rest it sees and the wake that reports one are lines of
 # `remote-watch.jsonl` beside the ledger, which the scorecard counts.
 # It exits only when reconcile would print a changed row or an owed action. So on a
-# `checks-finished`, a `pr-opened` or a `stall-window` it runs `reconcile` itself (its
+# `checks-finished`, a `pr-opened`, a `stall-window` or an `owner-run-due` it runs `reconcile` itself (its
 # window, `--fleet`, `--quota` and `--instance` passed on) and exits only when the
 # answer is changed (`changed` in _lib.sh, a stall the stall window counted not
 # counting: below the cap it moves no row, and at the cap its `escalate` row does);
@@ -99,7 +100,7 @@
 #         null when its lock reads empty>}
 #         `--owed`: {owed: watcher|reconcile|none, open: <the open entries counted>}
 #         `event` is one of pr-merged, pr-closed, pending-approval,
-#         run-finished, stall-window, pr-opened, checks-finished,
+#         run-finished, stall-window, owner-run-due, pr-opened, checks-finished,
 #         thread-mismatch, thread-unreadable, pr-unreadable, machine-unreadable or timeout
 # exit: 0 a change, the timeout, a watcher already running or an `--owed` answer · 1 no open
 #       entry, or none `reconcile` has observed yet · 2 usage, an unreadable
@@ -194,37 +195,8 @@ load
 [ "$(jq length <<<"$open")" -gt 0 ] \
   || sa_fail "$(jq -r 'first' <<<"$unobserved") has no observed state: run reconcile first"
 
-# change_of <observed> <snapshot>: the change from the baseline to the snapshot,
-# the PR's end first since it outranks a run that finished with it.
-change_of() {
-  jq -rn --argjson o "$1" --argjson n "$2" --argjson w "$window" --argjson ww "$wait_window" --argjson now "$(sa_now_s)" "$sa_jq_active"'
-    (($n.pr.merged_at // null) | if . == null then 0 else (try fromdateiso8601 catch 0) end) as $merged
-    # a merge with its thread still working is no wake yet: the thread resting
-    # or the bound passing is the one event (a thread on a machine this poll could not read is `stale`, so not held)
-    | if $n.pr.state == "merged" and $o.pr.state != "merged" then
-        (if ($n.stale != true) and ($n | active($w; $ww; $now)) and $now - $merged < $w then empty else "pr-merged" end)
-    elif $n.pr.state == "closed" and $o.pr.state != "closed" then "pr-closed"
-    # a readable thread reports its own PR and checks; only a stale one is woken by them
-    elif $n.stale == true and ($n.pr | has("checks")) and $n.pr.state == "open" and $o.pr.state == "none" then "pr-opened"
-    elif $n.stale == true and ($n.pr | has("checks")) and $n.pr.state == "open" and $o.pr.state == "open" and $n.pr.checks == "done" and ($o.pr.checks != "done" or $o.pr.head != $n.pr.head) then "checks-finished"
-    elif $n.pending > $o.pending then "pending-approval"
-    elif ($n.waiting | not) and ($n.limit_reset == null) and ($n | running | not) and (($o | running) or $n.run_count > $o.run_count) then "run-finished"
-    else empty end'
-}
-
-# stall_window_of <entry> <snapshot>: `stall-window` for an entry that has rested
-# past the window with nothing else to report. A rest on the waiting line is timed
-# from the thread's own last update, since no `run-finished` woke a reconcile to
-# stamp `rest_since`, and by the wait window; a merged entry rests into `run-finished`, bar that one.
-stall_window_of() {
-  jq -rn --argjson e "$1" --argjson n "$2" --argjson w "$window" --argjson ww "$wait_window" --argjson now "$(sa_now_s)" "$sa_jq_active"'
-    # the window of a steered entry runs from the later of its rest and the wake that last asked
-    ([$e.rest_since, (if $e.steered == true and $e.rest_since != null then $e.steered_asked_at else null end)] | map(select(. != null) | fromdateiso8601) | max) as $rs
-    | (if $n.waiting then ([$rs, $n.rest_at] | map(select(. != null)) | max)
-       elif $n.limit_reset != null then ([$rs, $n.limit_reset] | map(select(. != null)) | max) else $rs end) as $since
-    | if $since != null and ($e.owner_run != true) and ($e.interactive != true) and ($e.asked != true) and ($n.pr.state != "merged" or $n.waiting) and ($e.stalls // 0) < 3 and ($n | running | not) and $n.pending == 0
-       and $now - $since >= (if $n.waiting then $ww else $w end) then "stall-window" else empty end'
-}
+# An entry's change and its stall window: change_of and stall_window_of.
+source "$(dirname "${BASH_SOURCE[0]}")/watch.d/events.sh" || sa_tooling "cannot source watch.d/events.sh"
 
 # Linked machines: one read per poll, and the offer past 300 s unreadable.
 source "$(dirname "${BASH_SOURCE[0]}")/watch.d/remote.sh" || sa_tooling "cannot source watch.d/remote.sh"
@@ -240,10 +212,14 @@ while :; do
     key=$(jq -r .key <<<"$entry") thread=$(jq -r .thread <<<"$entry")
     read_ok=false event=''
     owner_run=$(jq -r '.owner_run == true' <<<"$entry")
-    # an owner-run task's thread is the owner's until `drop`: nothing to read
-    [ "$owner_run" = true ] && [ "$(jq -r '.kind // "ship"' <<<"$entry")" = task ] && continue
     env=$(jq -r '.environment_id // empty' <<<"$entry")
-    if [ "$owner_run" = true ] || { [ -n "$env" ] && jq -e --arg e "$env" 'has($e)' <<<"$sa_remote_down" >/dev/null; }; then
+    if sa_owner_run_due "$entry" "$(sa_now_s)"; then
+      # the reminder is the owner's clock, not the thread's: nothing to read
+      read_ok=true event=owner-run-due obs=$(jq -c '.observed' <<<"$entry")
+    elif [ "$owner_run" = true ] && [ "$(jq -r '.kind // "ship"' <<<"$entry")" = task ]; then
+      # an owner-run task's thread is the owner's until `drop`: nothing to read
+      continue
+    elif [ "$owner_run" = true ] || { [ -n "$env" ] && jq -e --arg e "$env" 'has($e)' <<<"$sa_remote_down" >/dev/null; }; then
       # owner-run, or on a machine this poll could not read: GitHub only, over the thread
       # fields of the last reconcile (`stale`); an owner-run thread is the owner's, so only its PR merging wakes
       if sa_pr_of "$entry"; then

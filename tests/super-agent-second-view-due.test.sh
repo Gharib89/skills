@@ -85,6 +85,8 @@ quotas "$(inst claude claude 0.9 ok)"
 check "with no codex instance it is skipped with that reason" "no codex instance" "$(D | jq -r '.skipped[0].reason')"
 rm -f "$table"
 good=$(bk "$(wk week 0.9 0.5)"); low=$(bk "$(wk week 0.2 0.5)")
+# the fleet holds codex-b too: route skips a quota-read instance the fleet's providers lack (#1575)
+jq '.providers["codex-b"] = {driver: "codex"}' "$tmp/fleet.json" > "$tmp/fleet.new" && mv "$tmp/fleet.new" "$tmp/fleet.json"
 quotas "$(inst claude claude 0.9 ok "$good")" "$(inst codex codex 0.2 ok "$low")" "$(inst codex-b codex 0.9 ok "$good")"
 out=$(D)
 check "a second codex instance that passes makes the document due though the first is behind pace" "acme/widgets:docs/adr/0009-x.md []" "$(jq -r '"\(.due[0].key) \(.skipped)"' <<<"$out" | sed 's/\[\]/[]/')"

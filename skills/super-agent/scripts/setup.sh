@@ -71,8 +71,11 @@
 # instance T3 reports disabled is removed; one T3 no longer lists is too, unless
 # it is CLI-named or no T3 row shares its driver; `removed` names every key
 # dropped, legacy CLI keys included. The `agy` provider is still
-# probed by its CLI. Without --instances the providers are the three CLIs, as
-# before.
+# probed by its CLI. Without --instances the providers are the three CLIs,
+# except that a CLI-named claude or codex is not proposed while the file holds
+# an entry of its driver keyed by a T3 instance id. With no instance rows (no
+# --instances, or an answer with none) a file that holds providers keeps exactly
+# its keys, probed facts refreshed, and a warning says so (#1575).
 # The fleet file's `routes` table: setup.d/routes.sh.
 #
 # stdout: {fleet_file, written, fleet, warnings, ssh_refused, removed, instances, home}: `fleet` the merged
@@ -225,38 +228,18 @@ source "$(dirname "${BASH_SOURCE[0]}")/setup.d/codex-quota.sh" || { printf '{"er
 # run_quota and probe_instance (a T3 instance as a provider) live apart: the
 # functions read this script's variables and write $facts, $proposed and $warnings.
 source "$(dirname "${BASH_SOURCE[0]}")/setup.d/instances.sh" || { printf '{"error":"cannot source setup.d/instances.sh"}\n'; exit 2; }
-# provider: <name> <quota command> <jq test that the output holds a quota>
-probe_provider() {
-  local p=$1 cmd test=$3
-  cmd=$(jq -r --arg p "$p" --arg d "$2" '.providers[$p].quota_command // $d' <<<"$existing")
-  run_quota "$cmd" "$test" "$p" '{}'
-  facts=$(jq -c --arg p "$p" --arg s "$q_status" --argjson r "$q_reason" \
-    '.providers[$p] = {status: $s, reason: $r}' <<<"$facts")
-  proposed=$(jq -c --arg p "$p" --arg c "$cmd" '.providers[$p] = {driver: $p, quota_command: $c}' <<<"$proposed")
-}
 claude_cmd='claude -p "/usage" --output-format json' claude_test='(.result | type) == "string"'
 codex_test='.id == 2 and (.result.rateLimits | type) == "object"' agy_cmd='agy -p /usage --output-format json' agy_test='.status == "SUCCESS"'
+# The CLI-named providers and the file's provider keys: setup.d/providers.sh.
+source "$(dirname "${BASH_SOURCE[0]}")/setup.d/providers.sh" || { printf '{"error":"cannot source setup.d/providers.sh"}\n'; exit 2; }
 
 while IFS= read -r row; do [ -z "$row" ] || probe_instance "$row"; done < <(jq -c '.[]' <<<"$rows")
-# the CLI-named providers, for each driver no T3 row lists, enabled or not: one T3
-# lists only disabled is the owner's off switch, so its CLI key is not proposed either
-covered() { jq -e --arg d "$1" "$driver_jq"' any(.[]; driver == $d)' <<<"$all_rows" >/dev/null; } # <driver>
-covered claude || probe_provider claude "$claude_cmd" "$claude_test"
-covered codex || probe_provider codex "$codex_cmd" "$codex_test"
-probe_provider agy "$agy_cmd" "$agy_test"
-
-# A legacy CLI-named claude or codex key gives way to the T3 rows of its driver, enabled
-# or disabled: route would otherwise launch on an instance T3 lacks or switched off.
-keys_before=$(jq -c '(.providers // {}) | keys' <<<"$existing")
-for d in claude codex; do
-  covered "$d" && ! jq -e --arg d "$d" 'any(.[]; .providerInstanceId == $d)' <<<"$rows" >/dev/null \
-    && existing=$(jq -c --arg d "$d" 'del(.providers[$d])' <<<"$existing")
-done
-[ -z "$instances_file" ] || drop_stale_instances
-removed=$(jq -cn --argjson b "$keys_before" --argjson e "$existing" '$b - ($e.providers // {} | keys)')
+cli_providers
+drop_legacy_keys
 
 # proposal < the file's own values < the probed facts
 merged=$(jq -cn --argjson p "$proposed" --argjson e "$existing" --argjson f "$facts" '$p * $e * $f')
+keep_file_keys
 
 source "$(dirname "${BASH_SOURCE[0]}")/setup.d/routes.sh" || { printf '{"error":"cannot source setup.d/routes.sh"}\n'; exit 2; }
 merge_routes
