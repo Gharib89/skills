@@ -23,8 +23,8 @@ this thread settles itself. The old thread, in this order:
    the bearings file from the ledger, each `home.needs` line under Needs
    you. First it counts the scorecard rows still missing (the morning
    report wake has usually counted them already, and no day is counted
-   twice) and, once a week, the weekly review (`scorecard/README.md`); a
-   failed row is printed, never a hold. Exit 1
+   twice); a failed row is printed, never a hold. The weekly review is the
+   morning report's own step, not the handover's (`scorecard/README.md`). Exit 1
    (the refresh failed) still hands over; say so in chat.
 2. Stop the watcher, so two super agents never run on one ledger: TaskStop
    its background shell when its id is in hand, else `kill` the pid held in

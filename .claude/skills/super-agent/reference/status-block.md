@@ -105,8 +105,8 @@ or the queue is stopped until the owner acts (`permission-hold`, `merge-gate`,
 `stale-ship`, `route-ask`, `owner-steered`, `triage`, `launch`); it prints bold,
 before the offers. An **offer** is one nothing waits on (`daily-offer`,
 `unqueued`, `parents-done`, `stale-skill`, `pr-closed`, `issue-closed`,
-`ask-first`, `owner-run`, `verify`, `cleanup`); it prints behind `Offer:`. Each
-need prints at most 6 lines, its options numbered from 1.
+`ask-first`, `owner-run`, `verify`, `cleanup`, `scorecard`); it prints behind
+`Offer:`. Each need prints at most 6 lines, its options numbered from 1.
 
 The block that first prints a need sets its alert mark. A blocking need still
 open 4 working hours later (hours on the fleet file's `work_week` days) is

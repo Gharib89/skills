@@ -7,9 +7,14 @@ the ledger, holds the rows. `row` with no `--day` backfills: it counts each
 day after the latest row through yesterday, and skips a day no transcript
 entry falls on. The morning report wake runs it on every fire, whether or not a
 handover follows, and a handover runs it again, which counts no day
-twice; a `--day` run counts one day by hand, replacing its row. At the first
-handover of a week the handover runs the weekly review, whose rows join the
-bearings file's Needs you.
+twice; a `--day` run counts one day by hand, replacing its row. Right after
+the row count, every morning report fire runs the weekly review step,
+`review --once`, whether or not a handover follows: once a week it reviews the
+last full week and records each row as a ledger need (`task:review-<week>-<n>`,
+reason `scorecard`), shown in the status Needs you block until cleared. The
+mark `scorecard-reviewed`, beside the ledger, holds the last week reviewed,
+written only after every row is a need, so any other fire that week answers
+null.
 
 `review --from <day> --work-days <n>` reads a window instead of a week: the
 first `<n>` work days on or after `<day>`, a work day being a UTC day whose

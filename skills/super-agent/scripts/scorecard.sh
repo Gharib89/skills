@@ -8,7 +8,7 @@
 # days, against the targets.
 #
 #   scorecard row --ledger <file> [--day <YYYY-MM-DD>] [--thread <id>] [--transcript <file>]... [--version <v>]...
-#   scorecard review --ledger <file> [--week <YYYY-MM-DD> | --from <YYYY-MM-DD> --work-days <n> [--fleet <file>]] [--targets <file>]
+#   scorecard review --ledger <file> [--once | --week <YYYY-MM-DD> | --from <YYYY-MM-DD> --work-days <n> [--fleet <file>]] [--targets <file>]
 #
 # A day is a UTC day. `--day` counts that one day, replacing its row. With no
 # `--day`, `row` backfills: it counts every day from the day after the latest
@@ -50,8 +50,10 @@
 #         codex weekly quota left unused, per window ended; the usage-limit notices that
 #         followed a passed request; each of the other three from the logs beside the
 #         ledger, null with no log), one line per row to raise; `week`
-#         is the first and last work day read for a window of work days
-# exit: 0 answered · 2 usage, an unreadable ledger, fleet or posture file, no thread id, no transcript
+#         is the first and last work day read for a window of work days ·
+#         `review --once` (`scorecard.d/once.sh`) that answer, or null when its mark holds the week
+# exit: 0 answered · 2 usage, a need --once could not record or a mark it could
+#       not write, an unreadable ledger, fleet or posture file, no thread id, no transcript
 #       for it, an unread version, a malformed transcript, log, trial table, quota or review-check history, targets or
 #       pattern file, a week or work day missing its row, or a file that could not
 #       be read or written
@@ -59,13 +61,14 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 source "$(dirname "${BASH_SOURCE[0]}")/lib/context.sh" || sa_tooling "cannot source lib/context.sh"
 
-usage='usage: scorecard row --ledger <file> [--day <YYYY-MM-DD>] [--thread <id>] [--transcript <file>]... [--version <v>]... | scorecard review --ledger <file> [--week <YYYY-MM-DD> | --from <YYYY-MM-DD> --work-days <n> [--fleet <file>]] [--targets <file>]'
+usage='usage: scorecard row --ledger <file> [--day <YYYY-MM-DD>] [--thread <id>] [--transcript <file>]... [--version <v>]... | scorecard review --ledger <file> [--once | --week <YYYY-MM-DD> | --from <YYYY-MM-DD> --work-days <n> [--fleet <file>]] [--targets <file>]'
 sa_help "$usage" "$@"
 data="$(dirname "${BASH_SOURCE[0]}")/../scorecard"
 cmd=${1:-}; shift || true
-ledger='' day='' thread='' week='' from='' work_days='' fleet=$sa_default_fleet targets="$data/targets.json" files=() versions=()
+ledger='' day='' thread='' week='' once='' from='' work_days='' fleet=$sa_default_fleet targets="$data/targets.json" files=() versions=()
 while [ $# -gt 0 ]; do
   case $1 in
+    --once) once=true; shift; continue ;;
     --ledger) sa_flag_value "$usage" "${2:-}"; ledger=$2 ;;
     --day) sa_flag_value "$usage" "${2:-}"; day=$2 ;;
     --week) sa_flag_value "$usage" "${2:-}"; week=$2 ;;
@@ -92,12 +95,14 @@ sa_read "$ledger"
 dir=$(dirname "$ledger") card="$(dirname "$ledger")/scorecard.jsonl"
 now=$(sa_now_s)
 
+source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/days.sh" || sa_tooling "cannot source scorecard.d/days.sh"
+[ -z "$once" ] || { source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/once.sh" || sa_tooling "cannot source scorecard.d/once.sh"; }
+
 if [ "$cmd" = review ]; then
   source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/review.sh" || sa_tooling "cannot source scorecard.d/review.sh"
 fi
 
 # --- row ---------------------------------------------------------------------
-source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/days.sh" || sa_tooling "cannot source scorecard.d/days.sh"
 card_days
 if [ ${#versions[@]} -eq 0 ]; then
   v=$(jq -Rsr "$sa_jq_ver"'skill_version' "$(dirname "${BASH_SOURCE[0]}")/../SKILL.md" 2>/dev/null)

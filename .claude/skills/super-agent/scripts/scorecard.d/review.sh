@@ -7,7 +7,6 @@
 # shellcheck disable=SC2154  # targets, week, from, work_days, fleet, now, card, dir, doc and ledger come from scorecard.sh
 [ -f "$targets" ] && jq -e 'type == "object" and all(.[]; type == "object" and (.max | type) == "number")' "$targets" >/dev/null 2>&1 \
   || sa_tooling "$targets: not a targets file, {<path>: {max: <number>}}"
-# The Monday of the week `$now` falls in, less 7 days: the last full week.
 # The days read: the seven of a week, where a week with no row at all is no review yet,
 # or the first $work_days days from $from whose weekday is in the fleet's work week.
 if [ -n "$from" ]; then
@@ -16,7 +15,7 @@ if [ -n "$from" ]; then
     | [limit($n; range(0; 7 * $n) | $s + . * 86400 | select(strftime("%w") | tonumber | IN($ww[])) | strftime("%Y-%m-%d"))]')
   label="work days from $from" strict=true
 else
-  [ -n "$week" ] || week=$(jq -rn --argjson n "$now" '($n - ($n | strftime("%u") | tonumber) * 86400 - 6 * 86400) | strftime("%Y-%m-%d")')
+  [ -n "$week" ] || week=$(last_full_week)
   win=$(jq -cn --arg w "$week" '($w | strptime("%Y-%m-%d") | mktime) as $s | [range(7) | $s + . * 86400 | strftime("%Y-%m-%d")]')
   label="week $week" strict=false
 fi

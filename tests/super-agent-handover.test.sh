@@ -117,33 +117,16 @@ rm -f "$SA_FAKE/npx-calls"; D >/dev/null
 check "--due refreshes nothing and writes no bearings" "absent" "$([ -e "$SA_FAKE/npx-calls" ] && echo present || echo absent)"
 check "--due takes no other flag" 2 "$(bash "$s/handover.sh" --due --out "$bear" >/dev/null 2>&1; echo $?)"
 
-# --- the scorecard: a row each handover, the weekly review once a week ------------
+# --- the scorecard: a row each handover; the weekly review is the morning report's step ---
 seed; rm -f "$(dirname "$led")/scorecard-reviewed"
 for d in 09 10 11 12 13 14 15; do printf '{"day":"2026-11-%s"}\n' "$d"; done > "$(dirname "$led")/scorecard.jsonl"
+for d in 10-19 10-26 11-02 11-09; do printf '{"day":"2026-%s","guards":{"watch":{"blocks":0,"passes":0}}}\n' "$d"; done >> "$(dirname "$led")/scorecard.jsonl"
 now=$(jq -n '"2026-11-18T08:00:00Z" | fromdateiso8601')
 out=$(SA_NOW=$now H); rc=$?
 check "a handover counts the missing scorecard rows for the old thread, a day with no transcript skipped" '0 ["2026-11-17"] th-old' \
   "$rc $(jq -c .scorecard.rows <<<"$out") $(jq -r 'select(.day == "2026-11-17") | .thread' "$(dirname "$led")/scorecard.jsonl")"
-check "the first handover of a week runs the weekly review over the last full week" "[] 2026-11-09" \
-  "$(jq -c .scorecard.review <<<"$out") $(cat "$(dirname "$led")/scorecard-reviewed")"
-check "a later handover that week runs no review" null "$(SA_NOW=$((now + 86400)) H | jq -c .scorecard.review)"
-for d in 10-19 10-26 11-02 11-09; do printf '{"day":"2026-%s","guards":{"watch":{"blocks":0,"passes":0}}}\n' "$d"; done >> "$(dirname "$led")/scorecard.jsonl"
-rm -f "$(dirname "$led")/scorecard-reviewed"
-SA_NOW=$now H >/dev/null
-check "a review row joins the bearings' Needs you list" 1 "$(grep -c '^- Scorecard: the watch guard blocked nothing' "$bear")"
-rm -f "$(dirname "$led")/scorecard-reviewed"
-printf 'not json\n' >> "$(dirname "$led")/scorecard.jsonl"
-err=$(SA_NOW=$now H 2>&1 >/dev/null); rc=$?
-check "a review that fails is reported, holds nothing and marks no week" "0 1 absent" \
-  "$rc $(grep -c 'the scorecard review failed' <<<"$err") $([ -f "$(dirname "$led")/scorecard-reviewed" ] && echo present || echo absent)"
-for d in 09 10 11 12 13 14; do printf '{"day":"2026-11-%s"}\n' "$d"; done > "$(dirname "$led")/scorecard.jsonl"
-out=$(SA_NOW=$now H 2>/dev/null)
-check "a week missing a row: the review error is in the JSON and a Needs you line" "true 1" \
-  "$(jq -r '.scorecard.review_error | contains("no row for 2026-11-15")' <<<"$out") $(grep -c '^- Scorecard: the weekly review failed: .*no row for 2026-11-15' "$bear")"
-cp -r "$s/.." "$tmp/sa" && printf '#!/usr/bin/env bash\n[ "$1" = review ] && exit 1\nexec bash %q "$@"\n' "$s/scorecard.sh" > "$tmp/sa/scripts/scorecard.sh"
-out=$(SA_NOW=$now bash "$tmp/sa/scripts/handover.sh" --ledger "$led" --from th-old --out "$bear" --projects "$proj" 2>/dev/null); rc=$?
-check "a review that dies with no output is still reported and holds nothing" '0 "the review failed" null absent' \
-  "$rc $(jq -c .scorecard.review_error <<<"$out") $(jq -c .scorecard.review <<<"$out") $([ -f "$(dirname "$led")/scorecard-reviewed" ] && echo present || echo absent)"
+check "a handover runs no weekly review: no review field, no Scorecard line, no mark" "[] 0 absent" \
+  "$(jq -c '.scorecard | keys - ["error", "rows"]' <<<"$out") $(grep -c '^- Scorecard:' "$bear") $([ -f "$(dirname "$led")/scorecard-reviewed" ] && echo present || echo absent)"
 rm -f "$(dirname "$led")/scorecard.jsonl"
 printf 'not json\n' > "$led.archive.jsonl"
 out=$(SA_NOW=$now H 2>/dev/null); rc=$?

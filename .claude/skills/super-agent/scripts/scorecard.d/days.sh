@@ -3,7 +3,8 @@
 # latest row through yesterday (yesterday alone with no row yet), printing an
 # empty answer and exiting when none is left. `card_write` replaces each counted
 # day's row, or appends it (rows that do not parse are never dropped), and prints
-# the answer. They read the caller's $card, $day, $dir, $now, $rows, $row,
+# the answer. `last_full_week` prints the Monday of the week `$now` falls in,
+# less 7 days, the week `review` reads by default. They read the caller's $card, $day, $dir, $now, $rows, $row,
 # $counted and $skipped.
 
 # shellcheck disable=SC2154,SC2034  # card, day, dir, now, rows, row, counted and skipped come from scorecard.sh; days is read there
@@ -35,3 +36,5 @@ card_write() {
   else jq -cn --argjson c "$c" --argjson s "$s" --arg f "$card" '{counted: $c, skipped: [$s[] | {day: ., why: "no transcript"}], file: $f}'
   fi
 }
+
+last_full_week() { jq -rn --argjson n "$now" '($n - ($n | strftime("%u") | tonumber) * 86400 - 6 * 86400) | strftime("%Y-%m-%d")'; }
