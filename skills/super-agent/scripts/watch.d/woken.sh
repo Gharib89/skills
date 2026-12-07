@@ -5,13 +5,8 @@
 # shellcheck disable=SC2154  # key, ledger, window, wait_window and pass come from watch.sh
 # shellcheck disable=SC2034  # summary and text are printed by watch.sh
 
-# owner_run_due <entry>: an owner-run entry's 3-day "watch or drop?" reminder is due, the
-# test `reconcile_owner_run_reminder` (reconcile.d/verdict.sh) lists its row by. Its wake
-# is reconciled here first, which stamps `owner_run_reminded`: one wake, the one row.
-owner_run_due() {
-  jq -e --argjson now "$(sa_now_s)" '.owner_run == true and .owner_run_reminded != true and .owner_run_since != null
-    and $now - (.owner_run_since | fromdateiso8601) >= 3 * 86400' <<<"$1" >/dev/null
-}
+# `sa_owner_run_due`, the test for `owner-run-due`, shared with reconcile.
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/owner-run.sh" || sa_tooling "cannot source lib/owner-run.sh"
 
 # woken <event> <entry> <snapshot>: whether this event wakes the super agent. A
 # checks-finished, pr-opened, stall-window or owner-run-due does only when its own reconcile prints a

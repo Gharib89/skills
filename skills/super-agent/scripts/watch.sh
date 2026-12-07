@@ -30,8 +30,8 @@
 # a thread stopped on one: T3 resumes it then, so it raises no `run-finished` either); an entry already at 3 stalls is
 # escalated, so its window stays quiet, and so does an owner-run or interactive entry's.
 # An owner-run entry (`ledger take`) is read from GitHub alone and wakes only on its PR
-# merging, or, ticket or task, on `owner-run-due` (3 days owner-run, not yet reminded: see
-# watch.d/woken.sh); an owner-run task is otherwise not read at all. A steered entry (the owner spoke last)
+# merging, or, ticket or task, on `owner-run-due` (3 days owner-run, not yet reminded:
+# `sa_owner_run_due`, lib/owner-run.sh); an owner-run task is otherwise not read at all. A steered entry (the owner spoke last)
 # keeps its `stall-window`, the wake on which reconcile lists its `owner-steered` row, once per
 # window (timed from the later of its rest and `steered_asked_at`, the last reconcile that found it
 # due; an entry with no rest, at a merge gate, has no window) until that need is recorded: with the need in the ledger its window is quiet.
@@ -236,7 +236,7 @@ while :; do
     read_ok=false event=''
     owner_run=$(jq -r '.owner_run == true' <<<"$entry")
     env=$(jq -r '.environment_id // empty' <<<"$entry")
-    if owner_run_due "$entry"; then
+    if sa_owner_run_due "$entry" "$(sa_now_s)"; then
       # the reminder is the owner's clock, not the thread's: nothing to read
       read_ok=true event=owner-run-due obs=$(jq -c '.observed' <<<"$entry")
     elif [ "$owner_run" = true ] && [ "$(jq -r '.kind // "ship"' <<<"$entry")" = task ]; then
