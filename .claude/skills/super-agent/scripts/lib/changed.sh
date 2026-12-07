@@ -17,6 +17,19 @@ sa_jq_changed='def changed($held; $window_stalls):
     or ([$s.entries[] | select(.from != .stage)] | length > 0)
     or $s.status.block != "" or (($s.status.raised // []) | length > 0);'
 
-# The no-change line exactly as status.sh prints it, for the scorecard to count.
+# The no-change line exactly as status.sh prints it, for the scorecard to count: its
+# counts in status.sh's order (needs, running, waiting), each above zero.
 # shellcheck disable=SC2034  # read by scorecard.sh
-sa_no_change_re='^No change(: [1-9][0-9]* (needs you|running|waiting)(, [1-9][0-9]* (running|waiting))*)?$'
+sa_no_change_re='^No change(: ([1-9][0-9]* needs you(, [1-9][0-9]* running)?(, [1-9][0-9]* waiting)?|[1-9][0-9]* running(, [1-9][0-9]* waiting)?|[1-9][0-9]* waiting))?$'
+
+# sa_answer <answer>: split a reconcile answer into `summary`, its JSON line, and
+# `text`, the text section after it (empty when it printed none).
+# shellcheck disable=SC2034  # summary and text are read by the caller
+sa_answer() {
+  summary=${1%%$'\n'*}
+  case $1 in *$'\n'*) text=${1#*$'\n'} ;; *) text='' ;; esac
+}
+
+# sa_held <ledger>: the keys of the entries the ledger holds, `changed`'s $held; []
+# when the ledger cannot be read, so an entry's error then counts as news.
+sa_held() { jq -c '(.entries // {}) | keys' "$1" 2>/dev/null || printf '[]\n'; }

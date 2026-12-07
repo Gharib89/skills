@@ -43,13 +43,13 @@ done
 
 summary=$(bash "$(dirname "${BASH_SOURCE[0]}")/reconcile.sh" "${pass[@]}"); rc=$?
 if [ "$rc" -ne 0 ]; then printf '%s\n' "$summary"; exit "$rc"; fi
-text=${summary#*$'\n'} summary=${summary%%$'\n'*}
+sa_answer "$summary"
 
 pid=$(cat "$ledger.watch" 2>/dev/null)
 alive=false
 [ -n "$pid" ] && sa_pid_runs "$pid" '*watch.sh*' && alive=true
 
-held=$(jq -c '(.entries // {}) | keys' "$ledger" 2>/dev/null) || held='[]'
+held=$(sa_held "$ledger")
 jq -cn --argjson s "$summary" --argjson a "$alive" --argjson held "$held" "$sa_jq_norm$sa_jq_changed"'
   ($s | changed($held; true)) as $c
   | {alive: $a, changed: $c, end_turn: ($a and ($c | not)), summary: (if $c then $s else null end), skill: $s.skill}' || exit 2

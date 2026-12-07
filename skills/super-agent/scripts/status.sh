@@ -120,10 +120,11 @@ now=$(jq -c --argjson now "$(sa_now_s)" --argjson week "$week" "$sa_jq_norm$sa_j
   | (.status.finished_ack // []) as $fack
   | [.entries[] | select(.kind == "task" and .stage == "settled" and .result != null
       and ("\(.key) \(.settled_at)" as $f | $fack | index($f) | not))] as $finished
+  | [.entries[] | select((.stage | IN("launched", "running", "at-rest")) and (.owner_run != true))] as $running
   | {rows: (((.needs // []) as $n | if ($n | length) > 0 then {"Needs you": ($n | needs_text)} else {} end)
       + row("Merged"; [$merged[] | "\(link(.repo; .number))" + (if .observed.pr.number then " PR [\(.observed.pr.number)](https://github.com/\(.repo)/pull/\(.observed.pr.number))" else "" end)]; ", ")
       + row("Finished"; [$finished[] | "\(.key): \(.result)"]; "; ")
-      + row("Running"; [.entries[] | select((.stage | IN("launched", "running", "at-rest")) and (.owner_run != true))
+      + row("Running"; [$running[]
           | "\(tlabel) \(state)" + (if .instance_id then " on \(.instance_id)" else "" end) + (if .steered == true then " (you spoke last)" else "" end)]; ", ")
       + row("Yours"; [.entries[] | select(.owner_run == true and is_open)
           | "\(tlabel) \(if .observed.pr.state == "open" then "PR open" elif .observed.pr.state == "merged" then "PR merged" elif .observed.pr.state == "closed" then "PR closed" else "no PR" end), yours for \(
@@ -132,7 +133,7 @@ now=$(jq -c --argjson now "$(sa_now_s)" --argjson week "$week" "$sa_jq_norm$sa_j
       + row("Waiting"; [waiting_list[] | .key | keylink]; ", ")
       + row("Reviewer limit"; [(.review_limits // [])[] | "\(.repo) merging on the fallback reviewer only (\(.reviewer) hit its usage limit at \(.since))"]; "; ")),
      counts: {needs: ((.needs // []) | length),
-       running: ([.entries[] | select((.stage | IN("launched", "running", "at-rest")) and (.owner_run != true))] | length),
+       running: ($running | length),
        waiting: (waiting_list | length)},
      merged_keys: [$merged[].key], finished_keys: [$finished[] | "\(.key) \(.settled_at)"],
      raised: [(.needs // [])[] | need_alerted as $al

@@ -38,9 +38,10 @@ this order:
    provider instance and model (`t3 thread show $T3CODE_THREAD_ID --json`),
    its message two lines: `/super-agent`, then
    `Handover: read <bearings file>. Morning report at <HH:MM>.` If the launch
-   fails, recreate the deleted schedules (the backstop only while it is
-   `enabled`), start the watcher, post the `status.sh --ledger <file> --digest`
-   block and say in one chat line that the handover failed: the next morning
+   fails, recreate the deleted schedules (the backstop only while
+   `schedules.sh --fleet <fleet> --ledger <ledger>` answers it `enabled`),
+   start the watcher, post the `status.sh --ledger <file> --digest` block and
+   say in one chat line that the handover failed: the next morning
    retries.
 5. Settle this thread: `t3_thread_organize` action `settle` on it.
 6. Post one line in chat: `Pin the new super agent: <link>`, the successor's

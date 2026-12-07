@@ -45,8 +45,8 @@ after windows are read this way.
   day. `over_1500` counts those longer than 1,500 characters; `median_chars` is
   their median length, the two middle lengths averaged when the count is even
   (baseline 833 on 19 Nov, target 300). `no_change_lines` counts the messages
-  that are exactly the no-change line reconcile prints when no row moved
-  (`No change: 1 needs you, 3 running`). `after_no_action` counts the wakes
+  that are exactly the no-change line (glossary), such as
+  `No change: 1 needs you, 3 running`. `after_no_action` counts the wakes
   that changed nothing yet posted a message, in all and `by_cause` (baseline
   31 on 19 Nov; target 0 from the watcher).
 - **Nothing changed**: a message matching any pattern in

@@ -122,27 +122,27 @@ watch that you did not launch is adopted in place of steps 1 and 2
    `rethread`, which is rung 3's. On the first wake, compare `.thread.branch`
    from `t3 thread show` with the entry's branch: the PR is found by branch, so
    when they differ, `ledger.sh --ledger <ledger> set <key> branch <json>`.
-3. **Watch.** Ask `scripts/watch.sh --ledger <ledger> --owed` in the
-   foreground; only on `watcher`, start `scripts/watch.sh` with step 5's flags
-   and `--timeout 7000` (seconds), Bash `run_in_background: true` and
-   `timeout: 7200000` (ms), then end your turn. While the `backstop` of
-   `scripts/schedules.sh --fleet <fleet> --ledger <ledger>` is `enabled` (an
-   open entry on a linked machine), keep one hourly backstop schedule bound
-   here: `list_scheduled_tasks` first, `schedule_task` it only when none is.
-   Otherwise `delete_scheduled_task` it: the wake timer covers this machine.
+3. **Watch.** While the `backstop` of `scripts/schedules.sh --fleet <fleet>
+   --ledger <ledger>` is `enabled`, keep one hourly backstop schedule bound
+   here (`list_scheduled_tasks`, then `schedule_task` if none); otherwise
+   `delete_scheduled_task` it. Then ask `scripts/watch.sh --ledger <ledger>
+   --owed` in the foreground: on `reconcile`, run step 5; on `watcher`, start
+   `scripts/watch.sh` with step 5's flags and `--timeout 7000` (seconds), Bash
+   `run_in_background: true` and `timeout: 7200000` (ms). Then end your turn.
 4. **Wake.** A watcher wake runs step 5. A backstop wake runs
    `scripts/pulse.sh` with step 5's flags. Read its `skill` first (below).
    `end_turn` true (`alive` true, `changed` false) posts the text and ends the
    turn; `alive` false starts the watcher; `changed` true makes its `summary`
    the answer step 5 acts on. **A stale copy**
-   (`skill.stale` true in a pulse or reconcile answer): say so once in chat
+   (`skill.stale` true): say so once in chat
    ([handover](reference/handover.md#a-stale-copy)).
 5. **Reconcile.** Reconcile first on every wake, unless the pulse ran it
-   or the watcher's answer carries its `summary`: `scripts/reconcile.sh
+   or the watcher's answer carries a `summary`: `scripts/reconcile.sh
    --ledger <ledger> --fleet <fleet> --quota <file> --instance <id>`
    (`<file>` and `<id>` from
    [the status block](reference/status-block.md#every-wake)). Do each action
-   it prints (Acting on the summary), post its text, then start the watcher
+   it prints (Acting on the summary), post its text (or status's block
+   when this wake recorded a need), then start the watcher
    again while an entry is open. **The text**, the lines after the JSON line
    of a reconcile, pulse or watcher answer, is the wake's whole chat message:
    post it as printed, adding nothing. Run those scripts bare, never through a

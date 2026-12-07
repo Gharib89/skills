@@ -39,13 +39,13 @@ check_rc "a 3,501-word SKILL.md fails" 1 "$(rc_of "$d")"
 check "the overrun message names the file and the count" \
   "skills/ship-run/SKILL.md: 3501 words, over the 3500-word budget" "$(out_of "$d")"
 
-# super-agent's own cap, 2495 (#1390), lowered by each later slice that deletes its prose.
-d=$(tree sa-at-cap); mkdir -p "$d/skills/super-agent"; words 2495 > "$d/skills/super-agent/SKILL.md"
+# super-agent's own cap, 2487 (#1396), lowered by each later slice that deletes its prose.
+d=$(tree sa-at-cap); mkdir -p "$d/skills/super-agent"; words 2487 > "$d/skills/super-agent/SKILL.md"
 check_rc "a 2,495-word super-agent SKILL.md passes" 0 "$(rc_of "$d")"
-d=$(tree sa-over-cap); mkdir -p "$d/skills/super-agent"; words 2496 > "$d/skills/super-agent/SKILL.md"
+d=$(tree sa-over-cap); mkdir -p "$d/skills/super-agent"; words 2488 > "$d/skills/super-agent/SKILL.md"
 check_rc "a 2,496-word super-agent SKILL.md fails" 1 "$(rc_of "$d")"
 check "its overrun message names its own budget" \
-  "skills/super-agent/SKILL.md: 2496 words, over the 2495-word budget" "$(out_of "$d")"
+  "skills/super-agent/SKILL.md: 2488 words, over the 2487-word budget" "$(out_of "$d")"
 
 # Lines are no longer the measure: a long file inside the word budget passes,
 # which is what keeps a skill from dodging the budget with long lines instead.

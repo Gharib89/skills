@@ -220,4 +220,16 @@ check "the row is stamped with the running copy's version by default" \
 check "an owner read writes the file reconcile reads, so its wake changed something" 0 \
   "$(R --day "$day" --transcript "$tmp/t4.jsonl" --version 9.9.9 | jq .row.wakes.changed_nothing)"
 
+# --- the no-change line pattern: status.sh's exact form, its near misses refused --
+source "$s/lib/changed.sh"
+# shellcheck disable=SC2154  # sa_no_change_re is set by lib/changed.sh
+ncl() { jq -rn --arg t "$1" --arg re "$sa_no_change_re" '$t | test($re)'; }
+for t in "No change" "No change: 1 needs you, 3 running, 2 waiting" "No change: 12 running" "No change: 1 needs you, 2 waiting"; do
+  check "the no-change line is counted: $t" true "$(ncl "$t")"
+done
+for t in "No change: 0 running" "No change: 2 waiting, 1 running" "No change: 1 running, 1 running" \
+  "No change, all quiet" "no change: 1 running" " No change" "No change: 1 running at 10:00" "No change: 1 needs you, "; do
+  check "a near miss is not: $t" false "$(ncl "$t")"
+done
+
 finish

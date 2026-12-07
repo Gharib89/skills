@@ -11,14 +11,16 @@
 quiet='{}'
 woken() {
   case $1 in checks-finished|pr-opened|stall-window) ;; *) return 0 ;; esac
-  local fp ans held
+  local fp ans held c
   fp=$(jq -cn --arg e "$1" --argjson x "$2" --argjson o "$3" '[$e, $x.rest_since, $x.stalls, $x.error, $o] | tostring')
   [ "$(jq -r --arg k "$key" --arg f "$fp" '.[$k] == $f' <<<"$quiet")" != true ] || return 1
   ans=$(bash "$(dirname "${BASH_SOURCE[0]}")/../reconcile.sh" --ledger "$ledger" --stall-window "$window" --wait-window "$wait_window" ${pass[@]+"${pass[@]}"} 2>/dev/null) \
     || { summary='' text=''; return 0; }
-  summary=${ans%%$'\n'*} text=${ans#*$'\n'}
-  held=$(jq -c '(.entries // {}) | keys' "$ledger" 2>/dev/null) || held='[]'
-  if [ "$(jq -r --argjson held "$held" "$sa_jq_norm$sa_jq_changed"'changed($held; false)' <<<"$summary")" = true ]; then return 0; fi
+  sa_answer "$ans"
+  held=$(sa_held "$ledger")
+  # a read that fails is never a verdict: it wakes
+  c=$(jq -r --argjson held "$held" "$sa_jq_norm$sa_jq_changed"'changed($held; false)' <<<"$summary") || return 0
+  [ "$c" != true ] || return 0
   quiet=$(jq -c --arg k "$key" --arg f "$fp" '.[$k] = $f' <<<"$quiet")
   return 1
 }
