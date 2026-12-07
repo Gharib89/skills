@@ -24,15 +24,19 @@ lists the fields; this file holds the rules behind them.
   `--timeout 7000` (seconds): a background Bash stops at 2 h, so the watcher
   times out first.
 - It exits only on a changed row or an owed action. On `checks-finished`,
-  `pr-opened` or `stall-window` it runs reconcile itself and exits only when
-  that answer changed something (a stall below the cap moves no row), with the
-  answer as `summary` and its text after the JSON line. Otherwise that
-  reconcile moved the baseline and it keeps watching.
+  `pr-opened`, `stall-window` or `owner-run-due` it runs reconcile itself and
+  exits only when that answer changed something (a stall below the cap moves no
+  row), with the answer as `summary` and its text after the JSON line.
+  Otherwise that reconcile moved the baseline and it keeps watching.
 - A finished run is reported only if it is still at rest `--recheck` seconds
   later (default 90): a run awaiting its own subagent restarts.
 - `stall-window` is an entry at rest with no new run for `--stall-window`
   seconds (default 900); a rest on the waiting line takes the wait window
   instead (below).
+- `owner-run-due` is an owner-run entry (ticket or task) 3 days into the
+  owner's hands and not yet reminded: the wake whose reconcile lists the one
+  `owner-run` row ("watch or drop?") and stamps `owner_run_reminded`, so it
+  wakes once. It needs no linked machine.
 - It re-reads the ledger each poll, and skips an entry `reconcile` has not
   observed yet (`unobserved`).
 - A remote entry (an `environment_id`) is read on its machine over SSH, one
