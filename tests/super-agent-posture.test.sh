@@ -38,7 +38,7 @@ check_rc "a bare call exits 2" 2 "$(P 'Mon 2026-11-23 13:50' >/dev/null 2>&1; ec
 check_rc "away until a malformed time exits 2" 2 "$(P 'Mon 2026-11-23 13:50' away until 5pm >/dev/null 2>&1; echo $?)"
 printf 'nope\n' > "$tmp/bad-fleet.json"
 check_rc "an unreadable fleet file exits 2" 2 "$(SA_NOW=$(at 'Mon 2026-11-23 13:50') bash "$s/posture.sh" --ledger "$led" --fleet "$tmp/bad-fleet.json" show >/dev/null 2>&1; echo $?)"
-for bad in '{"away":"x"}' '[1]' '{"back":{"at":"x"}}' '{"published":"maybe"}'; do
+for bad in '{"away":"x"}' '[1]' '{"back":{"at":"x"}}' '{"published":"maybe"}' '' '{}{}'; do
   reset; mkdir -p "$tmp/state"; printf '%s\n' "$bad" > "$post"
   out=$(P 'Mon 2026-11-23 13:50' show 2>/dev/null); rc=$?
   check_rc "a posture file shaped $bad exits 2" 2 "$rc"

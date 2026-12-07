@@ -51,7 +51,7 @@
 #         followed a passed request; each of the other three from the logs beside the
 #         ledger, null with no log), one line per row to raise; `week`
 #         is the first and last work day read for a window of work days
-# exit: 0 answered · 2 usage, an unreadable ledger or fleet file, no thread id, no transcript
+# exit: 0 answered · 2 usage, an unreadable ledger, fleet or posture file, no thread id, no transcript
 #       for it, an unread version, a malformed transcript, log, trial table, quota or review-check history, targets or
 #       pattern file, a week or work day missing its row, or a file that could not
 #       be read or written

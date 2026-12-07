@@ -66,8 +66,9 @@ after windows are read this way.
   default `~/.t3/userdata/logs/boot-service.log`), the pinned thread's
   turn-end pushes: `publishing agent activity for thread` entries with that
   thread id and a `completed` or `failed` phase, the third of a turn's pushes
-  and the only one that notifies the phone (measured). `turn_end` is the day's
-  count and `off_hours` those outside work hours, target 0. The entries have a
+  and the only one that notifies the phone (measured by a probe of how the
+  phone is kept silent in off hours). `turn_end` is the day's count and
+  `off_hours` those outside work hours, target 0. The entries have a
   time and no date, so the date is counted back from the log's last write, a
   day for each time that runs backwards: a silent day in the log shifts the
   dates before it. `null` with no readable log or no thread id, never 0.

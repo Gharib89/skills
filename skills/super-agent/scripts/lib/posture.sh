@@ -1,7 +1,9 @@
 # The owner's posture, sourced after `_lib.sh` by the scripts that judge it: present, away or off hours, read from the
 # posture file (`posture.json` beside the ledger, written only by `posture.sh`) and the
 # clock against the fleet file's `work_week` and `work_hours`. The super agent never
-# infers posture from chat; `status`, `watch` and `posture` all judge it here.
+# infers posture from chat; `status`, `watch`, `posture`, `setup` and the scorecard all
+# judge it here. It also holds `wake_text`, the rule reconcile and wake share for a
+# wake's chat message, since the away line is part of it.
 
 # The default work hours, one local range, when the fleet file has no `work_hours`.
 # shellcheck disable=SC2034  # read by setup.sh
@@ -105,8 +107,9 @@ sa_posture_file() { printf '%s/posture.json\n' "$(dirname "$1")"; }
 sa_posture_read() {
   local bad
   [ -e "$1" ] || { printf '{}\n'; return 0; }
-  bad=$(jq -r 'def num: type == "number";
-    if type != "object" then "not a posture file (a JSON object)" else
+  # slurped, so an empty file or two objects in one is refused too
+  bad=$(jq -rs 'def num: type == "number";
+    if length != 1 or (.[0] | type) != "object" then "not a posture file (a JSON object)" else .[0] |
     [(select(has("away") and ((.away | type == "object" and (.since | num) and (.until | num)) | not))
         | "away is not {since, until} in epoch seconds"),
      (select(has("back") and ((.back | type == "object" and (.at | num) and (.since | num or . == null)) | not))

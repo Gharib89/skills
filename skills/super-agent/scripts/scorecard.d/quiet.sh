@@ -10,10 +10,10 @@ qwh=$(sa_week_hours "$fleet") || { printf '%s\n' "$qwh"; exit 2; }
 qweek=$(jq -c .week <<<"$qwh") qhours=$(jq -c .hours <<<"$qwh")
 # The away window as {since, until}: the away, ended where a later `back` was typed, or,
 # once `back` removed the away, the stretch that back ended; null with neither.
-qaway=$(sa_posture_read "$(sa_posture_file "$ledger")") || { printf '%s\n' "$qaway"; exit 2; }
+qpost=$(sa_posture_read "$(sa_posture_file "$ledger")") || { printf '%s\n' "$qpost"; exit 2; }
 qaway=$(jq -c '(.away // null) as $a | (.back // null) as $b
   | if $a != null then {since: $a.since, until: (if $b != null and $b.at >= $a.since then [$a.until, $b.at] | min else $a.until end)}
-    elif $b != null and $b.since != null then {since: $b.since, until: $b.at} else null end' <<<"$qaway")
+    elif $b != null and $b.since != null then {since: $b.since, until: $b.at} else null end' <<<"$qpost")
 qsvc=${SA_T3_SERVICE_LOG:-${HOME:-}/.t3/userdata/logs/boot-service.log}
 
 # The pinned thread's turn-end pushes in the service log: an entry opened by a `publishing agent
