@@ -101,23 +101,24 @@ not launch is adopted in place of steps 1 and 2
    --machine <this machine's fleet key> --thread $T3CODE_THREAD_ID --out <launch
    file>`, `<launch file>` one per ticket beside the ledger, with the flags the
    ticket needs (Routing, Placement), `--note <text>` for a line only its thread
-   reads, and `--raise <n>` on a raised launch. It claims, routes, places,
-   writes the launch message and records the entry. On `launch: false`, act on
-   the `reason` as Claims, Routing and Placement say; `no_owner_skill`,
+   reads, and `--raise <n>` on a raised launch. On `launch: false`, act on the
+   `reason` as Claims, Routing and Placement say; `no_owner_skill`,
    `no_instance` and `stale_ship` are holds to escalate
    ([wake-actions](reference/wake-actions.md#escalate)). On `launch: true`, add
    each name in `needs` to `args` and call `t3_thread_launch` with `args`, never
    `delegate_task` ([step-ins](reference/step-ins.md#sending-the-launch)).
 2. **Record.** `scripts/launch.sh record --launch <launch file> --thread <id>
    --ledger <ledger>`, `<id>` the id `t3_thread_launch` returned, with no turn
-   end between the two; post its `status`. A triaged ticket now shipping takes
-   a new launch and record, never `rethread` (rung 3's). On the first wake,
-   compare `.thread.branch` from `t3 thread show` with the entry's branch, and
-   when they differ `ledger.sh --ledger <ledger> set <key> branch <json>`.
+   end between the two; post its `status`, or on an owner turn run step 4 and
+   post its text instead, which starts the watcher. A triaged ticket now
+   shipping takes a new launch and record, never `rethread` (rung 3's). On the
+   first wake, compare `.thread.branch` from `t3 thread show` with the entry's
+   branch, and when they differ `ledger.sh --ledger <ledger> set <key> branch
+   <json>`.
 3. **Watch.** While the `backstop` of `scripts/schedules.sh --fleet <fleet>
    --ledger <ledger>` is `enabled`, keep one hourly backstop schedule bound
    here (`list_scheduled_tasks`, then `schedule_task` if none); otherwise
-   `delete_scheduled_task` it. The wake command starts the watcher.
+   `delete_scheduled_task` it.
 4. **Wake.** Every wake not the owner's saves its thread reads (below), then
    runs the **wake command**: `scripts/wake.sh --ledger <ledger> --fleet <fleet>
    --quota <file> --machine <this machine's fleet key> --instance <id> --reads
