@@ -41,7 +41,8 @@ drop_legacy_keys() {
 # With no instance rows (no --instances, or an answer with none), setup cannot tell
 # which providers T3 has, so a file that holds providers keeps exactly its keys
 # (#1575), probed facts on them refreshed: a key added here is one route may launch on.
-# keys_before is drop_legacy_keys' snapshot: with no rows it dropped nothing, so it is the file's own key set.
+# keys_before is drop_legacy_keys' snapshot of the file's keys; with no rows it
+# dropped none, so $existing still holds exactly those keys.
 keep_file_keys() {
   [ "$(jq 'length' <<<"$all_rows")" -eq 0 ] && [ "$(jq '.providers // {} | length' <<<"$existing")" -gt 0 ] || return 0
   merged=$(jq -c --argjson k "$keys_before" '.providers |= with_entries(select(.key | IN($k[])))' <<<"$merged")
