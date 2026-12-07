@@ -62,6 +62,9 @@ rm -f "$cut"; echo 'not json' > "$HOME/.claude/settings.json"
 out=$(S --write --name laptop 2>/dev/null)
 check "a settings file that is no JSON writes no cut, and raises a need" "false false 1" \
   "$(jq -r .home.written <<<"$out") $([ -f "$cut" ] && echo true || echo false) $(jq '[.home.needs[] | select(test("cut was not written \\(.*cannot read its plugins"))] | length' <<<"$out")"
+: > "$HOME/.claude/settings.json"
+out=$(S --write --name laptop 2>/dev/null)
+check "an empty settings file holds no plugins, so the installed record alone resolves them" "true" "$(jq '.enabledPlugins["eli5@claude-community"] == false' "$cut")"
 rm -f "$HOME/.claude/settings.json" "$HOME/.claude/plugins/installed_plugins.json" "$cut"
 
 H=$XDG_STATE_HOME/super-agent/home

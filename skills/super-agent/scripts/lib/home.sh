@@ -47,7 +47,8 @@ sa_loaded_skill() {
 # own listing names only the skills left on. Also writes the listing to
 # `skills.json`. Exits 1, its reason on stderr, when the cut file is no JSON
 # object or a read fails (`claude mcp list`, or one naming no t3-code; the
-# transcript's listing; `skills.json`). Exits 3, the cut still printed, when it
+# transcript's listing; `skills.json`; the config root's settings or installed
+# plugins file when it is no JSON). Exits 3, the cut still printed, when it
 # switches no skill off: no listing, found or saved, names one to switch off.
 sa_home_cut() {
   local prev='{}' listing='{}' saved='{}' t='' f mcp servers rules plugins
@@ -81,7 +82,7 @@ sa_home_cut() {
   plugins='[]'
   for f in "$rules/settings.json" "$rules/plugins/installed_plugins.json"; do
     [ -f "$f" ] || continue
-    plugins=$(jq -c --argjson a "$plugins" '$a + [(.enabledPlugins // {}), (.plugins // {}) | objects | keys[]]' "$f" 2>/dev/null) \
+    plugins=$(jq -cn --argjson a "$plugins" '$a + [inputs | (.enabledPlugins // {}), (.plugins // {}) | objects | keys[]]' "$f" 2>/dev/null) \
       || { echo "$f: cannot read its plugins" >&2; return 1; }
   done
   local cut
