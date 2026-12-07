@@ -13,7 +13,8 @@ s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/fake"
-export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake TZ=UTC
+# XDG_CONFIG_HOME: status reads the default fleet file under it, never the machine's own
+export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake TZ=UTC XDG_CONFIG_HOME=$tmp/config
 sa_fake_install "$tmp/bin"
 led=$tmp/ledger.json post=$tmp/posture.json alerts=$tmp/needs-alerts.jsonl
 repo=acme/widgets
@@ -102,6 +103,16 @@ cp "$tmp/night.json" "$led"; jq -c 'del(.status.digest_at)' "$led" > "$led.t"; m
 out=$(S --digest | jq -r .block)
 check "a ledger that never printed a digest has nothing to come back from: the plain digest" \
   0 "$(grep -c -e '^\*\*Back' -e '^Since' <<<"$out")"
+# the morning report runs status with no --fleet: the default fleet file's hours decide
+mkdir -p "$tmp/config/super-agent"
+jq -n '{work_week: [1,2,3,4,5], work_hours: "08:00-17:00"}' > "$tmp/config/super-agent/fleet.json"
+cp "$tmp/night.json" "$led"; rm -f "$alerts"
+SA_NOW=$(( $(at "2026-11-24 08:00") + 30 ))
+out=$(S --digest)
+check "work hours 08:00-17:00 in the default fleet file, no --fleet: the 08:00 digest is the return digest" \
+  "**Back after 15 h: 1 needs you, 1 launched.**" "$(jq -r .block <<<"$out" | head -n1)"
+check "and it raises the need off hours held" 1 "$(jq '.raised | length' <<<"$out")"
+rm -f "$tmp/config/super-agent/fleet.json"
 
 # --- the return digest: headline, needs, Since, the rest minus Merged, once -------------
 afternoon

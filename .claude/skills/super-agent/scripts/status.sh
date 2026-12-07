@@ -36,8 +36,8 @@
 #
 # A need is printed with its alert mark: the needs print whenever one has no
 # `alerted` yet, and status sets it. A blocking need alerted 4 working hours ago
-# (hours on the fleet file's `work_week` days in local time, Mon to Fri without
-# --fleet) is raised once more: status sets its `reminded` and the needs print
+# (hours on the fleet file's `work_week` days in local time; --fleet defaults to
+# `super-agent/fleet.json` under $XDG_CONFIG_HOME, Mon to Fri when absent) is raised once more: status sets its `reminded` and the needs print
 # again; never a third time. A need 0.46.0 pushed counts as alerted at its
 # `since`. Each alert and reminder is a line in `needs-alerts.jsonl` beside the
 # ledger, {at, event: alert|reminder, key, action, class}, which the scorecard
@@ -90,7 +90,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/status.d/away.sh" || sa_tooling "cannot s
 
 usage='usage: status --ledger <file> [--quota <file>] [--instance <id>] [--fleet <file>] [--digest]'
 sa_help "$usage" "$@"
-ledger='' digest=false quota='' instance='' fleet=''
+ledger='' digest=false quota='' instance='' fleet=$sa_default_fleet
 while [ $# -gt 0 ]; do
   case $1 in
     --digest) digest=true; shift; continue ;;
@@ -110,10 +110,8 @@ if [ -n "$quota" ]; then
   sa_quota_file "$quota"
   qdoc=$(cat "$quota")
 fi
-week='[1,2,3,4,5]'
-if [ -n "$fleet" ]; then
-  week=$(sa_work_week "$fleet") || { printf '%s\n' "$week"; exit 2; }
-fi
+week=$(sa_week_hours "$fleet") || { printf '%s\n' "$week"; exit 2; }
+week=$(jq -c .week <<<"$week")
 posture=$(sa_posture "$ledger" "$fleet") || { printf '%s\n' "$posture"; exit 2; }
 
 # The rows as the ledger holds them now: {rows: {"Needs you" (the needs-you message),
