@@ -69,7 +69,8 @@ exceptions bound these rules.
   `handover` makes too), and its thread with the `t3` CLI,
   for the same reason: it composes no other skill, so no adapter is beside it;
   both only read, but for `watch --wake`, which wakes the super agent's own
-  thread with `t3 thread send` when it ends on an event. Its `wake` command
+  thread with `t3 thread send` when it ends on an event, as its `wake-timer`
+  does when the timer is due. Its `wake` command
   starts each launched ticket's thread with `t3 thread start`, the same way,
   once per launch and never retried (a failed start is undone and escalated),
   and reads threads with `t3 thread show`. Its `claim` posts and deletes its

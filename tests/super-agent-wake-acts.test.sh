@@ -55,9 +55,15 @@ check "the watcher runs" yes "$(watcher_runs)"
 fresh
 cp -R "$s" "$tmp/dead" && printf '#!/usr/bin/env bash\necho "launch: died" >&2; exit 1\n' > "$tmp/dead/launch.sh"
 out=$(s=$tmp/dead W)
-check "a launch that answers no JSON line is an escalate row, reason error, its stderr the detail" \
-  '{"reason":"launch","launch":"error","detail":"launch: died"}' \
-  "$(J | jq -c '.summary.escalate[] | select(.key == "acme/widgets#9") | {reason, launch: .detail.launch, detail: .detail.detail}')"
+D9() { J | jq -c '.summary.escalate[] | select(.key == "acme/widgets#9") | {reason, launch: .detail.launch, error: .detail.error}'; }
+check "a launch that answers no JSON line escalates as launch, launch's reason error, its stderr the error" \
+  '{"reason":"launch","launch":"error","error":"launch: died"}' "$(D9)"
+sa_stop_watcher "$led"
+fresh
+printf '#!/usr/bin/env bash\necho "{\\"error\\": \\"cannot read acme/widgets#9\\"}"; echo noise >&2; exit 2\n' > "$tmp/dead/launch.sh"
+out=$(s=$tmp/dead W)
+check "a launch that exits on a tooling error carries that error, not its stderr" \
+  '{"reason":"launch","launch":"error","error":"cannot read acme/widgets#9"}' "$(D9)"
 sa_stop_watcher "$led"
 
 # --- a placement on another machine is the model's -------------------------------
