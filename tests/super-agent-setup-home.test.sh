@@ -35,8 +35,10 @@ check "a systemctl that cannot be read is one row saying so, never not running" 
 rm -f "$SA_FAKE/timer-unreadable"
 S --write --name laptop >/dev/null
 check "it answers where the folder is" "$XDG_STATE_HOME/super-agent/home" "$(jq -r .home.folder <<<"$out")"
-check "and its Stop hook is the watch guard" "1 1 true" \
+check "and its first Stop hook is the watch guard" "2 1 true" \
   "$(jq '.hooks.Stop | length' "$hc") $(jq -r '.hooks.Stop[0].hooks[0].command' "$hc" | grep -c "super-agent/scripts/watch-guard.sh' || true$") $(jq .home.watch_guard <<<"$out")"
+check "its second Stop hook is the compact guard, which the setup writes into the folder's settings" "1 true" \
+  "$(jq -r '.hooks.Stop[1].hooks[0].command' "$hc" | grep -c "super-agent/scripts/compact-guard.sh' || true$") $(jq .home.compact_guard <<<"$out")"
 check "its other PreToolUse entry is the observe hook and its UserPromptSubmit hook the question flag" "1 1 true true" \
   "$(jq -r '.hooks.PreToolUse[1].hooks[0].command' "$hc" | grep -c "super-agent/scripts/observe.sh' || true$") \
 $(jq -r '.hooks.UserPromptSubmit[0].hooks[0].command' "$hc" | grep -c "super-agent/scripts/question-flag.sh' || true$") $(jq .home.observe <<<"$out") $(jq .home.question_flag <<<"$out")"
@@ -48,6 +50,7 @@ out=$(S --write --name laptop)
 check "its third PreToolUse entry is the call guard, which refuses with exit 2 and so ends no || true" "1 1 true" \
   "$(jq -r '.hooks.PreToolUse[2].hooks[0].command' "$hc" | grep -c "super-agent/scripts/call-guard.sh'$") \
 $(jq -r '.hooks.PreToolUse[2].matcher' "$hc" | grep -c 't3_thread_send_attachments|mcp__t3-code__pull_request_merge|Bash$') $(jq .home.call_guard <<<"$out")"
+check "the proposal's missing compact guard is one Needs you row" 1 "$(jq '[.home.needs[] | select(test("compact guard"))] | length' <<<"$prop")"
 check "the proposal's missing call guard is one Needs you row" 1 "$(jq '[.home.needs[] | select(test("call guard"))] | length' <<<"$prop")"
 cp "$hc" "$tmp/first.json"; printf '{"x":1}\n' > "$hc"
 S --write --name laptop >/dev/null

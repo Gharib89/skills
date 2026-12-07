@@ -1,14 +1,17 @@
-# Daily handover
+# Handover
 
 `scripts/` is under this skill's base directory; the ledger and fleet file are
 defined in SKILL.md's `## The scripts` and `## Setup`.
 
-The morning report starts a fresh super-agent thread, so compactions and stale
-context never pile up in one. It is the one exception to SKILL.md's The loop
-watcher
-rule and to the Hard rules: the successor is launched without a claim and is
-never recorded or watched, and this thread settles itself. The old thread, in
-this order:
+A **handover** moves the super agent to a fresh thread so it runs the current
+skill copy. It runs at the morning report on a day `scripts/handover.sh --due`
+answers `due` true (the loaded copy is older than the source's), and never
+otherwise: compaction, not the handover, holds the context down (the compact
+guard compacts the thread at 150k), so a day on a current copy hands nothing
+over, and the owner's pin request comes once per release. It is the one
+exception to SKILL.md's The loop watcher rule and to the Hard rules: the
+successor is launched without a claim and is never recorded or watched, and
+this thread settles itself. The old thread, in this order:
 
 1. Save every `projects` row of `t3_project_list` to a file as one JSON
    array (call again with `cursor` set to `nextCursor` until it is null). Then
@@ -62,6 +65,7 @@ Then post the `status.sh --ledger <file> --digest` block.
 Every pulse and reconcile answer carries `skill` {loaded, source, stale}:
 `stale` true means this running copy is older than the one on `Gharib89/skills`.
 Say so once in chat, naming both versions (no ledger need: no entry is stale):
-the next daily handover above refreshes it. With no morning report
-scheduled, the refresh, `npx skills@1.8.1 add Gharib89/skills --skill
-super-agent --agent claude-code -g -y`, is the owner's to run or approve.
+the next handover above refreshes it, at the first morning report that
+finds it stale. With no morning report scheduled, the refresh, `npx
+skills@1.8.1 add Gharib89/skills --skill super-agent --agent claude-code -g
+-y`, is the owner's to run or approve.

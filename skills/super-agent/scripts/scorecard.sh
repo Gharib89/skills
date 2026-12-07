@@ -14,8 +14,8 @@
 # `--day`, `row` backfills: it counts every day from the day after the latest
 # row through yesterday (yesterday alone with no row yet), never replacing a
 # row, and skips a day no transcript entry falls on. The super agent's morning
-# report wake runs it on every fire, whether or not a handover follows, and the
-# daily handover runs it again. The transcript is every
+# report wake runs it on every fire, whether or not a handover follows, and a
+# handover runs it again. The transcript is every
 # Claude Code transcript (`*.jsonl` under `$CLAUDE_CONFIG_DIR/projects` and
 # `~/.claude*/projects`, subagents aside) that names the thread id and loaded
 # the super-agent skill: a child's transcript names the id too, in its launch
@@ -57,6 +57,7 @@
 #       be read or written
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
+source "$(dirname "${BASH_SOURCE[0]}")/lib/context.sh" || sa_tooling "cannot source lib/context.sh"
 
 usage='usage: scorecard row --ledger <file> [--day <YYYY-MM-DD>] [--thread <id>] [--transcript <file>]... [--version <v>]... | scorecard review --ledger <file> [--week <YYYY-MM-DD> | --from <YYYY-MM-DD> --work-days <n> [--fleet <file>]] [--targets <file>]'
 sa_help "$usage" "$@"
@@ -123,6 +124,7 @@ patterns=$(jq -Rsr 'split("\n") | map(select(length > 0 and (startswith("#") | n
 
 source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/logs.sh" || sa_tooling "cannot source scorecard.d/logs.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/floor.sh" || sa_tooling "cannot source scorecard.d/floor.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/wakes.sh" || sa_tooling "cannot source scorecard.d/wakes.sh"
 
 source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/slim.sh" || sa_tooling "cannot source scorecard.d/slim.sh"
 
@@ -133,8 +135,8 @@ if [ -z "$days_given" ] && [ -z "$(jq -r --arg d "$day" 'first(.[] | select(.ts 
   skipped+=("$day"); continue
 fi
 row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
-  --arg thread "${thread:-}" --arg nc "$patterns" --arg ncl "$sa_no_change_re" --argjson logs "$logs" --argjson timer "$timer" --argjson rlog "$rlog" --argjson clog "$clog" --argjson qlog "$qlog" --argjson cglog "$cglog" --argjson nlog "$nlog" --argjson cut "$cut" \
-  --slurpfile led <(printf '%s\n' "$doc") --slurpfile archive <(cat "$ledger.archive.jsonl" 2>/dev/null) --slurpfile sv <(cat "$dir/second-views.jsonl" 2>/dev/null) "$sa_jq_norm$sa_jq_open$sa_jq_changing$sa_jq_floor"'
+  --arg thread "${thread:-}" --arg nc "$patterns" --arg ncl "$sa_no_change_re" --argjson logs "$logs" --argjson timer "$timer" --argjson rlog "$rlog" --argjson clog "$clog" --argjson qlog "$qlog" --argjson cglog "$cglog" --argjson nlog "$nlog" --argjson cut "$cut" --argjson limit "$sa_context_limit" \
+  --slurpfile led <(printf '%s\n' "$doc") --slurpfile archive <(cat "$ledger.archive.jsonl" 2>/dev/null) --slurpfile sv <(cat "$dir/second-views.jsonl" 2>/dev/null) "$sa_jq_norm$sa_jq_open$sa_jq_changing$sa_jq_floor$sa_jq_wakes"'
   def wsum: reduce .[] as $t ({in: 0, cw: 0, cr: 0, out: 0}; .in += $t.in | .cw += $t.cw | .cr += $t.cr | .out += $t.out);
   def total: .in + .cw + .cr + .out;
   def weighted: .in + 2 * .cw + 0.1 * .cr + 5 * .out;
@@ -150,27 +152,6 @@ row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
     "AskUserQuestion", "PushNotification", "mcp__t3-code__t3_thread_interrupt", "mcp__t3-code__t3_thread_configure",
     "mcp__t3-code__schedule_task", "mcp__t3-code__delete_scheduled_task", "mcp__t3-code__delegate_task",
     "mcp__t3-code__link_pull_request", "Write", "Edit", "Agent", "Artifact"];
-  def boiler: ["<local-command-", "<command-name>/compact", "<command-name>/reload-skills", "<command-name>/model",
-    "This session is being continued", "Base directory for this skill", "[Image:", "<system-reminder>",
-    "(Re-invocation of"] as $p | . as $t | any($p[]; . as $q | $t | startswith($q));
-  # What woke a turn, from its trimmed text, the background commands started so
-  # far ($bg: tool-use id to command) and the entry origin kind ($o).
-  def cause($bg; $o): . as $t
-    | if $t | startswith("<task-notification>") then
-        (($t | capture("<tool-use-id>(?<id>.*?)</tool-use-id>").id // null) as $id | ($bg[$id // ""] // "")) as $c
-        | if ($c | test("watch(-fired|-thread|-\\d+)?\\.sh")) or ($t[0:400] | test("watch"; "i")) then "watcher" else "other background" end
-      elif $t | startswith("[T3 Code:") then
-        if ($t[0:60] | contains("scheduled task") | not) then "other"
-        elif ($t | contains("Backstop:")) or ($t | contains("Wake: reconcile")) then "backstop" else "other scheduled" end
-      elif ($t | startswith("Wake: reconcile")) or ($t | startswith("Backstop:")) then "backstop"
-      elif ($t | startswith("Morning report")) or ($t | startswith("Wake:")) or ($t | startswith("Quota launch wake")) then "other scheduled"
-      elif $o == "plugin" or ($t | startswith("The smart-compact plugin")) then "compaction resume"
-      elif $o == "peer" or ($t | startswith("Another Claude session")) then "other"
-      elif ($t | startswith("Note: the T3 server restarted")) or ($t | startswith("[Your previous response"))
-        or ($t | startswith("Continue where you left off")) then "restart or harness"
-      elif $t | startswith("Wake timer:") then "wake timer"
-      elif $t | startswith("Recurring check:") then "recurring check"
-      else "owner" end;
   # The wakes of one transcript: a wake is a turn start (a user entry that is no
   # tool result and no boilerplate) and runs to the next. Tokens are summed once
   # per API call: a message id seen again replaces its earlier usage.
@@ -208,6 +189,7 @@ row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
   | ([$ents[] | select((ended | epoch) as $e | $e != null and $e >= $d0 and $e < $d1)] | length) as $settled
   | ([$all | group_by(.f)[] | fresh_calls($day) | ctx] | median) as $fresh
   | ([$all | group_by(.f)[] | compacted_calls($day) | ctx] | median) as $compacted
+  | ([$calls | unique_by(.id)[] | ctx] | if length == 0 then null else (([.[] | select(. > $limit)] | length) / length * 100 | round) / 100 end) as $over
   | (if $cut == null then null else {calls: [$calls[] | .tools[] | select(cut_call($cut))] | length} end) as $denied
   | ($wakes | map(.tok) | wsum) as $tok
   | ($wakes | map(select(.changed | not) | .tok) | wsum) as $nctok
@@ -261,7 +243,7 @@ row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
      by_cause: ($wakes | bycause),
      changed_nothing: ($wakes | map(select(.changed | not)) | length),
      changed_nothing_by_cause: ($wakes | map(select(.changed | not)) | bycause)},
-   floor: {fresh: $fresh, compacted: $compacted},
+   floor: {fresh: $fresh, compacted: $compacted, over_150k: $over},
    denied: $denied,
    tokens: {total: ($tok | total), weighted: ($tok | weighted | round), per_open: ($tok | weighted | per($open)),
      nothing_changed_share: (if ($tok | weighted) > 0 then (($nctok | weighted) / ($tok | weighted) * 100 | round) / 100 else null end)}}

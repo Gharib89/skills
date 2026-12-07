@@ -35,7 +35,7 @@ the owner's yes: a schedule runs unattended, so the owner chooses each one
      `/retro-run`.
 5. On a no, or no answer, create nothing. Delete a schedule only on the
    owner's word, or in the
-   [daily handover](../SKILL.md#daily-handover), which recreates it in the
+   [handover](../SKILL.md#handover), which recreates it in the
    successor thread.
 6. After a restart or compaction, run `list_scheduled_tasks`: a morning report
    bound here whose prompt is not the one `scripts/schedules.sh --fleet

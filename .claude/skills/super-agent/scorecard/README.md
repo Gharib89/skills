@@ -6,7 +6,7 @@ transcripts; its header gives the usage and output. `scorecard.jsonl`, beside
 the ledger, holds the rows. `row` with no `--day` backfills: it counts each
 day after the latest row through yesterday, and skips a day no transcript
 entry falls on. The morning report wake runs it on every fire, whether or not a
-handover follows, and the daily handover runs it again, which counts no day
+handover follows, and a handover runs it again, which counts no day
 twice; a `--day` run counts one day by hand, replacing its row. At the first
 handover of a week the handover runs the weekly review, whose rows join the
 bearings file's Needs you.
@@ -76,6 +76,9 @@ after windows are read this way.
   compaction summary. `null` with none that day. Baselines before the cut:
   65.0k fresh, 76.4k after a compaction; `floor.fresh` targets 32k,
   and the 42k `floor.compacted` target belongs to the wake command slice.
+  `floor.over_150k` is the share of the day's calls (one per API message)
+  whose context is above 150k, `null` with no call; baseline 0.56, target 0.1
+  or less, the point where the compact guard compacts the pinned thread.
 - **Cut calls**: `denied.calls` counts the day's calls that name what the super
   agent folder's `.claude/settings.json` cut: a denied tool or a tool of a
   denied server, a `Skill` call for a switched-off skill, or a `ToolSearch`

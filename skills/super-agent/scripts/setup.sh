@@ -84,7 +84,7 @@
 #         fails is `unavailable` with a `reason` in `fleet.providers` (a `cursor` or `grok` one is `unknown`: no usage read exists), not a
 #         warning; `instances` one {instance_id, driver, quota_source, auth,
 #         auth_reason, status} per enabled instance; `home` the super agent folder,
-#         {folder, settings, written, guard, call_guard, watch_guard, question_flag, observe,
+#         {folder, settings, written, guard, call_guard, watch_guard, compact_guard, question_flag, observe,
 #         stale, project_id, needs}: --write rewrites the folder's generated
 #         `.claude/settings.local.json` (the hooks) and `.claude/settings.json`
 #         (the context floor cut, reference/setup.md), `stale` is

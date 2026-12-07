@@ -81,12 +81,12 @@ skill's base directory.
 6. Read `home` in the `--write` answer ([the guard hook](#the-guard-hook)):
    tell the owner each of its `needs` lines and, unless `t3_project_list`
    already shows a project whose workspace is its `folder`, to create one
-   there once, in full access. The next daily handover
+   there once, in full access. The next handover
    launches the super agent there.
 
 ## The guard hook
 
-`setup.sh --write` and every daily handover rewrite the **super agent
+`setup.sh --write` and every handover rewrite the **super agent
 folder**'s generated `.claude/settings.local.json` (`super-agent/home` under
 `$XDG_STATE_HOME`, `~/.local/state` when unset): its PreToolUse entry is
 the state guard, `scripts/guard.sh`, which refuses
@@ -96,7 +96,14 @@ watch guard, `scripts/watch-guard.sh`, which refuses a turn end once while
 `watch.sh --ledger <ledger> --owed` says a watcher is owed and names the
 command to run (it logs each block and pass to `watch-guard.jsonl` beside the
 ledger). Its command ends `|| true`, since a Stop hook's exit 2 blocks the
-stop and the guard's usage error must never do that. A third PreToolUse entry
+stop and the guard's usage error must never do that. A second Stop entry is the
+compact guard, `scripts/compact-guard.sh`, which blocks a turn end once while
+the transcript's last call read more than 150k tokens of context and names the
+`compact_now` call to make, its instruction holding the summary to what the
+ledger does not (the owner's unanswered asks and rulings not yet recorded); it
+logs to `compact-guard.jsonl`, allows the stop when it cannot read the context,
+and its command ends `|| true` for the same reason. The point is the pinned
+thread's alone, since the hook lives in this folder. A third PreToolUse entry
 is the call guard, `scripts/call-guard.sh`, which refuses a send into a thread
 the ledger does not hold or the owner runs or steers
 ([handing over](handing-over.md#the-call-guard)); unlike the others its
