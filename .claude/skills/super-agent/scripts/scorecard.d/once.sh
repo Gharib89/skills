@@ -13,8 +13,8 @@
 week=$(last_full_week) mark="$dir/scorecard-reviewed"
 [ "$(cat "$mark" 2>/dev/null)" != "$week" ] || { echo null; exit 0; }
 review=$(bash "$(dirname "${BASH_SOURCE[0]}")/../scorecard.sh" review --ledger "$ledger" --week "$week" --targets "$targets") \
-  || { [ -n "$review" ] || review=$(jq -cn '{error: "the review failed"}'); printf '%s\n' "$review"; exit 2; }
-rows=$(jq -r '.needs[]' <<<"$review") || sa_tooling "the review answer holds no needs list"
+  || { [ -z "$review" ] || { printf '%s\n' "$review"; exit 2; }; sa_tooling "the review failed"; }
+lines=$(jq -r '.needs[]' <<<"$review" 2>/dev/null) || sa_tooling "the review answer holds no needs list"
 n=0
 while IFS= read -r line; do
   [ -n "$line" ] || continue
@@ -22,7 +22,7 @@ while IFS= read -r line; do
   bash "$(dirname "${BASH_SOURCE[0]}")/../ledger.sh" --ledger "$ledger" need "task:review-$week-$n" \
     --action "Read task:review-$week-$n scorecard finding" --reason scorecard --why "$line" \
     --option 'Look into it: fix it in a script, the fleet file or the targets' --option 'Dismiss it: clear the need' >/dev/null \
-    || sa_tooling "cannot record the review row task:review-$week-$n as a need"
-done <<<"$rows"
+    || sa_tooling "cannot record the review line task:review-$week-$n as a need"
+done <<<"$lines"
 printf '%s\n' "$week" > "$mark" || sa_tooling "cannot write $mark"
 printf '%s\n' "$review"; exit 0

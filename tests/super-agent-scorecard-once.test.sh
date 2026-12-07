@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # super-agent's `scorecard review --once`, the morning report's weekly review step:
-# it runs on its own cadence, whether or not a handover is due, records each row as a
-# ledger need, and the `scorecard-reviewed` mark beside the ledger keeps it to once a week.
+# it runs on its own cadence, whether or not a handover is due, records a ledger
+# need per line of its `needs`, and the `scorecard-reviewed` mark beside the
+# ledger keeps it to once a week.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -21,9 +22,9 @@ check "the day's handover is not due" false "$(bash "$s/handover.sh" --due | jq 
 
 week 2 > "$card"
 out=$(O); rc=$?
-check "the review step runs on a day no handover is due, and its rows are ledger needs" \
+check "the review step runs on a day no handover is due, and its needs lines are ledger needs" \
   '0 ["task:review-2026-11-09-1"] 2026-11-09' "$rc $(needs) $(cat "$mark")"
-check "the need says the row, an offer the owner can look into or dismiss" \
+check "the need says the line, an offer the owner can look into or dismiss" \
   '{"reason":"scorecard","class":"offer","why":"Scorecard: needs.alerted_twice missed its target of 0 on 1 of 7 days (worst 2).","options":["Look into it","Dismiss it"]}' \
   "$(jq -c '.needs[] | select(.key == "task:review-2026-11-09-1") | {reason, class, why, options: [.options[].label]}' "$led")"
 check "the answer is the review's" '["Scorecard: needs.alerted_twice missed its target of 0 on 1 of 7 days (worst 2)."]' "$(jq -c .needs <<<"$out")"
@@ -46,6 +47,11 @@ cp -r "$s/.." "$tmp/sa" && mv "$tmp/sa/scripts/scorecard.sh" "$tmp/sa/scripts/sc
 printf '#!/usr/bin/env bash\n[ "$2" = --once ] && exec bash %q "$@"\nexit 1\n' "$tmp/sa/scripts/scorecard-real.sh" > "$tmp/sa/scripts/scorecard.sh"
 out=$(SA_NOW=$now bash "$tmp/sa/scripts/scorecard.sh" review --once --ledger "$led" --targets "$tmp/targets.json" 2>/dev/null); rc=$?
 check "a review that dies with no output still answers JSON naming it, and marks no week" '2 {"error":"the review failed"} absent' \
+  "$rc $out $([ -f "$mark" ] && echo present || echo absent)"
+
+printf '#!/usr/bin/env bash\n[ "$2" = --once ] && exec bash %q "$@"\necho {}\n' "$tmp/sa/scripts/scorecard-real.sh" > "$tmp/sa/scripts/scorecard.sh"
+out=$(SA_NOW=$now bash "$tmp/sa/scripts/scorecard.sh" review --once --ledger "$led" --targets "$tmp/targets.json" 2>/dev/null); rc=$?
+check "a review answer with no needs list is refused, and marks no week" '2 {"error":"the review answer holds no needs list"} absent' \
   "$rc $out $([ -f "$mark" ] && echo present || echo absent)"
 
 check "--once reviews only the last full week: --week is refused" 2 "$(O --week 2026-11-02 >/dev/null 2>&1; echo $?)"
