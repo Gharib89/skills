@@ -56,26 +56,36 @@ after windows are read this way.
   running to the next one. A wake that made no API call is not counted. Its
   cause comes from its text: `watcher`, `backstop`, `owner`, `compaction
   resume`, `other background`, `other scheduled`, `restart or harness`,
-  `wake timer` (the line the wake timer sends), `recurring check` (a
-  `Recurring check:` line) or `other`.
+  "wake timer" (the line the wake timer sends), `recurring check` (a
+  `Recurring check:` line) or `other`; a `Watcher:` line, sent by a watcher the
+  wake command started, is `watcher`.
+- **Routine wake**: a `watcher`, `backstop` or "wake timer" wake.
+  `wakes.routine` counts them: `median_api`, the median API calls of those
+  whose wake command left no verify or escalate row (target 3);
+  `changed_nothing_share`, the share that changed nothing (target 0.1 or less);
+  and `changed_nothing_spend_share`, their share of the routine wakes'
+  weighted tokens (target 0.05 or less).
 - **Changing call**: a tool call that writes state: a `ledger.sh` write, a
   launch, claim, merge, cleanup, owner-read, intake or handover script, a `gh`
   issue or PR write, a `git` commit, push, merge or worktree change, a T3
   thread send, launch or interrupt, a schedule change, `Write`, `Edit`,
   `AskUserQuestion` or `PushNotification` (the full lists are `changing_bash`
-  and `changing_tools` in the script). A wake with none **changed nothing**;
+  and `changing_tools` in the script), and a wake command whose answer removed
+  or launched anything or whose text is a status block, not the no-change
+  line. A wake with none **changed nothing**;
   `wakes.changed_nothing_by_cause` counts those by cause (baseline 24 of 53
   watcher wakes on 19 Nov, target 0 from the watcher).
 - **Tokens**: input, cache write, cache read and output, counted once per API
   message id. `weighted` is input + 2 x cache write + 0.1 x cache read + 5 x
   output; `nothing_changed_share` is the weighted share spent in wakes that
-  changed nothing.
+  changed nothing. `per_open`, weighted tokens per open entry, targets 316,380,
+  40% below the first counted week.
 - **Context floor**: `floor.fresh` is the median context (input, cache write
   and cache read) of the first call of each transcript whose first call fell
   that day; `floor.compacted` the median of the first call after each
   compaction summary. `null` with none that day. Baselines before the cut:
-  65.0k fresh, 76.4k after a compaction; `floor.fresh` targets 32k,
-  and the 42k `floor.compacted` target belongs to the wake command slice.
+  65.0k fresh, 76.4k after a compaction; `floor.fresh` targets 32k and
+  `floor.compacted` 42k.
   `floor.over_150k` is the share of the day's calls (one per API message)
   whose context is above 150k, `null` with no call; baseline 0.56, target 0.1
   or less, the point where the compact guard compacts the pinned thread.

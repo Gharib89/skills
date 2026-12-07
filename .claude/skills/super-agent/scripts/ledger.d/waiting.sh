@@ -29,11 +29,12 @@ ledger_waiting() {
     done
     [ -n "$reason" ] || sa_tooling "$usage"
     # a task's row carries what relaunches it (`launch task`: its ask, repo, skill, job and place
-    # flags); a ticket's is read from its issue
+    # flags); a ticket's is read from its issue, bar its areas (--area), which the wake
+    # command launches it with
     case $key in
       task:*) sa_task_slug_ok "${key#task:}" || sa_tooling "$usage"
         [ -n "$ask" ] && [ -z "$after" ] || sa_tooling "$usage"; tkeys=() ;;
-      *) [ -z "$ask$trepo$skill$job" ] && [ "$place" = '{}' ] || sa_tooling "$usage"; tkeys=("$key") ;;
+      *) [ -z "$ask$trepo$skill$job" ] && jq -e 'keys - ["areas"] == []' <<<"$place" >/dev/null || sa_tooling "$usage"; tkeys=("$key") ;;
     esac
     for k in ${tkeys[@]+"${tkeys[@]}"} ${after:+"$after"}; do
       case $k in */*#*[0-9]) ;; *) sa_tooling "$usage" ;; esac
@@ -43,14 +44,15 @@ ledger_waiting() {
     sa_lock "$ledger"; sa_read "$ledger"
     jq -e --arg k "$(sa_key "$doc" "$key")" '.entries[$k] | . != null and (.stage != "settled" and .stage != "closed")' <<<"$doc" >/dev/null && sa_fail "$key already has a thread in the ledger"
     # A repeat keeps the first `since` (how long it has waited is the report's
-    # point) and the order and blocker it is not given anew (placement rewrites
-    # a row's reason and knows neither).
+    # point) and the order, blocker and a ticket's areas it is not given anew
+    # (placement rewrites a row's reason and knows none of them).
     row=$(jq -cn --arg k "$key" --arg why "$reason" --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
       --arg order "$order" --arg after "$after" --arg ask "$ask" --arg tr "$trepo" --arg skill "$skill" --arg job "$job" --argjson place "$place" \
       --argjson old "$(jq -c --arg k "$key" "$sa_jq_norm"'(.waiting // []) | map(select((.key | norm_repo) == ($k | norm_repo))) | first // null' <<<"$doc")" \
       '(if $k | startswith("task:") then {key: $k, repo: (if $tr == "" then null else $tr end), number: null, ask: $ask}
           + (if $skill == "" then {} else {skill: $skill} end) + (if $job == "" then {} else {job: $job} end) + $place
-        else {key: $k, repo: ($k | sub("#[^#]*$"; "")), number: ($k | sub("^.*#"; "") | tonumber)} end)
+        else {key: $k, repo: ($k | sub("#[^#]*$"; "")), number: ($k | sub("^.*#"; "") | tonumber)}
+          + ((($place.areas // $old.areas) // null) as $a | if $a == null then {} else {areas: $a} end) end)
         + {reason: $why, since: ($old.since // $now),
         order: (if $order != "" then ($order | tonumber) else $old.order end),
         after: (if $after != "" then $after else $old.after end)}')

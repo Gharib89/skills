@@ -45,29 +45,23 @@
 # script waits. `ssh` answers per target from `ssh/<target>.*` (sa_ssh), or runs the command
 # on a machine (`machines/<target>/`, tests/super-agent-on-machine-lib.sh) when it has no fixed answer.
 
+# No test reaches the thread it runs in: the wake command's watcher sends its wake
+# line to $T3CODE_THREAD_ID when the ledger names no own thread, and a watcher that
+# outlives its test's PATH would call the real `t3`.
+unset T3CODE_THREAD_ID
+# sa_stop_watcher <ledger>: stop the watcher a wake command left running on that ledger.
+# The wake command starts it with setsid: its whole session goes, the --wake wrapper
+# included, unless that session is the test's own.
+sa_stop_watcher() {
+  local p sid
+  p=$(cat "$1.watch" 2>/dev/null) || return 0
+  [ -n "$p" ] || return 0
+  sid=$(/bin/ps -o sid= -p "$p" 2>/dev/null | tr -d " ")
+  if [ -n "$sid" ] && [ "$sid" != 0 ] && [ "$sid" != "$(/bin/ps -o sid= -p $$ | tr -d " ")" ]; then pkill -s "$sid" 2>/dev/null; else pkill -P "$p" 2>/dev/null; kill "$p" 2>/dev/null; fi
+}
+
 sa_fake_install() { # <dir>
-  cat > "$1/t3" <<'FAKE'
-#!/usr/bin/env bash
-printf 't3 %s\n' "$*" >> "$SA_FAKE/calls"
-warn() { printf '%s\n' '[09:53:24.008] WARN (#20): Database migration history diverges from this build. {' \
-  "  divergent: [" "    '77:Repair (unknown to this build)'" "  ]" "}"; }
-if [ "$1 $2" = "environment list" ]; then
-  warn
-  [ -f "$SA_FAKE/environments.json" ] || { echo "environment list failed" >&2; exit 1; }
-  cat "$SA_FAKE/environments.json"; exit 0
-fi
-if [ "$1 $2" = "thread send" ]; then
-  [ -f "$SA_FAKE/threads/$3.json" ] || { echo "thread $3 not found" >&2; exit 1; }
-  exit "${SA_T3_SEND_RC:-${SA_T3_RC:-0}}"
-fi
-[ "$1 $2" = "thread show" ] || { echo "fake t3: unsupported: $*" >&2; exit 2; }
-id=$3
-warn
-f="$SA_FAKE/threads/$id.json"
-[ -f "$f" ] || { echo "thread $id not found" >&2; exit 1; }
-cat "$f"
-exit "${SA_T3_RC:-0}"
-FAKE
+  printf '%s\n' "$(< "${BASH_SOURCE[0]%/*}/super-agent-fake-t3.sh")" > "$1/t3"
   cat > "$1/gh" <<'FAKE'
 #!/usr/bin/env bash
 printf 'gh %s\n' "$*" >> "$SA_FAKE/calls"

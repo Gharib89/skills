@@ -9,7 +9,7 @@ source tests/super-agent-fake.sh
 
 s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
-trap 'rm -rf "$tmp"' EXIT
+trap 'sa_stop_watcher "$led"; sa_stop_watcher "${rled:-}"; rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/tools" "$tmp/fake"
 for t in bash env jq awk sed grep cat cp mktemp mv rm mkdir dirname basename tr head tail date timeout sort cut find wc diff chmod; do
   ln -s "$(command -v "$t")" "$tmp/tools/$t" || exit 2
@@ -98,11 +98,11 @@ rfix; sa_thread t-5 idle 4 1 /wt/5 b5 "Stopped after the tests."
 check "reconcile: a permission hold is escalated" "acme/widgets#5" "$(RC | jq -r '[.escalate[].key] | join(",")')"
 RL need ACME/Widgets#5 --action "Approve Widgets#5 held call" --reason permission-hold --why w --answer-in https://t3.example/t/5 >/dev/null
 check "and a need on it in another case silences it" '[]' "$(RC | jq -c '[.escalate[].key]')"
-# a waiting row that duplicates a settled entry in another case is no error row for pulse
+# a waiting row that duplicates a settled entry in another case is no error row for the wake command
 printf '%s\n' '{"rulings":[],"entries":{"acme/widgets#5":{"key":"acme/widgets#5","repo":"acme/widgets","number":5,"stage":"settled","observed":{}}},"waiting":[{"key":"ACME/Widgets#5","reason":"r","since":"2026-11-01T00:00:00Z"}]}' > "$rled"
 sa_issue acme/widgets 5 open; sa_gh_fail "/issues/5" 2
 bash "$s/status.sh" --ledger "$rled" >/dev/null # its block already posted
-check "pulse: an error on a key the ledger holds in another case is not a change" false "$(bash "$s/pulse.sh" --ledger "$rled" | sed -n 1p | jq .changed)"
+check "wake: an error on a key the ledger holds in another case is not a change" false "$(bash "$s/wake.sh" --ledger "$rled" | sed -n 1p | jq .changed)"
 rm -f "$SA_FAKE/gh-fail"
 
 # --- reconcile.d: an offered parent or unqueued issue recorded in another case is not offered again

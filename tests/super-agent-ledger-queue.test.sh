@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # super-agent's `ledger wait` as the owner's queue, driven through its command
 # line over a fixture ledger: a row's order and `--after` blocker, the list
-# printing in order, and a repeat keeping what it is not given.
+# printing in order, a repeat keeping what it is not given, and a ticket row's areas.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -38,6 +38,15 @@ check_rc "a blocker that is no repo and number exits 2" 2 "$(L wait Gharib89/ski
 check "the largest order, 9 digits, is taken and sorts before an unordered row" true "$(L wait Gharib89/skills#45 --reason r >/dev/null; L wait Gharib89/skills#46 --reason r --order 999999999 >/dev/null; L list | jq '[.waiting[].key] | index("Gharib89/skills#46") < index("Gharib89/skills#45")')"
 check_rc "a row cannot wait on itself" 2 "$(L wait Gharib89/skills#45 --reason r --after gharib89/Skills#45 >/dev/null 2>&1; echo $?)"
 check_rc "an order of 10 digits exits 2" 2 "$(L wait Gharib89/skills#47 --reason r --order 1000000000 >/dev/null 2>&1; echo $?)"
+
+# --- a ticket row's areas: set at queue time, kept by a repeat, no other place flag --------
+A() { L list | jq -c '.waiting[] | select(.key == "Gharib89/skills#48") | .areas'; }
+L wait Gharib89/skills#48 --reason queued --area src/a --area src/b >/dev/null
+L wait Gharib89/skills#48 --reason "no slot" >/dev/null
+check "a repeat without --area keeps the row's areas, as placement's rewrite needs" '["src/a","src/b"]' "$(A)"
+L wait Gharib89/skills#48 --reason queued --area src/c >/dev/null
+check "and --area given anew replaces them" '["src/c"]' "$(A)"
+check_rc "a ticket row refuses any other place flag" 2 "$(L wait Gharib89/skills#48 --reason r --gpu >/dev/null 2>&1; echo $?)"
 for n in 41 42 43 44 45 46; do L unwait Gharib89/skills#$n >/dev/null; done
 
 finish

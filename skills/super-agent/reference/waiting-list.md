@@ -12,7 +12,9 @@ in the way) and the ones the owner queued, and one-off tasks nothing fit.
 ## Recording
 
 - "Add N to the queue": `ledger.sh --ledger <ledger> wait <key> --reason
-  queued`. Every key is the full `<owner/name>#<n>`: expand the owner's bare
+  queued`, with one `--area <path>` per path the ticket touches (judged from
+  the issue once, here), or none for a ticket that spans the repo.
+  Every key is the full `<owner/name>#<n>`: expand the owner's bare
   numbers with the repo they are talking about. `wait` refuses a ticket that has
   an open thread. Rows with no `--order` run oldest first, after the ordered
   ones.
@@ -40,12 +42,13 @@ reconcile, since a row whose issue closed stays on it until then.
   ship (labelled `ready-for-agent`, the only launch those edges hold), and its
   repo is under its ship cap, `max_ships` in the fleet file (3 when unset),
   counting the repo's open entries and the ready rows ahead of it.
-  Launch each through the loop's launch step, which still places it: a row
-  that comes back `waiting` stays on the list. A ship row passes each of its
-  `areas` as `--area`, or `--whole-repo` when it has none. A row placement
-  wrote becomes ready the same way.
+  The wake command launches each ticket row with no open need on its key,
+  which still places it: a row that comes back `waiting` stays on the list.
+  It passes each of the row's `areas` as `--area`, or `--whole-repo` when it
+  has none. A row placement wrote becomes ready the same way. A row it cannot
+  launch is an `escalate` row ([wake-actions](wake-actions.md#escalate)).
 - A `task:<slug>` row is a one-off task nothing fit: it is ready on every
-  wake, and relaunches with `launch.sh task` and the row's `ask`, `repo`,
+  wake, and you relaunch it with `launch.sh task` and the row's `ask`, `repo`,
   `skill` (`--no-skill` for a row with none) and place flags
   ([tasks](tasks.md#launching-a-task)).
 - `dropped`: a row whose issue closed, already removed from the ledger.

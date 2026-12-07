@@ -9,30 +9,30 @@
 - [A ruling](#a-ruling)
 - [The digest](#the-digest)
 
-`scripts/` is under this skill's base directory. Reconcile and pulse print the
-block for you, as `status` in their answer (`status.sh --help` lists its
-fields); never compose it or rewrite it. Pass them `--instance <id>` with this
-thread's provider instance, read once per session from `t3 thread show
+`scripts/` is under this skill's base directory. Reconcile and the wake command
+print the block for you, as `status` in their answer (`status.sh --help` lists
+its fields); never compose it or rewrite it. Pass them `--instance <id>` with
+this thread's provider instance, read once per session from `t3 thread show
 $T3CODE_THREAD_ID --json` (`.thread.providerInstanceId`); without it the block
 has no `Super agent on` line. The block opens with the **needs-you message**,
 every open [need](#a-need) printed in full, then after a blank line the rows
 `Merged`, `Finished`, `Running`, `Yours`, `Waiting` and `Reviewer limit`, one
 line each; `Finished` lists each task settled on its `Result:` line as
-`task:<slug>: <result>`, its link pointing at what the task produced;
-each ticket is a link, and a `Running` ticket names the provider instance it
-launched on and ends `(you spoke last)` when the owner's message is the newest
-from outside its thread. `Yours` lists the entries the owner took ("I'll take"),
-each with its pull request's state and how long it has been the owner's. A
-`task` entry (a thread that is no ticket's) reads `task:<slug> (task)`, and an
-adopted entry of either kind adds `(adopted)`. A posted block ends with one
-`Quota <instance>` line per provider instance, its weekly and 5 hour remaining
-or `unknown`, then a `Super agent on <instance>` line: the instance this thread
+`task:<slug>: <result>`, its link pointing at what the task produced; each
+ticket is a link, and a `Running` ticket names the provider instance it launched
+on and ends `(you spoke last)` when the owner's message is the newest from
+outside its thread. `Yours` lists the entries the owner took ("I'll take"), each
+with its pull request's state and how long it has been the owner's. A `task`
+entry (a thread that is no ticket's) reads `task:<slug> (task)`, and an adopted
+entry of either kind adds `(adopted)`. A posted block ends with one `Quota
+<instance>` line per provider instance, its weekly and 5 hour remaining or
+`unknown`, then a `Super agent on <instance>` line: the instance this thread
 runs on.
 
 ## Every wake
 
-Reconcile (or pulse) with `--fleet <fleet> --quota <file> --instance <id>`
-(the fleet file's `work_week` sets the reminder clock), `<file>` the
+The wake command (and reconcile) take `--fleet <fleet> --quota <file> --instance
+<id>` (the fleet file's `work_week` sets the reminder clock), `<file>` the
 latest saved quota read (Routing: `quota.sh --fleet <fleet> --save <file> --wake
 <wake-id>`) and `<id>` this thread's provider instance. `launch.sh record`
 answers a `status` of its own, from its baseline reconcile: post it the same
@@ -42,18 +42,17 @@ way. Every `status` answer:
   then only the rows that changed since the last posted block, a row that
   emptied reading `<row>: none` (needs that emptied, `Nothing needs you now.`),
   and `Merged` and `Finished` list only what ended since that block.
-  Reconcile and pulse print it as their text section, or the **no-change
-  line** (`no_change`) when it is empty: post that text as SKILL.md's step 5
-  says. A merge, a
-  launch, a change to the waiting list and every need reach the owner this
-  way.
+  Reconcile and the wake command print it as their text section, or the
+  **no-change line** (`no_change`) when it is empty: post that text as
+  SKILL.md's step 4 says. A merge, a launch, a change to the waiting list and
+  every need reach the owner this way.
 - `raised` lists the needs this block alerts: a need not alerted before, and a
   blocking need's one reminder. Nothing to do with it; the block carries them.
-  A need you record after this wake's reconcile is in no block yet: run
+  A need you record after this wake's wake command is in no block yet: run
   `status.sh --ledger <ledger> --fleet <fleet> --quota <file> --instance <id>`
-  and post its `block` at once, in place of reconcile's text: that text was
-  printed before the need, so its no-change line would tell the owner nothing
-  moved on the wake that asks them something.
+  and post its `block` at once, in place of the wake command's text: that text
+  was printed before the need, so its no-change line would tell the owner
+  nothing moved on the wake that asks them something.
 - The owner answers in chat, `88 1` (ticket and option) or a bare `1` while one
   need with options is open: `ledger.sh --ledger <ledger> answer '<reply>'`
   names the need and the option, or exits 1 when the reply names none or
@@ -99,11 +98,11 @@ does not know: its refusal lists the words.
 The reason word sets the need's class. A **blocking need** is one whose thread
 or the queue is stopped until the owner acts (`permission-hold`, `merge-gate`,
 `scope`, `stall-cap`, `fault`, `no-instance`, `no-owner-skill`, `no-project`,
-`stale-ship`, `route-ask`, `owner-steered`, `triage`); it prints bold, before
-the offers. An **offer** is one nothing waits on (`daily-offer`, `unqueued`,
-`parents-done`, `stale-skill`, `pr-closed`, `issue-closed`, `ask-first`,
-`owner-run`, `verify`, `cleanup`); it prints behind `Offer:`. Each need prints
-at most 6 lines, its options numbered from 1.
+`stale-ship`, `route-ask`, `owner-steered`, `triage`, `launch`); it prints bold,
+before the offers. An **offer** is one nothing waits on (`daily-offer`,
+`unqueued`, `parents-done`, `stale-skill`, `pr-closed`, `issue-closed`,
+`ask-first`, `owner-run`, `verify`, `cleanup`); it prints behind `Offer:`. Each
+need prints at most 6 lines, its options numbered from 1.
 
 The block that first prints a need sets its alert mark. A blocking need still
 open 4 working hours later (hours on the fleet file's `work_week` days) is

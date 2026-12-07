@@ -4,7 +4,7 @@
 # and the transcript found by thread id. The weekly review over a week of rows:
 # super-agent-scorecard-review.test.sh; the recurring checks' counts:
 # super-agent-scorecard-checks.test.sh; the backfill with no --day:
-# super-agent-scorecard-backfill.test.sh.
+# super-agent-scorecard-backfill.test.sh; routine wakes: super-agent-scorecard-routine.test.sh.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -92,7 +92,7 @@ check "remote: the day's rest-to-wake minutes and unreadable reads by reason" \
   '{"wakes":2,"median_minutes":2.25,"worst_minutes":3.5,"unreadable":{"no-ssh":1,"ssh":2}}' "$(jq -c .remote <<<"$row")"
 check "questions: null with no question-flag log, never a count from the transcript" null "$(jq -c .questions <<<"$row")"
 check "wakes: count, per open entry, by cause, and those that changed nothing, by cause too" \
-  '{"count":3,"per_open":1.5,"by_cause":{"backstop":1,"owner":1,"watcher":1},"changed_nothing":1,"changed_nothing_by_cause":{"watcher":1}}' "$(jq -c .wakes <<<"$row")"
+  '{"count":3,"per_open":1.5,"by_cause":{"backstop":1,"owner":1,"watcher":1},"changed_nothing":1,"changed_nothing_by_cause":{"watcher":1},"routine":{"count":2,"median_api":1,"changed_nothing_share":0.5,"changed_nothing_spend_share":0.23}}' "$(jq -c .wakes <<<"$row")"
 check "tokens: once per API call, weighted, per open entry, and the no-change share" \
   '{"total":125,"weighted":71,"per_open":35.5,"nothing_changed_share":0.08}' "$(jq -c .tokens <<<"$row")"
 R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9 >/dev/null

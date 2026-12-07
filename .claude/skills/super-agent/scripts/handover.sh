@@ -10,7 +10,7 @@
 #   handover --ledger <file> --from <thread id> --out <file> --projects <file>
 #   handover --due
 #
-# The stale check is the one every wake runs (`skill` in pulse and reconcile):
+# The stale check is the one every wake runs (`skill` in wake and reconcile):
 # the loaded copy against the one on Gharib89/skills. Only a loaded copy older
 # than the source is refreshed, with `npx skills@1.8.1 add Gharib89/skills
 # --skill super-agent --agent claude-code -g -y`; an unread version is no

@@ -19,7 +19,7 @@ a() { jq -cn --arg ts "$1" --arg id "$2" '{type: "assistant", timestamp: $ts,
 
 bash "$s/ledger.sh" --ledger "$led" add --repo "$repo" --number 7 --thread th-7 --worktree /wt/7 --branch b-7 >/dev/null
 { u "${day}T10:00:00Z" "why is #7 still open?"; a "${day}T10:00:05Z" m1
-  u "${day}T11:00:00Z" "Wake timer: no watcher is running. Run pulse and restart the watcher."; a "${day}T11:00:05Z" m2
+  u "${day}T11:00:00Z" "Wake timer: no watcher is running. Run the wake command."; a "${day}T11:00:05Z" m2
 } > "$tmp/t.jsonl"
 check "a wake timer wake counts as cause wake timer, and the owner's wake stays the owner's" \
   '{"owner":1,"wake timer":1}' \

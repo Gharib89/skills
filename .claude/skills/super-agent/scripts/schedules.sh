@@ -18,7 +18,7 @@
 # own T3 project. The prompts
 # carry no path or host: the thread already knows its ledger.
 #
-# The backstop is the wake that runs `pulse.sh` while a watcher lives, for a
+# The backstop is the wake that runs the wake command (`wake.sh`) while a watcher lives, for a
 # stale skill copy; a watcher that died is the wake
 # timer's (`wake-timer.sh`). It is `enabled` only while the `--ledger` holds an open
 # entry on a linked machine (one with an `environment_id`): with none, the wake timer
@@ -69,7 +69,7 @@ jq -cn --slurpfile f "$fleet" --argjson week "$week" --arg m "$morning" --arg d 
      prompt: "Morning report: first count the missing scorecard rows, scripts/scorecard.sh row --ledger <ledger> (a failure is said in chat, never a hold), then run scripts/handover.sh --due: when its `due` is true, hand over, the steps of SKILL.md Handover in order; otherwise hand over nothing. The thread that runs on then posts the status.sh --digest block as printed."},
    backstop: {title: "Super agent backstop", bind: "this-thread",
      schedule: {type: "interval", everyMs: 3600000}, enabled: $linked,
-     prompt: "Backstop: run scripts/pulse.sh and follow SKILL.md step 4"},
+     prompt: "Backstop: run scripts/wake.sh and follow SKILL.md step 4"},
    retro: [($f[0].active_repos // [])[] | {repo: ., title: "Retro run \(.)", bind: "repo-project",
      schedule: {type: "fixed_time", timeOfDay: "09:00", weekdays: [$d]},
      prompt: "/retro-run"}]}'

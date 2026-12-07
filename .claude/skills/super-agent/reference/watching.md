@@ -15,19 +15,20 @@ lists the fields; this file holds the rules behind them.
 
 ## Watch
 
-- Three things wake the pinned thread: the watcher, a bound schedule (on time)
-  and a background shell's exit (about 5 s later). A supervised thread
-  finishing wakes nothing, nor does its permission hold (all measured
-  2026-11-06).
-- The watcher starts only when `watch.sh --ledger <ledger> --owed` answers
-  `watcher`, with
-  `--timeout 7000` (seconds): a background Bash stops at 2 h, so the watcher
-  times out first.
+- Three things wake the pinned thread: a message into it (the watcher's
+  `Watcher:` line, the wake timer's line), a bound schedule (on time) and a
+  background shell's exit (about 5 s later). A supervised thread finishing
+  wakes nothing, nor does its permission hold (all measured 2026-11-06).
+- The wake command starts the watcher only when `watch.sh --ledger <ledger>
+  --owed` answers `watcher`: detached (`setsid`, so it outlives the tool call,
+  measured 2026-12-07), with no timeout and `--wake <own thread>`, so its exit
+  sends this thread `Watcher: <event> on <key>. Run the wake command.`
 - It exits only on a changed row or an owed action. On `checks-finished`,
   `pr-opened`, `stall-window` or `owner-run-due` it runs reconcile itself and
   exits only when that answer changed something (a stall below the cap moves no
-  row), with the answer as `summary` and its text after the JSON line.
-  Otherwise that reconcile moved the baseline and it keeps watching.
+  row); its `Watcher:` line names the event, and the wake command's answer
+  carries the change. Otherwise that reconcile moved the baseline and it keeps
+  watching.
 - A finished run is reported only if it is still at rest `--recheck` seconds
   later (default 90): a run awaiting its own subagent restarts.
 - `stall-window` is an entry at rest with no new run for `--stall-window`
@@ -79,7 +80,7 @@ watcher wakes nothing in the loop. `wake-timer.sh`, a systemd user timer every
 
 - While `watch.sh --ledger <ledger> --owed` says a watcher is owed and the
   super agent's own thread is idle, it sends the thread `Wake timer: no watcher
-  is running. Run pulse and restart the watcher.` A running thread is the watch
+  is running. Run the wake command.` A running thread is the watch
   guard's; a limit stop is held until its reset plus 10 minutes.
 - The fleet file's `notify`, `{"command": <shell text>, "delay": <whole
   seconds, 600 when unset>}`, runs once per outage, with `SA_NOTIFY_MESSAGE`
@@ -94,10 +95,12 @@ watcher wakes nothing in the loop. `wake-timer.sh`, a systemd user timer every
 `reconcile` marks an entry `cleanup_owed` when it settles or closes, and a ship
 entry `verify_owed` when it first reaches `merged` or `settled` with a merged
 PR (an entry settled before these fields existed has neither, so no row). Its
-`cleanup`, `verify` and `escalate` rows stay in every answer until the super
-agent clears the field or, for `escalate`, records a need:
-[wake-actions](wake-actions.md) holds each row's steps. `pulse.sh` runs
-reconcile and reads the watcher's lock. `ledger set` refuses `stage`: reconcile
+`cleanup`, `verify` and `escalate` rows stay in every answer until the field
+is cleared (the wake command clears `cleanup_owed` for the rows it finishes)
+or, for `escalate`, a need is recorded:
+[wake-actions](wake-actions.md) holds each row's steps. The wake command
+(`wake.sh`) runs reconcile, does the cleanup and launch rows it can, and starts
+the watcher. `ledger set` refuses `stage`: reconcile
 moves it, and `add` and `rethread` start it at `launched` (`launch` writes
 `add --launching`, stage `launching`, before its thread exists); `rethread`
 clears both owed fields.

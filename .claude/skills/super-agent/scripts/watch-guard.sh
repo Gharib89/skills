@@ -2,10 +2,11 @@
 # The watch guard: a Stop hook that refuses the super agent's turn end once while
 # a watcher is owed. It asks `watch.sh --owed`, the one test of whether a watcher
 # is owed. With a watcher owed (`watcher`, or `reconcile` first) it blocks the
-# stop and names the open entries and the command to run, less step 5's
-# session flags, which it asks the model to add; the stop that
-# follows (the hook input's `stop_hook_active` true) passes. The super agent
-# still starts the watcher itself, so a missing hook leaves the loop working.
+# stop and names the open entries, what is owed and the wake command, which
+# reconciles and starts the watcher, less step 4's session flags, which it asks
+# the model to add, then act on its answer; the stop that
+# follows (the hook input's `stop_hook_active` true) passes. Every wake command
+# starts the watcher itself, so a missing hook leaves the loop working.
 #
 #   watch-guard [--ledger <file>] [--fleet <file>]      (the Stop JSON on stdin)
 #
@@ -59,15 +60,10 @@ case $owed in
 esac
 if [ "$active" = true ]; then log pass; exit 0; fi
 
-watcher="bash $(sa_shq "$here/watch.sh") --ledger $(sa_shq "$ledger") --fleet $(sa_shq "$fleet") --timeout 7000"
-# The quota file and instance id are the session's (SKILL.md step 5); the guard
-# cannot know them, so it names them for the model to add.
-flags_note="adding step 5's \`--quota <file> --instance <id>\`"
-if [ "$owed" = reconcile ]; then
-  what="$open open entries have no observed state yet. Run \`bash $(sa_shq "$here/reconcile.sh") --ledger $(sa_shq "$ledger") --fleet $(sa_shq "$fleet")\`, then start the watcher with \`$watcher\`, each $flags_note,"
-else
-  what="$open open entries and no watcher is running. Start it with \`$watcher\`, $flags_note,"
-fi
+# The wake command reconciles first and starts the watcher; the quota file, machine,
+# instance and reads are the session's (SKILL.md step 4), which the guard cannot know.
+why='no watcher is running'; [ "$owed" = watcher ] || why='a reconcile is owed'
+what="$open open entries and $why. Run the wake command (SKILL.md step 4), \`bash $(sa_shq "$here/wake.sh") --ledger $(sa_shq "$ledger") --fleet $(sa_shq "$fleet")\`, adding its \`--quota <file> --machine <key> --instance <id> --reads <dir>\`"
 log block
-jq -cn --arg r "Watch guard: $what in the background (Bash run_in_background true, timeout 7200000), then end the turn." '{decision: "block", reason: $r}'
+jq -cn --arg r "Watch guard: $what, and act on its answer." '{decision: "block", reason: $r}'
 exit 0

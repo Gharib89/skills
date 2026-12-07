@@ -27,9 +27,9 @@ clock (`launched_at`, `held_since`) and posts the claim for a ship thread.
 
 `adopt` is the launched thread's record step. When its answer holds `step_in` (a
 new one-off task thread), send it once with `t3_thread_send`, the [adoption
-step-in](tasks.md#an-adopted-task-thread). Then reconcile once (it takes the
-baseline the watcher compares against) and start the watcher, as steps 5 and 3
-of the loop say. A thread the ledger already holds stays one entry: when it was
+step-in](tasks.md#an-adopted-task-thread). Then run the wake command once
+(SKILL.md step 4), which takes the baseline the watcher compares against and
+starts it. A thread the ledger already holds stays one entry: when it was
 owner-run it stops being owner-run, and its owner-steered mark and need are
 cleared. Naming another key for it (a different `--task`, `--number` or ticket)
 is refused: drop that entry first, or run `adopt --thread <id>` with no read and

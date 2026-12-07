@@ -1,5 +1,5 @@
 # Reading a reconcile answer, sourced by `_lib.sh`: whether it is news (one jq
-# definition the pulse and the watcher share, so both wake on the same answers), its
+# definition the wake command and the watcher share, so both wake on the same answers), its
 # JSON line and text section, and the no-change line the scorecard counts.
 # `changed($held; $window_stalls)` for a reconcile answer: it holds a changed row or an
 # owed action. That is a status block or a raised need, a stage that moved, or a list
@@ -9,7 +9,7 @@
 # stall window counted (`stalled` reason `stall-window`) counts only with
 # `$window_stalls` true: below the cap it moves no row, and at the cap its `escalate`
 # row does. Needs sa_jq_norm.
-# shellcheck disable=SC2034  # read by pulse.sh and watch.sh
+# shellcheck disable=SC2034  # read by wake.sh and watch.sh
 sa_jq_changed='def changed($held; $window_stalls):
   (.errors |= map(select(.key as $k | $held | map(norm_repo) | index($k | norm_repo) | not))
    | if $window_stalls then . else .stalled |= map(select(.reason != "stall-window")) end) as $s

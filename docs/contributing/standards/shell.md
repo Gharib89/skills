@@ -11,7 +11,7 @@ exceptions bound these rules.
   error. Exit 0 success, 1 the operation failed, 2 tooling. One named
   exception: `request-review` exits 3 when its block's `Quota-check:` declines
   the round (`not reviewed: quota`, nothing posted), an answer and no failure.
-  A second: super-agent's `reconcile`, `pulse` and `watch` answers print their
+  A second: super-agent's `reconcile`, `wake` and `watch` answers print their
   JSON line, then a plain-text section for chat; a caller parses line 1 only.
   The one call that
   prints something else is `--help`, which every mechanic answers, on stdout,
@@ -68,8 +68,13 @@ exceptions bound these rules.
   super-agent's own SKILL.md on its source repo through `contents/`, a read
   `handover` makes too), and its thread with the `t3` CLI,
   for the same reason: it composes no other skill, so no adapter is beside it;
-  both only read. Its `claim` posts and deletes its own claim comment with
-  `gh api`
+  both only read, but for `watch --wake`, which wakes the super agent's own
+  thread with `t3 thread send` when it ends on an event, as its `wake-timer`
+  does when the timer is due. Its `wake` command
+  starts each launched ticket's thread with `t3 thread start`, the same way,
+  once per launch and never retried (a failed start is undone and escalated),
+  and reads threads with `t3 thread show`. Its `claim` posts and deletes its
+  own claim comment with `gh api`
   (it never assigns the ticket), and its `intake` reads the ready issues, the
   same way. Its `watch` and `reconcile` also read a remote entry's PR checks
   (`commits/<sha>/check-runs`), `reconcile --fleet` reads a repo's open issues

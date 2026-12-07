@@ -10,8 +10,8 @@
 #
 # An outage opens at the first tick that finds a watcher owed (`watcher` or
 # `reconcile`), bar a held limit stop. With the thread idle, it sends the
-# thread one fixed line, `Wake timer: no watcher is running. Run pulse and
-# restart the watcher.` When the send fails, or no reconcile stamp
+# thread one fixed line, `Wake timer: no watcher is running. Run the wake
+# command.` When the send fails, or no reconcile stamp
 # (`<ledger>.reconciled`) follows the wake within the fleet file's notify delay
 # (600 s when unset), it runs the fleet file's notify command with
 # `SA_NOTIFY_MESSAGE` set. A running (or T3 `waiting`) thread is left to the watch guard. A
@@ -67,7 +67,7 @@ notify_cmd='' notify_delay=600
 bad_notify=''
 if [ -f "$fleet" ] && ! (sa_notify_read "$fleet") >/dev/null 2>&1; then bad_notify=" ($fleet: malformed notify)"
 elif [ -f "$fleet" ]; then sa_notify_read "$fleet"; fi
-wake_line='Wake timer: no watcher is running. Run pulse and restart the watcher.'
+wake_line='Wake timer: no watcher is running. Run the wake command.'
 hold=600
 dir=$(dirname "$ledger") now=$(sa_now_s)
 log=$dir/wake-timer.jsonl statef=$dir/wake-timer.state.json

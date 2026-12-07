@@ -8,7 +8,7 @@ source tests/super-agent-on-machine-lib.sh
 source tests/super-agent-route-lib.sh
 s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
-trap 'rm -rf "$tmp"' EXIT
+trap 'sa_stop_watcher "${led:-}"; rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/tools" "$tmp/fake" "$tmp/config/super-agent"
 for t in bash env jq awk sed grep cat mktemp mv rm mkdir dirname basename tr head tail date timeout sort cut find wc diff chmod cp; do
   ln -s "$(command -v $t)" "$tmp/tools/$t" || exit 2

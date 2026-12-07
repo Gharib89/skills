@@ -31,8 +31,7 @@ if [ -n "$task" ]; then
   [ -z "$tenv" ] || [ -n "$tmachine" ] || sa_tooling "record --task: --environment needs --machine, or the slot lands on this machine"
   tmachine=${tmachine:-local}
   if [ -z "$worktree" ] && [ -z "$tenv" ]; then
-    raw=$(t3 thread show "$thread" --json 2>/dev/null </dev/null) \
-      && worktree=$(grep '^{"' <<<"$raw" | tail -1 | jq -r '.thread.worktreePath // empty' 2>/dev/null) || worktree=''
+    worktree=$(sa_thread_json "$thread" | jq -r '.worktreePath // empty' 2>/dev/null) || worktree=''
   fi
   sub ledger --ledger "$ledger" add --task "$task" --thread "$thread" --machine "$tmachine" ${worktree:+--worktree "$worktree"} \
     ${tbranch:+--branch "$tbranch"} ${trepo:+--repo "$trepo"} ${tenv:+--environment "$tenv"} ${ia[@]+"${ia[@]}"}
@@ -49,9 +48,9 @@ else
       raw=$(jq -r --arg t "$thread" '.[$t] // empty' <<<"$sa_remote_lines")
       [ -n "$raw" ] || sa_tooling "cannot read thread $thread on its machine over SSH: pass --worktree"
     else
-      raw=$(t3 thread show "$thread" --json 2>/dev/null </dev/null) || sa_tooling "cannot read thread $thread: pass --worktree"
+      raw=$(sa_thread_json "$thread") && raw=$(jq -c '{thread: .}' <<<"$raw") || sa_tooling "cannot read thread $thread: pass --worktree"
     fi
-    worktree=$(grep '^{"' <<<"$raw" | tail -1 | jq -r '.thread.worktreePath // empty' 2>/dev/null)
+    worktree=$(jq -r '.thread.worktreePath // empty' <<<"$raw" 2>/dev/null)
     [ -n "$worktree" ] || sa_tooling "thread $thread has no worktree path: pass --worktree"
   fi
   key=$(jq -r .key <<<"$rec")

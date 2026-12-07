@@ -17,7 +17,7 @@ ledger entry with an `environment_id`: its thread runs on a linked machine.
 read a remote thread with the `t3` on its machine, over SSH (`lib/remote.sh`):
 the fleet file's machine whose `environment_id` is the entry's, through its
 `ssh` string. One SSH call reads every open thread on that machine, and
-`reconcile.sh`, `pulse.sh`, `watch.sh` and `launch.sh record` share it. An
+`reconcile.sh`, `wake.sh`, `watch.sh` and `launch.sh record` share it. An
 owner-run entry's thread is the owner's and is not read. Your one read by hand
 is each wake's owner read, `t3_thread_read` with the entry's `environmentId`,
 which `owner-read.sh` converts (SKILL.md). The PR is found on GitHub by branch,
@@ -69,10 +69,9 @@ holds the `environment_id`, the `machine` and a `reason`, each with its action:
 (`ssh` or `no-ssh`), it watches that machine's entries from GitHub alone (a PR
 opening on the branch, its checks finishing, a merge, a close) and logs each
 failed read. After 5 minutes unread it exits once with `machine-unreadable`,
-naming the `machine`, the `reason` and `since`. Reconcile first, as on every
-watcher wake, then make one offer in chat naming the machine (check it or fix
-its `ssh` string), with no phone alert, and ask `--owed` as SKILL.md's step 3
-does. Reconcile's
+naming the `machine`, the `reason` and `since`. Run the wake command, as on
+every wake, then make one offer in chat naming the machine (check it or fix
+its `ssh` string), with no phone alert. Reconcile's
 `thread-unreadable` for that machine's entries during an outage you already
 offered needs no second offer. A restarted watcher does not offer the same
 outage again, and the next good read clears it with no wake.
