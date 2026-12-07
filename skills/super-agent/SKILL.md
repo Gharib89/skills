@@ -299,16 +299,16 @@ other `waiting` rows get a place rerun when a machine could have come back.
 Then check the morning report ([schedules](reference/lessons.md#schedules)
 step 6).
 
-Compact at about 100k tokens of context, with exactly this instruction:
-`Resume the super-agent loop: run SKILL.md's After a restart or compaction
-step.`
+The compact guard, a Stop hook ([setup](reference/setup.md#the-guard-hook)),
+blocks the turn end once the context passes 150k: do what it says.
 
-## Daily handover
+## Handover
 
-The morning report starts a fresh super-agent thread, so compactions and stale
-context never pile up in one: follow
-[reference/handover.md](reference/handover.md), both as the old thread and as
-the successor (your first message carries a `Handover:` line).
+A handover starts a fresh super-agent thread on a stale skill copy. It runs at
+the morning report on a day `scripts/handover.sh --due` answers `due` true, and
+never otherwise: follow [reference/handover.md](reference/handover.md), both as
+the old thread and as the successor (your first message carries a `Handover:`
+line).
 
 ## Hard rules
 
@@ -316,14 +316,14 @@ the successor (your first message carries a `Handover:` line).
   kind**: record it before your turn ends (The loop). The exceptions are a
   scratch thread you read and settle within the same turn, and a
   thread a supervised thread started, which you settle once at rest and do
-  nothing else with, and the [daily handover](#daily-handover)'s successor,
+  nothing else with, and the [handover](#handover)'s successor,
   launched unclaimed and never recorded.
 - Touch only threads the ledger holds, your scratch threads, the helper
-  threads the first rule settles, and this thread itself at the daily
+  threads the first rule settles, and this thread itself at the
   handover.
 - Route and verify; the supervised thread implements.
 - Settle a finished thread; never archive one. Remove a worktree only through
   `worktree.sh`, which takes only a settled or closed entry's clean one.
-- Launch only on a claim of your own and the owner's go, the daily
+- Launch only on a claim of your own and the owner's go, the
   handover's successor aside: a claim is never taken over, and the daily
   offer never launches.

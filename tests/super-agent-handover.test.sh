@@ -100,6 +100,23 @@ sa_skill_file Gharib89/skills "$src" 99.0.0
 out=$(NPX_RC=1 H); rc=$?
 check "a failed refresh exits 1, the bearings still written" "1 false true" "$rc $(jq -r .refreshed <<<"$out") $([ -s "$bear" ] && echo true)"
 
+# --- --due: the morning report hands over only when the loaded copy is stale ------
+D() { bash "$s/handover.sh" --due; }
+sa_skill_file Gharib89/skills "$src" "$loaded"
+out=$(D); rc=$?
+check "a current copy is not due, and --due exits 0" "false 0" "$(jq -r .due <<<"$out") $rc"
+sa_skill_file Gharib89/skills "$src" 0.0.1
+check "a copy ahead of the source is not due" false "$(D | jq -r .due)"
+sa_skill_file Gharib89/skills "$src" 99.0.0
+out=$(D)
+check "a stale copy is due, the answer carrying the versions compared" \
+  "$(jq -cn --arg l "$loaded" '{due: true, skill: {loaded: $l, source: "99.0.0", stale: true}}')" "$(jq -c . <<<"$out")"
+rm -f "$SA_FAKE/gh/$(printf '%s' "repos/Gharib89/skills/contents/$src" | sed 's/[^A-Za-z0-9._-]/_/g')"
+check "an unreadable source is no verdict, so not due" false "$(D | jq -r .due)"
+rm -f "$SA_FAKE/npx-calls"; D >/dev/null
+check "--due refreshes nothing and writes no bearings" "absent" "$([ -e "$SA_FAKE/npx-calls" ] && echo present || echo absent)"
+check "--due takes no other flag" 2 "$(bash "$s/handover.sh" --due --out "$bear" >/dev/null 2>&1; echo $?)"
+
 # --- the scorecard: a row each handover, the weekly review once a week ------------
 seed; rm -f "$(dirname "$led")/scorecard-reviewed"
 for d in 09 10 11 12 13 14 15; do printf '{"day":"2026-11-%s"}\n' "$d"; done > "$(dirname "$led")/scorecard.jsonl"

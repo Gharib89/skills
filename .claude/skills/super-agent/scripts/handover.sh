@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# The daily handover's one script step: refresh the global super-agent copy when
+# The handover's one script step: refresh the global super-agent copy when
 # it is stale, rewrite the super agent folder's generated settings, then write the
-# bearings file the successor thread starts from.
+# bearings file the successor thread starts from. The handover runs at the morning
+# report on a day the loaded copy is stale and never otherwise: `--due` is that test.
 # It reads the ledger and never writes it; stopping the watcher, the schedules,
 # the launch and the pin request are the super agent's own steps (SKILL.md's
-# Daily handover).
+# Handover).
 #
 #   handover --ledger <file> --from <thread id> --out <file> --projects <file>
+#   handover --due
 #
 # The stale check is the one every wake runs (`skill` in pulse and reconcile):
 # the loaded copy against the one on Gharib89/skills. Only a loaded copy older
@@ -26,9 +28,11 @@
 # entry the folder's settings lack after the rewrite, a stale guard entry in user
 # settings, and user settings that are no JSON object (`home.stale.unreadable`).
 #
-# stdout: {bearings, skill: {loaded, source, stale}, refreshed, scorecard: {rows,
+# stdout: `--due` {due, skill: {loaded, source, stale}}: `due` true only when `stale` is true,
+#         so an unread version is no verdict and nothing is due; it reads the two versions and
+#         writes nothing. Otherwise {bearings, skill: {loaded, source, stale}, refreshed, scorecard: {rows,
 #         error, review, review_error}, home: {folder, settings, written, guard,
-#         call_guard, watch_guard, question_flag, observe, stale, project_id, needs}}: `bearings` the file written, `refreshed`
+#         call_guard, watch_guard, compact_guard, question_flag, observe, stale, project_id, needs}}: `bearings` the file written, `refreshed`
 #         true when the refresh ran and exited 0, `scorecard.rows` the days counted
 #         (null when it failed, `error` saying why), `review` the weekly review's
 #         rows on the first handover of a week, else null, `review_error` why the
@@ -36,14 +40,20 @@
 #         folder (`stale` {settings, entries, unreadable} or null; `written`
 #         true only when the hooks and the context floor cut were both written,
 #         a cut not written, or one switching no skill off, a Needs you line)
-# exit: 0 the bearings written · 1 the refresh failed (the bearings still
+# exit: 0 `--due` answered, or the bearings written · 1 the refresh failed (the bearings still
 #       written, saying so) · 2 usage, an unreadable ledger or projects file, or
 #       a bearings file that could not be written
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: handover --ledger <file> --from <thread id> --out <file> --projects <file>'
+usage='usage: handover --ledger <file> --from <thread id> --out <file> --projects <file> | handover --due'
 sa_help "$usage" "$@"
+if [ "${1:-}" = --due ]; then
+  [ $# -eq 1 ] || sa_tooling "$usage"
+  skill=$(sa_skill_stale)
+  jq -cn --argjson s "$skill" '{due: ($s.stale == true), skill: $s}'
+  exit 0
+fi
 ledger='' from='' out='' projects=''
 while [ $# -gt 0 ]; do
   case $1 in

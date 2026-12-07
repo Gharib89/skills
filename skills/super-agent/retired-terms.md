@@ -27,3 +27,4 @@ here in the same diff. A cell holds no `|`.
 | 0.53.0 | agy-job.sh | text-job.sh |
 | 0.53.0 | agy-jobs.md | text-jobs.md |
 | 0.53.0 | agy job | text job |
+| 0.65.0 | daily handover | handover |
