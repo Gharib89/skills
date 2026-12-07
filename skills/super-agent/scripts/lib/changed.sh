@@ -1,0 +1,22 @@
+# Whether a reconcile answer is news, sourced by `_lib.sh`: one jq definition the
+# pulse and the watcher share, so both wake on the same answers.
+# `changed($held; $window_stalls)` for a reconcile answer: it holds a changed row or an
+# owed action. That is a status block or a raised need, a stage that moved, or a list
+# that is not empty, bar `entries`, `at_rest` and `ready`: a ready waiting row stays
+# ready on every answer until it launches, so it is no news. An error of an entry the
+# ledger holds (`$held`, its keys) is carried by its `escalate` row, and a stall the
+# stall window counted (`stalled` reason `stall-window`) counts only with
+# `$window_stalls` true: below the cap it moves no row, and at the cap its `escalate`
+# row does. Needs sa_jq_norm.
+# shellcheck disable=SC2034  # read by pulse.sh and watch.sh
+sa_jq_changed='def changed($held; $window_stalls):
+  (.errors |= map(select(.key as $k | $held | map(norm_repo) | index($k | norm_repo) | not))
+   | if $window_stalls then . else .stalled |= map(select(.reason != "stall-window")) end) as $s
+  | ([$s | to_entries[] | select(.key | IN("ledger", "checked", "entries", "at_rest", "ready") | not) | .value
+      | select(type == "array" and length > 0)] | length > 0)
+    or ([$s.entries[] | select(.from != .stage)] | length > 0)
+    or $s.status.block != "" or (($s.status.raised // []) | length > 0);'
+
+# The no-change line exactly as status.sh prints it, for the scorecard to count.
+# shellcheck disable=SC2034  # read by scorecard.sh
+sa_no_change_re='^No change(: [1-9][0-9]* (needs you|running|waiting)(, [1-9][0-9]* (running|waiting))*)?$'

@@ -12,14 +12,14 @@ source tests/super-agent-launch-lib.sh
 
 loaded=$(sed -n 's/^  version: //p' "$s/../SKILL.md")
 src=skills/super-agent/SKILL.md
-pulse() { bash "$s/pulse.sh" --ledger "$led"; }
+pulse() { bash "$s/pulse.sh" --ledger "$led" | sed -n 1p; }
 
 # --- each wake: the loaded copy against the source copy ---------------------------
 reset
 sa_skill_file Gharib89/skills "$src" 99.0.0
 check "a wake whose loaded copy is older than the source flags it stale" \
   "$(jq -cn --arg l "$loaded" '{loaded: $l, source: "99.0.0", stale: true}')" "$(pulse | jq -c .skill)"
-check "reconcile, the watcher wake, carries the same flag" true "$(bash "$s/reconcile.sh" --ledger "$led" | jq .skill.stale)"
+check "reconcile, the watcher wake, carries the same flag" true "$(bash "$s/reconcile.sh" --ledger "$led" | sed -n 1p | jq .skill.stale)"
 check "a stale copy alone is no change for the backstop" false "$(pulse | jq .changed)"
 sa_skill_file Gharib89/skills "$src" "${loaded%%.*}.100.0"
 check "versions compare by number, not as text" true "$(pulse | jq .skill.stale)"

@@ -20,7 +20,7 @@ led=$tmp/ledger.json
 repo=acme/widgets
 contract=$(bash -c 'source skills/super-agent/scripts/_lib.sh && printf %s "$sa_task_contract"')
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
-R() { bash "$s/reconcile.sh" --ledger "$led"; }
+R() { bash "$s/reconcile.sh" --ledger "$led" | sed -n 1p; }
 S() { bash "$s/status.sh" --ledger "$led" "$@"; }
 fresh() { rm -rf "$led" "$SA_FAKE"; mkdir -p "$SA_FAKE/threads" "$SA_FAKE/gh"; }
 # baseline <slug> <thread>: a task entry whose launch reconcile saw its thread running

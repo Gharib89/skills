@@ -1,5 +1,8 @@
 # The answer of `reconcile`, sourced by it once its write is done: it runs
-# `status` over the ledger it wrote and prints every list the pass gathered.
+# `status` over the ledger it wrote and prints every list the pass gathered on one
+# JSON line, then the text section: the whole chat message for the wake,
+# `status.block` when a row changed, else the no-change line (`status.no_change`),
+# else `Status failed: <error>`. The super agent posts it as printed and adds nothing.
 
 # shellcheck disable=SC2154  # ledger, doc, status_flags and the lists come from reconcile.sh and _lib.sh
 
@@ -75,5 +78,9 @@ reconcile_answer() {
           else null end) as $r
        | select($r != null and (needed(.key; $r.reason) | not)) | {key, thread, reason: $r.reason, detail: $r.detail}]
        + $rem),
-     errors: $errs, skill: $sk, status: $status}' <<<"$doc"
+     errors: $errs, skill: $sk, status: $status}' <<<"$doc" || return
+  # The text section, the whole chat message for this wake: the changed block, else
+  # the no-change line, else the status error.
+  jq -r 'if (.block // "") != "" then .block elif .no_change != null then .no_change
+    else "Status failed: \(.error // "no answer")" end' <<<"$status"
 }

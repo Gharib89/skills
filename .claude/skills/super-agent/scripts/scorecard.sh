@@ -133,7 +133,7 @@ if [ -z "$days_given" ] && [ -z "$(jq -r --arg d "$day" 'first(.[] | select(.ts 
   skipped+=("$day"); continue
 fi
 row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
-  --arg thread "${thread:-}" --arg nc "$patterns" --argjson logs "$logs" --argjson timer "$timer" --argjson rlog "$rlog" --argjson clog "$clog" --argjson qlog "$qlog" --argjson cglog "$cglog" --argjson nlog "$nlog" --argjson cut "$cut" \
+  --arg thread "${thread:-}" --arg nc "$patterns" --arg ncl "$sa_no_change_re" --argjson logs "$logs" --argjson timer "$timer" --argjson rlog "$rlog" --argjson clog "$clog" --argjson qlog "$qlog" --argjson cglog "$cglog" --argjson nlog "$nlog" --argjson cut "$cut" \
   --slurpfile led <(printf '%s\n' "$doc") --slurpfile archive <(cat "$ledger.archive.jsonl" 2>/dev/null) --slurpfile sv <(cat "$dir/second-views.jsonl" 2>/dev/null) "$sa_jq_norm$sa_jq_open$sa_jq_changing$sa_jq_floor"'
   def wsum: reduce .[] as $t ({in: 0, cw: 0, cr: 0, out: 0}; .in += $t.in | .cw += $t.cw | .cr += $t.cr | .out += $t.out);
   def total: .in + .cw + .cr + .out;
@@ -141,6 +141,7 @@ row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
   def median: sort | length as $n | if $n == 0 then null elif $n % 2 == 1 then .[($n - 1) / 2]
     else (.[$n / 2 - 1] + .[$n / 2]) / 2 end;
   def per($n): if $n > 0 then (. / $n * 100 | round) / 100 else null end;
+  def bycause: group_by(.cause) | map({key: .[0].cause, value: length}) | from_entries;
   # Every script or tool that changes state (`lib/changing.sh` holds the ledger and
   # host patterns): one this list misses counts as changing nothing.
   def changing_bash: [ledger_write(ledger_verbs), "owner-read\\.sh"] + acting_scripts + host_writes
@@ -177,12 +178,13 @@ row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
     if $e.u then ($e.text // "" | sub("^\\s+"; "")) as $t
       | if $e.text == null or $e.skip or ($t | boiler) then .
       else .bg as $bg | .w += [{ts: $e.ts, cause: ($t | cause($bg; $e.origin)), text: $t,
-        tok: {in: 0, cw: 0, cr: 0, out: 0}, api: 0, changed: false}] end
+        tok: {in: 0, cw: 0, cr: 0, out: 0}, api: 0, changed: false, msgs: 0}] end
     elif (.w | length) == 0 then .
     else (.w | length - 1) as $cur | .seen[$e.id] as $prev | ($prev.w // $cur) as $own
       | (if $prev then .w[$own].tok |= with_entries(.value -= $prev.use[.key]) else .w[$cur].api += 1 end)
       | .w[$own].tok |= with_entries(.value += $e.use[.key])
       | .seen[$e.id] = {w: $own, use: $e.use}
+      | .w[$cur].msgs += ([$e.texts[]? | select(length > 0)] | length)
       | reduce $e.tools[] as $t (.;
           (if $t.name == "Bash" and $t.bg then .bg[$t.id] = $t.cmd else . end)
           | if ($t.name == "Bash" and (($t.cmd // "") | test(changing_bash))) or ($t.name | IN(changing_tools[]))
@@ -221,7 +223,9 @@ row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
      | {views: $n, taken_per_view: (["shared", "only_A", "only_B", "disagree"] | map({key: ., value: (. as $s | if $n == 0 then null else (([$tk[] | select(.section == $s)] | length) / $n * 100 | round) / 100 end)}) | from_entries)}),
    messages: {count: ($msgs | length), per_open: ($msgs | length | per($open)),
      nothing_changed: ([$msgs[] | select(test($nc; "i"))] | length),
-     over_1500: ([$msgs[] | select(length > 1500)] | length), median_chars: ($msgs | map(length) | median)},
+     no_change_lines: ([$msgs[] | select(test($ncl))] | length),
+     over_1500: ([$msgs[] | select(length > 1500)] | length), median_chars: ($msgs | map(length) | median),
+     after_no_action: ($wakes | map(select((.changed | not) and .msgs > 0)) | {count: length, by_cause: bycause})},
    needs: {recorded: ([$cmds[] | select(test("ledger\\.sh[^|;&\\n]*?\\sneed\\s"))] | length),
      alerted: (today("alert") | length), alerted_twice: (again("alert") + again("reminder"))},
    guards: (if $logs == {} then null else $logs | map_values(guard) end),
@@ -254,8 +258,9 @@ row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
        | {calls: ($af | length), untold: ([$af[] | select(.before == null)] | length),
           untold_calls: [$af[] | select(.before == null) | {at, class, call}]} end),
    wakes: {count: ($wakes | length), per_open: ($wakes | length | per($open)),
-     by_cause: ($wakes | group_by(.cause) | map({key: .[0].cause, value: length}) | from_entries),
-     changed_nothing: ($wakes | map(select(.changed | not)) | length)},
+     by_cause: ($wakes | bycause),
+     changed_nothing: ($wakes | map(select(.changed | not)) | length),
+     changed_nothing_by_cause: ($wakes | map(select(.changed | not)) | bycause)},
    floor: {fresh: $fresh, compacted: $compacted},
    denied: $denied,
    tokens: {total: ($tok | total), weighted: ($tok | weighted | round), per_open: ($tok | weighted | per($open)),

@@ -26,4 +26,5 @@ fixture() {
   [ "${1:-}" = settled ] && sa_stage "$led" "$repo#6" settled
   return 0
 }
-event() { jq -r '[(.key // "null"), .event] | join(" ")' <<<"$1"; }
+# the event of an answer's JSON line (a watcher exit after its own reconcile adds a text section)
+event() { jq -r '[(.key // "null"), .event] | join(" ")' <<<"${1%%$'\n'*}"; }

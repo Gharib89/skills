@@ -183,7 +183,7 @@ check "and is not alerted again" 0 "$(S | jq '.raised | length')"
 
 # --- the acknowledge mark ----------------------------------------------------------
 fresh
-R() { bash "$s/reconcile.sh" --ledger "$led"; }
+R() { bash "$s/reconcile.sh" --ledger "$led" | sed -n 1p; }
 L add --repo $repo --number 5 --thread t-5 --worktree /wt/5 --branch feat/x-5 >/dev/null
 sa_thread t-5 idle 4 0 /wt/5 feat/x-5; sa_pr $repo feat/x-5 none; sa_issue $repo 5 open
 R >/dev/null

@@ -218,6 +218,9 @@ sa_jq_active='def running: .status == "running" or .status == "waiting";
   def active($w; $ww; $now): running or (.waiting == true and ($now - .rest_at) < $ww)
   or (.limit_reset != null and $now < .limit_reset + $w);'
 
+# `changed`: whether a reconcile answer holds a changed row or an owed action.
+source "$(dirname "${BASH_SOURCE[0]}")/lib/changed.sh" || { printf '{"error":"cannot source lib/changed.sh"}\n'; exit 2; }
+
 # `thread_shape` for a `t3 thread show --json` answer: the thread fields `sa_observe`
 # needs, with their types.
 # shellcheck disable=SC2034  # read by sa_observe and owner-read.sh

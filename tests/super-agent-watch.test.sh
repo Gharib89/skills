@@ -129,7 +129,22 @@ fixture
 sa_thread t-5 idle 1 0 /wt/5 feat/x-5
 bash "$s/ledger.sh" --ledger "$led" set "$repo#5" observed '{"status":"idle","run_count":1,"pending":0,"pr":{"number":null,"state":"none"},"gate":false}' >/dev/null
 bash "$s/ledger.sh" --ledger "$led" set "$repo#5" rest_since "\"$old\"" >/dev/null
-check "a thread at rest past the window is stall-window" "$repo#5 stall-window" "$(event "$(W --timeout 5 --stall-window 60)")"
+# The watcher reconciles a stall-window itself and exits only on a changed row or an
+# owed action: a stall below the cap moves no row.
+L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
+for n in 5 6; do sa_issue $repo "$n" open; done
+bash "$s/reconcile.sh" --ledger "$led" >/dev/null # the rest seen, its stall counted, its rows posted
+L set "$repo#5" rest_since "\"$old\"" >/dev/null
+check "a stall-window below the cap that moves no row leaves the watcher running" "null timeout" "$(event "$(W --timeout 0 --stall-window 60)")"
+check "its own reconcile counted the stall and moved the window, so it does not fire again" "2 true" \
+  "$(L get "$repo#5" | jq -r --arg o "$old" '"\(.stalls) \(.rest_since != $o)"')"
+L set "$repo#5" rest_since "\"$old\"" >/dev/null
+out=$(W --timeout 5 --stall-window 60)
+check "a stall-window that reaches the cap exits it, its escalate row owed" "$repo#5 stall-window stall-cap" \
+  "$(event "$out") $(sed -n 1p <<<"$out" | jq -r '.summary.escalate[0].reason')"
+check "with reconcile's text section after its JSON line" "No change: 2 running" "$(sed 1d <<<"$out")"
+L set "$repo#5" rest_since "\"$old\"" >/dev/null
+L set "$repo#5" stalls 0 >/dev/null
 check "not before it" "null timeout" "$(event "$(W --timeout 0 --stall-window 999999999)")"
 bash "$s/ledger.sh" --ledger "$led" set "$repo#5" stalls 3 >/dev/null
 check "an entry already at 3 stalls is escalated, so its window is quiet" "null timeout" "$(event "$(W --timeout 0 --stall-window 60)")"
@@ -233,8 +248,10 @@ W --timeout 6 >"$tmp/first.out" 2>&1 &
 first=$!
 # the real sleep, past the fake on PATH
 for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$led.watch" ] && break; /usr/bin/sleep 0.2; done
-out=$(W --timeout 1 2>/dev/null); rc=$?
-check_rc "a second start while one runs exits 1" 1 "$rc"
+t0=$SECONDS
+out=$(W --timeout 5 2>/dev/null); rc=$?
+check_rc "a second start while one runs exits 0: no fault to wake a turn for" 0 "$rc"
+check "and returns at once, starting nothing" true "$([ $((SECONDS - t0)) -lt 3 ] && echo true || echo false)"
 check "and reports the one running, the pid the lock holds" "$(cat "$led.watch")" "$(jq -r .running <<<"$out")"
 # The lock holds the watcher's own pid; $first is only the subshell `W` runs in,
 # so killing it leaves the watcher polling past the file's end, where the fake gh
@@ -256,7 +273,7 @@ rm -f "$led.watch"
 : > "$led.watch"
 fixture
 out=$(W --timeout 1 2>/dev/null); rc=$?
-check_rc "a lock that reads empty is kept, not taken over" 1 "$rc"
+check_rc "a lock that reads empty is kept, not taken over" "0 null" "$rc $(jq -c .running <<<"$out")"
 rm -f "$led.watch"
 fixture
 echo 999999 > "$led.watch"

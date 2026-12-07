@@ -24,7 +24,7 @@ export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake
 sa_fake_install "$tmp/bin"
 led=$tmp/ledger.json
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
-R() { bash "$s/reconcile.sh" --ledger "$led"; }
+R() { bash "$s/reconcile.sh" --ledger "$led" | sed -n 1p; }
 ia=()
 grep -q -- --interactive <<<"$(L --help 2>&1)" && ia=(--interactive)
 

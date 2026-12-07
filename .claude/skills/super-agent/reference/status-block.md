@@ -42,7 +42,8 @@ way. Every `status` answer:
   then only the rows that changed since the last posted block, a row that
   emptied reading `<row>: none` (needs that emptied, `Nothing needs you now.`),
   and `Merged` and `Finished` list only what ended since that block. Post it
-  as printed, in chat. Empty: post nothing, no prose either. A merge, a
+  as printed, in chat: it is reconcile's and pulse's text section, the
+  **no-change line** when it is empty (`no_change`). A merge, a
   launch, a change to the waiting list and every need reach the owner this
   way.
 - `raised` lists the needs this block alerts: a need not alerted before, and a

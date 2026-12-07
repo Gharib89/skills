@@ -82,6 +82,7 @@ if [ -n "$launchf" ] && jq -e '.record.owner_go == true' "$launchf" >/dev/null 2
   [ "$rc" = 0 ] || sa_tooling "cannot record the owner-go ruling for $key"
 fi
 sub reconcile --ledger "$ledger" ${fleet:+--fleet "$fleet"}
+out=${out%%$'\n'*} # its JSON line; the text section after it is the wake's message
 [ "$rc" = 0 ] && jq -e '.checked != null' >/dev/null <<<"$out" || sa_tooling "reconcile gave no answer"
 jq -cn --argjson e "$entry" --argjson r "$out" '{key: $e.key, entry: $e, reconcile: {checked: $r.checked, errors: $r.errors}, status: $r.status}'
 exit 0

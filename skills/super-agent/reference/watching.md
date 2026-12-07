@@ -19,8 +19,14 @@ lists the fields; this file holds the rules behind them.
   and a background shell's exit (about 5 s later). A supervised thread
   finishing wakes nothing, nor does its permission hold (all measured
   2026-11-06).
-- The watcher is started blindly, `--timeout 7000` (seconds): a background
-  Bash stops at 2 h, so the watcher times out first.
+- The watcher starts only when `watch.sh --owed` answers `watcher`, with
+  `--timeout 7000` (seconds): a background Bash stops at 2 h, so the watcher
+  times out first.
+- It exits only on a changed row or an owed action. On `checks-finished`,
+  `pr-opened` or `stall-window` it runs reconcile itself and exits only when
+  that answer changed something (a stall below the cap moves no row), with the
+  answer as `summary` and its text after the JSON line. Otherwise that
+  reconcile moved the baseline and it keeps watching.
 - A finished run is reported only if it is still at rest `--recheck` seconds
   later (default 90): a run awaiting its own subagent restarts.
 - `stall-window` is an entry at rest with no new run for `--stall-window`
@@ -57,8 +63,8 @@ lists the fields; this file holds the rules behind them.
   thread still working, its later rest raises `run-finished` once more, which
   settles the entry. A `pr-merged` read from GitHub alone, its machine
   unreadable, is not held: its thread fields are stale.
-- One watcher runs per ledger: a second start exits 1 with `running`, and the
-  first is left alone.
+- One watcher runs per ledger: a second start returns at once, exit 0, naming
+  the one `running`, and starts nothing.
 
 ## The wake timer
 

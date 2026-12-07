@@ -16,7 +16,7 @@ export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake
 sa_fake_install "$tmp/bin"
 led=$tmp/ledger.json
 repo=Gharib89/skills
-R() { bash "$s/reconcile.sh" --ledger "$led"; }
+R() { bash "$s/reconcile.sh" --ledger "$led" | sed -n 1p; }
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
 calls() { cat "$SA_FAKE/calls" 2>/dev/null; }
 

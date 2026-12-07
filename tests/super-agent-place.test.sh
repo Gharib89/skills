@@ -152,7 +152,7 @@ check "a check-only machine is never placed on" '{"machine":"znas","outcome":"sk
 check "and the ledger holds it as waiting" 'Gharib89/skills#7' "$(jq -r '.waiting[0].key' "$led")"
 # the row placement wrote is on the owner's queue: reconcile lists it ready, for place to try again
 sa_issue Gharib89/skills 7 open
-check "reconcile lists a row placement wrote as ready" '["Gharib89/skills#7"]' "$(bash "$s/reconcile.sh" --ledger "$led" | jq -c '[.ready[].key]')"
+check "reconcile lists a row placement wrote as ready" '["Gharib89/skills#7"]' "$(bash "$s/reconcile.sh" --ledger "$led" | sed -n 1p | jq -c '[.ready[].key]')"
 
 # A finished triage can wait for capacity before its ship launch.
 reset

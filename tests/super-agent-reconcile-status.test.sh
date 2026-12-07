@@ -16,7 +16,9 @@ export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake
 sa_fake_install "$tmp/bin"
 led=$tmp/ledger.json
 repo=Gharib89/skills
-R() { bash "$s/reconcile.sh" --ledger "$led" "$@"; }
+# the JSON line of an answer; `text` the text section after it
+R() { bash "$s/reconcile.sh" --ledger "$led" "$@" | sed -n 1p; }
+text() { bash "$s/reconcile.sh" --ledger "$led" | sed 1d; }
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
 
 # fixture: tickets 5 and 6, each with a running thread, no PR and an open issue
@@ -28,11 +30,14 @@ for n in 5 6; do
 done
 
 u=https://github.com/$repo
-out=$(R --instance claude_small)
+full=$(bash "$s/reconcile.sh" --ledger "$led" --instance claude_small)
+out=$(sed -n 1p <<<"$full")
+check "the answer ends with its text section: the changed block, as printed" "$(jq -r .status.block <<<"$out")" "$(sed 1d <<<"$full")"
 check "the first reconcile carries every row, then the instance line" \
   "Running (2): [skills#5]($u/issues/5) running, [skills#6]($u/issues/6) running
 Super agent on claude_small" "$(jq -r .status.block <<<"$out")"
 check "a reconcile with no row changed carries no block" 'false ' "$(R | jq -r '"\(.status.changed) \(.status.block)"')"
+check "and its text section is the no-change line, no clock time in it" "No change: 2 running" "$(text)"
 sa_issue $repo 30 open; L wait $repo#30 --reason r >/dev/null
 check "a changed row is the only row it carries" "Waiting (1): [skills#30]($u/issues/30)" "$(R | jq -r .status.block)"
 sa_pr $repo feat/x-5 merged; sa_thread t-5 idle 2 0 /wt/5 feat/x-5
@@ -49,6 +54,7 @@ out=$(R)
 check "a new need is raised" '["Gharib89/skills#30"]' "$(jq -c '[.status.raised[].key]' <<<"$out")"
 check "and the needs-you message is carried" "**Approve [skills#30]($u/issues/30) scope fork?**" "$(jq -r .status.block <<<"$out" | head -n 1)"
 check "the next reconcile raises it no more" '[]' "$(R | jq -c .status.raised)"
+check "the no-change line puts the need count first and leaves a zero count out" "No change: 1 needs you, 1 waiting" "$(text)"
 jq -cn '{providers: {claude_big: {driver: "claude", buckets: [{id: "week", window: "weekly", remaining: 0.4}]}}}' > "$tmp/q.json"
 L wait $repo#31 --reason r >/dev/null; sa_issue $repo 31 open
 check "--quota reaches status: a posted block ends with its Quota line" "Quota claude_big: weekly 40%, 5 hour unknown" "$(R --quota "$tmp/q.json" | jq -r .status.block | tail -1)"
@@ -62,9 +68,10 @@ out=$(R); rc=$?
 check_rc "a status that fails after the write still exits 0" 0 "$rc"
 check "and the answer keeps the row it shows only once, the status error with it" \
   "$repo#32 true" "$(jq -r '"\(.dropped[0].key) \(.status.error != null)"' <<<"$out")"
+check "and its text section names the status error" "Status failed: " "$(text | cut -c1-15)"
 cp -r "$s" "$tmp/sc"; printf 'exit 1\n' > "$tmp/sc/status.sh" # a status that dies with no output
 L wait $repo#33 --reason r >/dev/null; sa_issue $repo 33 closed
-out=$(bash "$tmp/sc/reconcile.sh" --ledger "$led"); rc=$?
+out=$(bash "$tmp/sc/reconcile.sh" --ledger "$led" | sed -n 1p); rc=$?
 check_rc "a status dying silently still exits 0" 0 "$rc"
 check "and the answer keeps its dropped row, the status error with it" \
   "$repo#33 status.sh failed" "$(jq -r '"\(.dropped[0].key) \(.status.error)"' <<<"$out")"

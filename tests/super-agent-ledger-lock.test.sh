@@ -91,7 +91,7 @@ fi
 exec "$tmp/bin/gh" "\$@"
 EOF
 chmod +x "$tmp/mid/gh"
-out=$(PATH="$tmp/mid:$PATH" bash "$s/reconcile.sh" --ledger "$led"); rc=$?
+out=$(PATH="$tmp/mid:$PATH" bash "$s/reconcile.sh" --ledger "$led"); rc=$?; out=${out%%$'\n'*}
 check_rc "reconcile exits 0" 0 "$rc"
 check "the ruling made mid-reconcile survives it" "made mid-reconcile" "$(jq -r '.rulings[].text' "$led")"
 check "the need made mid-reconcile survives it" "Answer skills#5 now" "$(jq -r '.needs[].action' "$led")"
@@ -125,7 +125,7 @@ if [ ! -f "$tmp/mid/done" ]; then
 fi
 exec "$tmp/bin/gh" "\$@"
 EOF
-out=$(PATH="$tmp/mid:$PATH" bash "$s/reconcile.sh" --ledger "$led"); rc=$?
+out=$(PATH="$tmp/mid:$PATH" bash "$s/reconcile.sh" --ledger "$led"); rc=$?; out=${out%%$'\n'*}
 check_rc "reconcile exits 0 over a re-spelled waiting row" 0 "$rc"
 check "reconcile reports the row dropped" "$repo#7" "$(jq -r '.dropped[].key' <<<"$out")"
 check "and the re-spelled row is dropped with it" 0 "$(jq '.waiting | length' "$led")"

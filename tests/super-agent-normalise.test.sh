@@ -77,7 +77,7 @@ check "status: a merged key acked in another case is not listed" false "$(has_me
 
 # --- reconcile: the cap, a blocker, a need, an offered parent or task, each in another case
 rled=$tmp/reconcile.json
-RC() { bash "$s/reconcile.sh" --ledger "$rled" "$@"; }
+RC() { bash "$s/reconcile.sh" --ledger "$rled" "$@" | sed -n 1p; }
 RL() { bash "$s/ledger.sh" --ledger "$rled" "$@"; }
 rfix() {
   rm -f "$rled" "$SA_FAKE/calls"
@@ -102,7 +102,7 @@ check "and a need on it in another case silences it" '[]' "$(RC | jq -c '[.escal
 printf '%s\n' '{"rulings":[],"entries":{"acme/widgets#5":{"key":"acme/widgets#5","repo":"acme/widgets","number":5,"stage":"settled","observed":{}}},"waiting":[{"key":"ACME/Widgets#5","reason":"r","since":"2026-11-01T00:00:00Z"}]}' > "$rled"
 sa_issue acme/widgets 5 open; sa_gh_fail "/issues/5" 2
 bash "$s/status.sh" --ledger "$rled" >/dev/null # its block already posted
-check "pulse: an error on a key the ledger holds in another case is not a change" false "$(bash "$s/pulse.sh" --ledger "$rled" | jq .changed)"
+check "pulse: an error on a key the ledger holds in another case is not a change" false "$(bash "$s/pulse.sh" --ledger "$rled" | sed -n 1p | jq .changed)"
 rm -f "$SA_FAKE/gh-fail"
 
 # --- reconcile.d: an offered parent or unqueued issue recorded in another case is not offered again

@@ -18,7 +18,7 @@ sa_fake_install "$tmp/bin"
 led=$tmp/ledger.json
 repo=Gharib89/skills
 # shellcheck disable=SC2120 # this file passes no flags
-R() { bash "$s/reconcile.sh" --ledger "$led" "$@"; }
+R() { bash "$s/reconcile.sh" --ledger "$led" "$@" | sed -n 1p; }
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
 stage() { jq -r --arg k "$repo#$1" '.entries[$k].stage' "$led"; }
 stalls() { jq -r --arg k "$repo#$1" '.entries[$k].stalls' "$led"; }

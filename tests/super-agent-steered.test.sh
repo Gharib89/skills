@@ -23,7 +23,7 @@ repo=acme/widgets
 key=$repo#1
 t0=1795000000 # 2026-11-18T11:06:40Z
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
-R() { SA_NOW=$1 bash "$s/reconcile.sh" --ledger "$led" --reads "$tmp/reads"; }
+R() { SA_NOW=$1 bash "$s/reconcile.sh" --ledger "$led" --reads "$tmp/reads" | sed -n 1p; }
 # read_of <author of the newest user message> <its updatedAt>: a t3_thread_read of th-1
 read_of() {
   jq -cn --arg by "$1" --arg at "$2" '
@@ -62,7 +62,7 @@ check "past the stall window at rest: an owner-steered row, never a nudge" '[{"k
 check "and the row asks watch or take" "at rest after your message: watch or take?" "$(jq -r '.escalate[0].detail' <<<"$out")"
 check "the row prints on every wake until its need is recorded" "1 1" \
   "$(R $((t0 + 1100)) | jq '.escalate | length') $(R $((t0 + 2000)) | jq '.escalate | length')"
-W() { SA_NOW=$1 bash "$s/watch.sh" --ledger "$led" --interval 1 --recheck 0 --timeout 2 --stall-window 60 | jq -r '"\(.key // "null") \(.event)"'; }
+W() { SA_NOW=$1 bash "$s/watch.sh" --ledger "$led" --interval 1 --recheck 0 --timeout 2 --stall-window 60 | sed -n 1p | jq -r '"\(.key // "null") \(.event)"'; }
 check "the watcher stays quiet right after a reconcile asked, up to the last second of the window" "null timeout" "$(W $((t0 + 2000)))"
 check "so a window gives one wake: quiet at 59 seconds after the ask" "null timeout" "$(W $((t0 + 2059)))"
 check "and the stall-window wake comes at 60 seconds after it" "$key stall-window" "$(W $((t0 + 2060)))"
@@ -74,7 +74,7 @@ R $((t0 + 2300)) >/dev/null
 L need $key --action "Ask widgets#1 watch or take" --reason owner-steered --why w --option Watch --option Take >/dev/null
 check "a recorded need silences the row" 0 "$(R $((t0 + 3000)) | jq '[.escalate[] | select(.reason == "owner-steered")] | length')"
 check "and the watcher's wake: nothing to report" "null timeout" \
-  "$(bash "$s/watch.sh" --ledger "$led" --interval 1 --recheck 0 --timeout 2 --stall-window 60 | jq -r '"\(.key // "null") \(.event)"')"
+  "$(bash "$s/watch.sh" --ledger "$led" --interval 1 --recheck 0 --timeout 2 --stall-window 60 | sed -n 1p | jq -r '"\(.key // "null") \(.event)"')"
 L unneed $key >/dev/null
 
 # --- the status block says the owner spoke last ----------------------------------------------------------

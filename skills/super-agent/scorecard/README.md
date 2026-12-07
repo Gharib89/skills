@@ -43,7 +43,12 @@ after windows are read this way.
   reads these numbers and decides.
 - **Message**: one non-empty text block of an assistant entry, timestamped that
   day. `over_1500` counts those longer than 1,500 characters; `median_chars` is
-  their median length, the two middle lengths averaged when the count is even.
+  their median length, the two middle lengths averaged when the count is even
+  (baseline 833 on 19 Nov, target 300). `no_change_lines` counts the messages
+  that are exactly the no-change line reconcile prints when no row moved
+  (`No change: 1 needs you, 3 running`). `after_no_action` counts the wakes
+  that changed nothing yet posted a message, in all and `by_cause` (baseline
+  31 on 19 Nov; target 0 from the watcher).
 - **Nothing changed**: a message matching any pattern in
   [nothing-changed.txt](nothing-changed.txt), case-insensitive.
 - **Wake**: a turn start, a user entry that is no tool result and no harness
@@ -58,7 +63,9 @@ after windows are read this way.
   issue or PR write, a `git` commit, push, merge or worktree change, a T3
   thread send, launch or interrupt, a schedule change, `Write`, `Edit`,
   `AskUserQuestion` or `PushNotification` (the full lists are `changing_bash`
-  and `changing_tools` in the script). A wake with none **changed nothing**.
+  and `changing_tools` in the script). A wake with none **changed nothing**;
+  `wakes.changed_nothing_by_cause` counts those by cause (baseline 24 of 53
+  watcher wakes on 19 Nov, target 0 from the watcher).
 - **Tokens**: input, cache write, cache read and output, counted once per API
   message id. `weighted` is input + 2 x cache write + 0.1 x cache read + 5 x
   output; `nothing_changed_share` is the weighted share spent in wakes that

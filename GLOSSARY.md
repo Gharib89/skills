@@ -15,7 +15,7 @@ One glossary in several files, one per area, so a session reads only the area it
 - [Grilling](docs/glossary/grilling.md): the grilling round.
 - [Supervision](docs/glossary/supervision.md): driving sessions in Herdr.
 - [Super agent](docs/glossary/super-agent.md): the one supervisor for every ticket across repos, its ledger, watcher, stalls and standing waivers.
-- [Super agent: the status block and needs](docs/glossary/super-agent-status.md): the one report the owner reads, its needs-you message, blocking needs, offers, alert marks and acknowledge marks.
+- [Super agent: the status block and needs](docs/glossary/super-agent-status.md): the one report the owner reads, the no-change line in its place, its needs-you message, blocking needs, offers, alert marks and acknowledge marks.
 - [Super agent: fleet and placement](docs/glossary/super-agent-fleet.md): the fleet file, the machines and provider instances it lists, job kinds, the routes table and pace, the machine check, recurring checks, slots, placement and the ship cap.
 - [Super agent: second views](docs/glossary/super-agent-second-view.md): two vendors' blind reads of a design document merged into one comparison, and the points the owner takes from it.
 - [Explainer video](docs/glossary/explainer-video.md): the explainer-video skill's vocabulary.

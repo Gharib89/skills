@@ -7,17 +7,19 @@
 #   pulse --ledger <file> [--fleet <file>] [--stall-window <s>] [--wait-window <s>] [--reads <dir>]
 #         [--quota <file>] [--instance <id>]
 #
-# A backstop turn that finds `alive` true and `changed` false ends there: no
-# transcript read, no status block, no further call. `changed` is true when the
-# reconcile answer holds anything to act on: any of its lists but `entries` and
-# `at_rest` is not empty (a new list counts by default), an entry's stage
-# moved, or its `status` holds a block to post or a need raised. A thread at
-# rest that is only waiting for the owner's answer (`at_rest`) is not a change,
-# and nor is an error of an entry that the ledger holds: its `escalate` row
-# carries it until a need silences it. A dead watcher is `alive` false whatever
-# else holds.
+# A backstop turn that finds `alive` true and `changed` false posts the text section
+# and ends there: no transcript read, no further call. `changed` is true when the
+# reconcile answer holds a changed row or an owed action (`changed` in _lib.sh): any
+# of its lists but `entries`, `at_rest` and `ready` is not empty (a new list counts
+# by default), an entry's stage moved, or its `status` holds a block to post or a
+# need raised. A thread at rest that is only waiting for the owner's answer
+# (`at_rest`) is not a change, nor is a waiting row that stays ready, nor an error of
+# an entry that the ledger holds: its `escalate` row carries it until a need silences
+# it, and an escalate row with a need is not in the answer. A dead watcher is
+# `alive` false whatever else holds.
 #
-# stdout: {alive, changed, end_turn, summary, skill}: `summary` is reconcile's whole answer when
+# stdout: one JSON line, then reconcile's text section, the whole chat message:
+#         {alive, changed, end_turn, summary, skill}: `summary` is reconcile's JSON answer when
 #         `changed`, null when not; `skill` is reconcile's `skill`, on every
 #         answer: a stale copy alone is no change
 # exit: 0 an answer · 2 usage, or reconcile's own exit 2 (its answer, not a pulse's,
@@ -41,16 +43,14 @@ done
 
 summary=$(bash "$(dirname "${BASH_SOURCE[0]}")/reconcile.sh" "${pass[@]}"); rc=$?
 if [ "$rc" -ne 0 ]; then printf '%s\n' "$summary"; exit "$rc"; fi
+text=${summary#*$'\n'} summary=${summary%%$'\n'*}
 
 pid=$(cat "$ledger.watch" 2>/dev/null)
 alive=false
 [ -n "$pid" ] && sa_pid_runs "$pid" '*watch.sh*' && alive=true
 
 held=$(jq -c '(.entries // {}) | keys' "$ledger" 2>/dev/null) || held='[]'
-jq -cn --argjson s "$summary" --argjson a "$alive" --argjson held "$held" "$sa_jq_norm"'
-  ($s | .errors |= map(select(.key as $k | $held | map(norm_repo) | index($k | norm_repo) | not))
-     | [to_entries[] | select(.key | IN("ledger", "checked", "entries", "at_rest") | not) | .value
-        | select(type == "array" and length > 0)] | length > 0) as $lists
-  | ($lists or ([$s.entries[] | select(.from != .stage)] | length > 0)
-     or $s.status.block != "" or (($s.status.raised // []) | length > 0)) as $c
-  | {alive: $a, changed: $c, end_turn: ($a and ($c | not)), summary: (if $c then $s else null end), skill: $s.skill}'
+jq -cn --argjson s "$summary" --argjson a "$alive" --argjson held "$held" "$sa_jq_norm$sa_jq_changed"'
+  ($s | changed($held; true)) as $c
+  | {alive: $a, changed: $c, end_turn: ($a and ($c | not)), summary: (if $c then $s else null end), skill: $s.skill}' || exit 2
+printf '%s\n' "$text"

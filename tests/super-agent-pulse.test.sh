@@ -16,9 +16,11 @@ export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake
 sa_fake_install "$tmp/bin"
 led=$tmp/ledger.json
 repo=Gharib89/skills
-P() { bash "$s/pulse.sh" --ledger "$led" "$@"; }
+# the JSON line of an answer; `PT` the whole answer, its text section after that line
+P() { bash "$s/pulse.sh" --ledger "$led" "$@" | sed -n 1p; }
+PT() { bash "$s/pulse.sh" --ledger "$led"; }
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
-R() { bash "$s/reconcile.sh" --ledger "$led" "$@"; }
+R() { bash "$s/reconcile.sh" --ledger "$led" "$@" | sed -n 1p; }
 
 # fixture: ticket 5, launched, a running thread, no PR, an open issue
 fixture() {
@@ -53,17 +55,21 @@ check_rc "a --wait-window of 0 exits 2" 2 "$(P --wait-window 0 >/dev/null 2>&1; 
 fixture
 R >/dev/null
 watcher
-out=$(P); rc=$?
+out=$(PT); rc=$?
 check_rc "a pulse exits 0" 0 "$rc"
-check "one JSON object is the whole answer" 1 "$(jq -s length <<<"$out")"
+check "one JSON object opens the answer" 1 "$(sed -n 1p <<<"$out" | jq -s length)"
+check "and its text section, the whole message, is the no-change line" "No change: 1 running" "$(sed 1d <<<"$out")"
+out=$(sed -n 1p <<<"$out")
 check "a live watcher with nothing changed is alive and quiet" "true false null" "$(jq -r '[.alive, .changed, (.summary | tostring)] | join(" ")' <<<"$out")"
-check "and it prints end_turn: the backstop wake posts nothing" true "$(jq .end_turn <<<"$out")"
+check "and it prints end_turn: the backstop wake posts that line alone" true "$(jq .end_turn <<<"$out")"
 L need $repo#5 --action "Approve skills#5 held call" --reason permission-hold --why "the run asks to push" --answer-in https://t3.example/t/5 >/dev/null
 out=$(P --instance claude_small)
 check "pulse passes --instance on to the block" "Super agent on claude_small" "$(jq -r .summary.status.block <<<"$out" | tail -1)"
 check "a changed row is no end_turn" false "$(jq .end_turn <<<"$out")"
 check "a raised need is a change, named in the summary" 'true ["Gharib89/skills#5"]' "$(jq -r '"\(.changed) \(.summary.status.raised | map(.key) | tojson)"' <<<"$out")"
 check "and the summary carries the block to post" "**Approve [skills#5](https://github.com/$repo/issues/5) held call?**" "$(jq -r .summary.status.block <<<"$out" | head -1)"
+L unneed $repo#5 >/dev/null; L need $repo#5 --action "Approve skills#5 held call" --reason permission-hold --why "the run asks to push" --answer-in https://t3.example/t/5 >/dev/null
+check "a changed pulse ends with the changed block as its text section" "**Approve [skills#5](https://github.com/$repo/issues/5) held call?**" "$(PT | sed 1d | head -1)"
 check "once raised and posted the pulse is quiet again" false "$(P | jq .changed)"
 L unneed $repo#5 >/dev/null; R >/dev/null
 stop
@@ -122,6 +128,12 @@ check "an error row is a change" true "$(P | jq .changed)"
 L need "$repo#5" --action "Refresh skills#5 thread read" --reason fault --why "its thread read failed" --option "Refresh it" --option "Leave it" >/dev/null
 R >/dev/null # the need raised and its block posted
 check "an entry's error with its need recorded is not" false "$(P | jq .changed)"
+sa_issue $repo 30 open
+L wait "$repo#30" --reason r >/dev/null
+R >/dev/null # the Waiting row posted; the row is ready on every answer from here
+check "a ready waiting row and an escalate row that already has a need answer unchanged" "false 1" \
+  "$(P | jq -r '.changed') $(R | jq '.ready | length')"
+L unwait "$repo#30" >/dev/null; R >/dev/null
 sa_issue $repo 30 open
 L wait "$repo#31" --reason r >/dev/null
 check "an error of a waiting row, which no entry carries, is" true "$(P | jq .changed)"
