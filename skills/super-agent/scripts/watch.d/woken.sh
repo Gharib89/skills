@@ -5,9 +5,6 @@
 # shellcheck disable=SC2154  # key, ledger, window, wait_window and pass come from watch.sh
 # shellcheck disable=SC2034  # summary and text are printed by watch.sh
 
-# woken <event> <entry> <snapshot>: whether this event wakes the super agent. A
-# checks-finished, pr-opened, stall-window or owner-run-due does only when its own reconcile prints a
-# changed row or an owed action, which it then prints; a look already held quiet stays so.
 # owner_run_due <entry>: an owner-run entry's 3-day "watch or drop?" reminder is due, the
 # test `reconcile_owner_run_reminder` (reconcile.d/verdict.sh) lists its row by. Its wake
 # is reconciled here first, which stamps `owner_run_reminded`: one wake, the one row.
@@ -16,6 +13,9 @@ owner_run_due() {
     and $now - (.owner_run_since | fromdateiso8601) >= 3 * 86400' <<<"$1" >/dev/null
 }
 
+# woken <event> <entry> <snapshot>: whether this event wakes the super agent. A
+# checks-finished, pr-opened, stall-window or owner-run-due does only when its own reconcile prints a
+# changed row or an owed action, which it then prints; a look already held quiet stays so.
 quiet='{}'
 woken() {
   case $1 in checks-finished|pr-opened|stall-window|owner-run-due) ;; *) return 0 ;; esac
