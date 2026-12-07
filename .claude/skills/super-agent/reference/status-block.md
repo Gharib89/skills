@@ -223,7 +223,9 @@ tell the owner, quoting `publish.status`; the next tick retries.
 **Off hours** is the clock: a day outside the fleet file's `work_week` or a time
 outside its `work_hours`. It means "do not reach me": a blocking need raised
 then is alerted at the next start of work hours. `away` typed in off hours opts
-that stretch into phone alerts.
+that stretch into phone alerts. A fleet file written before `work_hours`
+existed has none and is judged at `09:00-18:00`: re-run setup to set the
+owner's own hours.
 
 While away or in off hours the watcher holds every change that is not urgent
 ([watch](watching.md#watch)). Each wake's text is then the **away line**, `Away
