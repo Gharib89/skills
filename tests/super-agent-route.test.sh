@@ -214,6 +214,14 @@ res=$(R --job triage)
 check "with no seat left, no instance, the reason naming the skip" "null no instance can launch: a route false" "$(jq -r '"\(.instance_id) \(.reason)"' <<<"$res")"
 check "the owner's go does not lift it" null "$(R --job triage --owner-go | jq -r .instance_id)"
 check "the owner naming the seat still launches on it" "a owner named the instance" "$(R --job triage --instance a | jq -r '"\(.instance_id) \(.reason)"')"
+
+# --- an instance the fleet file's providers lack is never launched on, even from a stale quota read (#1575) ---
+jq -n --argjson r "$sa_routes_default" '{routes: $r, providers: {claudeAgent: {driver: "claude"}}}' > "$tmp/fleet.json"
+quotas "$(inst claude claude 0.9 ok)" "$(inst claudeAgent claude 0.5 ok)"
+check "a quota-read instance the fleet lacks is skipped for the one it holds" claudeAgent "$(R --job code --size M | jq -r .instance_id)"
+res=$(R --job code --size M --instance claude)
+check "naming it is refused, the reason saying the fleet file lacks it" "null no instance can launch: claude not in the fleet file's providers" \
+  "$(jq -r '"\(.instance_id) \(.reason)"' <<<"$res")"
 routes_fleet
 
 finish
