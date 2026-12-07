@@ -37,7 +37,7 @@ The posture the clock sets: a day outside the fleet file's `work_week` or a time
 _Avoid_: night mode, quiet hours, away (the typed posture)
 
 **Posture file**:
-`posture.json` beside the ledger, written only by `posture.sh` and read by the scripts, holding the owner's typed away or back; with the clock it gives the posture (present, away or off hours). The super agent never infers posture from chat.
+`posture.json` beside the ledger, written only by `posture.sh` and read by the scripts that judge posture, holding the owner's typed away or back; with the clock it gives the posture (present, away or off hours). The super agent runs `posture.sh` only on the owner's own `away`, `away until HH:MM` or `back`, asks about other words about leaving, and reads the posture with `posture.sh show`.
 _Avoid_: away flag, presence
 
 **Away line**:
@@ -45,5 +45,5 @@ The one line each wake posts while away or in off hours, in place of the block: 
 _Avoid_: away summary, heartbeat
 
 **Return digest**:
-The digest posted on `back`, and the morning report after off hours: a bold `Back after <time>` headline with the counts, every open need in full (blocking first), a `Since <time>` section of what merged, launched and failed, then the rest of the block with no `Needs you` row.
+The digest posted on `back`, and the morning report after off hours: a bold `Back after <duration>` headline with the counts, every open need in full (blocking first), a `Since <time>` section of what merged, launched and failed, then the rest of the block with no `Needs you` row.
 _Avoid_: catch-up, welcome back message, second morning report

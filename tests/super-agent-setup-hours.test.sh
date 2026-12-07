@@ -32,10 +32,18 @@ done
 
 reset
 echo disabled > "$SA_FAKE/publish"
-out=$(P --name laptop); rc=$?
+out=$(TZ=UTC SA_NOW=$(date -u -d 'Mon 2026-11-23 13:50' +%s) P --name laptop); rc=$?
 check_rc "publishing off does not fail setup" 0 "$rc"
 check "it is one warning: the phone gets nothing, and the fix" '1 true true' \
   "$(jq -r '.[0] as $w | "\(length) \($w | contains("phone")) \($w | contains("t3 connect publish"))"' <<<"$(publish_warnings "$out")")"
+# in off hours the posture switched publishing off on purpose: no warning then
+# (Mon 2026-11-23 is a Monday; no fleet file, so Mon to Fri 09:00-18:00)
+reset
+echo disabled > "$SA_FAKE/publish"
+check "off hours with publishing disabled is no warning" '[]' \
+  "$(publish_warnings "$(TZ=UTC SA_NOW=$(date -u -d 'Mon 2026-11-23 22:00' +%s) P --name laptop)")"
+check "work hours with publishing disabled is the warning" 1 \
+  "$(jq length <<<"$(publish_warnings "$(TZ=UTC SA_NOW=$(date -u -d 'Mon 2026-11-23 13:50' +%s) P --name laptop)")")"
 reset
 out=$(SA_T3_STATUS_RC=1 P --name laptop); rc=$?
 check_rc "a failing t3 connect status does not fail setup" 0 "$rc"

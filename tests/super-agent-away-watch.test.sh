@@ -2,7 +2,8 @@
 # super-agent's `watch` while the owner is away or in off hours (#1397): it wakes at once
 # only for a blocking need or an action something waits on (a permission hold, a gate to
 # judge, a stall to nudge), holds every other change, and wakes with `held` once --hold
-# seconds pass or the owner is present again. The clock is pinned (Mon 22:00 UTC, off hours).
+# seconds pass or the owner is present again. The clock is pinned (Mon 22:00 UTC, off hours;
+# Mon 14:00 for an away typed in work hours).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -64,5 +65,13 @@ fixture
 sa_pr $repo feat/x-5 merged
 sa_thread t-5 idle 1 0 /wt/5 feat/x-5
 check "present: a merge wakes at once, as before" "$repo#5 pr-merged" "$(event "$(W --timeout 5)")"
+
+# --- away typed in work hours (held, not quiet): a run finished at its gate wakes at once ---
+SA_NOW=$(date -d "2026-11-23 14:00" +%s)
+jq -cn --argjson a "$(date -d "2026-11-23 13:50" +%s)" --argjson u "$(date -d "2026-11-23 17:00" +%s)" \
+  '{away: {since: $a, until: $u}}' > "$tmp/posture.json"
+fixture
+sa_thread t-5 idle 1 0 /wt/5 feat/x-5 "Merge gate, ship 0.66.0. Unmet criteria: none."
+check "away: a run finished at its gate wakes at once" "$repo#5 run-finished" "$(event "$(W --timeout 5)")"
 
 finish

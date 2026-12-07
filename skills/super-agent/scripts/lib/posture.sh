@@ -18,6 +18,35 @@ sa_work_hours() {
     || sa_tooling "$1: not JSON, or work_hours is not one local range HH:MM-HH:MM with its start before its end"
 }
 
+# sa_week_hours [<fleet>]: {week, hours}, the fleet file's work week (`sa_work_week`)
+# and work hours (`sa_work_hours`), Mon to Fri and the default hours when no file is
+# given or it is absent. A bad file prints its refusal and returns 2.
+sa_week_hours() {
+  local week='[1,2,3,4,5]' hours
+  if [ -n "${1:-}" ] && [ -f "$1" ]; then
+    week=$(sa_work_week "$1") || { printf '%s\n' "$week"; return 2; }
+    hours=$(sa_work_hours "$1") || { printf '%s\n' "$hours"; return 2; }
+  else
+    hours=$(sa_work_hours <(printf '{}\n'))
+  fi
+  jq -cn --argjson w "$week" --argjson h "$hours" '{week: $w, hours: $h}'
+}
+
+# The ledger `posture` defaults to, and the one setup reads the posture beside.
+# shellcheck disable=SC2034  # read by posture.sh and setup.d/publish.sh
+sa_default_ledger=${XDG_STATE_HOME:-$HOME/.local/state}/super-agent/ledger.json
+
+# sa_publish_line <t3 connect status output>: its `Publish agent activity:` line with
+# the indent the real status puts before it cut, or nothing when it has none.
+sa_publish_line() { sed -n '/^[[:space:]]*Publish agent activity:/{s/^[[:space:]]*//;p;q;}' <<<"$1"; }
+
+# jq: `wake_text` on a status answer is the chat message for a wake: the away line while
+# the owner is away or off (status prints no block then), else the changed block, else
+# the no-change line, else `Status failed: <error>`.
+# shellcheck disable=SC2034  # read by reconcile.d/answer.sh and wake.sh
+sa_jq_wake_text='def wake_text: if (.away // null) != null then .away elif (.block // "") != "" then .block
+  elif .no_change != null then .no_change else "Status failed: \(.error // "no answer")" end;'
+
 # jq definitions over epoch seconds in local time (the TZ the scripts run in). `$week`
 # is the work week's weekday numbers (0 is Sunday), `$h` the work hours {start, end}.
 # `posture($p; $now; $week; $h)` reads the posture file `$p`:
@@ -68,21 +97,34 @@ sa_jq_posture='
 # sa_posture_file <ledger>: the posture file beside the ledger.
 sa_posture_file() { printf '%s/posture.json\n' "$(dirname "$1")"; }
 
+# sa_posture_read <file>: the posture file's object, {} when it is absent. A file
+# that is no JSON object, or a field of the wrong shape, prints a refusal naming the
+# file and the field and returns 2. The shapes: `away` {since, until} and `back`
+# {at, since} (since null when typed while present) in epoch seconds, `present_until`
+# a number, `published` `on` or `off`; each may be absent.
+sa_posture_read() {
+  local bad
+  [ -e "$1" ] || { printf '{}\n'; return 0; }
+  bad=$(jq -r 'def num: type == "number";
+    if type != "object" then "not a posture file (a JSON object)" else
+    [(select(has("away") and ((.away | type == "object" and (.since | num) and (.until | num)) | not))
+        | "away is not {since, until} in epoch seconds"),
+     (select(has("back") and ((.back | type == "object" and (.at | num) and (.since | num or . == null)) | not))
+        | "back is not {at, since} in epoch seconds, since a number or null"),
+     (select(has("present_until") and (.present_until | num | not)) | "present_until is not epoch seconds"),
+     (select(has("published") and (.published | IN("on", "off") | not)) | "published is not on or off")]
+    | first // empty end' "$1" 2>/dev/null) || bad='not a posture file (a JSON object)'
+  [ -z "$bad" ] || (sa_tooling "$1: $bad") || return 2
+  jq -c . "$1"
+}
+
 # sa_posture <ledger> [<fleet>]: the posture now (`posture`'s object), the work week
-# and hours from the fleet file when given and present, else Mon to Fri 09:00-18:00.
-# A posture file that is no JSON object is refused by name.
+# and hours from `sa_week_hours`. A bad fleet or posture file prints its refusal and
+# returns 2.
 sa_posture() {
-  local f week='[1,2,3,4,5]' hours p
-  f=$(sa_posture_file "$1")
-  hours=$(jq -cn --arg d "$sa_work_hours_default" '$d | [scan("[0-9]{2}") | tonumber] | {start: (.[0] * 60 + .[1]), end: (.[2] * 60 + .[3])}')
-  if [ -n "${2:-}" ] && [ -f "$2" ]; then
-    week=$(sa_work_week "$2") || { printf '%s\n' "$week"; return 2; }
-    hours=$(sa_work_hours "$2") || { printf '%s\n' "$hours"; return 2; }
-  fi
-  p='{}'
-  if [ -e "$f" ]; then
-    p=$(jq -ce 'select(type == "object")' "$f" 2>/dev/null) || sa_tooling "$f: not a posture file (a JSON object)"
-  fi
-  jq -cn --argjson p "$p" --argjson now "$(sa_now_s)" --argjson week "$week" --argjson h "$hours" \
-    "$sa_jq_posture"'posture($p; $now; $week; $h)'
+  local wh p
+  wh=$(sa_week_hours "${2:-}") || { printf '%s\n' "$wh"; return 2; }
+  p=$(sa_posture_read "$(sa_posture_file "$1")") || { printf '%s\n' "$p"; return 2; }
+  jq -cn --argjson p "$p" --argjson now "$(sa_now_s)" --argjson wh "$wh" \
+    "$sa_jq_posture"'posture($p; $now; $wh.week; $wh.hours)'
 }

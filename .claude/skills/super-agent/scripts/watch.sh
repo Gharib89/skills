@@ -112,7 +112,7 @@
 #         thread-mismatch, thread-unreadable, pr-unreadable, machine-unreadable, held or timeout
 # exit: 0 a change, the timeout, a watcher already running or an `--owed` answer · 1 no open
 #       entry, or none `reconcile` has observed yet · 2 usage, an unreadable
-#       ledger, or a lock it cannot take
+#       ledger, posture or fleet file, or a lock it cannot take
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 

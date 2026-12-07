@@ -38,11 +38,21 @@ check_rc "a bare call exits 2" 2 "$(P 'Mon 2026-11-23 13:50' >/dev/null 2>&1; ec
 check_rc "away until a malformed time exits 2" 2 "$(P 'Mon 2026-11-23 13:50' away until 5pm >/dev/null 2>&1; echo $?)"
 printf 'nope\n' > "$tmp/bad-fleet.json"
 check_rc "an unreadable fleet file exits 2" 2 "$(SA_NOW=$(at 'Mon 2026-11-23 13:50') bash "$s/posture.sh" --ledger "$led" --fleet "$tmp/bad-fleet.json" show >/dev/null 2>&1; echo $?)"
+for bad in '{"away":"x"}' '[1]' '{"back":{"at":"x"}}' '{"published":"maybe"}'; do
+  reset; mkdir -p "$tmp/state"; printf '%s\n' "$bad" > "$post"
+  out=$(P 'Mon 2026-11-23 13:50' show 2>/dev/null); rc=$?
+  check_rc "a posture file shaped $bad exits 2" 2 "$rc"
+  check "its JSON error names the file: $bad" true "$(jq --arg f "$post" '.error | startswith($f)' <<<"$out")"
+done
+check "a wrong field is named" true "$(jq '.error | contains("away")' <<<"$(printf '{"away":"x"}\n' > "$post"; P 'Mon 2026-11-23 13:50' show 2>/dev/null)")"
 
 # --- show writes nothing; off hours follow the work week and hours ---------------
 reset
 check "show at Monday 13:50 is present" present "$(P 'Mon 2026-11-23 13:50' show | jq -r .posture.kind)"
 check "show at Monday 22:00 is off hours" off-hours "$(P 'Mon 2026-11-23 22:00' show | jq -r .posture.kind)"
+check "show at Monday 09:00, the start, is present" present "$(P 'Mon 2026-11-23 09:00' show | jq -r .posture.kind)"
+check "show at Monday 08:59 is off hours" off-hours "$(P 'Mon 2026-11-23 08:59' show | jq -r .posture.kind)"
+check "show at Monday 18:00, the end, is off hours" off-hours "$(P 'Mon 2026-11-23 18:00' show | jq -r .posture.kind)"
 check "show at Saturday 12:00 is off hours" off-hours "$(P 'Sat 2026-11-28 12:00' show | jq -r .posture.kind)"
 check "show writes no posture file" absent "$([ -e "$post" ] && echo present || echo absent)"
 check "show touches no T3" 0 "$(calls connect)"
@@ -115,23 +125,28 @@ check "away at Monday 22:00 switches on against the fake" "enabled on" "$(cat "$
 # --- a failed switch is not recorded, so the next tick retries ----------------------
 reset
 mkdir -p "$tmp/state"; printf '{"published":"on"}\n' > "$post"
-out=$(SA_T3_STATUS_LINE='Publish agent activity: unknown' P 'Mon 2026-11-23 18:01' tick); rc=$?
+out=$(SA_T3_STATUS_LINE='Publish agent activity: unknown' P 'Mon 2026-11-23 18:01' tick 2>"$tmp/err"); rc=$?
 check_rc "a status line other than disabled exits 1" 1 "$rc"
+check "and says on stderr the switch, the t3 exit and the line it read" \
+  "posture: switching publishing off failed: t3 exit 0, status line Publish agent activity: unknown" "$(cat "$tmp/err")"
 check "it answers ok false with the line" '{"wanted":"off","ok":false,"status":"Publish agent activity: unknown","exit":0}' "$(jq -c .publish <<<"$out")"
 check "and leaves published as it was" on "$(jq -r .published "$post")"
-out=$(SA_T3_STATUS_LINE='Something else' P 'Mon 2026-11-23 18:02' tick); rc=$?
+out=$(SA_T3_STATUS_LINE='Something else' P 'Mon 2026-11-23 18:02' tick 2>"$tmp/err"); rc=$?
 check_rc "a status with no publish line exits 1" 1 "$rc"
 check "and says the line is null" null "$(jq -c .publish.status <<<"$out")"
-out=$(SA_T3_PUBLISH_RC=3 P 'Mon 2026-11-23 18:03' tick); rc=$?
+check "and stderr says it read none" "posture: switching publishing off failed: t3 exit 0, status line none" "$(cat "$tmp/err")"
+out=$(SA_T3_PUBLISH_RC=3 P 'Mon 2026-11-23 18:03' tick 2>"$tmp/err"); rc=$?
 check_rc "a failing publish command exits 1" 1 "$rc"
+check "and stderr names its exit" "posture: switching publishing off failed: t3 exit 3, status line none" "$(cat "$tmp/err")"
 check "with its exit code" "false 3" "$(jq -r '.publish | "\(.ok) \(.exit)"' <<<"$out")"
 check "and published still unchanged" on "$(jq -r .published "$post")"
 out=$(P 'Mon 2026-11-23 18:04' tick); rc=$?
 check_rc "the next tick, with T3 healthy, succeeds" 0 "$rc"
 check "and records published off" off "$(jq -r .published "$post")"
 reset
-out=$(SA_T3_PUBLISH_RC=3 P 'Mon 2026-11-23 22:00' away); rc=$?
+out=$(SA_T3_PUBLISH_RC=3 P 'Mon 2026-11-23 22:00' away 2>"$tmp/err"); rc=$?
 check_rc "away whose switch fails exits 1" 1 "$rc"
+check "and says why on stderr" "posture: switching publishing on failed: t3 exit 3, status line none" "$(cat "$tmp/err")"
 check "yet the away itself is recorded" away "$(jq -r .posture.kind <<<"$out")"
 
 finish

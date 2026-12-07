@@ -79,12 +79,14 @@
 #         a digest finds nothing open), `changed` true when the needs or a row
 #         differ from the last printed block, `raised` the needs this block
 #         alerts (`reminder` false) or reminds (true), `no_change` the no-change line
-#         (`No change: 1 needs you, 3 running, 2 waiting`, a zero count left out)
+#         (`No change: 1 needs you, 3 running, 2 waiting`, a zero count left out),
+#         `away` the away line to post in place of the block, present only on a run
+#         without --digest while away or in off hours, when `block` is ""
 # exit: 0 a block or none · 2 usage, an unreadable or wrong-shaped ledger,
-#       --quota or --fleet file, or a write that failed
+#       --quota, --fleet or posture file, or a write that failed
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
-source "$(dirname "${BASH_SOURCE[0]}")/lib/away.sh" || sa_tooling "cannot source lib/away.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/status.d/away.sh" || sa_tooling "cannot source status.d/away.sh"
 
 usage='usage: status --ledger <file> [--quota <file>] [--instance <id>] [--fleet <file>] [--digest]'
 sa_help "$usage" "$@"
@@ -156,12 +158,12 @@ now=$(jq -c --argjson now "$(sa_now_s)" --argjson week "$week" "$sa_jq_norm$sa_j
   && [ -n "$now" ] || sa_tooling "$ledger: needs, waiting and entries are not the shapes status reads"
 
 # A held posture (away, off hours) prints the away line, never the block, and stores no row
-# for the return digest. Only a quiet one (off hours) raises no need.
+# for the return digest. Only a quiet one (off hours) raises no need, a digest's included.
 hold=false away=null ret=null store=true
 if [ "$(jq -r .kind <<<"$posture")" != present ] && ! $digest; then
   hold=true store=false away=$(sa_away_line "$posture" "$doc")
-  [ "$(jq -r .quiet <<<"$posture")" != true ] || now=$(jq -c '.raised = []' <<<"$now")
 fi
+[ "$(jq -r .quiet <<<"$posture")" != true ] || now=$(jq -c '.raised = []' <<<"$now")
 
 printed=$(jq -ec '(.status // {}) as $s | if ($s | type) == "object" and (($s.merged_ack // []) | type) == "array" and (($s.finished_ack // []) | type) == "array" then $s.rows // {} else error end' <<<"$doc") \
   || sa_tooling "$ledger: status is not an object with merged_ack and finished_ack arrays"

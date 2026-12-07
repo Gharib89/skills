@@ -3,7 +3,7 @@
 # digest after the owner is back. Both count from the ledger alone, since the epoch
 # the posture began (`lib/posture.sh`, sourced here for its jq definitions).
 
-source "$(dirname "${BASH_SOURCE[0]}")/posture.sh" || sa_tooling "cannot source lib/posture.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/posture.sh" || sa_tooling "cannot source lib/posture.sh"
 
 # Markdown links to a ticket, shared by every status row and the Since section.
 # shellcheck disable=SC2034  # read by status.sh
@@ -17,15 +17,15 @@ sa_jq_links='
 # failed_items}, the running totals since the epoch `$since`; a count is read from the
 # ledger's own stamps (merge time, launch time, the rest a stall cap began at, the
 # settle of a PR closed unmerged). `away_line` and `return_digest` print from it.
-sa_jq_away="$sa_jq_posture$sa_jq_links"'
-  def a_ts: if type == "string" then sub("[.][0-9]+Z$"; "Z") | fromdateiso8601 else null end;
+# shellcheck disable=SC2154  # sa_jq_iso comes from _lib.sh
+sa_jq_away="$sa_jq_iso$sa_jq_posture$sa_jq_links"'
   def away_since($since):
     [(.entries // {})[]] as $es
-    | [$es[] | select((.launched_at | a_ts // 0) >= $since)] as $l
-    | [$es[] | select(((.stalls // 0) >= 3 and (.rest_since | a_ts // 0) >= $since)
-        or (.stage == "closed" and .observed.pr.state == "closed" and (.settled_at | a_ts // 0) >= $since))] as $f
+    | [$es[] | select((.launched_at | iso_s // 0) >= $since)] as $l
+    | [$es[] | select(((.stalls // 0) >= 3 and (.rest_since | iso_s // 0) >= $since)
+        or (.stage == "closed" and .observed.pr.state == "closed" and (.settled_at | iso_s // 0) >= $since))] as $f
     | {needs: ((.needs // []) | length),
-       merged: ([$es[] | select((.kind // "ship") == "ship" and (.observed.pr.merged_at | a_ts // 0) >= $since)] | length),
+       merged: ([$es[] | select((.kind // "ship") == "ship" and (.observed.pr.merged_at | iso_s // 0) >= $since)] | length),
        launched: ($l | length), failed: ($f | length),
        launched_items: [$l[].key | keylink],
        failed_items: [$f[] | (.key | keylink) + (if .observed.pr.state == "closed" and .stage == "closed" then " PR closed unmerged" else " stalled \(.stalls) times" end)]};

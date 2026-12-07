@@ -47,7 +47,7 @@ skill's base directory.
    `env.CLAUDE_CONFIG_DIR`: with none it reads the default account, so each
    extra account needs its own; so does a `t3 connect status` that fails or
    does not say `Publish agent activity: enabled`, since the phone then gets
-   nothing).
+   nothing, unless the posture has publishing off, as in off hours).
    Each provider carries `weekly_weight` 1 and the file `five_hour_floor` 0.1
    and `weekly_reserve` 0.05; a codex instance also its own `five_hour_floor`
    0.3 and `weekly_reserve` 0.1, which a Codex review request is declined under.

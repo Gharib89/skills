@@ -80,6 +80,15 @@ out=$(S)
 check "at the next work start it is raised, alerted, and logged" "1 alert" "$(jq '.raised | length' <<<"$out") $(jq -r .event "$alerts")"
 check "and the block prints" "**Restart" "$(jq -r .block <<<"$out" | head -n1 | cut -d' ' -f1)"
 
+# a digest in off hours (a morning report scheduled before work starts) alerts nothing either
+cp "$tmp/night.json" "$led"; rm -f "$alerts"
+SA_NOW=$(at "2026-11-23 22:00")
+out=$(S --digest)
+check "off hours: --digest raises no need" "[]" "$(jq -c .raised <<<"$out")"
+check "and marks none alerted, logging nothing" "null " "$(jq '.needs[0].alerted' "$led") $(cat "$alerts" 2>/dev/null)"
+SA_NOW=$(at "2026-11-24 09:01")
+check "the 09:01 run then raises it, as its first alert" '[false]' "$(S | jq -c '[.raised[].reminder]')"
+
 # --- the morning report: the digest at work start is the return digest ------------------
 cp "$tmp/night.json" "$led"; rm -f "$alerts"
 SA_NOW=$(( $(at "2026-11-24 09:00") + 30 ))
@@ -132,5 +141,11 @@ jq -cn --argjson a "$(at '2026-11-23 13:50')" --argjson u "$(at '2026-11-23 16:3
 SA_NOW=$(at "2026-11-23 15:00")
 out=$(S --digest | jq -r .block)
 check "away: --digest prints the plain digest, Merged row and all" "0 1" "$(grep -c '^\*\*Back' <<<"$out") $(grep -c '^Merged' <<<"$out")"
+
+# --- a posture file of the wrong shape is refused by name ----------------------------------
+printf '{"away":{"since":"13:50"}}\n' > "$post"
+out=$(S 2>/dev/null); rc=$?
+check_rc "status on a posture file of the wrong shape exits 2" 2 "$rc"
+check "its JSON error names the file and the field" true "$(jq --arg f "$post" '.error | startswith($f) and contains("away")' <<<"$out")"
 
 finish

@@ -6,19 +6,14 @@
 
 # shellcheck disable=SC2154  # fleet, ledger, doc, thread and slim come from scorecard.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/posture.sh" || sa_tooling "cannot source lib/posture.sh"
-qweek='[1,2,3,4,5]'
-qhours=$(jq -cn --arg d "$sa_work_hours_default" '$d | [scan("[0-9]{2}") | tonumber] | {start: (.[0] * 60 + .[1]), end: (.[2] * 60 + .[3])}')
-if [ -f "$fleet" ]; then
-  qweek=$(sa_work_week "$fleet") || { printf '%s\n' "$qweek"; exit 2; }
-  qhours=$(sa_work_hours "$fleet") || { printf '%s\n' "$qhours"; exit 2; }
-fi
-# The away window as {since, until}, ended where a `back` was typed; null with none.
-qaway=null
-if [ -e "$(sa_posture_file "$ledger")" ]; then
-  qaway=$(jq -c 'if type == "object" then . else error("not an object") end | (.away // null) as $a | (.back // null) as $b
-    | if $a == null then null else {since: $a.since, until: (if $b != null and $b.at >= $a.since then [$a.until, $b.at] | min else $a.until end)} end' \
-    "$(sa_posture_file "$ledger")" 2>/dev/null) || sa_tooling "$(sa_posture_file "$ledger"): not a posture file (a JSON object)"
-fi
+qwh=$(sa_week_hours "$fleet") || { printf '%s\n' "$qwh"; exit 2; }
+qweek=$(jq -c .week <<<"$qwh") qhours=$(jq -c .hours <<<"$qwh")
+# The away window as {since, until}: the away, ended where a later `back` was typed, or,
+# once `back` removed the away, the stretch that back ended; null with neither.
+qaway=$(sa_posture_read "$(sa_posture_file "$ledger")") || { printf '%s\n' "$qaway"; exit 2; }
+qaway=$(jq -c '(.away // null) as $a | (.back // null) as $b
+  | if $a != null then {since: $a.since, until: (if $b != null and $b.at >= $a.since then [$a.until, $b.at] | min else $a.until end)}
+    elif $b != null and $b.since != null then {since: $b.since, until: $b.at} else null end' <<<"$qaway")
 qsvc=${SA_T3_SERVICE_LOG:-${HOME:-}/.t3/userdata/logs/boot-service.log}
 
 # The pinned thread's turn-end pushes in the service log: an entry opened by a `publishing agent
@@ -52,17 +47,16 @@ card_quiet() {
       || sa_tooling "cannot read the pushes in $qsvc"
   fi
   row=$(jq -c --arg day "$day" --argjson row "$row" --argjson push "$out" --argjson week "$qweek" --argjson h "$qhours" --argjson away "$qaway" \
-    --argjson thr 60 "$sa_jq_posture$sa_jq_wakes"'
-    def ep: sub("[.][0-9]+Z$"; "Z") | fromdateiso8601;
+    --argjson thr 60 "$sa_jq_iso$sa_jq_posture$sa_jq_wakes"'
     def r2: if . == null then null else (. * 100 | round) / 100 end;
     def quiet: (p_in_work($week; $h) | not) or ($away != null and . >= $away.since and . < $away.until);
     def rate($n; $min): {hours: ($min / 60 | r2), messages: $n, per_hour: (if $min > 0 then ($n / ($min / 60) | r2) else null end)};
     def owner: select(.u and .skip != true and .text != null) | . as $e | (.text | sub("^\\s+"; "")) as $t
-      | select(($t | length) > 0 and ($t | boiler | not) and ($t | cause({}; $e.origin) == "owner")) | .ts | ep;
+      | select(($t | length) > 0 and ($t | boiler | not) and ($t | cause({}; $e.origin) == "owner")) | .ts | iso_s;
     . as $slim | ($day | strptime("%Y-%m-%d") | mktime) as $d0 | ($d0 + 86400) as $d1
-    | ([$slim[] | .ts | strings | ep] | max) as $end
+    | ([$slim[] | .ts | strings | iso_s] | max) as $end
     | ([$slim[] | owner] | sort) as $own
-    | ([$slim[] | select(.u | not) | .ts as $ts | .texts[]? | select(length > 0) | $ts | ep]) as $msgs
+    | ([$slim[] | select(.u | not) | .ts as $ts | .texts[]? | select(length > 0) | $ts | iso_s]) as $msgs
     | [range(0; $own | length) | [$own[.], ($own[. + 1] // $end)]
         | select(.[1] - .[0] >= $thr * 60) | [([.[0], $d0] | max), ([.[1], $d1] | min)] | select(.[1] > .[0])] as $gaps
     | [$gaps[] | [range(.[0]; .[1]; 60)][]] as $mins

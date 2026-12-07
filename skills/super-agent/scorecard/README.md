@@ -58,14 +58,15 @@ after windows are read this way.
   in off hours (outside the fleet file's `work_week` and `work_hours`) or in
   the away window of `posture.json` (ended by a `back`; only the latest one is
   known), and `quiet_share` is its share of `all`'s messages. Baseline 5.7 an
-  hour (45 messages in 474 minutes of the three longest gaps, #1320 on 19
-  Nov); `quiet.per_hour` targets 1 or less. The 60 minutes is a guess that
-  holds those gaps (about 158 minutes each), not re-measured on that day.
+  hour (45 messages in 474 minutes of the three longest gaps, measured from
+  the pinned thread's 19 Nov transcript); `quiet.per_hour` targets 1 or less.
+  The 60 minutes is a guess that holds those gaps (about 158 minutes each),
+  not re-measured on that day.
 - **Pushes**: `pushes` counts, from the T3 service log (`SA_T3_SERVICE_LOG`,
   default `~/.t3/userdata/logs/boot-service.log`), the pinned thread's
   turn-end pushes: `publishing agent activity for thread` entries with that
   thread id and a `completed` or `failed` phase, the third of a turn's pushes
-  and the only one that notifies the phone (#1357). `turn_end` is the day's
+  and the only one that notifies the phone (measured). `turn_end` is the day's
   count and `off_hours` those outside work hours, target 0. The entries have a
   time and no date, so the date is counted back from the log's last write, a
   day for each time that runs backwards: a silent day in the log shifts the

@@ -115,6 +115,12 @@ check "after a launch the text is the block, its last line the last output" "Quo
 out=$(W)
 check "a wake with nothing changed prints the no-change line, and nothing after it" "No change: 2 running" "$(sed 1d <<<"$out")"
 check "and ends the turn: nothing to judge, the watcher running" "true true" "$(J | jq -r '"\(.end_turn) \(.watcher.running)"')"
+# a wake that launches while the owner is away posts the away line, as reconcile's text does
+fresh
+printf '{"away": {"since": 0, "until": 9999999999}}\n' > "$tmp/posture.json"
+out=$(W)
+check "a wake that launched while away posts the away line" "1 Away since" "$(J | jq '.acted.launched | length') $(sed 1d <<<"$out" | cut -c1-10)"
+printf '{"present_until": 9999999999}\n' > "$tmp/posture.json"
 
 # --- the quota read: refreshed before a launch, never on a wake with none -----------
 jq -c '.wake = "kept"' "$quota" > "$tmp/q" && mv "$tmp/q" "$quota"

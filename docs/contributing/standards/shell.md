@@ -81,7 +81,11 @@ exceptions bound these rules.
   and their comments, and `launch record --task` reads the thread with `t3
   thread show`; all only read.
   Its `setup` reads the machine's GitHub accounts with `gh auth
-  status` and the linked environments with `t3 environment list`, the same way.
+  status`, the linked environments with `t3 environment list` and the T3
+  Connect publishing with `t3 connect status`, the same way. Its `posture`
+  switches that publishing with `t3 connect publish [--disable]` and reads it
+  back with `t3 connect status`, the same way; a failed switch is retried by
+  the next tick, which writes it again only while the recorded value differs.
   Its `launch` reads the ticket's labels and title, the repo's default
   branch and, for a ship launch, the repo's installed ship SKILL.md, or with
   `--skill` the named skill's SKILL.md (`contents/`), and for a ship launch the

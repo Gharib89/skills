@@ -41,6 +41,15 @@ check "an away window from posture.json counts as quiet too" '{"hours":4,"messag
 printf '{"away": {"since": %s, "until": %s}, "back": {"at": %s, "since": %s}}\n' "$from" "$((from + 3600))" "$((from + 1800))" "$from" > "$dir/posture.json"
 check "a back typed ends the away where it was typed" '{"hours":3.5,"messages":5,"per_hour":1.43}' \
   "$(pq | jq -c .quiet)"
+# the shape `posture.sh back` writes: the away removed, the stretch it ended in `back`
+printf '{"back": {"at": %s, "since": %s}}\n' "$((from + 1800))" "$from" > "$dir/posture.json"
+check "after a real back, the window comes from back" '{"hours":3.5,"messages":5,"per_hour":1.43}' \
+  "$(pq | jq -c .quiet)"
+printf '{"back": {"at": %s, "since": null}}\n' "$((from + 1800))" > "$dir/posture.json"
+check "a back typed while present adds no window" '{"hours":3,"messages":4,"per_hour":1.33}' \
+  "$(pq | jq -c .quiet)"
+printf '{"away": "x"}\n' > "$dir/posture.json"
+check_rc "a posture file of the wrong shape exits 2" 2 "$(R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9 >/dev/null 2>&1; echo $?)"
 rm -f "$dir/posture.json"
 
 check "a day the owner typed every half hour has no gap to rate: null, never 0" '{"all":{"hours":0,"messages":0,"per_hour":null},"quiet":{"hours":0,"messages":0,"per_hour":null}}' \

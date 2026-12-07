@@ -22,15 +22,18 @@
 #         answers after the command, `publish` the switch result {wanted, ok,
 #         status} (a failure adds `exit`; `status` is the status line or null) or
 #         null when no switch ran
+# stderr: on exit 1, one line naming the switch, the t3 exit and the status line
+#         it read (or none)
 # exit: 0 done · 1 the publishing switch failed (the posture file is still written)
-#       · 2 usage, an unreadable fleet or posture file
+#       · 2 usage, an unreadable fleet file, a posture file of the wrong shape
+#       (`sa_posture_read`), or a posture file lock it cannot take
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 source "$(dirname "${BASH_SOURCE[0]}")/lib/posture.sh" || sa_tooling "cannot source lib/posture.sh"
 
 usage='usage: posture [--ledger <file>] [--fleet <file>] (away [until HH:MM] | back | show | tick)'
 sa_help "$usage" "$@"
-ledger=${XDG_STATE_HOME:-$HOME/.local/state}/super-agent/ledger.json
+ledger=$sa_default_ledger
 fleet=$sa_default_fleet
 words=()
 while [ $# -gt 0 ]; do
@@ -55,17 +58,13 @@ case $cmd in
 esac
 
 # the same week and hours sa_posture judges by
-week='[1,2,3,4,5]' hours=$(jq -cn --arg d "$sa_work_hours_default" '$d | [scan("[0-9]{2}") | tonumber] | {start: (.[0] * 60 + .[1]), end: (.[2] * 60 + .[3])}')
-if [ -f "$fleet" ]; then
-  week=$(sa_work_week "$fleet") || { printf '%s\n' "$week"; exit 2; }
-  hours=$(sa_work_hours "$fleet") || { printf '%s\n' "$hours"; exit 2; }
-fi
+wh=$(sa_week_hours "$fleet") || { printf '%s\n' "$wh"; exit 2; }
+week=$(jq -c .week <<<"$wh") hours=$(jq -c .hours <<<"$wh")
 file=$(sa_posture_file "$ledger") now=$(sa_now_s)
 # one writer at a time: a `tick` and an owner's `away` each rewrite the file they read
 [ "$cmd" = show ] || sa_lock "$file"
 pre=$(sa_posture "$ledger" "$fleet") || { printf '%s\n' "$pre"; exit 2; }
-doc='{}'
-[ ! -e "$file" ] || doc=$(jq -ce 'select(type == "object")' "$file" 2>/dev/null) || sa_tooling "$file: not a posture file (a JSON object)"
+doc=$(sa_posture_read "$file") || { printf '%s\n' "$doc"; exit 2; }
 
 case $cmd in
   away)
@@ -90,13 +89,12 @@ want=$(jq -r '.publish // empty' <<<"$post")
 case $cmd in back|show) want='' ;; esac
 if [ -n "$want" ] && [ "$want" != "$(jq -r '.published // empty' <<<"$doc")" ]; then
   # the switch: the command, then T3's own word for what it now publishes
-  line=null exit_code=0 ok=false
+  line=null exit_code=0 ok=false found=''
   if [ "$want" = on ]; then t3 connect publish >/dev/null 2>&1 </dev/null || exit_code=$?
   else t3 connect publish --disable >/dev/null 2>&1 </dev/null || exit_code=$?; fi
   if [ "$exit_code" -eq 0 ]; then
     status=$(t3 connect status 2>/dev/null </dev/null) || status=''
-    # the real status indents its lines; `found` is the line with its indent cut
-    found=$(sed -n '/^[[:space:]]*Publish agent activity:/{s/^[[:space:]]*//;p;q;}' <<<"$status")
+    found=$(sa_publish_line "$status")
     [ -z "$found" ] || line=$(jq -Rn --arg l "$found" '$l')
     case "$want:${found##*: }" in on:enabled|off:disabled) ok=true ;; esac
   fi
@@ -105,6 +103,7 @@ if [ -n "$want" ] && [ "$want" != "$(jq -r '.published // empty' <<<"$doc")" ]; 
     publish=$(jq -cn --arg w "$want" --argjson l "$line" '{wanted: $w, ok: true, status: $l}')
   else
     publish=$(jq -cn --arg w "$want" --argjson l "$line" --argjson e "$exit_code" '{wanted: $w, ok: false, status: $l, exit: $e}')
+    printf 'posture: switching publishing %s failed: t3 exit %s, status line %s\n' "$want" "$exit_code" "${found:-none}" >&2
     rc=1
   fi
 fi
