@@ -8,13 +8,13 @@ day after the latest row through yesterday, and skips a day no transcript
 entry falls on. The morning report wake runs it on every fire, whether or not a
 handover follows, and a handover runs it again, which counts no day
 twice; a `--day` run counts one day by hand, replacing its row. Each morning
-report fire then runs the weekly review step, `review --once`: once a week it
-reviews the last full week and records each line of the review's `needs` as a
-ledger need (`task:review-<week>-<n>`, reason `scorecard`), an offer in the
-status Needs you block until cleared. The mark `scorecard-reviewed`, beside the
-ledger, holds the Monday of the last week reviewed and is written only after
-every line is a need, so a failed step runs again on the next fire and every
-other fire that week answers null.
+report fire then runs the weekly review step, `review --once --ledger <file>`:
+once a week it reviews the last full week and records each line of the review's
+`needs` as a ledger need (`task:review-<week>-<n>`, reason `scorecard`), an
+offer in the status Needs you block until cleared. The mark
+`scorecard-reviewed`, beside the ledger, holds the Monday of the last week
+reviewed and is written only after every line is a need, so a failed step runs
+again on the next fire and every other fire that week answers null.
 
 `review --from <day> --work-days <n>` reads a window instead of a week: the
 first `<n>` work days on or after `<day>`, a work day being a UTC day whose
