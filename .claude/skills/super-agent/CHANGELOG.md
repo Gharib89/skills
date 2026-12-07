@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.68.0 (2026-12-07)
+
+### Features
+
+- **super-agent**: The weekly scorecard review is the morning report's own step, once a week
+  ([#1587](https://github.com/Gharib89/skills/pull/1587),
+  [`ac8fa25`](https://github.com/Gharib89/skills/commit/ac8fa254d82abead2552f56c248c191ab29c7204))
+
+
 ## v0.67.0 (2026-12-07)
 
 ### Features
