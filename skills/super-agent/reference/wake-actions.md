@@ -21,10 +21,11 @@ its `summary`.
 
 ## settle
 
-The wake command removed an ended entry's worktree and cleared its
-`cleanup_owed`: what is left is a T3 call only you have. Do cleanup's steps 1
-and 2 for the row's `thread`. A helper still running is left as it is: no row
-returns for it.
+The wake command tidied an ended entry and cleared its `cleanup_owed`: its
+worktree removed, or kept with worktree.sh's reason in the row's `kept` (report
+it to the owner), or none held. What is left is a T3 call only you have. Do
+cleanup's steps 1 and 2 for the row's `thread`. A helper still running is left
+as it is: no row returns for it.
 
 ## cleanup
 
@@ -117,8 +118,8 @@ By `reason`:
     Launch it yourself (SKILL.md step 1); no need.
   - `record-failed`: a thread started (`detail.thread`) with its entry
     unbound. Bind it with `launch.sh record --launch <detail.launch_file>
-    --thread <detail.thread>`; only if that fails, record a need with
-    `--reason launch`.
+    --thread <detail.thread> --ledger <ledger>`; only if that fails, record a
+    need with `--reason launch`.
   - `start-failed` (`detail.error`; the entry dropped, its row put back) and
     any other launch reason: record the need, the error its `--why`.
 - `no-project`, `no-instance`, `no-owner-skill`, `stale-ship`, from the wake

@@ -5,8 +5,9 @@
 # 1. `reconcile`, with the flags it is given, as on any wake.
 # 2. Each `cleanup` row on this machine (no `environment_id`) whose thread is at rest
 #    (`t3 thread show`: neither running nor waiting, `sa_jq_active`'s `running`): its
-#    worktree removed (`worktree.sh remove`; a task holding none has nothing to remove),
-#    then `ledger set <key> cleanup_owed false`. The row moves to `settle`, since
+#    worktree removed (`worktree.sh remove`, which keeps a dirty or unpushed one with its
+#    reason; a task holding none has nothing to remove), then `ledger set <key>
+#    cleanup_owed false`. The row moves to `settle`, since
 #    settling the thread and the threads it started is a T3 call only the model has
 #    (`t3 thread list` lists no helper threads, measured). A refusal (exit 1) is an
 #    `escalate` row, reason `cleanup`. A remote row, one whose thread runs or cannot be
@@ -14,10 +15,10 @@
 # 3. With `--fleet`, `--quota`, `--machine` and an own thread (`ledger self`, else
 #    `$T3CODE_THREAD_ID`), each `ready` ticket row with no open need on its key. Before
 #    the first, `quota.sh --save <--quota file> --wake wake-<epoch>` refreshes the
-#    read (a failed read leaves the saved one; `SA_WAKE_ID` pins the id for a test,
-#    whose saved read then stands). Then `launch.sh <key> --thread <own
-#    thread>` with the row's areas
-#    (`ledger wait --area`), or `--whole-repo` with none, and on a launch placed on
+#    read (a failed read leaves the saved one; `SA_WAKE_ID` pins the id for a test, and
+#    a saved read that already carries it stands). Then `launch.sh <key> --thread <own
+#    thread>` with the row's areas (`ledger wait --area`), or `--whole-repo` with none,
+#    and on a launch placed on
 #    this machine `t3 thread start` in the repo's T3 project (read with
 #    `t3 thread show` from an earlier local entry of the same repo), then `launch.sh
 #    record`. A `waiting` answer is silent; any other refusal is an `escalate` row, its
@@ -43,9 +44,10 @@
 #         `watcher` {running, pid, owed}; `acted` {removed, launched}, the keys whose
 #         worktree went and {key, thread} per launch; `summary` reconcile's answer with
 #         the rows done taken out (a finished `cleanup` row as a `settle` row {key, thread,
-#         kind, outcome}, a launched or tried `ready` row gone) and the wake's `escalate`
-#         rows added, null when nothing is left to judge; `changed` whether it holds a row
-#         or an owed action (`changed` in lib/changed.sh, a stage move and the status block
+#         kind, outcome}, plus `kept`, worktree.sh's reason, when it kept the worktree;
+#         a launched or tried `ready` row gone) and the wake's `escalate` rows added,
+#         null when nothing is left to judge; `changed` whether it holds a row or an owed
+#         action (`changed` in lib/changed.sh, a stage move and the status block
 #         left out: the text carries those); `end_turn` the watcher running and nothing
 #         changed; `skill` reconcile's `skill`.
 # exit: 0 an answer · 2 usage, or reconcile's own exit 2 (its answer is printed)
@@ -116,8 +118,9 @@ while IFS= read -r row; do
   needed "$key" && continue
   if [ -n "$thread" ]; then
     th=$(sa_thread_json "$thread") || continue
-    case $(jq -r .status <<<"$th") in running|waiting) continue ;; esac
+    [ "$(jq -r "$sa_jq_active"'running' <<<"$th")" = true ] && continue
   fi
+  kept=''
   if [ -n "$wt" ]; then
     out=$(bash "$here/worktree.sh" remove --ledger "$ledger" "$key" 2>/dev/null); wrc=$?
     if [ "$wrc" -eq 1 ]; then
@@ -127,10 +130,11 @@ while IFS= read -r row; do
     fi
     [ "$wrc" -eq 0 ] || continue
     [ "$(jq -r .removed <<<"$out")" != true ] || removed=$(jq -c --arg k "$key" '. + [$k]' <<<"$removed")
+    kept=$(jq -r 'if .kept == true then .reason else empty end' <<<"$out")
   fi
   bash "$here/ledger.sh" --ledger "$ledger" set "$key" cleanup_owed false >/dev/null || continue
   done_keys=$(jq -c --arg k "$key" '. + [$k]' <<<"$done_keys")
-  settle=$(jq -c --argjson r "$row" '. + [$r | {key, thread, kind, outcome}]' <<<"$settle")
+  settle=$(jq -c --argjson r "$row" --arg kp "$kept" '. + [$r | {key, thread, kind, outcome} + (if $kp == "" then {} else {kept: $kp} end)]' <<<"$settle")
 done < <(jq -c '.cleanup[]? | select(.environment_id == null)' <<<"$summary")
 
 # project_of <repo>: the repo's T3 project id, from the newest local entry of that repo whose thread answers

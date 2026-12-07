@@ -96,8 +96,8 @@
 # `unwait` removes. A one-off task nothing fits (`launch task`) waits as a `task:<slug>` row
 # carrying its `ask`, `repo`, `skill` and `job`, and the place flags it was launched with (`gpu`
 # true, `account`, `areas`, `exclude`, each only when given), which `reconcile` lists ready on
-# every pass for a relaunch with them, and which takes no `--after`. A ticket's row takes
-# only `--area`, kept across a repeat that names none (placement's rewrite), which the
+# every pass for a relaunch with them, and which takes no `--after`. Of the place flags a
+# ticket's row takes only `--area`, kept across a repeat that names none (placement's rewrite), which the
 # wake command launches it with. The waiting list is also the owner's queue: a row takes an
 # `--order` (a whole number of up to 9 digits, lowest first, 0 allowed; rows with none follow the
 # ordered ones, oldest first) and an `--after <key>` blocker, another ticket that

@@ -1,7 +1,8 @@
 # A linked machine's threads, read with the T3 CLI on that machine over SSH (ADR
 # 0023): `t3 thread show` has no environment flag, so the CLI that knows the thread
 # is the one on its machine. One call per machine per look covers every open thread
-# there. `watch`, `reconcile` and `wake` (through reconcile) read through it.
+# there. `watch`, `reconcile` and `wake` (through reconcile) read through it. It also
+# holds `sa_thread_json`, the local read (`wake`, `launch record`), beside the remote one.
 source "$(dirname "${BASH_SOURCE[0]}")/ssh.sh" || { printf '{"error":"cannot source lib/ssh.sh"}\n'; exit 2; }
 
 # sa_thread_json <id>: a local thread's `.thread` object as `t3 thread show --json`

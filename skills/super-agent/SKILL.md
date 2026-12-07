@@ -160,7 +160,7 @@ The wake command's `summary` is reconcile's answer less the rows it did; a row
 stays in every answer until you clear its cause. Per-row steps:
 [reference/wake-actions.md](reference/wake-actions.md).
 
-- `settle`: a removed worktree's thread and helpers to settle; it prints once.
+- `settle`: a tidied entry's thread and helpers to settle; it prints once.
 - `cleanup`: an ended entry's threads and worktree it could not tidy.
 - `verify`: a merged ship PR to check against its issue's acceptance criteria.
 - `escalate`: what only the owner can unblock (a `remote` launch aside: launch

@@ -83,7 +83,7 @@ The one script (`scripts/wake.sh`) every wake runs: it reconciles, removes the w
 _Avoid_: pulse (its earlier, read-only form), heartbeat
 
 **Wake action**:
-A row in one of the lists the wake command leaves for the super agent after a wake: `settle` (it removed an ended entry's worktree: settle the thread, printed once), `cleanup` (an ended entry it could not tidy), `verify` (a ship PR merged: check it against the issue's criteria) and `escalate` (only the owner can unblock it: a permission hold, a fault, a stall at the cap, a closed PR or issue). A `cleanup`, `verify` or `escalate` row stays in every answer until its cause is cleared (`cleanup_owed` or `verify_owed` set false, by the wake command or the super agent, or a recorded need), so a wake that does nothing prints it again. The super agent does what the lists print, and never sets an entry's stage: reconcile moves it.
+A row in one of the lists the wake command leaves for the super agent after a wake: `settle` (it tidied an ended entry, its worktree removed, kept with a reason or none held: settle the thread, printed once), `cleanup` (an ended entry it could not tidy), `verify` (a ship PR merged: check it against the issue's criteria) and `escalate` (only the owner can unblock it: a permission hold, a fault, a stall at the cap, a closed PR or issue). A `cleanup`, `verify` or `escalate` row stays in every answer until its cause is cleared (`cleanup_owed` or `verify_owed` set false, by the wake command or the super agent, or a recorded need), so a wake that does nothing prints it again. The super agent does what the lists print, and never sets an entry's stage: reconcile moves it.
 _Avoid_: todo, task (that is a ledger kind), notification
 
 **Stall**:

@@ -50,9 +50,9 @@ way. Every `status` answer:
   blocking need's one reminder. Nothing to do with it; the block carries them.
   A need you record after this wake's wake command is in no block yet: run
   `status.sh --ledger <ledger> --fleet <fleet> --quota <file> --instance <id>`
-  and post its `block` at once, in place of its text: that text was
-  printed before the need, so its no-change line would tell the owner nothing
-  moved on the wake that asks them something.
+  and post its `block` at once, in place of the wake command's text: that text
+  was printed before the need, so its no-change line would tell the owner
+  nothing moved on the wake that asks them something.
 - The owner answers in chat, `88 1` (ticket and option) or a bare `1` while one
   need with options is open: `ledger.sh --ledger <ledger> answer '<reply>'`
   names the need and the option, or exits 1 when the reply names none or

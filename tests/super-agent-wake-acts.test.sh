@@ -79,6 +79,11 @@ bash "$s/ledger.sh" --ledger "$led" set acme/widgets#3 worktree "\"$tmp/repo/mai
 out=$(W)
 check "a removal worktree.sh refuses is an escalate row, reason cleanup" '[{"reason":"cleanup","launch":null}]' "$(E acme/widgets#3)"
 check "and the cleanup stays owed" true "$(jq '.entries["acme/widgets#3"].cleanup_owed' "$led")"
+fresh
+echo draft > "$wt/notes.txt"
+out=$(W)
+check "a worktree worktree.sh keeps is a settle row naming why, the worktree left" "dirty true" \
+  "$(J | jq -r '.summary.settle[] | select(.key == "acme/widgets#3") | .kept') $([ -d "$wt" ] && echo true)"
 
 # --- the text is the last output ------------------------------------------------------
 fresh
