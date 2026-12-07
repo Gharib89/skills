@@ -57,7 +57,7 @@
 # linked-machine rest it sees and the wake that reports one are lines of
 # `remote-watch.jsonl` beside the ledger, which the scorecard counts.
 # It exits only when reconcile would print a changed row or an owed action. So on a
-# `checks-finished`, a `pr-opened` or a `stall-window` it runs `reconcile` itself (its
+# `checks-finished`, a `pr-opened`, a `stall-window` or an `owner-run-due` it runs `reconcile` itself (its
 # window, `--fleet`, `--quota` and `--instance` passed on) and exits only when the
 # answer is changed (`changed` in _lib.sh, a stall the stall window counted not
 # counting: below the cap it moves no row, and at the cap its `escalate` row does);

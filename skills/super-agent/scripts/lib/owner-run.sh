@@ -1,4 +1,5 @@
-# The owner-run reminder's due test, sourced by `_lib.sh`: one definition that
+# The owner-run reminder's due test, sourced by `reconcile.d/verdict.sh`
+# and `watch.d/woken.sh`: one definition that
 # `reconcile` (which lists the `owner-run` row and stamps `owner_run_reminded`) and
 # `watch` (which wakes `owner-run-due` for it) both read, so the wake and the row
 # cannot disagree on the 3-day threshold.
