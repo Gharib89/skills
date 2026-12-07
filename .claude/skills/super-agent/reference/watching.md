@@ -19,7 +19,8 @@ lists the fields; this file holds the rules behind them.
   and a background shell's exit (about 5 s later). A supervised thread
   finishing wakes nothing, nor does its permission hold (all measured
   2026-11-06).
-- The watcher starts only when `watch.sh --owed` answers `watcher`, with
+- The watcher starts only when `watch.sh --ledger <ledger> --owed` answers
+  `watcher`, with
   `--timeout 7000` (seconds): a background Bash stops at 2 h, so the watcher
   times out first.
 - It exits only on a changed row or an owed action. On `checks-finished`,
