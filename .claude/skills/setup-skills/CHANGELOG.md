@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.42.1 (2026-12-07)
+
+### Bug Fixes
+
+- **ship-run**: Mechanics run on Windows and macOS Bash 3.2
+  ([#1590](https://github.com/Gharib89/skills/pull/1590),
+  [`a854813`](https://github.com/Gharib89/skills/commit/a854813d88d11f963cc0623c1d3d90bf9ce23726))
+
+
 ## v0.42.0 (2026-12-06)
 
 ### Features
