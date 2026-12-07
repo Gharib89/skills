@@ -36,7 +36,7 @@ lists the fields; this file holds the rules behind them.
 - `owner-run-due` is an owner-run entry (ticket or task) 3 days into the
   owner's hands and not yet reminded: the wake whose reconcile lists the one
   `owner-run` row ("watch or drop?") and stamps `owner_run_reminded`, so it
-  wakes once. It needs no linked machine and no backstop schedule.
+  wakes once. It needs no linked machine.
 - It re-reads the ledger each poll, and skips an entry `reconcile` has not
   observed yet (`unobserved`).
 - A remote entry (an `environment_id`) is read on its machine over SSH, one
