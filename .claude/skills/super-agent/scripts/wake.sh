@@ -1,0 +1,219 @@
+#!/usr/bin/env bash
+# The wake command: one call carries out a routine wake, and the model judges only
+# what is left. In order:
+#
+# 1. `reconcile`, with the flags it is given, as on any wake.
+# 2. Each `cleanup` row on this machine (no `environment_id`) whose thread is at rest
+#    (`t3 thread show`: not running, waiting, queued, starting or preparing): its
+#    worktree removed (`worktree.sh remove`; a task holding none has nothing to remove),
+#    then `ledger set <key> cleanup_owed false`. The row moves to `settle`, since
+#    settling the thread and the threads it started is a T3 call only the model has
+#    (`t3 thread list` lists no helper threads, measured). A refusal (exit 1) is an
+#    `escalate` row, reason `cleanup`. A remote row, one whose thread runs or cannot be
+#    read, and one with an open need on its key stay `cleanup` rows for the model.
+# 3. With `--fleet`, `--quota` and `--machine`, each `ready` ticket row with no open
+#    need on its key: `launch.sh <key> --thread <own thread>` with the row's areas
+#    (`ledger wait --area`), or `--whole-repo` with none, and on a launch placed on
+#    this machine `t3 thread start` in the repo's T3 project (read with
+#    `t3 thread show` from an earlier local entry of the same repo), then `launch.sh
+#    record`. A `waiting` answer is silent; any other refusal is an `escalate` row, its
+#    reason the need word for launch's reason (`no-owner-skill`, `no-instance`,
+#    `stale-ship`, `route-ask`, else `launch`). No project is `no-project`, before
+#    launch runs. A remote placement, and a start that fails, are undone (the entry
+#    dropped, the waiting row put back as it was) and escalate as `launch`, its detail
+#    naming what happened. Task rows stay `ready` for the model: a scratch task has no
+#    project for `t3 thread start`.
+# 4. The watcher, when one is owed (`watch.sh --owed`) and none runs: `watch.sh` started
+#    detached with `--wake <own thread>`, so its exit sends the wake line to this
+#    thread. The command waits up to 5 s for it to hold the lock.
+# 5. The answer: one JSON line, then the text to post. After a launch the ledger's
+#    status record is put back as it was before step 1 and `status` runs once more, so
+#    the one block names everything this wake changed; otherwise the text is
+#    reconcile's.
+#
+#   wake --ledger <file> [--fleet <file>] [--quota <file>] [--machine <key>] [--instance <id>]
+#        [--reads <dir>] [--stall-window <s>] [--wait-window <s>]
+#
+# stdout: one JSON line {watcher, acted, changed, end_turn, summary, skill}, then the text
+#         section, the whole chat message: the status block, or the no-change line.
+#         `watcher` {running, pid, owed}; `acted` {removed, launched}, the keys whose
+#         worktree went and {key, thread} per launch; `summary` reconcile's answer with
+#         the rows done taken out (a finished `cleanup` row as a `settle` row {key, thread,
+#         kind, outcome}, a launched or tried `ready` row gone) and the wake's `escalate`
+#         rows added, null when nothing is left to judge; `changed` whether it holds a row
+#         or an owed action (`changed` in lib/changed.sh, a stage move and the status block
+#         left out: the text carries those); `end_turn` the watcher running and nothing
+#         changed; `skill` reconcile's `skill`.
+# exit: 0 an answer · 2 usage, or reconcile's own exit 2 (its answer is printed)
+set -uo pipefail
+here=$(dirname "${BASH_SOURCE[0]}")
+source "$here/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
+
+usage='usage: wake --ledger <file> [--fleet <file>] [--quota <file>] [--machine <key>] [--instance <id>] [--reads <dir>] [--stall-window <s>] [--wait-window <s>]'
+sa_help "$usage" "$@"
+ledger='' fleet='' quota='' machine='' pass=() wpass=() spass=()
+while [ $# -gt 0 ]; do
+  sa_flag_value "$usage" "${2:-}"
+  case $1 in
+    --ledger) ledger=$2 ;;
+    --machine) machine=$2; shift 2; continue ;;
+    --fleet) fleet=$2; wpass+=("$1" "$2"); spass+=("$1" "$2") ;;
+    --quota) quota=$2; wpass+=("$1" "$2"); spass+=("$1" "$2") ;;
+    --instance) wpass+=("$1" "$2"); spass+=("$1" "$2") ;;
+    --reads) ;;
+    --stall-window|--wait-window) sa_window_flag "$usage" "$2"; wpass+=("$1" "$2") ;;
+    *) sa_tooling "$usage" ;;
+  esac
+  pass+=("$1" "$2"); shift 2
+done
+[ -n "$ledger" ] || sa_tooling "$usage"
+
+own=$(jq -r '.own_thread // empty' "$ledger" 2>/dev/null); own=${own:-${T3CODE_THREAD_ID:-}}
+
+# start_watcher: the watcher running when one is owed, as {running, pid, owed} in $watcher
+start_watcher() {
+  local owed pid running=false n=0
+  owed=$(bash "$here/watch.sh" --ledger "$ledger" --owed 2>/dev/null | jq -r '.owed // empty' 2>/dev/null)
+  pid=$(cat "$ledger.watch" 2>/dev/null)
+  if [ "$owed" = watcher ]; then
+    setsid bash "$here/watch.sh" --ledger "$ledger" ${wpass[@]+"${wpass[@]}"} ${own:+--wake "$own"} \
+      </dev/null >/dev/null 2>&1 &
+    while [ "$n" -lt 50 ]; do
+      pid=$(cat "$ledger.watch" 2>/dev/null)
+      [ -n "$pid" ] && sa_pid_runs "$pid" '*watch.sh*' && break
+      sleep 0.1; n=$((n + 1))
+    done
+  fi
+  [ -n "$pid" ] && sa_pid_runs "$pid" '*watch.sh*' && running=true
+  watcher=$(jq -cn --argjson r "$running" --arg p "$pid" --arg o "$owed" \
+    '{running: $r, pid: (if $r then ($p | tonumber) else null end), owed: (if $o == "" then null else $o end)}')
+}
+
+before=$(jq -c '.status // null' "$ledger" 2>/dev/null) || before=null
+answer=$(bash "$here/reconcile.sh" "${pass[@]}"); rc=$?
+if [ "$rc" -ne 0 ]; then start_watcher; printf '%s\n' "$answer"; exit "$rc"; fi
+sa_answer "$answer"
+
+# thread_json <id>: the thread as `t3 thread show` answers it, its JSON line alone
+thread_json() {
+  local raw
+  raw=$(t3 thread show "$1" --json 2>/dev/null </dev/null) || return 1
+  grep '^{"' <<<"$raw" | tail -1 | jq -ce '.thread' 2>/dev/null
+}
+# needed <key>: the ledger holds an open need on the key
+needed() {
+  jq -e --arg k "$1" "$sa_jq_norm"'any((.needs // [])[]; (.key | norm_repo) == ($k | norm_repo))' "$ledger" >/dev/null 2>&1
+}
+esc='[]' settle='[]' done_keys='[]' removed='[]' launched='[]' tried='[]'
+escalate() { esc=$(jq -c --arg k "$1" --arg r "$2" --argjson d "$3" '. + [{key: $k, thread: null, reason: $r, detail: $d}]' <<<"$esc"); }
+
+# 2. cleanup
+while IFS= read -r row; do
+  key=$(jq -r .key <<<"$row") thread=$(jq -r '.thread // empty' <<<"$row") wt=$(jq -r '.worktree // empty' <<<"$row")
+  needed "$key" && continue
+  if [ -n "$thread" ]; then
+    th=$(thread_json "$thread") || continue
+    case $(jq -r .status <<<"$th") in running|waiting|queued|starting|preparing) continue ;; esac
+  fi
+  if [ -n "$wt" ]; then
+    out=$(bash "$here/worktree.sh" remove --ledger "$ledger" "$key" 2>&1); wrc=$?
+    if [ "$wrc" -eq 1 ]; then
+      escalate "$key" cleanup "$(jq -c . <<<"$out" 2>/dev/null || jq -cn --arg e "$out" '{error: $e}')"
+      esc=$(jq -c --arg t "$thread" '.[-1].thread = (if $t == "" then null else $t end)' <<<"$esc")
+      continue
+    fi
+    [ "$wrc" -eq 0 ] || continue
+    [ "$(jq -r .removed <<<"$out")" != true ] || removed=$(jq -c --arg k "$key" '. + [$k]' <<<"$removed")
+  fi
+  bash "$here/ledger.sh" --ledger "$ledger" set "$key" cleanup_owed false >/dev/null || continue
+  done_keys=$(jq -c --arg k "$key" '. + [$k]' <<<"$done_keys")
+  settle=$(jq -c --argjson r "$row" '. + [$r | {key, thread, kind, outcome}]' <<<"$settle")
+done < <(jq -c '.cleanup[]? | select(.environment_id == null)' <<<"$summary")
+
+# project_of <repo>: the repo's T3 project id, from the newest local entry of that repo whose thread answers
+project_of() {
+  local t p
+  while IFS= read -r t; do
+    p=$(thread_json "$t" | jq -r '.projectId // empty' 2>/dev/null)
+    [ -z "$p" ] || { printf '%s\n' "$p"; return 0; }
+  done < <(jq -r --arg r "$1" "$sa_jq_norm"'[.entries[] | select((.repo // "" | norm_repo) == ($r | norm_repo)
+      and .environment_id == null and (.thread // "") != "")] | sort_by(.launched_at // "") | reverse | .[].thread' "$ledger")
+  return 1
+}
+# undo <key> <waiting row>: drop the entry launch wrote and put its waiting row back as it was
+undo() {
+  sa_update "$ledger" 'del(.entries[$k]) | .waiting = ((.waiting // []) + [$w])' --arg k "$1" --argjson w "$2"
+}
+
+# 3. launch
+if [ -n "$fleet" ] && [ -n "$quota" ] && [ -n "$machine" ] && [ -n "$own" ]; then
+  while IFS= read -r key; do
+    needed "$key" && continue
+    tried=$(jq -c --arg k "$key" '. + [$k]' <<<"$tried")
+    wrow=$(jq -c --arg k "$key" "$sa_jq_norm"'[(.waiting // [])[] | select((.key | norm_repo) == ($k | norm_repo))] | first' "$ledger")
+    mapfile -t scope < <(jq -r 'if (.areas // []) == [] then "--whole-repo" else .areas[] | "--area", . end' <<<"$wrow")
+    project=$(project_of "${key%#*}") || { escalate "$key" no-project '{}'; continue; }
+    lf="$(dirname "$ledger")/launch-$(tr '/#' '--' <<<"$key").json"
+    ans=$(bash "$here/launch.sh" "$key" --fleet "$fleet" --ledger "$ledger" --quota "$quota" --machine "$machine" \
+      --thread "$own" "${scope[@]}" --out "$lf" 2>&1); lrc=$?
+    ans=$(grep '^{"' <<<"$ans" | tail -1)
+    if [ "$lrc" -ne 0 ] || [ "$(jq -r .launch <<<"$ans" 2>/dev/null)" != true ]; then
+      reason=$(jq -r '.reason // "error"' <<<"$ans" 2>/dev/null || echo error)
+      [ "$reason" = waiting ] && continue
+      case $reason in
+        no_owner_skill|no_instance|stale_ship) word=${reason//_/-} ;;
+        ask) word=route-ask ;;
+        *) word=launch ;;
+      esac
+      escalate "$key" "$word" "$(jq -c --arg r "$reason" '{launch: $r, detail: .detail}' <<<"${ans:-{\}}" 2>/dev/null || jq -cn --arg r "$reason" '{launch: $r}')"
+      continue
+    fi
+    env=$(jq -r '.args.environmentId // empty' <<<"$ans")
+    if [ -n "$env" ]; then
+      undo "$key" "$wrow"
+      escalate "$key" launch "$(jq -c '{launch: "remote", machine: .record.machine, environment_id: .args.environmentId}' <<<"$ans")"
+      continue
+    fi
+    mapfile -t targs < <(jq -r '.args as $a | $a.modelSelection as $m
+      | ["--title", $a.title, "--provider", $m.instanceId, "--model", $m.model]
+        + [($m.options // [])[] | "--option", "\(.id)=\(.value)"]
+        + (if $a.workspaceStrategy.type == "worktree" then ["--worktree",
+            (if $a.workspaceStrategy.startFromOrigin == true then "origin/" else "" end) + $a.workspaceStrategy.baseRef,
+            "--branch", $a.workspaceStrategy.branch] else [] end)
+      | .[] | tostring' <<<"$ans")
+    started=$(jq -r '.args.message' <<<"$ans" | t3 thread start "$project" - "${targs[@]}" --json 2>&1); src=$?
+    tid=$(grep '^{"' <<<"$started" | tail -1 | jq -r '.threadId // empty' 2>/dev/null)
+    if [ "$src" -ne 0 ] || [ -z "$tid" ]; then
+      undo "$key" "$wrow"
+      escalate "$key" launch "$(jq -cn --arg e "$(tail -3 <<<"$started")" --argjson c "$src" '{launch: "start-failed", exit: $c, error: $e}')"
+      continue
+    fi
+    rec=$(bash "$here/launch.sh" record --launch "$lf" --thread "$tid" --ledger "$ledger" ${fleet:+--fleet "$fleet"} 2>&1) || {
+      escalate "$key" launch "$(jq -cn --arg t "$tid" --arg f "$lf" --arg e "$(tail -3 <<<"$rec")" '{launch: "record-failed", thread: $t, launch_file: $f, error: $e}')"
+      continue
+    }
+    launched=$(jq -c --arg k "$key" --arg t "$tid" '. + [{key: $k, thread: $t}]' <<<"$launched")
+  done < <(jq -r '.ready[]? | select(.key | startswith("task:") | not) | .key' <<<"$summary")
+fi
+
+# 4. the watcher
+start_watcher
+
+# 5. the answer
+if [ "$launched" != '[]' ]; then
+  sa_update "$ledger" '.status = $s' --argjson s "$before"
+  st=$(bash "$here/status.sh" --ledger "$ledger" ${spass[@]+"${spass[@]}"}) \
+    && text=$(jq -r 'if .block != "" then .block else .no_change end' <<<"$st")
+fi
+held=$(sa_held "$ledger")
+jq -cn --argjson s "$summary" --argjson held "$held" --argjson w "$watcher" --argjson esc "$esc" --argjson settle "$settle" \
+  --argjson finished "$done_keys" --argjson tried "$tried" --argjson removed "$removed" --argjson launched "$launched" \
+  "$sa_jq_norm$sa_jq_changed"'
+  ($s | .cleanup = [(.cleanup // [])[] | select(.key as $k | $finished | index($k) | not)]
+      | .ready = [(.ready // [])[] | select(.key as $k | $tried | index($k) | not)]
+      | .escalate = ((.escalate // []) + $esc) | .settle = $settle) as $left
+  | ($left | .entries = [(.entries // [])[] | .from = .stage] | .status = ((.status // {}) + {block: "", raised: []})
+     | changed($held; true)) as $c
+  | {watcher: $w, acted: {removed: $removed, launched: $launched}, changed: $c, end_turn: ($w.running and ($c | not)),
+     summary: (if $c then $left else null end), skill: $s.skill}' || exit 2
+printf '%s\n' "$text"

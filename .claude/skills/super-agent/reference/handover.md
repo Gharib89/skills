@@ -43,7 +43,7 @@ this thread settles itself. The old thread, in this order:
    `Handover: read <bearings file>. Morning report at <HH:MM>.` If the launch
    fails, recreate the deleted schedules (the backstop only while
    `schedules.sh --fleet <fleet> --ledger <ledger>` answers it `enabled`),
-   ask `--owed` as SKILL.md's step 3 does, post the `status.sh --ledger
+   run the wake command (SKILL.md step 4), post the `status.sh --ledger
    <file> --digest` block and say in one chat line that the handover failed:
    the next morning retries.
 5. Settle this thread: `t3_thread_organize` action `settle` on it.
@@ -62,7 +62,7 @@ Then post the `status.sh --ledger <file> --digest` block.
 
 ## A stale copy
 
-Every pulse and reconcile answer carries `skill` {loaded, source, stale}:
+Every wake command and reconcile answer carries `skill` {loaded, source, stale}:
 `stale` true means this running copy is older than the one on `Gharib89/skills`.
 Say so once in chat, naming both versions (no ledger need: no entry is stale):
 the next handover above refreshes it, at the first morning report that

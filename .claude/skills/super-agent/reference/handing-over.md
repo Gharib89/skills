@@ -44,8 +44,8 @@ open needs are cleared, and it is read from GitHub alone (a ticket's settles
 when its PR merges or its issue closes; a task's stays until "Drop" or "Watch").
 Send nothing into it, merge nothing for it, never remove its worktree. The
 status block lists it under `Yours`. After 3 days one `owner-run` escalate row
-asks "watch or drop?", once; it rides the next wake (the hourly backstop runs
-pulse). "Watch <thread>" ends it: watching restarts from the thread's state now.
+asks "watch or drop?", once, on the next wake (the hourly backstop is one).
+"Watch <thread>" ends it: watching restarts from the thread's state now.
 A ledger from 0.45.0 may hold `paused: true`; it reads as `owner_run` and
 `paused` is dropped at the next write.
 

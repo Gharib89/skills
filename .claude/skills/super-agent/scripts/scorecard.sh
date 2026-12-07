@@ -154,12 +154,17 @@ row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
     "mcp__t3-code__link_pull_request", "Write", "Edit", "Agent", "Artifact"];
   # The wakes of one transcript: a wake is a turn start (a user entry that is no
   # tool result and no boilerplate) and runs to the next. Tokens are summed once
-  # per API call: a message id seen again replaces its earlier usage.
+  # per API call: a message id seen again replaces its earlier usage. The answer
+  # of a wake command (`wk`) marks its wake changed when it acted, and `judge`
+  # when it left a verify or escalate row.
   def wakes: reduce .[] as $e ({w: [], bg: {}, seen: {}};
-    if $e.u then ($e.text // "" | sub("^\\s+"; "")) as $t
+    if $e.u and $e.wk != null then
+      (if (.w | length) == 0 then . else (.w | length - 1) as $cur
+        | .w[$cur].changed = (.w[$cur].changed or $e.wk.acted) | .w[$cur].judge = (.w[$cur].judge or $e.wk.judge) end)
+    elif $e.u then ($e.text // "" | sub("^\\s+"; "")) as $t
       | if $e.text == null or $e.skip or ($t | boiler) then .
       else .bg as $bg | .w += [{ts: $e.ts, cause: ($t | cause($bg; $e.origin)), text: $t,
-        tok: {in: 0, cw: 0, cr: 0, out: 0}, api: 0, changed: false, msgs: 0}] end
+        tok: {in: 0, cw: 0, cr: 0, out: 0}, api: 0, changed: false, judge: false, msgs: 0}] end
     elif (.w | length) == 0 then .
     else (.w | length - 1) as $cur | .seen[$e.id] as $prev | ($prev.w // $cur) as $own
       | (if $prev then .w[$own].tok |= with_entries(.value -= $prev.use[.key]) else .w[$cur].api += 1 end)
@@ -193,6 +198,7 @@ row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
   | (if $cut == null then null else {calls: [$calls[] | .tools[] | select(cut_call($cut))] | length} end) as $denied
   | ($wakes | map(.tok) | wsum) as $tok
   | ($wakes | map(select(.changed | not) | .tok) | wsum) as $nctok
+  | ($wakes | map(select(.cause | IN("watcher", "backstop", "wake timer")))) as $routine
   | def guard: {blocks: map(select(.event == "block" and (.at // "" | startswith($day)))) | length,
       passes: map(select(.event == "pass" and (.at // "" | startswith($day)))) | length};
   {day: $day, versions: $v, thread: (if $thread == "" then null else $thread end),
@@ -242,7 +248,11 @@ row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
    wakes: {count: ($wakes | length), per_open: ($wakes | length | per($open)),
      by_cause: ($wakes | bycause),
      changed_nothing: ($wakes | map(select(.changed | not)) | length),
-     changed_nothing_by_cause: ($wakes | map(select(.changed | not)) | bycause)},
+     changed_nothing_by_cause: ($wakes | map(select(.changed | not)) | bycause),
+     routine: ($routine | map(select(.changed | not)) as $nc | ($routine | map(.tok) | wsum | weighted) as $rw
+       | {count: length, median_api: (map(select(.judge | not) | .api) | median),
+          changed_nothing_share: (length | if . > 0 then (($nc | length) / . * 100 | round) / 100 else null end),
+          changed_nothing_spend_share: (if $rw > 0 then (($nc | map(.tok) | wsum | weighted) / $rw * 100 | round) / 100 else null end)})},
    floor: {fresh: $fresh, compacted: $compacted, over_150k: $over},
    denied: $denied,
    tokens: {total: ($tok | total), weighted: ($tok | weighted | round), per_open: ($tok | weighted | per($open)),

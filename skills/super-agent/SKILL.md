@@ -21,9 +21,8 @@ The super agent's machine and its linked machines run Linux.
 
 ## The scripts
 
-They live in `scripts/` under this skill's base directory. Each answers
-`--help` with its flags and the JSON it prints, and the sections below name
-the one each step runs. A script that reads the ledger takes it by
+They live in `scripts/` under this skill's base directory; each answers
+`--help` with its flags and output. A script that reads the ledger takes it by
 `--ledger <ledger>` (`ledger.sh` before its subcommand): keep it at
 `super-agent/ledger.json` under `$XDG_STATE_HOME` (`~/.local/state` when
 unset), your own machine's state directory. A ledger key is `<owner/name>#<n>`,
@@ -34,10 +33,9 @@ and `stalls`: never set `stalls` by hand; the one reset is
 ## Setup
 
 The **fleet file** is `super-agent/fleet.json` under `$XDG_CONFIG_HOME`
-(`~/.config` when unset). The machines and their slots, the GitHub accounts,
-the active repos, their ship caps and machine pins, the work week,
-the standing waivers, who rules on a merge-gate hold, the notify command and
-the provider quota commands come from the fleet file, never from this text.
+(`~/.config` when unset). Machines, slots, accounts, repos, caps, pins, the
+work week, waivers, the merge-gate ruler and every command come from it,
+never from this text.
 
 When the fleet file is missing, or the owner asks for `/super-agent setup`,
 follow [reference/setup.md](reference/setup.md).
@@ -74,8 +72,9 @@ Write to a machine only through its linked T3 environment; read it by
 ## The waiting list
 
 The owner's "queue" is the waiting list: "add N to the queue" is `ledger.sh
---ledger <ledger> wait <key> --reason queued`, "ship M after N" adds `--after
-<N>` (full keys); launch reconcile's `ready` rows
+--ledger <ledger> wait <key> --reason queued`, with the ticket's `--area`
+flags (Placement; none for the whole repo), "ship M after N" adds `--after
+<N>` (full keys). The wake command launches its `ready` rows
 ([rules](reference/waiting-list.md)).
 
 ## Claims and intake
@@ -88,85 +87,64 @@ Steps for all three: [reference/claims.md](reference/claims.md).
 ## The loop
 
 Record your own thread first: `scripts/ledger.sh --ledger <ledger> self`.
-Every launched thread runs the same five steps: launch, record, watch, wake,
-reconcile. Answer here only what your record holds (the ledger, the status
-block, its entries' GitHub state); "tell me when X" is a [recurring
-check](reference/checks.md); any other ask is a **task**, launched with
-`launch.sh task` ([tasks](reference/tasks.md)). A thread the owner asks you to
-watch that you did not launch is adopted in place of steps 1 and 2
-([handing over](reference/handing-over.md#watch-thread)).
+Every launched thread runs launch, record, watch and wake. Answer here only
+what your record holds (the ledger, the status block, its entries' GitHub
+state); "tell me when X" is a [recurring check](reference/checks.md); any other
+ask is a **task**, launched with `launch.sh task` ([tasks](reference/tasks.md)).
+A thread the owner asks you to watch that you did not launch is adopted in
+place of steps 1 and 2 ([handing over](reference/handing-over.md#watch-thread)).
 
-1. **Launch.** The owner names a ticket as `<owner/name>#<n>`. Run
-   `scripts/launch.sh <owner/name>#<n> --fleet <fleet> --ledger <ledger> --quota
-   <file> --machine <this machine's fleet key> --thread $T3CODE_THREAD_ID --out
-   <launch file>`, `--quota` the read Routing saved this wake and `<launch
-   file>` one per ticket beside the ledger, adding the flags the ticket needs
-   (Routing, Placement), `--note <text>` for a line only this ticket's thread
-   should read, and `--raise <n>` on a raised launch. It reads the labels
-   (`ready-for-agent` takes `/ship-run <n>`, `needs-triage` takes `/triage
-   <n>`), claims, routes, places, writes the launch message and records the
-   entry; `launch.sh --help` lists its answer and reasons. On `launch: false`,
-   act on the `reason` as Claims, Routing and Placement say; `no_owner_skill`,
-   `no_instance` and `stale_ship` are holds to escalate
-   ([wake-actions](reference/wake-actions.md#escalate)). On
-   `launch: true`, add each name in `needs` to `args` and call
-   `t3_thread_launch` with `args`, never `delegate_task`; the steps, and the
-   no-project escalation, are in
-   [step-ins](reference/step-ins.md#sending-the-launch).
-2. **Record.** Run `scripts/launch.sh record --launch <launch file> --thread
-   <id> --ledger <ledger>`, `<id>` the thread id `t3_thread_launch` returned. No
-   turn ends between `t3_thread_launch` and this call. It binds the thread to
-   that entry and runs the baseline reconcile `watch.sh` compares against; a
-   running watcher picks the entry up from there. Post its `status` as step 5
-   does. A triaged ticket now shipping takes a new launch and record, never
-   `rethread`, which is rung 3's. On the first wake, compare `.thread.branch`
-   from `t3 thread show` with the entry's branch: the PR is found by branch, so
-   when they differ, `ledger.sh --ledger <ledger> set <key> branch <json>`.
+1. **Launch.** The wake command launches the queued tickets it can. You launch
+   the rest, a ticket the owner names (`<owner/name>#<n>`) included:
+   `scripts/launch.sh <key> --fleet <fleet> --ledger <ledger> --quota <file>
+   --machine <this machine's fleet key> --thread $T3CODE_THREAD_ID --out
+   <launch file>`, `<launch file>` one per ticket beside the ledger, with the
+   flags the ticket needs (Routing, Placement), `--note <text>` for a line only
+   its thread reads, and `--raise <n>` on a raised launch. It claims, routes,
+   places, writes the launch message and records the entry (`--help` lists its
+   reasons). On `launch: false`, act on the `reason`
+   as Claims, Routing and Placement say; `no_owner_skill`, `no_instance` and
+   `stale_ship` are holds to escalate
+   ([wake-actions](reference/wake-actions.md#escalate)). On `launch: true`, add
+   each name in `needs` to `args` and call `t3_thread_launch` with `args`,
+   never `delegate_task` ([step-ins](reference/step-ins.md#sending-the-launch)).
+2. **Record.** `scripts/launch.sh record --launch <launch file> --thread <id>
+   --ledger <ledger>`, `<id>` the id `t3_thread_launch` returned, with no turn
+   end between the two; post its `status`. A triaged ticket now shipping takes
+   a new launch and record, never `rethread` (rung 3's). On the first wake,
+   compare `.thread.branch` from `t3 thread show` with the entry's branch, and
+   when they differ `ledger.sh --ledger <ledger> set <key> branch <json>`.
 3. **Watch.** While the `backstop` of `scripts/schedules.sh --fleet <fleet>
    --ledger <ledger>` is `enabled`, keep one hourly backstop schedule bound
    here (`list_scheduled_tasks`, then `schedule_task` if none); otherwise
-   `delete_scheduled_task` it. Then ask `scripts/watch.sh --ledger <ledger>
-   --owed` in the foreground: on `reconcile`, run step 5; on `watcher`, start
-   `scripts/watch.sh` with step 5's flags and `--timeout 7000` (seconds), Bash
-   `run_in_background: true` and `timeout: 7200000` (ms). Then end your turn.
-4. **Wake.** A watcher wake runs step 5. A backstop wake runs
-   `scripts/pulse.sh` with step 5's flags. Read its `skill` first (below).
-   `end_turn` true (`alive` true, `changed` false) posts the text and ends the
-   turn; `alive` false starts the watcher; `changed` true makes its `summary`
-   the answer step 5 acts on. **A stale copy**
-   (`skill.stale` true): say so once in chat
-   ([handover](reference/handover.md#a-stale-copy)).
-5. **Reconcile.** Reconcile first on every wake, unless the pulse ran it
-   or the watcher's answer carries a `summary`: `scripts/reconcile.sh
-   --ledger <ledger> --fleet <fleet> --quota <file> --instance <id>`
-   (`<file>` and `<id>` from
-   [the status block](reference/status-block.md#every-wake)). Do each action
-   it prints (Acting on the summary), post its text (or status's block
-   when this wake recorded a need), then rerun step 3's `--owed`
-   question. **The text**, the lines after the JSON line
-   of a reconcile, pulse or watcher answer, is the wake's whole chat message:
-   post it as printed, adding nothing. Run those scripts bare, never through a
-   filter.
+   `delete_scheduled_task` it. The wake command starts the watcher.
+4. **Wake.** Every wake runs the **wake command**: `scripts/wake.sh --ledger
+   <ledger> --fleet <fleet> --quota <file> --machine <this machine's fleet
+   key> --instance <id> --reads <dir>` (`<file>` and `<id>` from [the status
+   block](reference/status-block.md#every-wake)), bare, never through a filter.
+   It reconciles, removes the worktrees owed, launches the ready tickets placed
+   here, starts the watcher, and prints a JSON line, then **the text**: the
+   wake's whole chat message, posted as printed, adding nothing. Read its
+   `skill` first: **a stale copy** (`skill.stale` true) is said once in chat
+   ([handover](reference/handover.md#a-stale-copy)). On `end_turn` true, post
+   the text and end the turn. Otherwise its `summary` holds the rows left to
+   judge: act on them (Acting on the summary), then post the text, or
+   status's block when you recorded a need.
 
-The watcher, a schedule and a shell's exit wake you
-([watch](reference/watching.md#watch)). A block from the
-**watch guard** (a Stop hook) is your own: run the command it names,
-then end the turn. On a `Wake timer:` line, run step 4's pulse; on a
+A `Watcher:` line, a `Wake timer:` line, the backstop and a shell's exit wake
+you ([watch](reference/watching.md#watch)). A block from the **watch guard** (a
+Stop hook) is your own: run the command it names, then end the turn. On a
 `Recurring check:` line, [tell the owner](reference/checks.md#when-it-fires).
 
-**Thread reads**: on each wake, before reconcile or pulse, save each open
-entry's `t3_thread_read` (not an owner-run one's; small: a low `limit`,
-`runLimit: 1`, a remote entry's `environmentId`) and convert each with
-`owner-read.sh <read file> --dir <dir>`, one directory for all. Pass it as
-`--reads <dir>`, which finds a steered entry ([handing
-over](reference/handing-over.md#owner-steered)). The scripts read the rest, a
-remote thread over SSH; on `machine-unreadable`, offer once in chat naming the
-machine ([remote](reference/remote.md#errors)).
+**Thread reads**: before the wake command, save each open entry's
+`t3_thread_read` (not an owner-run one's; a low `limit`, `runLimit: 1`, a
+remote entry's `environmentId`) and convert each with `owner-read.sh <read
+file> --dir <dir>` into one directory, its `--reads`
+([steered](reference/handing-over.md#owner-steered)). On `machine-unreadable`,
+offer once in chat naming the machine ([remote](reference/remote.md#errors)).
 
-Wait only through the watcher: a `sleep` or a poll in your own turn spends
-context on nothing. Read a thread's messages only in small slices
-(`t3_thread_read` with a low `limit` and `maxCharsPerItem`): your context never
-carries a supervised thread's transcript.
+Wait only through the watcher, never a `sleep` or a poll. Read a thread's
+messages only in small slices, never its transcript.
 
 ## The launch message and the step-ins
 
@@ -177,23 +155,25 @@ After it you post into a supervised thread only at one of the six
 
 ## Acting on the summary
 
-Reconcile prints what you owe as three lists, each row naming its entry; a row
+The wake command's `summary` is reconcile's answer less the rows it did; a row
 stays in every answer until you clear its cause. Per-row steps:
 [reference/wake-actions.md](reference/wake-actions.md).
 
-- `cleanup`: a settled or closed entry's threads and worktree to tidy.
+- `settle`: a worktree it removed; settle the thread and its helpers.
+- `cleanup`: an ended entry's threads and worktree it could not tidy.
 - `verify`: a merged ship PR to check against its issue's acceptance criteria.
-- `escalate`: what only the owner can unblock: record one need per row
-  (Escalation format) with `--reason <the row's reason>`, which silences that
-  row only; a row needing nothing yet takes an
-  [acknowledge mark](reference/status-block.md#an-acknowledge-mark) instead.
+- `escalate`: what only the owner can unblock, its own launch refusals
+  included: record one need per row (Escalation format) with `--reason <the
+  row's reason>`, which silences that row only; a row needing nothing yet
+  takes an [acknowledge mark](reference/status-block.md#an-acknowledge-mark).
 
 The other lists report:
 
-- `stalled`: climb the **stall ladder**, keyed on the entry's `stalls`:
-  nudge, send the missing fact, then a fresh thread on a raised tier
-  ([reference/stall-ladder.md](reference/stall-ladder.md)).
-- `ready`: waiting rows to launch, in order. `dropped`: closed issues' rows.
+- `stalled`: climb the **stall ladder** by the entry's `stalls`: nudge, send
+  the missing fact, then a fresh thread on a raised tier
+  ([stall ladder](reference/stall-ladder.md)).
+- `ready`: waiting rows the wake command left (tasks, and rows with an open
+  need) to launch, in order. `dropped`: closed issues' rows.
   `launching`: no thread bound
   ([wake-actions](reference/wake-actions.md#launching)).
 - `unqueued`: new open issues nothing holds
@@ -202,8 +182,7 @@ The other lists report:
 - `parents_done`: close each spec parent yourself, as
   [wake-actions](reference/wake-actions.md#parents_done) says.
 - `woke`: a settled triage thread reran; `Running` shows it again.
-- `at_rest` with a merge-gate summary is no stall: a merge the repo's ship
-  profile allows needs nothing from you, and a hold follows
+- `at_rest` with a merge-gate summary is no stall: a hold follows
   [merge-gate holds](reference/wake-actions.md#merge-gate-holds).
 - `errors` of an entry: its `escalate` row covers them; say others in one chat
   line.
@@ -216,13 +195,11 @@ file by hand to stand in for one (a hook refuses it).
 Each `<thread>` below is the entry's ledger key; for "Watch" and "Tell" it is
 any thread the owner names, by its id.
 
-- "Go past the quota": `launch.sh ... --owner-go`. When no instance passes the
-  5 hour floor and the weekly reserve, route skips both, and `record` writes a
-  dated ruling naming the override.
+- "Go past the quota": `launch.sh ... --owner-go`: route skips the 5 hour
+  floor and weekly reserve, and `record` writes a dated ruling.
 - "Run <skill> on <ticket>": `launch.sh ... --skill <name>`, in place of the
-  skill the labels pick. It must be installed in the repo or on this machine
-  (`no_skill` when it is in neither); one only this machine holds keeps the
-  thread here. A skill other than ship or triage records a
+  skill the labels pick (`no_skill` when neither the repo nor this machine
+  has it). A skill other than ship or triage records a
   `task:<name>-<repo name>-<n>` entry and takes `--job`; a grill's is
   **interactive**: no stall, and it leaves only on `drop`.
 - "Watch <thread>", "I'll take <thread>", "Drop <thread>", "Tell <thread> X":
@@ -282,22 +259,15 @@ A `text` job (a draft or summary) runs headless, with no thread: follow
 
 ## Schedules and lessons
 
-Follow [reference/lessons.md](reference/lessons.md) after setup, to offer the
-morning report and weekly retro-runs; when a find recurs across two or more
-tickets, to file it as one issue ordered first; and when a lesson holds across
-repos, to propose it to the owner as a global rule.
+Follow [reference/lessons.md](reference/lessons.md) after setup (the morning
+report, weekly retro-runs), for a find that recurs across tickets, and for a
+lesson that holds across repos.
 
 ## After a restart or compaction
 
-One fixed step, read from the ledger alone (never rebuild it from the
-transcript):
-`scripts/ledger.sh --ledger <ledger> self`, then
-`scripts/ledger.sh --ledger <ledger> list --open`, then `scripts/reconcile.sh`
-with step 5's flags, then act on its answer as step 5 does and launch its
-`ready` rows; `list`'s
-other `waiting` rows get a place rerun when a machine could have come back.
-Then check the morning report ([schedules](reference/lessons.md#schedules)
-step 6).
+Run the wake command alone (step 4), from the ledger, never the transcript, and
+act on what it leaves. Then check the morning report
+([schedules](reference/lessons.md#schedules) step 6).
 
 The compact guard, a Stop hook ([setup](reference/setup.md#the-guard-hook)),
 blocks the turn end once the context passes 150k: do what it says.
@@ -313,11 +283,10 @@ line).
 ## Hard rules
 
 - **Every thread you launch is watched until it ends, whatever its
-  kind**: record it before your turn ends (The loop). The exceptions are a
-  scratch thread you read and settle within the same turn, and a
-  thread a supervised thread started, which you settle once at rest and do
-  nothing else with, and the [handover](#handover)'s successor,
-  launched unclaimed and never recorded.
+  kind**: record it before your turn ends. Exceptions: a scratch thread you
+  read and settle in the same turn, a thread a supervised thread started
+  (settle it once at rest, nothing else), and the [handover](#handover)'s
+  successor (unclaimed, never recorded).
 - Touch only threads the ledger holds, your scratch threads, the helper
   threads the first rule settles, and this thread itself at the
   handover.

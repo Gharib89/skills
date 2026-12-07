@@ -5,7 +5,7 @@ The one report the owner reads, printed by every reconcile from the ledger alone
 _Avoid_: report (prose written fresh on each wake), summary, dashboard
 
 **No-change line**:
-The one line a wake posts when no row changed and no need was raised, the text reconcile and pulse end on in place of the status block: `No change: 1 needs you, 3 running, 2 waiting`, the need count first, a zero count left out (`No change` alone when all are), no clock time. The super agent posts it as printed and adds nothing; the scorecard counts it exactly.
+The one line a wake posts when no row changed and no need was raised, the text reconcile and the wake command end on in place of the status block: `No change: 1 needs you, 3 running, 2 waiting`, the need count first, a zero count left out (`No change` alone when all are), no clock time. The super agent posts it as printed and adds nothing; the scorecard counts it exactly.
 _Avoid_: nothing changed, heartbeat, quiet wake message
 
 **Needs-you message**:

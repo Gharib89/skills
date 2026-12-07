@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # super-agent's version gates, driven through the command lines over the fake `t3`
-# and `gh` (tests/super-agent-fake.sh): every wake (reconcile, and pulse, which runs
+# and `gh` (tests/super-agent-fake.sh): every wake (reconcile, and the wake command, which runs
 # it) compares the loaded super-agent copy's version with the source copy's on
 # Gharib89/skills and flags an older loaded one stale; launch answers `stale_ship`
 # for a ship ticket whose repo's installed ship is below the minimum, taking no claim.
@@ -12,25 +12,25 @@ source tests/super-agent-launch-lib.sh
 
 loaded=$(sed -n 's/^  version: //p' "$s/../SKILL.md")
 src=skills/super-agent/SKILL.md
-pulse() { bash "$s/pulse.sh" --ledger "$led" | sed -n 1p; }
+W() { bash "$s/wake.sh" --ledger "$led" | sed -n 1p; }
 
 # --- each wake: the loaded copy against the source copy ---------------------------
 reset
 sa_skill_file Gharib89/skills "$src" 99.0.0
 check "a wake whose loaded copy is older than the source flags it stale" \
-  "$(jq -cn --arg l "$loaded" '{loaded: $l, source: "99.0.0", stale: true}')" "$(pulse | jq -c .skill)"
+  "$(jq -cn --arg l "$loaded" '{loaded: $l, source: "99.0.0", stale: true}')" "$(W | jq -c .skill)"
 check "reconcile, the watcher wake, carries the same flag" true "$(bash "$s/reconcile.sh" --ledger "$led" | sed -n 1p | jq .skill.stale)"
-check "a stale copy alone is no change for the backstop" false "$(pulse | jq .changed)"
+check "a stale copy alone is no change for the backstop" false "$(W | jq .changed)"
 sa_skill_file Gharib89/skills "$src" "${loaded%%.*}.100.0"
-check "versions compare by number, not as text" true "$(pulse | jq .skill.stale)"
+check "versions compare by number, not as text" true "$(W | jq .skill.stale)"
 sa_skill_file Gharib89/skills "$src" "$loaded"
-check "a loaded copy at the source's version is not stale" false "$(pulse | jq .skill.stale)"
+check "a loaded copy at the source's version is not stale" false "$(W | jq .skill.stale)"
 sa_skill_file Gharib89/skills "$src" 0.0.1
-check "a loaded copy ahead of the source (a worktree run) is not stale" false "$(pulse | jq .skill.stale)"
+check "a loaded copy ahead of the source (a worktree run) is not stale" false "$(W | jq .skill.stale)"
 sa_skill_file Gharib89/skills "$src" v99.0.0
-check "a source version that is not X.Y.Z is unread, never a verdict" null "$(pulse | jq .skill.stale)"
+check "a source version that is not X.Y.Z is unread, never a verdict" null "$(W | jq .skill.stale)"
 rm -f "$SA_FAKE/gh/$(printf '%s' "repos/Gharib89/skills/contents/$src" | sed 's/[^A-Za-z0-9._-]/_/g')"
-out=$(pulse); rc=$?
+out=$(W); rc=$?
 check "an unreadable source copy leaves the flag unknown, and the wake still answers" \
   "0 $(jq -cn --arg l "$loaded" '{loaded: $l, source: null, stale: null}')" "$rc $(jq -c .skill <<<"$out")"
 

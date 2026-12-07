@@ -61,10 +61,10 @@ check_rc "a stop with a watcher owed exits 0 with a block decision" 0 "$rc"
 check "and the decision is block" block "$(jq -r .decision <<<"$out")"
 msg=$(jq -r .reason <<<"$out")
 check "the message names the count of open entries" 1 "$(grep -c '1 open' <<<"$msg")"
-check "and the watcher command with this ledger's and fleet's paths" 1 \
-  "$(grep -cF "watch.sh' --ledger '$led' --fleet '$fleet' --timeout 7000" <<<"$msg")"
-check "and step 5's quota and instance flags, which the guard cannot know" 2 \
-  "$(grep -oE -- '--quota|--instance' <<<"$msg" | sort -u | wc -l)"
+check "and the wake command with this ledger's and fleet's paths" 1 \
+  "$(grep -cF "wake.sh' --ledger '$led' --fleet '$fleet'\`" <<<"$msg")"
+check "and step 4's quota, machine and instance flags, which the guard cannot know" 3 \
+  "$(grep -oE -- '--quota|--machine|--instance' <<<"$msg" | sort -u | wc -l)"
 check "and says to end the turn" 1 "$(grep -c 'end the turn' <<<"$msg")"
 out=$(H "$again"); rc=$?
 check "the second stop passes, with no output" "0 " "$rc $out"
@@ -75,15 +75,11 @@ check "a stop with a live watcher passes silently and logs nothing" "0 0" "$(
   n=$(wc -l < "$log"); o=$(H "$stop"); r=$?; kill "$w"; wait "$w" 2>/dev/null; rm -f "$led.watch"
   echo "$r $(( $(wc -l < "$log") - n ))$o")"
 
-# --- reconcile first names reconcile, then the watcher ---------------------------
+# --- reconcile owed first names the same wake command, which reconciles first -----
 rm -f "$led" "$log"; add 5; add 6
 msg=$(jq -r .reason <<<"$(H "$stop")")
-check "reconcile first: the count of open entries" 1 "$(grep -c '2 open' <<<"$msg")"
-check "and the reconcile command with this ledger's and fleet's paths" 1 \
-  "$(grep -cF "reconcile.sh' --ledger '$led' --fleet '$fleet'" <<<"$msg")"
-check "then the watcher to start after it" 1 "$(grep -c 'watch.sh' <<<"$msg")"
-check "and step 5's quota and instance flags for both commands" 1 \
-  "$(grep -c "\`, each adding step 5's \`--quota <file> --instance <id>\`" <<<"$msg")"
+check "reconcile first: the count of open entries, and the wake command" "1 1" \
+  "$(grep -c '2 open' <<<"$msg") $(grep -cF "wake.sh' --ledger '$led' --fleet '$fleet'" <<<"$msg")"
 
 # --- a hook that cannot judge allows the stop and leaves a log line ---------------
 rm -f "$log"; printf 'not json' > "$led"

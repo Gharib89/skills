@@ -41,7 +41,7 @@ check "each weekly on Friday at 09:00 in the repo's project" 'repo-project 5 09:
   "$(jq -r '.retro[0] | "\(.bind) \(.schedule.weekdays[0]) \(.schedule.timeOfDay) \(.prompt)"' <<<"$out")"
 check "a backstop in this thread every hour" 'this-thread interval 3600000' \
   "$(jq -r '.backstop | "\(.bind) \(.schedule.type) \(.schedule.everyMs)"' <<<"$out")"
-check "the backstop prompt runs pulse" true "$(jq '.backstop.prompt | contains("scripts/pulse.sh")' <<<"$out")"
+check "the backstop prompt runs the wake command" true "$(jq '.backstop.prompt | contains("scripts/wake.sh")' <<<"$out")"
 # --- the backstop is enabled only while a linked machine holds an open entry -----
 led=$tmp/ledger.json
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }

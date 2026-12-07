@@ -5,6 +5,7 @@
 #
 #   watch --ledger <file> [--owed] [--interval <s>] [--timeout <s>] [--recheck <s>]
 #         [--stall-window <s>] [--wait-window <s>] [--fleet <file>] [--quota <file>] [--instance <id>]
+#         [--wake <thread>]
 #
 # Polls every open ledger entry, in ledger order, each `--interval` seconds
 # (default 30). A change is a difference from the entry's `observed` baseline,
@@ -82,6 +83,9 @@
 # no lock and writes nothing, and counts entries the way the watcher's own start
 # does: a `launching` entry is no open entry here.
 #
+# `--wake <thread>` (`watch.d/wake.sh`): on an event exit, send that thread the
+# watcher's wake line, since the wake command starts the watcher detached.
+#
 # stdout: {key, thread, event, observed} for a change, plus `summary` (reconcile's JSON
 #         answer) and then reconcile's text section on the lines after it when the
 #         watcher reconciled the event itself; `observed` the snapshot
@@ -103,8 +107,10 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: watch --ledger <file> [--owed] [--interval <s>] [--timeout <s>] [--recheck <s>] [--stall-window <s>] [--wait-window <s>] [--fleet <file>] [--quota <file>] [--instance <id>]'
+usage='usage: watch --ledger <file> [--owed] [--interval <s>] [--timeout <s>] [--recheck <s>] [--stall-window <s>] [--wait-window <s>] [--fleet <file>] [--quota <file>] [--instance <id>] [--wake <thread>]'
 sa_help "$usage" "$@"
+source "$(dirname "${BASH_SOURCE[0]}")/watch.d/wake.sh" || sa_tooling "cannot source watch.d/wake.sh"
+watch_wake "${BASH_SOURCE[0]}" "$@"
 ledger='' interval=30 timeout='' recheck=90 window=$sa_stall_window wait_window=$sa_wait_window owed=false
 fleet=$sa_default_fleet pass=() # pass: the flags its own reconcile takes
 while [ $# -gt 0 ]; do

@@ -14,7 +14,7 @@ source tests/super-agent-fake.sh
 
 s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
-trap 'rm -rf "$tmp"' EXIT
+trap 'sa_stop_watcher "$led"; rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/fake" "$tmp/reads"
 export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake
 sa_fake_install "$tmp/bin"
@@ -123,9 +123,9 @@ check "a truncated last assistant message still gives the owner mark" "0 2026-11
 check "and answers the thread's real status, not the string null" "idle" "$(jq -r .status <<<"$out")"
 check "the file holds the thread id and the mark alone" '["owner_at","thread"]' "$(jq -c 'keys' "$tmp/own/th-1.json")"
 
-# --- pulse takes --reads and gives it to reconcile ---------------------------------------------------------
+# --- the wake command takes --reads and gives it to reconcile -----------------------------------------------
 L set $key steered false >/dev/null; sa_thread th-1 idle 2 0 /wt/1 feat/x-1; sa_stage "$led" $key at-rest
-bash "$s/pulse.sh" --ledger "$led" --reads "$tmp/own" >/dev/null
-check "pulse --reads marks the steered entry as reconcile does" true "$(L get $key | jq -r .steered)"
+bash "$s/wake.sh" --ledger "$led" --reads "$tmp/own" >/dev/null
+check "wake --reads marks the steered entry as reconcile does" true "$(L get $key | jq -r .steered)"
 
 finish

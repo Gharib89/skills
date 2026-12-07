@@ -39,7 +39,7 @@ The ledger's `waiting` rows, in order: the owner's queue. A row is a ticket with
 _Avoid_: backlog, pending list, a queue kept in a scratch file
 
 **Watcher**:
-The background script the super agent leaves running at the end of each turn: it reads every supervised thread and its PR and exits on the first change, and its exit wakes the super agent; a thread on a linked machine is read with the T3 CLI there over SSH, one call per machine per poll, and wakes it for every reason a local thread does. A machine it cannot read is watched from GitHub alone (its PR opening, its checks finishing, a merge or a close), and after 5 minutes unread the watcher exits once, on which the super agent makes one offer naming the machine. One runs per ledger, and it keeps watching a ticket whose PR merged until the thread rests, which is when the ticket settles. A thread finishing wakes nothing by itself.
+The background script the wake command leaves running at the end of each turn: it reads every supervised thread and its PR and exits on the first change, and its exit wakes the super agent; a thread on a linked machine is read with the T3 CLI there over SSH, one call per machine per poll, and wakes it for every reason a local thread does. A machine it cannot read is watched from GitHub alone (its PR opening, its checks finishing, a merge or a close), and after 5 minutes unread the watcher exits once, on which the super agent makes one offer naming the machine. One runs per ledger, and it keeps watching a ticket whose PR merged until the thread rests, which is when the ticket settles. A thread finishing wakes nothing by itself.
 _Avoid_: watchdog, poller, monitor
 
 **State guard**:
@@ -47,7 +47,7 @@ The PreToolUse hook (`scripts/guard.sh`) in the super agent folder's generated s
 _Avoid_: write lock, permission
 
 **Watch guard**:
-The Stop hook (`scripts/watch-guard.sh`) in the same generated settings that refuses the super agent's turn end once while `watch.sh --owed` says a watcher is owed (an open, observed entry and no live watcher, or open entries to reconcile first), naming the open entries and the command to run; the stop after that passes. It logs each block and each unwatched pass to `watch-guard.jsonl` beside the ledger, which the scorecard counts, and allows the stop when it cannot judge. The super agent still starts the watcher itself.
+The Stop hook (`scripts/watch-guard.sh`) in the same generated settings that refuses the super agent's turn end once while `watch.sh --owed` says a watcher is owed (an open, observed entry and no live watcher, or open entries to reconcile first), naming the open entries and the wake command to run; the stop after that passes. It logs each block and each unwatched pass to `watch-guard.jsonl` beside the ledger, which the scorecard counts, and allows the stop when it cannot judge. The wake command still starts the watcher itself.
 _Avoid_: watchdog, heartbeat
 
 **Owner question**:
@@ -77,6 +77,10 @@ _Avoid_: heartbeat, keepalive, status ping
 **Limit stop**:
 A thread at rest on a usage-limit line such as `You've hit your 5-hour limit · resets 6:10pm (Africa/Cairo)`. T3 resumes it by itself at the reset, so the watcher and reconcile read it as still working, with no `run-finished` event and no stall, until the reset plus the stall window; a rest still there after that is an ordinary stall. A reset they cannot read leaves an ordinary rest.
 _Avoid_: rate-limit pause
+
+**Wake command**:
+The one script (`scripts/wake.sh`) every wake runs: it reconciles, removes the worktrees of ended entries whose threads rest on this machine, launches the ready tickets placed on this machine through the T3 CLI, starts the watcher detached when one is owed, and prints one JSON line, then the text to post (the changed status block or the no-change line). What it cannot do without a question becomes an `escalate` row with its reason; `verify` and `escalate` rows, and settling the threads, stay the super agent's. A watcher it starts sends a `Watcher:` line to the super agent's own thread when it exits. After a compaction the super agent runs it alone.
+_Avoid_: pulse (its earlier, read-only form), heartbeat
 
 **Wake action**:
 A row in one of the three lists reconcile prints for what the super agent owes after a wake: `cleanup` (an entry ended: settle its thread, remove its worktree), `verify` (a ship PR merged: check it against the issue's criteria) and `escalate` (only the owner can unblock it: a permission hold, a fault, a stall at the cap, a closed PR or issue). A row stays in every answer until the super agent clears its cause (`cleanup_owed` or `verify_owed` set false, or a recorded need), so a wake that does nothing prints it again. The super agent does what the lists print, and never sets an entry's stage: reconcile moves it.

@@ -9,9 +9,10 @@
 - [A ruling](#a-ruling)
 - [The digest](#the-digest)
 
-`scripts/` is under this skill's base directory. Reconcile and pulse print the
-block for you, as `status` in their answer (`status.sh --help` lists its
-fields); never compose it or rewrite it. Pass them `--instance <id>` with this
+`scripts/` is under this skill's base directory. Reconcile and the wake
+command print the block for you, as `status` in their answer (`status.sh
+--help` lists its fields); never compose it or rewrite it. Pass them
+`--instance <id>` with this
 thread's provider instance, read once per session from `t3 thread show
 $T3CODE_THREAD_ID --json` (`.thread.providerInstanceId`); without it the block
 has no `Super agent on` line. The block opens with the **needs-you message**,
@@ -31,7 +32,8 @@ runs on.
 
 ## Every wake
 
-Reconcile (or pulse) with `--fleet <fleet> --quota <file> --instance <id>`
+Reconcile (or the wake command) with `--fleet <fleet> --quota <file>
+--instance <id>`
 (the fleet file's `work_week` sets the reminder clock), `<file>` the
 latest saved quota read (Routing: `quota.sh --fleet <fleet> --save <file> --wake
 <wake-id>`) and `<id>` this thread's provider instance. `launch.sh record`
@@ -42,9 +44,9 @@ way. Every `status` answer:
   then only the rows that changed since the last posted block, a row that
   emptied reading `<row>: none` (needs that emptied, `Nothing needs you now.`),
   and `Merged` and `Finished` list only what ended since that block.
-  Reconcile and pulse print it as their text section, or the **no-change
-  line** (`no_change`) when it is empty: post that text as SKILL.md's step 5
-  says. A merge, a
+  Reconcile and the wake command print it as their text section, or the
+  **no-change line** (`no_change`) when it is empty: post that text as
+  SKILL.md's step 4 says. A merge, a
   launch, a change to the waiting list and every need reach the owner this
   way.
 - `raised` lists the needs this block alerts: a need not alerted before, and a
@@ -99,7 +101,8 @@ does not know: its refusal lists the words.
 The reason word sets the need's class. A **blocking need** is one whose thread
 or the queue is stopped until the owner acts (`permission-hold`, `merge-gate`,
 `scope`, `stall-cap`, `fault`, `no-instance`, `no-owner-skill`, `no-project`,
-`stale-ship`, `route-ask`, `owner-steered`, `triage`); it prints bold, before
+`stale-ship`, `route-ask`, `owner-steered`, `triage`, `launch`); it prints
+bold, before
 the offers. An **offer** is one nothing waits on (`daily-offer`, `unqueued`,
 `parents-done`, `stale-skill`, `pr-closed`, `issue-closed`, `ask-first`,
 `owner-run`, `verify`, `cleanup`); it prints behind `Offer:`. Each need prints

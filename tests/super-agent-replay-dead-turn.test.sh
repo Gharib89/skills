@@ -34,7 +34,7 @@ sends() { grep -c '^t3 thread send' "$SA_FAKE/calls"; }
 
 tick 0; tick 300
 check "an owed watcher and an idle thread: one wake line" \
-  "t3 thread send sa-1 Wake timer: no watcher is running. Run pulse and restart the watcher." \
+  "t3 thread send sa-1 Wake timer: no watcher is running. Run the wake command." \
   "$(grep '^t3 thread send' "$SA_FAKE/calls")"
 check "no notify before the delay" 0 "$([ -f "$hits" ] && wc -l < "$hits" || echo 0)"
 tick 600; tick 900; tick 1500

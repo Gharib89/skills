@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# The fake `t3`, which `sa_fake_install` (tests/super-agent-fake.sh) copies onto the
+# test's PATH. Every call is logged to `$SA_FAKE/calls`.
+#
+# `environment list --json`: `environments.json` after a migration warning.
+# `thread send <id> <msg>`: exit 1 for a thread with no file, else SA_T3_SEND_RC or SA_T3_RC.
+# `thread show <id> --json`: the migration warning, then `threads/<id>.json`.
+# `thread list --project <id> --json`: `thread-list.json`, else no threads.
+# `thread start <project> - --branch <b> ... --json`: exits SA_T3_START_RC when set,
+# else starts a running thread `th-new-<n>` in a worktree named for its branch,
+# keeps its message in `started/<id>.msg` and prints {threadId, projectId, runId}.
+printf 't3 %s\n' "$*" >> "$SA_FAKE/calls"
+warn() { printf '%s\n' '[09:53:24.008] WARN (#20): Database migration history diverges from this build. {' \
+  "  divergent: [" "    '77:Repair (unknown to this build)'" "  ]" "}"; }
+if [ "$1 $2" = "environment list" ]; then
+  warn
+  [ -f "$SA_FAKE/environments.json" ] || { echo "environment list failed" >&2; exit 1; }
+  cat "$SA_FAKE/environments.json"; exit 0
+fi
+if [ "$1 $2" = "thread send" ]; then
+  [ -f "$SA_FAKE/threads/$3.json" ] || { echo "thread $3 not found" >&2; exit 1; }
+  exit "${SA_T3_SEND_RC:-${SA_T3_RC:-0}}"
+fi
+if [ "$1 $2" = "thread list" ]; then
+  if [ -f "$SA_FAKE/thread-list.json" ]; then cat "$SA_FAKE/thread-list.json"; else echo '[]'; fi
+  exit 0
+fi
+if [ "$1 $2" = "thread start" ]; then
+  msg=$(cat)
+  [ "${SA_T3_START_RC:-0}" = 0 ] || { echo "fake t3: start failed" >&2; exit "$SA_T3_START_RC"; }
+  project=$3 branch='' prev=''
+  for a in "$@"; do [ "$prev" = --branch ] && branch=$a; prev=$a; done
+  mkdir -p "$SA_FAKE/started"
+  id=th-new-$(($(find "$SA_FAKE/started" -name '*.msg' | wc -l) + 1))
+  printf '%s\n' "$msg" > "$SA_FAKE/started/$id.msg"
+  jq -cn --arg id "$id" --arg p "$project" --arg b "$branch" --arg w "$SA_FAKE/wt/$branch" \
+    '{thread: {threadId: $id, projectId: $p, status: "running", runCount: 1, pendingRequestCount: 0,
+       worktreePath: $w, branch: $b, pullRequests: [], settled: false}, messages: []}' > "$SA_FAKE/threads/$id.json"
+  jq -cn --arg id "$id" --arg p "$project" '{threadId: $id, projectId: $p, runId: "r"}'
+  exit 0
+fi
+[ "$1 $2" = "thread show" ] || { echo "fake t3: unsupported: $*" >&2; exit 2; }
+id=$3
+warn
+f="$SA_FAKE/threads/$id.json"
+[ -f "$f" ] || { echo "thread $id not found" >&2; exit 1; }
+cat "$f"
+exit "${SA_T3_RC:-0}"

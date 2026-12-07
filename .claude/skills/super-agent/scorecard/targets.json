@@ -10,11 +10,14 @@
   "timer.worst_minutes": {"max": 15},
   "checks.missed": {"max": 0},
   "remote.worst_minutes": {"max": 2},
-  "tokens.per_open": {"max": 316380, "slice": 15},
+  "tokens.per_open": {"max": 316380},
   "floor.fresh": {"max": 32000},
-  "floor.compacted": {"max": 42000, "slice": 15},
+  "floor.compacted": {"max": 42000},
   "floor.over_150k": {"max": 0.1},
   "messages.after_no_action.by_cause.watcher": {"max": 0},
   "messages.median_chars": {"max": 300},
-  "wakes.changed_nothing_by_cause.watcher": {"max": 0}
+  "wakes.changed_nothing_by_cause.watcher": {"max": 0},
+  "wakes.routine.median_api": {"max": 3},
+  "wakes.routine.changed_nothing_share": {"max": 0.1},
+  "wakes.routine.changed_nothing_spend_share": {"max": 0.05}
 }

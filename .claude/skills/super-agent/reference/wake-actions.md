@@ -2,6 +2,7 @@
 
 ## Contents
 
+- [settle](#settle)
 - [cleanup](#cleanup)
 - [verify](#verify)
 - [escalate](#escalate)
@@ -14,11 +15,21 @@
 `cleanup_owed` when it settles or closes and a ship entry `verify_owed` when it
 first reaches `merged` or `settled` with a merged PR; the rows below stay until
 the super agent clears the field or records a need
-([watching](watching.md#the-wakes-actions)).
+([watching](watching.md#the-wakes-actions)). The wake command (`wake.sh`) does
+the rows it can first and leaves the rest in its `summary`.
+
+## settle
+
+The wake command removed an ended entry's worktree and cleared its
+`cleanup_owed`: what is left is a T3 call only you have. Do cleanup's steps 1
+and 2 for the row's `thread`. A helper still running needs no later wake: settle
+it when it rests, from `t3_thread_list`.
 
 ## cleanup
 
-An entry ended and its thread and worktree are yours to close. Per row:
+An entry ended and its thread and worktree are yours to close. The wake command
+leaves this row when the entry is on another machine, its thread is still
+running or cannot be read, or its key has an open need. Per row:
 
 1. Settle the thread with `t3_thread_organize` action `settle` on its `thread`
    (and `environment_id`), skipping that call when its status is already
@@ -88,8 +99,7 @@ By `reason`:
 - `permission-hold` (`detail` the held requests): `--answer-in` the thread's
   link, the held call in the action, your recommendation in `--why`; a held
   thread is not a stall.
-- `fault` (`detail` the error kind): see [stall ladder](stall-ladder.md#errors);
-  after escalating, ask `--owed` as SKILL.md's step 3 does.
+- `fault` (`detail` the error kind): see [stall ladder](stall-ladder.md#errors).
 - `stall-cap`: the entry is at rest at 3 stalls. A `stalled` row may print on
   the same wake: run rung 3 of the [stall ladder](stall-ladder.md) first, or
   judge it does not apply, then record the need.
@@ -101,6 +111,19 @@ By `reason`:
   ([handing over](handing-over.md#owner-steered)).
 - `owner-run`: the owner took the thread 3 days ago; ask "watch or drop?". It
   prints once.
+- `launch` (`detail.launch` what happened), from the wake command: `remote`,
+  placed on `detail.machine`, which the T3 CLI cannot start: launch it
+  yourself (SKILL.md step 1), no need. `start-failed` (`detail.error`, the
+  entry dropped and its row put back) and `record-failed` (a thread started,
+  `detail.thread`, its entry not bound: bind it with `launch.sh record` on
+  `detail.launch_file`), and any other launch reason: record the need, the
+  error its `--why`.
+- `no-project`, `no-instance`, `no-owner-skill`, `stale-ship`, `route-ask`, from
+  the wake command's launch of a ready row (`detail.launch` launch's reason):
+  record the need as for that launch refusal. The row stays queued, and the wake
+  command does not try it again while its need is open.
+- `cleanup`, from the wake command: `worktree.sh remove` refused (`detail` its
+  answer): record the need; the cleanup stays owed.
 - `needs-owner` (`detail` the question): a one-off task ended on `Needs owner:`
   ([tasks](tasks.md#how-a-task-ends)). Record the need, the question its
   `--why`, its options when the question offers some, else `--answer-in` the

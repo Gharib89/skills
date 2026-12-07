@@ -7,7 +7,8 @@ sa_jq_wakes='
 def boiler: ["<local-command-", "<command-name>/compact", "<command-name>/reload-skills", "<command-name>/model",
   "This session is being continued", "Base directory for this skill", "[Image:", "<system-reminder>",
   "(Re-invocation of"] as $p | . as $t | any($p[]; . as $q | $t | startswith($q));
-# What woke a turn, from its trimmed text, the background commands started so
+# What woke a turn, from its trimmed text (`Watcher:` the line a watcher the wake
+# command started sends), the background commands started so
 # far ($bg: tool-use id to command) and the entry origin kind ($o).
 def cause($bg; $o): . as $t
   | if $t | startswith("<task-notification>") then
@@ -24,5 +25,6 @@ def cause($bg; $o): . as $t
       or ($t | startswith("Continue where you left off")) then "restart or harness"
     elif $t | startswith("Resume the super-agent loop") then "compaction resume"
     elif $t | startswith("Wake timer:") then "wake timer"
+    elif $t | startswith("Watcher:") then "watcher"
     elif $t | startswith("Recurring check:") then "recurring check"
     else "owner" end;'
