@@ -19,7 +19,7 @@ woken() {
   sa_answer "$ans"
   held=$(sa_held "$ledger")
   # a read that fails is never a verdict: it wakes
-  c=$(jq -r --argjson held "$held" "$sa_jq_norm$sa_jq_changed"'changed($held; false)' <<<"$summary") || return 0
+  c=$(jq -r --argjson held "$held" "$sa_jq_norm$sa_jq_changed"'changed($held; false)' <<<"$summary") || { summary='' text=''; return 0; }
   [ "$c" != true ] || return 0
   quiet=$(jq -c --arg k "$key" --arg f "$fp" '.[$k] = $f' <<<"$quiet")
   return 1

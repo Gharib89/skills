@@ -1,5 +1,6 @@
-# Whether a reconcile answer is news, sourced by `_lib.sh`: one jq definition the
-# pulse and the watcher share, so both wake on the same answers.
+# Reading a reconcile answer, sourced by `_lib.sh`: whether it is news (one jq
+# definition the pulse and the watcher share, so both wake on the same answers), its
+# JSON line and text section, and the no-change line the scorecard counts.
 # `changed($held; $window_stalls)` for a reconcile answer: it holds a changed row or an
 # owed action. That is a status block or a raised need, a stage that moved, or a list
 # that is not empty, bar `entries`, `at_rest` and `ready`: a ready waiting row stays
@@ -32,4 +33,7 @@ sa_answer() {
 
 # sa_held <ledger>: the keys of the entries the ledger holds, `changed`'s $held; []
 # when the ledger cannot be read, so an entry's error then counts as news.
-sa_held() { jq -c '(.entries // {}) | keys' "$1" 2>/dev/null || printf '[]\n'; }
+sa_held() {
+  local h
+  h=$(jq -c '(.entries // {}) | keys' "$1" 2>/dev/null) && printf '%s\n' "$h" || printf '[]\n'
+}
