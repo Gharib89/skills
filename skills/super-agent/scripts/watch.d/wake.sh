@@ -12,7 +12,7 @@ watch_wake() {
   for ((i = 1; i <= $#; i++)); do
     [ "${!i}" = --wake ] || continue
     j=$((i + 1)); wake=${!j:-}
-    [ -n "$wake" ] || sa_tooling "$usage"
+    sa_flag_value "$usage" "$wake"
     out=$(bash "$self" "${@:1:i-1}" "${@:j+1}"); rc=$?
     line=$(grep '^{"' <<<"$out" | head -1)
     ev=$(jq -r '.event // empty' <<<"$line" 2>/dev/null)

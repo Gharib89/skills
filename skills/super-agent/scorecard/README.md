@@ -56,10 +56,10 @@ after windows are read this way.
   running to the next one. A wake that made no API call is not counted. Its
   cause comes from its text: `watcher`, `backstop`, `owner`, `compaction
   resume`, `other background`, `other scheduled`, `restart or harness`,
-  `wake timer` (the line the wake timer sends), `recurring check` (a
+  "wake timer" (the line the wake timer sends), `recurring check` (a
   `Recurring check:` line) or `other`; a `Watcher:` line, sent by a watcher the
   wake command started, is `watcher`.
-- **Routine wake**: a `watcher`, `backstop` or `wake timer` wake.
+- **Routine wake**: a `watcher`, `backstop` or "wake timer" wake.
   `wakes.routine` counts them: `median_api`, the median API calls of those
   whose wake command left no verify or escalate row (target 3);
   `changed_nothing_share`, the share that changed nothing (target 0.1 or less);
