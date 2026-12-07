@@ -117,7 +117,10 @@ out=$(S --digest --fleet "$tmp/no-fleet.json"); rc=$?
 check_rc "an absent --fleet file exits 0" 0 "$rc"
 check "and reads as the default hours: 08:00 is still off hours" "[]" "$(jq -c .raised <<<"$out")"
 printf '{"work_hours":"9-5"}\n' > "$tmp/bad-fleet.json"
-check_rc "a --fleet file of the wrong shape exits 2" 2 "$(S --fleet "$tmp/bad-fleet.json" >/dev/null 2>&1; echo $?)"
+out=$(S --fleet "$tmp/bad-fleet.json" 2>/dev/null); rc=$?
+check_rc "a --fleet file of the wrong shape exits 2" 2 "$rc"
+check "its JSON error names the file and work_hours" true \
+  "$(jq --arg f "$tmp/bad-fleet.json" '.error | startswith($f) and contains("work_hours")' <<<"$out")"
 
 # --- the return digest: headline, needs, Since, the rest minus Merged, once -------------
 afternoon

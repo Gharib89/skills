@@ -14,7 +14,7 @@ s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin"
-export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake
+export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake XDG_CONFIG_HOME=$tmp/config
 sa_fake_install "$tmp/bin"
 T=1795000000
 # fresh: a new state dir holding one open, observed entry, the super agent's own

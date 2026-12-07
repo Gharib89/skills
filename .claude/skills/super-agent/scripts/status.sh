@@ -83,8 +83,8 @@
 #         `away` the away line to post in place of the block, present only on a run
 #         without --digest while away or in off hours, when `block` is ""
 # exit: 0 a block or none · 2 usage, an unreadable or wrong-shaped ledger,
-#       --quota or posture file, a --fleet file of the wrong shape (an absent
-#       one reads as Mon to Fri, the default hours), or a write that failed
+#       --quota or posture file, an unreadable or wrong-shaped --fleet file (an
+#       absent one reads as Mon to Fri, the default hours), or a write that failed
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 source "$(dirname "${BASH_SOURCE[0]}")/status.d/away.sh" || sa_tooling "cannot source status.d/away.sh"
