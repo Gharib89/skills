@@ -34,10 +34,19 @@ SCANNER_INSTALL='__SCANNER_INSTALL__'
 # <<< setup-skills configuration
 
 # apt_install <package>...: sudo unless root; a fresh image may carry no
-# package lists yet, so a failed install refreshes them once and retries.
+# package lists yet, so a failed install refreshes them once and retries. A host
+# without apt-get installs through Homebrew where it has it (macOS), and
+# otherwise fails naming the one command to run (Git Bash on Windows has winget).
 apt_install() {
   local sudo=""; [ "$(id -u)" -eq 0 ] || sudo=sudo
-  $sudo apt-get install -y "$@" || { $sudo apt-get update && $sudo apt-get install -y "$@"; }
+  if command -v apt-get >/dev/null; then
+    $sudo apt-get install -y "$@" || { $sudo apt-get update && $sudo apt-get install -y "$@"; }
+  elif command -v brew >/dev/null; then
+    brew install "$@"
+  else
+    echo "cloud-ship-bootstrap: no apt-get or brew here: install $* yourself (Windows: winget install $*, or a release binary from its GitHub releases), put it on PATH, and re-run" >&2
+    return 1
+  fi
 }
 
 # The harness cloud setup, at the harness profile's `Setup:` path, read here

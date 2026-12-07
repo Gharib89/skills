@@ -130,7 +130,9 @@ if [ "$mode" = verify ]; then
     body=$(jq -r .body <<<"$pr")
     want=$(host_pr_create_body <(printf '%s' "$body") "$issue_arg" | jq -er .body) \
       || ship_tooling "cannot read the host's create body"
-    [ "$want" = "$body" ] || ship_fail "PR #$num body does not close #$n"
+    # `jq` on Windows reads the body back with CRLF line ends; the host's own
+    # create body has LF, so the comparison ignores the carriage returns.
+    [ "${want//$'\r'/}" = "${body//$'\r'/}" ] || ship_fail "PR #$num body does not close #$n"
   fi
   printf '%s\n' "$answer"
   exit 0

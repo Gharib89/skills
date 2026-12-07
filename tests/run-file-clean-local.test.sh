@@ -25,6 +25,16 @@ base; printf 'Past-cap: primary: tree unchanged at abcdef0123456789%s\n' "$rv" >
 base; check_rc 'note takes a past-cap line' 0 "$(bash "$m" note 'Review evidence' "Past-cap: primary: tree unchanged at abcdef0123456789$rv" --file "$f" >/dev/null 2>&1; echo $?)"
 check 'the past-cap line landed' 1 "$(grep -cxF "Past-cap: primary: tree unchanged at abcdef0123456789$rv" "$f")"
 capped; bash "$m" note 'Review evidence' "Past-cap: primary: tree unchanged at abcdef0123456789$rv" --file "$f" >/dev/null 2>&1; held 'the gate reads the sha of a noted past-cap line' "$pastcap"
+# A Windows report path starts with a drive letter, whose colon is not the
+# line's field separator (#1582).
+mkdir -p "$tmp/C:/Users/x"; printf 'Findings: none\n' > "$tmp/C:/Users/x/report.md"
+base; check_rc 'note takes a past-cap line whose report path has a drive letter' 0 "$(cd "$tmp" && bash "$m" note 'Review evidence' 'Past-cap: primary: tree unchanged at abcdef0123456789: local review C:/Users/x/report.md: no findings' --file "$f" >/dev/null 2>&1; echo $?)"
+check 'the drive-letter past-cap line landed' 1 "$(grep -cxF 'Past-cap: primary: tree unchanged at abcdef0123456789: local review C:/Users/x/report.md: no findings' "$f")"
+base; check_rc 'note takes a docs-only line whose report path has a drive letter' 0 "$(cd "$tmp" && bash "$m" note 'Review evidence' 'Docs-only: primary: tree unchanged at abcdef0123456789: local review C:/Users/x/report.md: no findings' --file "$f" >/dev/null 2>&1; echo $?)"
+check 'the drive-letter docs-only line landed' 1 "$(grep -cxF 'Docs-only: primary: tree unchanged at abcdef0123456789: local review C:/Users/x/report.md: no findings' "$f")"
+for bad in ': local review C:/Users/x/no-such.md: no findings' ': local review C:/Users/x/report.md:' ': local review C:/Users/x/report.md: '; do
+  base; check_rc "note refuses a drive-letter past-cap line ending '$bad'" 1 "$(cd "$tmp" && bash "$m" note 'Review evidence' "Past-cap: primary: tree unchanged at abcdef0123456789$bad" --file "$f" >/dev/null 2>&1; echo $?)"
+done
 for bad in '' ': local review' ": local review $tmp/no-such.md: no findings" ": local review $tmp/standards-report-local.md:" ": local review $tmp/standards-report-local.md: "; do
   base; check_rc "note refuses a past-cap line ending '$bad'" 1 "$(bash "$m" note 'Review evidence' "Past-cap: primary: tree unchanged at abcdef0123456789$bad" --file "$f" >/dev/null 2>&1; echo $?)"
 done

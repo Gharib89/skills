@@ -152,6 +152,15 @@ out=$(verify); rc=$?
 check_rc "verify on a PR against another base exits 1" 1 "$rc"
 check "and names both" 'PR #12 targets develop, not main' "$(jq -r .error <<<"$out")"
 
+# A Windows host reads the body back with CRLF line ends (#1582); the closing
+# link is still there, so the comparison ignores the line-end difference.
+reset
+fx host_pr_for_branch '{"number": 12, "state": "open", "head_sha": "x"}'
+pr_get false main "${closes//$'\n'/$'\r\n'}"
+fx host_pr_create_body "$(jq -n --arg b "$closes" '{body: $b}')"
+out=$(verify); rc=$?
+check_rc "verify on a CRLF body that closes the issue exits 0" 0 "$rc"
+
 # The closing link is held by the host's own body rule: a body the host would
 # still add its closing link to does not carry it.
 reset

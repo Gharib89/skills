@@ -106,6 +106,23 @@ apt-get install -y fakescan
 apt-get update
 apt-get install -y fakescan" "$(cat "$fixture/calls")"
 
+# A host without apt-get (macOS, Git Bash on Windows) installs through Homebrew
+# where it has it, and otherwise fails naming the one command to run (#1582).
+nopt=$fixture/nopt; mkdir -p "$nopt"
+for t in id git awk sed dirname basename cat rm chmod; do ln -sf "$(command -v $t)" "$nopt/$t"; done
+printf '#!%s\necho "brew $*" >> "$CALLS"\nprintf "#!/bin/sh\\n" > "%s/fakescan"; chmod +x "%s/fakescan"\n' "$bash_bin" "$nopt" "$nopt" > "$nopt/brew"; chmod +x "$nopt/brew"
+sed "s|__SCANNER__|fakescan|; s|__SCANNER_INSTALL__|apt_install fakescan|" \
+  skills/setup-skills/cloud-ship-bootstrap.sh > "$d/scripts/cloud-ship-bootstrap.sh"
+profile None.
+: > "$fixture/calls"
+(cd "$d" && env PATH="$nopt" CALLS="$fixture/calls" CLAUDE_CODE_REMOTE= "$bash_bin" scripts/cloud-ship-bootstrap.sh --local >/dev/null 2>&1); rc=$?
+check_rc "no apt-get but Homebrew: the scanner installs, exit 0" 0 "$rc"
+check "no apt-get but Homebrew: brew installs the scanner" "brew install fakescan" "$(cat "$fixture/calls")"
+rm -f "$nopt/brew" "$nopt/fakescan"
+err=$(cd "$d" && env PATH="$nopt" CALLS="$fixture/calls" CLAUDE_CODE_REMOTE= "$bash_bin" scripts/cloud-ship-bootstrap.sh --local 2>&1 >/dev/null); rc=$?
+check_rc "no package manager at all fails the bootstrap" 1 "$rc"
+check "and names the install command, not an apt error" "yes" "$(case $err in *"winget install"*fakescan*) echo yes ;; *) echo no ;; esac)"
+
 unconfigured() {
   sed -e '/^# >>> setup-skills configuration$/,/^# <<< setup-skills configuration$/d' \
     -e "/^# The repo's Ship-only steps go here/,\$d" "$1"

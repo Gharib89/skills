@@ -191,7 +191,7 @@ closed_line() { # closed_line <open line>: that line, closed at the clock
   # A close stamped before its open crossed midnight UTC; the range still reads
   # left to right, and `timing` adds the day.
   [ "$end" \< "$start" ] && end="$end+1d"
-  render closed "$(item "$1")" "$start→$end"
+  render closed "$(item "$1")" "${start}→${end}"
 }
 # Insert a line at the end of a `## ` section, creating the section at the end
 # of the file when the run has none. The end of the section is its last
