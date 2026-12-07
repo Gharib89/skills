@@ -17,11 +17,14 @@ mkdir -p "$tmp/bin" "$tmp/fake"
 export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake TZ=UTC
 sa_fake_install "$tmp/bin"
 led=$tmp/ledger.json
+# present whatever the real clock reads: off hours would hold the block (posture.json beside the ledger)
+printf '{"present_until": 9999999999}\n' > "$tmp/posture.json"
 repo=acme/widgets
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
 S() { bash "$s/status.sh" --ledger "$led" "$@"; }
 at() { date -d "$1" +%s; }
-fresh() { rm -f "$led" "$tmp/needs-alerts.jsonl"; L self th-own >/dev/null; }
+# a digest stamped far ahead: a digest at a pinned work-hours time is no return digest
+fresh() { rm -f "$led" "$tmp/needs-alerts.jsonl"; L self th-own >/dev/null; jq -c '.status.digest_at = 9999999999' "$led" > "$led.new" && mv "$led.new" "$led"; }
 opts=(--option "Relaunch on Opus: a fresh thread with the failure quoted"
   --option "Requeue the ticket: drop the thread, keep it on the waiting list"
   --option "I'll take the thread: it becomes yours")

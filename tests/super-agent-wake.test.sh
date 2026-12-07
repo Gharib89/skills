@@ -16,6 +16,8 @@ mkdir -p "$tmp/bin" "$tmp/fake"
 export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake
 sa_fake_install "$tmp/bin"
 led=$tmp/ledger.json
+# present whatever the real clock reads: off hours would hold the block (posture.json beside the ledger)
+printf '{"present_until": 9999999999}\n' > "$tmp/posture.json"
 repo=Gharib89/skills
 # the JSON line of an answer; `PT` the whole answer, its text section after that line
 P() { bash "$s/wake.sh" --ledger "$led" "$@" | sed -n 1p; }

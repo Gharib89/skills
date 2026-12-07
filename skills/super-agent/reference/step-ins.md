@@ -41,6 +41,10 @@ unwait <key>` and escalate. Never link, unlink or clone a project on any
 machine. A thread that fails at once on its account:
 [wake-actions](wake-actions.md#a-thread-that-dies-at-launch).
 
+On the first wake after the record, compare `.thread.branch` from `t3 thread
+show` with the entry's branch, and when they differ `ledger.sh --ledger
+<ledger> set <key> branch <json>`.
+
 ## The step-ins
 
 Post with `t3_thread_send`, after reading the thread's last messages in a small

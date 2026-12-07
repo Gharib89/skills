@@ -71,6 +71,13 @@ lists the fields; this file holds the rules behind them.
   unreadable, is not held: its thread fields are stale.
 - One watcher runs per ledger: a second start returns at once, exit 0, naming
   the one `running`, and starts nothing.
+- While the owner is away or in off hours
+  ([away](status-block.md#away-and-off-hours)) it exits at once only for a
+  permission hold, a run finished at its merge gate, a fault, or a reconcile
+  that raised a blocking need, escalated, stalled, or moved a ready row. Any
+  other change is held: it keeps watching and exits once with `held` when
+  `--hold` seconds (default 3600) have passed since the first held change, or
+  at once when the owner is present again.
 
 ## The wake timer
 

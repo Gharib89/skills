@@ -3,8 +3,10 @@
 # when its own turn died (a limit stop, an auth error) or a host restart
 # cancelled its watcher. No model runs and no heartbeat file is kept: the tick
 # asks `watch.sh --owed` and reads the super agent's own thread (`own_thread` in
-# the ledger) with the T3 CLI. Each tick ends by running the due recurring checks
-# (`checks.sh`); a pass that exits non-zero raises a desktop notice.
+# the ledger) with the T3 CLI. Each tick ends by running the posture tick
+# (`posture.sh tick`, which throws the T3 publishing switch when the owner's posture
+# wants it changed) and the due recurring checks (`checks.sh`); either exiting
+# non-zero raises a desktop notice.
 #
 #   wake-timer [--ledger <file>] [--fleet <file>]
 #
@@ -54,10 +56,14 @@ while [ $# -gt 0 ]; do
   esac
   shift 2
 done
-# run_checks: the due recurring checks, at the tick's every exit, after the wake
-# is judged, so a slow check (up to 60 s each) never delays a wake. A failed pass
-# stops every check, and nobody reads the journal: say so on the desktop.
+# run_checks: the posture tick (the T3 publishing switch), then the due recurring
+# checks, at the tick's every exit, after the wake is judged, so a slow check (up
+# to 60 s each) never delays a wake. A failed pass stops every check, and nobody
+# reads the journal: say so on the desktop; a failed switch is retried by the next
+# tick and said the same way.
 run_checks() {
+  bash "$(dirname "${BASH_SOURCE[0]}")/posture.sh" tick --ledger "$ledger" --fleet "$fleet" >/dev/null 2>&1 </dev/null \
+    || notify-send "Super agent" "Super agent: the T3 publishing switch failed (posture.sh exit $?); the next tick retries it" >/dev/null 2>&1 </dev/null
   bash "$(dirname "${BASH_SOURCE[0]}")/checks.sh" --ledger "$ledger" --fleet "$fleet" >/dev/null 2>&1 </dev/null \
     || notify-send "Super agent" "Super agent: the recurring checks stopped (checks.sh exit $?); run it to read why" >/dev/null 2>&1 </dev/null
 }

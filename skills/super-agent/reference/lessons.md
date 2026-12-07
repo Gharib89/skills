@@ -17,7 +17,8 @@ the owner's yes: a schedule runs unattended, so the owner chooses each one
 
 1. Run `scripts/schedules.sh --fleet <fleet>` (`--morning HH:MM` and
    `--retro-day 0-6` when the owner named a time). It proposes `morning`, the
-   ledger report on each day of the fleet file's `work_week`, and one weekly
+   ledger report on each day of the fleet file's `work_week` at the start of its
+   `work_hours` (the return digest after off hours), and one weekly
    `retro` row per active repo, on the work week's last day unless
    `--retro-day` names another.
    Its `backstop` row is not offered: SKILL.md's The loop step 3 creates it

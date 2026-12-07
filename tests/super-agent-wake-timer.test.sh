@@ -143,4 +143,17 @@ check "closed carries the outage minutes, open to reconcile" 12 "$(jq -r 'select
 tick 1200 >/dev/null
 check "a watcher no longer owed closes the outage" "closed closed" "$(jq -r 'select(.event == "closed") | .event' "$log" | tr '\n' ' ' | sed 's/ $//')"
 
+# --- every tick also runs the posture tick (the publishing switch) --------------
+fresh posture
+sa_thread sa-1 running 4 0 '' ''
+printf '{"work_week":[1,2,3,4,5],"work_hours":"09:00-18:00"}\n' > "$fleet"
+SA_NOW=$(date -u -d 'Mon 2026-11-23 18:01' +%s) TZ=UTC bash "$s/wake-timer.sh" --ledger "$led" --fleet "$fleet" >/dev/null
+check "a tick throws the publishing switch the posture wants" "t3 connect publish --disable" "$(grep '^t3 connect publish' "$SA_FAKE/calls")"
+check "and a switch that worked raises no notice" 0 "$(grep -c '^notify-send' "$SA_FAKE/calls")"
+fresh posture-fail
+sa_thread sa-1 running 4 0 '' ''
+printf '{"work_week":[1,2,3,4,5],"work_hours":"09:00-18:00"}\n' > "$fleet"
+SA_T3_PUBLISH_RC=3 SA_NOW=$(date -u -d 'Mon 2026-11-23 18:01' +%s) TZ=UTC bash "$s/wake-timer.sh" --ledger "$led" --fleet "$fleet" >/dev/null
+check "a failed switch raises a desktop notice" 1 "$(grep -c '^notify-send.*publishing' "$SA_FAKE/calls")"
+
 finish

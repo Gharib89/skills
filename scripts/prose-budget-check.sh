@@ -3,7 +3,7 @@
 # at load, so a file that outgrows its budget buries the pipeline behind its own
 # reference material, and a reference file long enough to scroll needs a map at
 # the top rather than at the point a reader gives up. The thresholds and the
-# paths, whole: `skills/*/SKILL.md` at most 3500 words (super-agent's 2200), ship's always-read set at
+# paths, whole: `skills/*/SKILL.md` at most 3500 words (super-agent's 2197), ship's always-read set at
 # most 14000 words in sum, and every `skills/*/reference/*.md` over 100 lines
 # opening with a `## Contents` heading inside its first 15 lines whose list
 # matches the file's `## ` headings.
@@ -20,9 +20,10 @@
 # facts and the schedule check to reference pages, 2495 after #1390 moved the
 # watcher's timeout reason to reference/watching.md, 2487 after #1396 trimmed the
 # backstop and stale-copy lines, 2483 after #1395 replaced the 100k compaction line and the
-# daily handover section, 2200 after #1399 made the loop the wake command: every call
+# daily handover section, 2200 after #1399 made the loop the wake command, 2197 after
+# #1397 moved the first-wake branch check to reference/step-ins.md: every call
 # of the pinned thread reads it, and each later slice that deletes its prose lowers
-# the cap to its after-count, never raising it, down to 2,200 (#1372).
+# the cap to its after-count, never raising it.
 #
 # Ship's always-read set has a word budget of its own, 14000: `skills/ship-run/SKILL.md`
 # plus every `skills/ship-run/reference/*.md` but the files a run reads only on their
@@ -172,7 +173,7 @@ rc=0
 for f in "$root"/skills/*/SKILL.md; do
   n=$(words "$f") || { printf 'cannot read %s\n' "$f" >&2; exit 2; }
   cap=3500
-  case $f in */skills/super-agent/SKILL.md) cap=2200 ;; esac
+  case $f in */skills/super-agent/SKILL.md) cap=2197 ;; esac
   [ "$n" -le "$cap" ] \
     || { printf '%s: %s words, over the %s-word budget\n' "${f#"$root"/}" "$n" "$cap"; rc=1; }
 done

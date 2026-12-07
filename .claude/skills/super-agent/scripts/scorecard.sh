@@ -127,6 +127,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/floor.sh" || sa_tooling "cann
 source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/wakes.sh" || sa_tooling "cannot source scorecard.d/wakes.sh"
 
 source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/slim.sh" || sa_tooling "cannot source scorecard.d/slim.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/quiet.sh" || sa_tooling "cannot source scorecard.d/quiet.sh"
 
 rows='' counted=() skipped=()
 for day in "${days[@]}"; do
@@ -258,6 +259,7 @@ row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
    tokens: {total: ($tok | total), weighted: ($tok | weighted | round), per_open: ($tok | weighted | per($open)),
      nothing_changed_share: (if ($tok | weighted) > 0 then (($nctok | weighted) / ($tok | weighted) * 100 | round) / 100 else null end)}}
   ' <<<"$slim") || sa_tooling "cannot count the row for $day"
+card_quiet "$day"
 rows+="$row"$'\n' counted+=("$day")
 done
 

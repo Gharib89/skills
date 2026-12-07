@@ -17,6 +17,8 @@ done
 export PATH="$tmp/bin:$tmp/tools" SA_FAKE=$tmp/fake
 sa_fake_install "$tmp/bin"
 fleet=$tmp/fleet.json led=$tmp/ledger.json
+# present whatever the real clock reads: off hours would hold the block (posture.json beside the ledger)
+printf '{"present_until": 9999999999}\n' > "$tmp/posture.json"
 printf '%s\n' '{"machines":{"home":{"slots":5},"box":{"slots":5}},"active_repos":["Acme/Widgets"]}' > "$fleet"
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
 LC() { bash "$s/launch-check.sh" --fleet "$fleet" --ledger "$led" --own home --machine box --load 1 --free-gb 8 "$@"; }

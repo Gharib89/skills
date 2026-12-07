@@ -79,8 +79,9 @@ reconcile_answer() {
        | select($r != null and (needed(.key; $r.reason) | not)) | {key, thread, reason: $r.reason, detail: $r.detail}]
        + $rem),
      errors: $errs, skill: $sk, status: $status}' <<<"$doc" || return
-  # The text section, the whole chat message for this wake: the changed block, else
+  # The text section, the whole chat message for this wake: the away line while the
+  # owner is away or off (status prints no block then), else the changed block, else
   # the no-change line, else the status error.
-  jq -r 'if (.block // "") != "" then .block elif .no_change != null then .no_change
+  jq -r 'if (.away // null) != null then .away elif (.block // "") != "" then .block elif .no_change != null then .no_change
     else "Status failed: \(.error // "no answer")" end' <<<"$status"
 }

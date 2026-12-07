@@ -8,6 +8,7 @@
 - [An acknowledge mark](#an-acknowledge-mark)
 - [A ruling](#a-ruling)
 - [The digest](#the-digest)
+- [Away and off hours](#away-and-off-hours)
 
 `scripts/` is under this skill's base directory. Reconcile and the wake command
 print the block for you, as `status` in their answer (`status.sh --help` lists
@@ -185,3 +186,40 @@ does, so the next block leaves them out.
 Run it on the owner's "status", at the morning report and on the wake where
 `ledger.sh list` shows `waiting` empty after the last block's `Waiting` row.
 Give detail about one ticket only when the owner asks about it.
+
+The first digest after an away or an off-hours stretch ends is the **return
+digest**: a bold `Back after <time>: ...` headline, every open need in full,
+a `Since <time>` section of what merged, launched and failed, then the rest of
+the digest with no `Needs you` row. The morning report is that text, so no
+second one is posted.
+
+## Away and off hours
+
+The **posture file** (`posture.json` beside the ledger) is written only by
+`scripts/posture.sh`, and every script reads it; never infer the posture from
+chat. The owner types it:
+
+- `away` or `away until 17:00`: `posture.sh --ledger <ledger> --fleet <fleet>
+  away [until 17:00]`. Away means "reach me on the phone for a blocking need";
+  with no time it ends at the next start of work hours. A message from the owner
+  while away gets its answer and does not end away.
+- `back`: `posture.sh --ledger <ledger> --fleet <fleet> back`, then post
+  `status.sh --digest`'s block as printed: the return digest. Typed in off
+  hours, it lasts until work hours next end.
+
+**Off hours** is the clock: a day outside the fleet file's `work_week` or a time
+outside its `work_hours`. It means "do not reach me": a blocking need raised
+then is alerted at the next start of work hours. `away` typed in off hours opts
+that stretch into phone alerts.
+
+While away or in off hours the watcher wakes you at once only for a blocking
+need or an action something waits on, and holds every other change for up to
+60 minutes ([watch](watching.md#watch)). Each wake's text is then the **away
+line**, `Away since 13:50: 2 need you, 4 merged, 2 launched` (or `Off hours
+since 18:00: ...`): post it as printed, never the block. A status run in that
+time answers `away` in place of `block`: post that.
+
+The wake timer runs `posture.sh tick`, which switches T3 Connect publishing off
+at the start of off hours and on at the start of work hours (and `away` typed
+in off hours switches it on), then reads `t3 connect status` back. A tick that
+fails is retried at the next one.

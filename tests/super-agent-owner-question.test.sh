@@ -13,6 +13,8 @@ s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 led=$tmp/ledger.json log=$tmp/question-flag.jsonl
+# present whatever the real clock reads: off hours would hold the block (posture.json beside the ledger)
+printf '{"present_until": 9999999999}\n' > "$tmp/posture.json"
 F() { bash "$s/question-flag.sh" --ledger "$led" <<<"$1"; }
 O() { bash "$s/observe.sh" --ledger "$led" <<<"$1"; }
 prompt() { jq -cn --arg p "$1" --arg id "$2" '{hook_event_name: "UserPromptSubmit", prompt: $p, prompt_id: $id}'; }

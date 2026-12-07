@@ -17,6 +17,8 @@ done
 export PATH="$tmp/bin:$tmp/tools" SA_FAKE=$tmp/fake XDG_CONFIG_HOME=$tmp/config
 sa_fake_install "$tmp/bin"
 fleet=$tmp/config/super-agent/fleet.json led=$tmp/ledger.json quota=$tmp/quota.json out_f=$tmp/launch.json
+# present whatever the real clock reads: off hours would hold the block (posture.json beside the ledger)
+printf '{"present_until": 9999999999}\n' > "$tmp/posture.json"
 repo=acme/widgets
 cat > "$fleet" <<'JSON'
 {"thread_ram_floor_gb": 4,

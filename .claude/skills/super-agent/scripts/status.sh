@@ -61,7 +61,20 @@
 # (`providerInstanceId` of `t3 thread show $T3CODE_THREAD_ID`), a posted block ends with
 # `Super agent on <id>`, after any Quota lines. Like them it never makes a block post.
 #
-# stdout: {block, changed, raised: [{key, action, class, reminder}], no_change}: `block` the
+# While the owner is away or in off hours (`sa_posture`, lib/posture.sh, from the posture file
+# beside the ledger and the fleet file's work week and hours), a run without --digest prints no
+# block and stores no row or acknowledgement: `away` carries the away line (`Away since 13:50:
+# 2 need you, 4 merged, 2 launched, 1 failed`, or `Off hours since 18:00: ...`), the running
+# totals since the posture began in that order, a zero left out, `1 needs you`. In off hours
+# no need is raised; an away raises and marks as usual. The first --digest after the owner
+# is back (the posture present, and the stretch they were away or off ended after the
+# ledger's `status.digest_at`), which the morning report is, opens with
+# `**Back after 3 h 10 min: 3 need you, 4 merged, 2 launched, 1 failed.**`, the open needs
+# in full, a `Since 13:50` section (its Merged, Launched and Failed rows, one left out when
+# empty), then the digest's other rows, its Merged row being in Since. Every digest stamps
+# `digest_at`; a digest in a held posture, or with nothing to report back, is the plain one.
+#
+# stdout: {block, changed, raised: [{key, action, class, reminder}], no_change[, away]}: `block` the
 #         text to post ("" when nothing changed and no digest was asked, or when
 #         a digest finds nothing open), `changed` true when the needs or a row
 #         differ from the last printed block, `raised` the needs this block
@@ -71,6 +84,7 @@
 #       --quota or --fleet file, or a write that failed
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
+source "$(dirname "${BASH_SOURCE[0]}")/lib/away.sh" || sa_tooling "cannot source lib/away.sh"
 
 usage='usage: status --ledger <file> [--quota <file>] [--instance <id>] [--fleet <file>] [--digest]'
 sa_help "$usage" "$@"
@@ -98,14 +112,12 @@ week='[1,2,3,4,5]'
 if [ -n "$fleet" ]; then
   week=$(sa_work_week "$fleet") || { printf '%s\n' "$week"; exit 2; }
 fi
+posture=$(sa_posture "$ledger" "$fleet") || { printf '%s\n' "$posture"; exit 2; }
 
 # The rows as the ledger holds them now: {rows: {"Needs you" (the needs-you message),
 # Merged, Finished, Running, Yours, Waiting, "Reviewer limit"} (one absent when empty),
 # merged_keys, finished_keys, raised}.
-now=$(jq -c --argjson now "$(sa_now_s)" --argjson week "$week" "$sa_jq_norm$sa_jq_waiting$sa_jq_open$sa_jq_needs"'
-  def short: sub("^[^/]*/"; "");
-  def link($repo; $n): "[\($repo | short)#\($n)](https://github.com/\($repo)/issues/\($n))";
-  def keylink: if startswith("task:") then . else link(sub("#.*$"; ""); sub("^.*#"; "")) end;
+now=$(jq -c --argjson now "$(sa_now_s)" --argjson week "$week" "$sa_jq_norm$sa_jq_waiting$sa_jq_open$sa_jq_needs$sa_jq_links"'
   def tlabel: (if .kind == "task" then "\(.key) (task)" else link(.repo; .number) end) + (if .adopted == true then " (adopted)" else "" end);
   def row($name; $items; $sep): if ($items | length) == 0 then {} else {($name): "\($name) (\($items | length)): \($items | join($sep))"} end;
   def state: if .observed.gate == true then "at its merge gate"
@@ -143,6 +155,14 @@ now=$(jq -c --argjson now "$(sa_now_s)" --argjson week "$week" "$sa_jq_norm$sa_j
          else empty end]}' <<<"$doc") \
   && [ -n "$now" ] || sa_tooling "$ledger: needs, waiting and entries are not the shapes status reads"
 
+# A held posture (away, off hours) prints the away line, never the block, and stores no row
+# for the return digest. Only a quiet one (off hours) raises no need.
+hold=false away=null ret=null store=true
+if [ "$(jq -r .kind <<<"$posture")" != present ] && ! $digest; then
+  hold=true store=false away=$(sa_away_line "$posture" "$doc")
+  [ "$(jq -r .quiet <<<"$posture")" != true ] || now=$(jq -c '.raised = []' <<<"$now")
+fi
+
 printed=$(jq -ec '(.status // {}) as $s | if ($s | type) == "object" and (($s.merged_ack // []) | type) == "array" and (($s.finished_ack // []) | type) == "array" then $s.rows // {} else error end' <<<"$doc") \
   || sa_tooling "$ledger: status is not an object with merged_ack and finished_ack arrays"
 changed=$(jq -r --argjson p "$printed" '.rows != $p' <<<"$now")
@@ -150,10 +170,11 @@ changed=$(jq -r --argjson p "$printed" '.rows != $p' <<<"$now")
 # block, a row that emptied as `<row>: none` (bar Merged and Finished, which empty by
 # being listed). A need to raise prints the needs whatever changed.
 # The recurring checks, a row of the digest alone: never stored, so they make no block post.
+if $digest; then ret=$(sa_return_digest "$posture" "$doc" "$(jq -c .rows <<<"$now")"); fi
 checks=$(jq -r '[(.checks // {})[] | "\(.key) every \(.every)m, \(.condition.kind)\(if .condition.value == null then "" else " \(.condition.value)" end), \(
     if .ends == "first-fire" then "ends on its first changed or crossed fire" else "until unchecked" end), expires \(.expires[:10]): \(.command | join(" "))"]
   | if length == 0 then "" else "Checks (\(length)): \(join("; "))" end' <<<"$doc")
-block=$(jq -r --argjson d "$digest" --argjson p "$printed" --argjson q "$qdoc" --arg inst "$instance" --arg checks "$checks" --argjson nowS "$(sa_now_s)" "$sa_quota_jq"'
+block=$(jq -r --argjson d "$digest" --argjson p "$printed" --argjson q "$qdoc" --argjson ret "$ret" --arg inst "$instance" --arg checks "$checks" --argjson nowS "$(sa_now_s)" "$sa_quota_jq"'
   def pct: if . == null then "unknown" else "\((. * 100) | round)%" end;
   def bucket($p; $w): (if $w == "5h" then $p | five_bucket
     else [$p.buckets[]? | select(.window == "weekly" and (if $p.driver == "claude" then .id == "week" elif $p.driver == "pi" then ((.group // "") | startswith("Claude")) else true end))] | first end) | .remaining;
@@ -163,7 +184,7 @@ block=$(jq -r --argjson d "$digest" --argjson p "$printed" --argjson q "$qdoc" -
      elif $nt == $p["Needs you"] then empty
      else $nt // "Nothing needs you now." end] as $needs
   | ([("Merged", "Finished", "Running", "Yours", "Waiting", "Reviewer limit") as $n
-      | if $d then $now.rows[$n] // empty
+      | if $d then (if $ret != null and $n == "Merged" then empty else $now.rows[$n] // empty end)
         elif $now.rows[$n] == $p[$n] then empty
         elif $now.rows[$n] != null then $now.rows[$n]
         elif $n == "Merged" or $n == "Finished" then empty
@@ -174,30 +195,36 @@ block=$(jq -r --argjson d "$digest" --argjson p "$printed" --argjson q "$qdoc" -
       | if $s.hit == "five_hour" then "Codex reviews: paused until \($s.five.resets // "its reset"), 5 hour floor"
         elif $s.hit == "weekly" then "Codex reviews: paused until \($s.weekly.resets // "its reset"), weekly floor"
         elif $s.pace.pace == "behind" then "Codex reviews: large diffs only, behind pace" else empty end end]) as $clines
-  | if ($needs + $rows | length) > 0 then
+  | ([$rows + $qlines + $clines + (if $inst == "" then [] else ["Super agent on \($inst)"] end) | join("\n")]) as $rest
+  | if $ret != null then ([$ret.head] + $needs + [$ret.since] + $rest | map(select(. != "")) | join("\n\n"))
+    elif ($needs + $rows | length) > 0 then
       $needs + ([$rows + $qlines + $clines + (if $inst == "" then [] else ["Super agent on \($inst)"] end) | join("\n")] | map(select(. != "")))
       | join("\n\n")
     else "" end' <<<"$now") \
   || sa_tooling "$quota: not a quota read"
+! $hold || block=''
 
 # What the next run compares with. A printed block counts its Merged tickets as
 # listed, so the next block lists only the merges since: the stored rows are the
 # ones left after that. A raised need takes a line in the alert log, then its alert
 # or reminder mark: a log that cannot be written leaves the need unmarked, so the
 # next run raises it again.
-if [ -n "$block" ]; then
+if [ -n "$block" ] || { $hold && [ "$(jq '.raised | length' <<<"$now")" -gt 0 ]; }; then
   at=$(jq -rn --argjson s "$(sa_now_s)" '$s | todate')
   jq -c --arg at "$at" '.raised[] | {at: $at, event: (if .reminder then "reminder" else "alert" end), key, action, class}' <<<"$now" \
     >>"$(dirname "$ledger")/needs-alerts.jsonl" || sa_tooling "$(dirname "$ledger")/needs-alerts.jsonl: cannot append"
-  sa_update "$ledger" "$sa_jq_norm"'.status = {rows: ($n.rows | del(.Merged, .Finished)), merged_ack: ((.status.merged_ack // []) + $n.merged_keys | unique),
+  # every digest stamps `digest_at`, which the return digest compares with when the owner came back
+  sa_update "$ledger" "$sa_jq_norm"'(if $store then .status = {rows: ($n.rows | del(.Merged, .Finished)), merged_ack: ((.status.merged_ack // []) + $n.merged_keys | unique),
       finished_ack: ((.status.finished_ack // []) + $n.finished_keys | unique)}
+      + (if $dg then {digest_at: $ds} elif .status.digest_at != null then {digest_at: .status.digest_at} else {} end) else . end)
     | if ($n.raised | length) > 0 then .needs = [(.needs // [])[] | . as $x
         | ([$n.raised[] | select((.key | norm_repo) == ($x.key | norm_repo) and .action == $x.action)] | first) as $r
-        | if $r == null then . elif $r.reminder then .reminded = $at else .alerted = $at end] else . end' --argjson n "$now" --arg at "$at"
+        | if $r == null then . elif $r.reminder then .reminded = $at else .alerted = $at end] else . end' --argjson n "$now" --arg at "$at" --argjson store "$store" --argjson dg "$digest" --argjson ds "$(sa_now_s)"
 fi
 
 # The no-change line: the need count first (the one part the owner can act on), a zero
 # count left out, and no clock time, since the message carries its own.
-jq -c --arg b "$block" --argjson c "$changed" '{block: $b, changed: $c, raised,
+jq -c --arg b "$block" --argjson c "$changed" --argjson a "$away" '{block: $b, changed: $c, raised,
   no_change: ([(.counts.needs | select(. > 0) | "\(.) needs you"), (.counts.running | select(. > 0) | "\(.) running"),
-    (.counts.waiting | select(. > 0) | "\(.) waiting")] | if length == 0 then "No change" else "No change: \(join(", "))" end)}' <<<"$now"
+    (.counts.waiting | select(. > 0) | "\(.) waiting")] | if length == 0 then "No change" else "No change: \(join(", "))" end)}
+  + (if $a == null then {} else {away: $a} end)' <<<"$now"

@@ -16,6 +16,8 @@ mkdir -p "$tmp/bin" "$tmp/fake"
 export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake
 sa_fake_install "$tmp/bin"
 led=$tmp/ledger.json
+# present whatever the real clock reads: off hours would hold the block (posture.json beside the ledger)
+printf '{"present_until": 9999999999}\n' > "$tmp/posture.json"
 fleet=$tmp/fleet.json
 repo=Gharib89/skills
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }

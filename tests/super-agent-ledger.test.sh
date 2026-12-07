@@ -224,7 +224,10 @@ check "a new need is not alerted yet, with its class and the time" \
   "$(jq -c '.need | {key, action, class, alerted, since: (.since | test("^20[0-9-]+T[0-9:]+Z$"))}' <<<"$out")"
 check "list carries the open needs" '["Gharib89/skills#681"]' "$(L list | jq -c '[.needs[].key]')"
 since=$(L list | jq -r '.needs[0].since')
+# present whatever the real clock reads: off hours would not raise the need (posture.json beside the ledger)
+printf '{"present_until": 9999999999}\n' > "$tmp/state/posture.json"
 bash "$s/status.sh" --ledger "$led" >/dev/null # prints the need, setting its alert mark
+rm -f "$tmp/state/posture.json"
 out=$(N gharib89/SKILLS#681 "Pick skills#681 backfill or forward-only")
 check "the same need again keeps its alert mark and its time" "true $since" "$(jq -r '.need | "\(.alerted != null) \(.since)"' <<<"$out")"
 N gharib89/skills#681 "Approve skills#681 held merge" >/dev/null

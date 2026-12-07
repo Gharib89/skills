@@ -16,6 +16,8 @@
   "floor.over_150k": {"max": 0.1},
   "messages.after_no_action.by_cause.watcher": {"max": 0},
   "messages.median_chars": {"max": 300},
+  "messages.per_hour_not_typing.quiet.per_hour": {"max": 1},
+  "pushes.off_hours": {"max": 0},
   "wakes.changed_nothing_by_cause.watcher": {"max": 0},
   "wakes.routine.median_api": {"max": 3},
   "wakes.routine.changed_nothing_share": {"max": 0.1},
