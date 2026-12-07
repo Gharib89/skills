@@ -25,11 +25,12 @@ reconcile_steered() {
   jq -r '.steered == true' <<<"$1"
 }
 
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/owner-run.sh" || { printf '{"error":"cannot source lib/owner-run.sh"}\n'; exit 2; }
+
 # reconcile_owner_run_reminder <entry>: the entry has been owner-run for 3 days and was
 # not yet reminded: mark it so and list one `owner-run` row, once.
 reconcile_owner_run_reminder() {
-  jq -e --argjson now "$now_s" '.owner_run_reminded != true and .owner_run_since != null
-    and $now - (.owner_run_since | fromdateiso8601) >= 3 * 86400' <<<"$1" >/dev/null || return 0
+  sa_owner_run_due "$1" "$now_s" || return 0
   doc=$(jq -c --arg k "$key" '.entries[$k].owner_run_reminded = true' <<<"$doc")
   reminders=$(jq -c --arg k "$key" --arg t "$(jq -r .thread <<<"$1")" '. + [{key: $k, thread: $t, reason: "owner-run", detail: "still yours: watch or drop?"}]' <<<"$reminders")
 }
