@@ -10,9 +10,9 @@ edit the table, never the script, after a model release.
 - An entry's candidates are the instances of its driver; floors, the weekly
   reserve, a failed auth and `route: false` skip one, and two instances of one
   driver go to the one with more weekly headroom.
-- An instance the quota read lists but the fleet file's `providers` lacks is
-  skipped, and refused when named with `--instance`: a stale quota read never
-  launches on a provider the owner removed.
+- An instance the quota read lists but a non-empty fleet-file `providers`
+  lacks is skipped, and refused when named with `--instance`, so a stale quota
+  read cannot launch on a provider the owner removed.
 - **`route: false`** on a provider's fleet-file entry keeps that instance out
   of route's own picks, for every job kind, `--model` and `--raise`, with or
   without `--owner-go`, and out of a second view's automatic readers, the Grok

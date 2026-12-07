@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2154,SC2034  # the globals are setup.sh's: it sets existing, rows, all_rows and the like, and reads removed and merged
+# shellcheck disable=SC2154,SC2034  # the globals are setup.sh's: see below
 # Sourced by setup.sh: the CLI-named providers it proposes and the file's provider
 # keys it keeps or drops (see setup.sh). The functions read setup.sh's variables and
 # write $existing, $facts, $proposed, $merged, $keys_before, $removed and $warnings.
@@ -41,6 +41,7 @@ drop_legacy_keys() {
 # With no instance rows (no --instances, or an answer with none), setup cannot tell
 # which providers T3 has, so a file that holds providers keeps exactly its keys
 # (#1575), probed facts on them refreshed: a key added here is one route may launch on.
+# keys_before is drop_legacy_keys' snapshot: with no rows it dropped nothing, so it is the file's own key set.
 keep_file_keys() {
   [ "$(jq 'length' <<<"$all_rows")" -eq 0 ] && [ "$(jq '.providers // {} | length' <<<"$existing")" -gt 0 ] || return 0
   merged=$(jq -c --argjson k "$keys_before" '.providers |= with_entries(select(.key | IN($k[])))' <<<"$merged")

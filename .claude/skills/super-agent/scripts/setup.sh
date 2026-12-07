@@ -71,8 +71,8 @@
 # instance T3 reports disabled is removed; one T3 no longer lists is too, unless
 # it is CLI-named or no T3 row shares its driver; `removed` names every key
 # dropped, legacy CLI keys included. The `agy` provider is still
-# probed by its CLI. Without --instances the providers are the three CLIs, as
-# before, but a CLI-named claude or codex is never proposed while the file holds
+# probed by its CLI. Without --instances the providers are the three CLIs,
+# except that a CLI-named claude or codex is not proposed while the file holds
 # an entry of its driver keyed by a T3 instance id. With no instance rows (no
 # --instances, or an answer with none) a file that holds providers keeps exactly
 # its keys, probed facts refreshed, and a warning says so (#1575).

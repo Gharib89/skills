@@ -21,9 +21,10 @@ skill's base directory.
    pass both to every later `--propose` and `--write` too. `<settings>` is T3's
    own `settings.json` in its userdata directory: a capabilities row has no
    home path, so each Claude instance's account directory is read from it.
-   Without an instance list (no `--instances`, or an answer with no rows) setup
-   keeps the file's provider keys as they are and warns, since it cannot tell
-   which providers T3 has.
+   When the file already holds providers and no instance list arrives (no
+   `--instances`, or an answer with no rows), setup adds and drops no provider
+   key, refreshes the probed facts on the ones it keeps, and warns, since it
+   cannot tell which providers T3 has.
 2. Setup measures each reachable linked machine itself: it runs
    `scripts/probe.sh` there over the machine's tested `ssh` string (`bash -s --
    --json`, the script text on stdin, since that machine has no checkout of this
