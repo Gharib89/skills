@@ -130,7 +130,7 @@
     "setup-project": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "b86a9bc5643754ba48d77a2babb30696dbd155239d6b029d94ad535eba636532"
+      "computedHash": "72460de464b6b4c798fe50079c0241b50b12f19dc396a98e90c442c6faf5491d"
     },
     "setup-skills": {
       "source": ".",

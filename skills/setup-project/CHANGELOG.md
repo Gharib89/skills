@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.14.0 (2026-12-07)
+
+### Features
+
+- **setup-project**: Move setup-matt-pocock-skills to b2fb441
+  ([#1589](https://github.com/Gharib89/skills/pull/1589),
+  [`0ad3220`](https://github.com/Gharib89/skills/commit/0ad3220977ff231e1ce8364a1d4b68c8d87e47d5))
+
+
 ## v0.13.0 (2026-12-06)
 
 ### Features
