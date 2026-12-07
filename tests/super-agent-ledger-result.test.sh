@@ -9,6 +9,7 @@ source tests/lib.sh
 
 s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
+export XDG_CONFIG_HOME=$tmp/config
 trap 'rm -rf "$tmp"' EXIT
 led=$tmp/ledger.json
 # present whatever the real clock reads: off hours would hold the block (posture.json beside the ledger)

@@ -9,6 +9,7 @@ source tests/super-agent-fake.sh
 
 s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
+export XDG_CONFIG_HOME=$tmp/config
 trap 'rm -rf "$tmp"' EXIT
 led=$tmp/state/ledger.json
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }

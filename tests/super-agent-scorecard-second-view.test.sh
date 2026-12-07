@@ -8,7 +8,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
-export HOME=$tmp/home CLAUDE_CONFIG_DIR='' T3CODE_THREAD_ID=''
+export HOME=$tmp/home CLAUDE_CONFIG_DIR='' T3CODE_THREAD_ID='' XDG_CONFIG_HOME=$tmp/config
 s=skills/super-agent/scripts
 led=$tmp/state/ledger.json
 table=$tmp/state/second-views.jsonl

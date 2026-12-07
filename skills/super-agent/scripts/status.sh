@@ -83,7 +83,8 @@
 #         `away` the away line to post in place of the block, present only on a run
 #         without --digest while away or in off hours, when `block` is ""
 # exit: 0 a block or none · 2 usage, an unreadable or wrong-shaped ledger,
-#       --quota, --fleet or posture file, or a write that failed
+#       --quota or posture file, a --fleet file of the wrong shape (an absent
+#       one reads as Mon to Fri, the default hours), or a write that failed
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 source "$(dirname "${BASH_SOURCE[0]}")/status.d/away.sh" || sa_tooling "cannot source status.d/away.sh"
@@ -110,8 +111,8 @@ if [ -n "$quota" ]; then
   sa_quota_file "$quota"
   qdoc=$(cat "$quota")
 fi
-week=$(sa_week_hours "$fleet") || { printf '%s\n' "$week"; exit 2; }
-week=$(jq -c .week <<<"$week")
+wh=$(sa_week_hours "$fleet") || { printf '%s\n' "$wh"; exit 2; }
+week=$(jq -c .week <<<"$wh")
 posture=$(sa_posture "$ledger" "$fleet") || { printf '%s\n' "$posture"; exit 2; }
 
 # The rows as the ledger holds them now: {rows: {"Needs you" (the needs-you message),

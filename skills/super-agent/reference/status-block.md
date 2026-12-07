@@ -214,7 +214,8 @@ duration to the clock time it ends.
   with no time it ends at the next start of work hours. A message from the owner
   while away gets its answer and does not end away.
 - `back`: `posture.sh --ledger <ledger> --fleet <fleet> back`, then post
-  `status.sh --digest`'s block as printed: the [return digest](#the-digest).
+  `status.sh --ledger <ledger> --digest`'s block as printed: the [return
+  digest](#the-digest).
   Typed in off hours, it lasts until work hours next end.
 
 `posture.sh` exit 1 means the posture is set but publishing did not switch:

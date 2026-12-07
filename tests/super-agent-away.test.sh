@@ -13,7 +13,6 @@ s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/fake"
-# XDG_CONFIG_HOME: status reads the default fleet file under it, never the machine's own
 export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake TZ=UTC XDG_CONFIG_HOME=$tmp/config
 sa_fake_install "$tmp/bin"
 led=$tmp/ledger.json post=$tmp/posture.json alerts=$tmp/needs-alerts.jsonl
@@ -113,6 +112,12 @@ check "work hours 08:00-17:00 in the default fleet file, no --fleet: the 08:00 d
   "**Back after 15 h: 1 needs you, 1 launched.**" "$(jq -r .block <<<"$out" | head -n1)"
 check "and it raises the need off hours held" 1 "$(jq '.raised | length' <<<"$out")"
 rm -f "$tmp/config/super-agent/fleet.json"
+cp "$tmp/night.json" "$led"; rm -f "$alerts"
+out=$(S --digest --fleet "$tmp/no-fleet.json"); rc=$?
+check_rc "an absent --fleet file exits 0" 0 "$rc"
+check "and reads as the default hours: 08:00 is still off hours" "[]" "$(jq -c .raised <<<"$out")"
+printf '{"work_hours":"9-5"}\n' > "$tmp/bad-fleet.json"
+check_rc "a --fleet file of the wrong shape exits 2" 2 "$(S --fleet "$tmp/bad-fleet.json" >/dev/null 2>&1; echo $?)"
 
 # --- the return digest: headline, needs, Since, the rest minus Merged, once -------------
 afternoon

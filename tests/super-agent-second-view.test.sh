@@ -10,7 +10,6 @@ source tests/super-agent-fake.sh
 source tests/super-agent-route-lib.sh
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
-# XDG_CONFIG_HOME: status reads the default fleet file under it, never the machine's own
 export SA_FAKE=$tmp/fake XDG_CONFIG_HOME=$tmp/config
 source tests/super-agent-second-view-lib.sh
 sv_install

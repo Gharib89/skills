@@ -14,7 +14,7 @@ led=$tmp/ledger.json
 # present whatever the real clock reads: off hours would hold the block (posture.json beside the ledger)
 printf '{"present_until": 9999999999}\n' > "$tmp/posture.json"
 # and off the weekday work hours, so no digest reads as the first one back (a return digest)
-export TZ=UTC SA_NOW=1795860000
+export TZ=UTC SA_NOW=1795860000 XDG_CONFIG_HOME=$tmp/config
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
 S() { bash "$s/status.sh" --ledger "$led" "$@"; }
 add() { L add --repo Gharib89/skills --number "$1" --thread "t-$1" --worktree "/wt/$1" --branch "b-$1" >/dev/null; }
