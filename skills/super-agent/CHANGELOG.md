@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.67.0 (2026-12-07)
+
+### Features
+
+- **super-agent**: Away and off hours, with a posture file, the publish switch, the away line and
+  the return digest ([#1580](https://github.com/Gharib89/skills/pull/1580),
+  [`1efe0ca`](https://github.com/Gharib89/skills/commit/1efe0caa5508aed13ee53323b0884be85078ba17))
+
+
 ## v0.66.0 (2026-12-07)
 
 ### Features
