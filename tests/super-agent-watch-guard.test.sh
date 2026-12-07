@@ -63,6 +63,8 @@ msg=$(jq -r .reason <<<"$out")
 check "the message names the count of open entries" 1 "$(grep -c '1 open' <<<"$msg")"
 check "and the watcher command with this ledger's and fleet's paths" 1 \
   "$(grep -cF "watch.sh' --ledger '$led' --fleet '$fleet' --timeout 7000" <<<"$msg")"
+check "and step 5's quota and instance flags, which the guard cannot know" 2 \
+  "$(grep -oE -- '--quota|--instance' <<<"$msg" | sort -u | wc -l)"
 check "and says to end the turn" 1 "$(grep -c 'end the turn' <<<"$msg")"
 out=$(H "$again"); rc=$?
 check "the second stop passes, with no output" "0 " "$rc $out"
@@ -80,6 +82,8 @@ check "reconcile first: the count of open entries" 1 "$(grep -c '2 open' <<<"$ms
 check "and the reconcile command with this ledger's and fleet's paths" 1 \
   "$(grep -cF "reconcile.sh' --ledger '$led' --fleet '$fleet'" <<<"$msg")"
 check "then the watcher to start after it" 1 "$(grep -c 'watch.sh' <<<"$msg")"
+check "and step 5's quota and instance flags for both commands" 1 \
+  "$(grep -c "\`, each adding step 5's \`--quota <file> --instance <id>\`" <<<"$msg")"
 
 # --- a hook that cannot judge allows the stop and leaves a log line ---------------
 rm -f "$log"; printf 'not json' > "$led"

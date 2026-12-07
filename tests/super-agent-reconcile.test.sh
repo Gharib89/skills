@@ -16,7 +16,7 @@ export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake
 sa_fake_install "$tmp/bin"
 led=$tmp/ledger.json
 repo=Gharib89/skills
-R() { bash "$s/reconcile.sh" --ledger "$led" "$@"; }
+R() { bash "$s/reconcile.sh" --ledger "$led" "$@" | sed -n 1p; }
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
 calls() { cat "$SA_FAKE/calls" 2>/dev/null; }
 stage() { jq -r --arg k "$repo#$1" '.entries[$k].stage' "$led"; }
@@ -54,7 +54,7 @@ check "a running thread moves its entry from launched to running" "launched>runn
 check "the baseline is in the ledger" '{"status":"running","run_count":1,"pending":0,"gate":false,"waiting":false,"last":"","rest_at":null,"pr":{"number":null,"state":"none"}}' \
   "$(jq -c --arg k "$repo#5" '.entries[$k].observed' "$led")"
 check "so a watch after it sees nothing" "null timeout" \
-  "$(bash "$s/watch.sh" --ledger "$led" --interval 1 --timeout 2 | jq -r '[(.key // "null"), .event] | join(" ")')"
+  "$(bash "$s/watch.sh" --ledger "$led" --interval 1 --timeout 2 | sed -n 1p | jq -r '[(.key // "null"), .event] | join(" ")')"
 
 # --- a run at rest with its PR open --------------------------------------------
 fixture

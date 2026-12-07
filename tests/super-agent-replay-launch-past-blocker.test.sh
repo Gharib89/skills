@@ -19,7 +19,7 @@ sa_route "repos/$repo/issues/1396/dependencies/blocked_by?per_page=100" \
   "[$(jq -cn --arg u "https://api.github.com/repos/$repo" '{number: 1394, state: "open", repository_url: $u}')]"
 bash "$s/ledger.sh" --ledger "$led" wait "$repo#1396" --reason "same repo: $repo#1395 overlaps this ticket's area" >/dev/null
 
-out=$(bash "$s/reconcile.sh" --ledger "$led")
+out=$(bash "$s/reconcile.sh" --ledger "$led"); out=${out%%$'\n'*}
 check "reconcile does not list the ticket with an open GitHub blocker as ready" false \
   "$(jq --arg k "$repo#1396" '[.ready[].key] | index($k) != null' <<<"$out")"
 

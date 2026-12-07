@@ -85,7 +85,7 @@ check "the waiting row carries the ask, the repo and the job" "Run the soak test
 out=$(F grill-b --ask "Grill me on the queue" --interactive); rc=$?
 check_rc "an interactive task launches on a full machine" 0 "$rc"
 rm -f "$SA_FAKE/calls"
-out=$(bash "$s/reconcile.sh" --ledger "$led")
+out=$(bash "$s/reconcile.sh" --ledger "$led"); out=${out%%$'\n'*}
 check "reconcile lists the waiting task ready, with its ask" "task:one-b Run the soak test" "$(jq -r '.ready[] | "\(.key) \(.ask)"' <<<"$out")"
 check "and reads no issue for it" 0 "$(grep -c 'issues' "$SA_FAKE/calls")"
 
@@ -97,9 +97,9 @@ check "its row keeps --gpu, --account, --area and --exclude" '{"gpu":true,"accou
 check "a row with none keeps no place field" '[]' \
   "$(bash "$s/ledger.sh" --ledger "$led" list | jq -c '.waiting[] | select(.key == "task:one-b") | [keys[] | select(IN("gpu", "account", "areas", "exclude"))]')"
 check "reconcile lists the row ready with its place flags" '{"gpu":true,"account":"alice","areas":["skills/x"],"exclude":["box"]}' \
-  "$(bash "$s/reconcile.sh" --ledger "$led" | jq -c '.ready[] | select(.key == "task:one-c") | {gpu, account, areas, exclude}')"
+  "$(bash "$s/reconcile.sh" --ledger "$led" | sed -n 1p | jq -c '.ready[] | select(.key == "task:one-c") | {gpu, account, areas, exclude}')"
 check "and a row with none lists no place field" '[]' \
-  "$(bash "$s/reconcile.sh" --ledger "$led" | jq -c '.ready[] | select(.key == "task:one-b") | [keys[] | select(IN("gpu", "account", "areas", "exclude"))]')"
+  "$(bash "$s/reconcile.sh" --ledger "$led" | sed -n 1p | jq -c '.ready[] | select(.key == "task:one-b") | [keys[] | select(IN("gpu", "account", "areas", "exclude"))]')"
 check "a ticket's row takes no place flag" 2 "$(bash "$s/ledger.sh" --ledger "$led" wait "$repo#9" --reason full --gpu >/dev/null 2>&1; echo $?)"
 
 # --- the stall ladder's rung 3: a task relaunched with --raise, recorded --rethread -----------

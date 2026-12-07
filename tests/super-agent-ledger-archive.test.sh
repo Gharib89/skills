@@ -20,7 +20,7 @@ led=$tmp/ledger.json
 repo=Gharib89/skills
 day=86400
 t0=1763467200 # 2025-11-18T12:00:00Z
-R() { bash "$s/reconcile.sh" --ledger "$led"; }
+R() { bash "$s/reconcile.sh" --ledger "$led" | sed -n 1p; }
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
 iso() { jq -rn --argjson t "$1" '$t | todate'; }
 keys() { jq -c '[.entries | keys[]]' "$led"; }

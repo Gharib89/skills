@@ -21,8 +21,8 @@ repo=Gharib89/skills
 printf '%s\n' '{"machines": {"alpha": {"environment_id": "env-a", "ssh": "alpha", "slots": 3},
   "beta": {"environment_id": "env-b", "ssh": "me@beta", "slots": 3}}}' > "$fleet"
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
-R() { bash "$s/reconcile.sh" --ledger "$led" --fleet "$fleet" "$@"; }
-W() { bash "$s/watch.sh" --ledger "$led" --fleet "$fleet" --interval 1 --recheck 0 "$@"; }
+R() { bash "$s/reconcile.sh" --ledger "$led" --fleet "$fleet" "$@" | sed -n 1p; }
+W() { bash "$s/watch.sh" --ledger "$led" --fleet "$fleet" --interval 1 --recheck 0 "$@" | sed -n 1p; }
 calls() { cat "$SA_FAKE/calls" 2>/dev/null; }
 ssh_calls() { cut -f1 "$SA_FAKE/ssh-calls" 2>/dev/null | sort | uniq -c | awk '{print $2 "=" $1}' | paste -sd' '; }
 down() { sa_ssh "$1" 255 '' 'ssh: connect to host beta port 22: Connection refused'; }
@@ -153,6 +153,29 @@ rm -f "$SA_FAKE/gh-fail"
 stale7 sha7 pending
 sa_route "repos/$repo/commits/sha7/check-runs?per_page=100" "$(jq -cn '{total_count: 100, check_runs: [range(100) | {status: "completed"}]}')"
 check "a full page of check runs is pr-unreadable, not a verdict on the first page" "$repo#7 pr-unreadable" "$(W --timeout 5 | jq -r '[.key, .event] | join(" ")')"
+
+# --- a stale entry's PR event that moves no row leaves the watcher running ---------
+# The watcher reconciles pr-opened and checks-finished itself: with the fault the
+# unreadable machine raises already held by a need, no row changes and nothing is owed.
+fixture
+for n in 6 8 9; do sa_pr_head $repo "feat/x-$n" none sha$n; done
+sa_pr_head $repo feat/x-7 none sha7
+R >/dev/null; down me@beta
+R >/dev/null # its fault recorded, the escalate row owed
+L need "$repo#7" --action "Check skills#7 machine" --reason fault --why "beta cannot be read" --option "Wait" --option "Relaunch" >/dev/null
+R >/dev/null # the need raised and posted
+sa_pr_head $repo feat/x-7 open sha7; sa_checks $repo sha7 pending
+check "a PR opening that moves no row leaves the watcher running" timeout "$(W --timeout 3 | jq -r .event)"
+# the stale entry's baseline is not refreshed while beta is down: move it past pr-opened
+L set "$repo#7" observed "$(jq -c '.observed.pr = {number: 7, state: "open", checks: "pending", head: "sha7"}' <<<"$(L get "$repo#7")" | jq -c .observed)" >/dev/null
+R >/dev/null # its in-review row posted
+sa_checks $repo sha7 "done"
+check "its checks finishing that move no row leave it running" timeout "$(W --timeout 3 | jq -r .event)"
+L unneed "$repo#7" >/dev/null
+out=$(W --timeout 5)
+check "with the need gone the fault row is owed again: the same event exits it" "$repo#7 checks-finished fault" \
+  "$(sed -n 1p <<<"$out" | jq -r '[.key, .event, .summary.escalate[0].reason] | join(" ")')"
+up me@beta
 
 # --- 300 s unreadable: one offer naming the machine, cleared by a good read --------
 fixture

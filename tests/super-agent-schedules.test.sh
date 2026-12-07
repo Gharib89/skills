@@ -41,6 +41,19 @@ check "each weekly on Friday at 09:00 in the repo's project" 'repo-project 5 09:
 check "a backstop in this thread every hour" 'this-thread interval 3600000' \
   "$(jq -r '.backstop | "\(.bind) \(.schedule.type) \(.schedule.everyMs)"' <<<"$out")"
 check "the backstop prompt runs pulse" true "$(jq '.backstop.prompt | contains("scripts/pulse.sh")' <<<"$out")"
+# --- the backstop is enabled only while a linked machine holds an open entry -----
+led=$tmp/ledger.json
+L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
+check "with no --ledger the backstop is disabled" false "$(jq .backstop.enabled <<<"$out")"
+check "a ledger that does not exist yet disables it" false "$(S --ledger "$led" | jq .backstop.enabled)"
+L add --repo acme/widgets --number 5 --thread t-5 --worktree /wt/5 --branch feat/x-5 >/dev/null
+check "an open entry on this machine alone disables it: the wake timer covers it" false "$(S --ledger "$led" | jq .backstop.enabled)"
+L add --repo acme/widgets --number 6 --thread t-6 --worktree /wt/6 --branch feat/x-6 --machine alpha --environment env-a >/dev/null
+check "an open entry on a linked machine enables it" true "$(S --ledger "$led" | jq .backstop.enabled)"
+jq '.entries["acme/widgets#6"].stage = "settled"' "$led" > "$tmp/l.json" && mv "$tmp/l.json" "$led"
+check "once that entry settles it is disabled again" false "$(S --ledger "$led" | jq .backstop.enabled)"
+printf 'not json\n' > "$tmp/bad.json"
+check_rc "an unreadable ledger exits 2" 2 "$(S --ledger "$tmp/bad.json" >/dev/null 2>&1; echo $?)"
 out=$(S --morning 07:30 --retro-day 1)
 check "the time and day are flags" '07:30 1' "$(jq -r '"\(.morning.schedule.timeOfDay) \(.retro[0].schedule.weekdays[0])"' <<<"$out")"
 # --- the work week comes from the fleet file ------------------------------------

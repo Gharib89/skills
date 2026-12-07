@@ -17,7 +17,7 @@ for t in $extra; do "$tmp/tools/ln" -s "$t" "$tmp/tools/" 2>/dev/null || /bin/ln
 mkdir -p "$SA_FAKE/threads" "$tmp/home"
 export HOME=$tmp/home
 LG() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
-R() { bash "$s/reconcile.sh" --ledger "$led"; }
+R() { bash "$s/reconcile.sh" --ledger "$led" | sed -n 1p; }
 low5h() { # a quota whose only instance sits under the 5 hour floor
   jq -cn '{providers: {claudeAgent: {driver: "claude", status: "available", auth: "ok",
     buckets: [{id: "week", window: "weekly", remaining: 0.8}, {id: "five", window: "5h", remaining: 0.05}]}}}' > "$quota"

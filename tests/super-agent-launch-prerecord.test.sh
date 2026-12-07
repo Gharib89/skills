@@ -53,12 +53,12 @@ check "record binds it" t-g "$(G task:grill-with-artifact-widgets-7 | jq -r .thr
 # --- reconcile reports a launching entry that never got a thread id ----------------------
 reset; issue 7 "widgets: add a frobnicator to the pipeline and more" ready-for-agent L bug
 L 7 --out "$out_f" >/dev/null
-out=$(bash "$s/reconcile.sh" --ledger "$led"); rc=$?
+out=$(bash "$s/reconcile.sh" --ledger "$led"); rc=$?; out=${out%%$'\n'*}
 check_rc "reconcile exits 0" 0 "$rc"
 check "it names the entry in launching, with when it was written" '[{"key":"acme/widgets#7","since":true}]' \
   "$(jq -c '[.launching[] | {key, since: (.since | type == "string")}]' <<<"$out")"
 check "it reads no thread for it: no error, none checked" '{"errors":[],"checked":0}' "$(jq -c '{errors, checked}' <<<"$out")"
 check "and leaves it at launching" launching "$(G "$repo#7" | jq -r .stage)"
-check "a ledger with none answers an empty list" '[]' "$(rm -f "$led"; bash "$s/reconcile.sh" --ledger "$led" | jq -c .launching)"
+check "a ledger with none answers an empty list" '[]' "$(rm -f "$led"; bash "$s/reconcile.sh" --ledger "$led" | sed -n 1p | jq -c .launching)"
 
 finish

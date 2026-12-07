@@ -61,11 +61,12 @@
 # (`providerInstanceId` of `t3 thread show $T3CODE_THREAD_ID`), a posted block ends with
 # `Super agent on <id>`, after any Quota lines. Like them it never makes a block post.
 #
-# stdout: {block, changed, raised: [{key, action, class, reminder}]}: `block` the
+# stdout: {block, changed, raised: [{key, action, class, reminder}], no_change}: `block` the
 #         text to post ("" when nothing changed and no digest was asked, or when
 #         a digest finds nothing open), `changed` true when the needs or a row
 #         differ from the last printed block, `raised` the needs this block
-#         alerts (`reminder` false) or reminds (true)
+#         alerts (`reminder` false) or reminds (true), `no_change` the no-change line
+#         (`No change: 1 needs you, 3 running, 2 waiting`, a zero count left out)
 # exit: 0 a block or none · 2 usage, an unreadable or wrong-shaped ledger,
 #       --quota or --fleet file, or a write that failed
 set -uo pipefail
@@ -119,10 +120,11 @@ now=$(jq -c --argjson now "$(sa_now_s)" --argjson week "$week" "$sa_jq_norm$sa_j
   | (.status.finished_ack // []) as $fack
   | [.entries[] | select(.kind == "task" and .stage == "settled" and .result != null
       and ("\(.key) \(.settled_at)" as $f | $fack | index($f) | not))] as $finished
+  | [.entries[] | select((.stage | IN("launched", "running", "at-rest")) and (.owner_run != true))] as $running
   | {rows: (((.needs // []) as $n | if ($n | length) > 0 then {"Needs you": ($n | needs_text)} else {} end)
       + row("Merged"; [$merged[] | "\(link(.repo; .number))" + (if .observed.pr.number then " PR [\(.observed.pr.number)](https://github.com/\(.repo)/pull/\(.observed.pr.number))" else "" end)]; ", ")
       + row("Finished"; [$finished[] | "\(.key): \(.result)"]; "; ")
-      + row("Running"; [.entries[] | select((.stage | IN("launched", "running", "at-rest")) and (.owner_run != true))
+      + row("Running"; [$running[]
           | "\(tlabel) \(state)" + (if .instance_id then " on \(.instance_id)" else "" end) + (if .steered == true then " (you spoke last)" else "" end)]; ", ")
       + row("Yours"; [.entries[] | select(.owner_run == true and is_open)
           | "\(tlabel) \(if .observed.pr.state == "open" then "PR open" elif .observed.pr.state == "merged" then "PR merged" elif .observed.pr.state == "closed" then "PR closed" else "no PR" end), yours for \(
@@ -130,6 +132,9 @@ now=$(jq -c --argjson now "$(sa_now_s)" --argjson week "$week" "$sa_jq_norm$sa_j
             | if $d < 1 then "under a day" elif $d == 1 then "1 day" else "\($d) days" end)"]; ", ")
       + row("Waiting"; [waiting_list[] | .key | keylink]; ", ")
       + row("Reviewer limit"; [(.review_limits // [])[] | "\(.repo) merging on the fallback reviewer only (\(.reviewer) hit its usage limit at \(.since))"]; "; ")),
+     counts: {needs: ((.needs // []) | length),
+       running: ($running | length),
+       waiting: (waiting_list | length)},
      merged_keys: [$merged[].key], finished_keys: [$finished[] | "\(.key) \(.settled_at)"],
      raised: [(.needs // [])[] | need_alerted as $al
        | if $al == null then raise(false)
@@ -191,4 +196,8 @@ if [ -n "$block" ]; then
         | if $r == null then . elif $r.reminder then .reminded = $at else .alerted = $at end] else . end' --argjson n "$now" --arg at "$at"
 fi
 
-jq -cn --arg b "$block" --argjson c "$changed" --argjson r "$(jq -c .raised <<<"$now")" '{block: $b, changed: $c, raised: $r}'
+# The no-change line: the need count first (the one part the owner can act on), a zero
+# count left out, and no clock time, since the message carries its own.
+jq -c --arg b "$block" --argjson c "$changed" '{block: $b, changed: $c, raised,
+  no_change: ([(.counts.needs | select(. > 0) | "\(.) needs you"), (.counts.running | select(. > 0) | "\(.) running"),
+    (.counts.waiting | select(. > 0) | "\(.) waiting")] | if length == 0 then "No change" else "No change: \(join(", "))" end)}' <<<"$now"

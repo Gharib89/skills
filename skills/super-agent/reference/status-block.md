@@ -41,15 +41,19 @@ way. Every `status` answer:
 - `block` holds the needs-you message when the needs changed or one is raised,
   then only the rows that changed since the last posted block, a row that
   emptied reading `<row>: none` (needs that emptied, `Nothing needs you now.`),
-  and `Merged` and `Finished` list only what ended since that block. Post it
-  as printed, in chat. Empty: post nothing, no prose either. A merge, a
+  and `Merged` and `Finished` list only what ended since that block.
+  Reconcile and pulse print it as their text section, or the **no-change
+  line** (`no_change`) when it is empty: post that text as SKILL.md's step 5
+  says. A merge, a
   launch, a change to the waiting list and every need reach the owner this
   way.
 - `raised` lists the needs this block alerts: a need not alerted before, and a
   blocking need's one reminder. Nothing to do with it; the block carries them.
   A need you record after this wake's reconcile is in no block yet: run
   `status.sh --ledger <ledger> --fleet <fleet> --quota <file> --instance <id>`
-  and post its `block` at once.
+  and post its `block` at once, in place of reconcile's text: that text was
+  printed before the need, so its no-change line would tell the owner nothing
+  moved on the wake that asks them something.
 - The owner answers in chat, `88 1` (ticket and option) or a bare `1` while one
   need with options is open: `ledger.sh --ledger <ledger> answer '<reply>'`
   names the need and the option, or exits 1 when the reply names none or

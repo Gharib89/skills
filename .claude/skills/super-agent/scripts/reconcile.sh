@@ -84,21 +84,20 @@
 # ends is stamped `settled_at`; `sa_settled_days` later, with neither field owed, it moves
 # whole to `<ledger>.archive.jsonl`, one JSON line each, and leaves the ledger.
 #
-# A merged ship entry whose ticket is a sub-issue gets one look at its parent (`parents_done`
-# below): when the ticket reads closed and every sub-issue of the open parent is closed, the
-# parent is listed once, for the super agent to close (reconcile itself closes nothing).
+# A merged ship entry whose ticket is a sub-issue gets one look at its parent, listed
+# once in `parents_done` for the super agent to close (reconcile.d/parents.sh).
 #
 # Last, it runs `status` over the ledger it wrote (`--fleet`, `--quota` and
 # `--instance` go to it) and carries its answer as `status`: the needs-you message
 # and the status block's rows that changed since the last block, and the needs
-# it raised. The super agent
-# posts `block` as printed: nothing else reports.
+# it raised. The answer ends with its text section (reconcile.d/answer.sh).
 #
 # Each run stamps `<ledger>.reconciled` with its epoch second, which the wake timer reads
 # to tell a super agent that answered a wake from one that did not.
 #
 # stdout: {ledger, checked, entries, launching, stalled, settled, closed, at_rest, woke, ready,
-#         dropped, unqueued, parents_done, cleanup, verify, escalate, errors, skill, status}:
+#         dropped, unqueued, parents_done, cleanup, verify, escalate, errors, skill, status}
+#         on one JSON line, then the text section, plain lines:
 #         `status` is `status`'s answer {block, changed, raised}, or {error}
 #         when status failed after the write (the rest of the answer stands);
 #         `skill` {loaded, source, stale}: the running super-agent copy's version

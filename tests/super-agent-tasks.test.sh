@@ -19,7 +19,7 @@ led=$tmp/ledger.json
 fleet=$tmp/fleet.json
 repo=Gharib89/skills
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
-R() { bash "$s/reconcile.sh" --ledger "$led" "$@"; }
+R() { bash "$s/reconcile.sh" --ledger "$led" "$@" | sed -n 1p; }
 S() { bash "$s/status.sh" --ledger "$led" "$@"; }
 fresh() { rm -rf "$led" "$SA_FAKE"; mkdir -p "$SA_FAKE/threads" "$SA_FAKE/gh"; }
 

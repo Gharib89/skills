@@ -21,7 +21,7 @@ repo=acme/widgets
 key=$repo#1
 t0=1795000000 # 2026-11-18T11:06:40Z
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
-R() { SA_NOW=${1:-$t0} bash "$s/reconcile.sh" --ledger "$led"; }
+R() { SA_NOW=${1:-$t0} bash "$s/reconcile.sh" --ledger "$led" | sed -n 1p; }
 L add --repo $repo --number 1 --thread th-1 --worktree /wt/1 --branch feat/x-1 >/dev/null
 sa_thread th-1 idle 1 0 /wt/1 feat/x-1; sa_pr $repo feat/x-1 none; sa_issue $repo 1 open
 

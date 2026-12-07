@@ -21,7 +21,7 @@ transcript() { # the day's three wakes, a wake the day before, and noise that is
     $(bash_call "bash skills/super-agent/scripts/watch.sh --ledger l" bg1 true)]"
   result "${day}T10:00:06Z"
   u "${day}T10:10:00Z" "<task-notification><tool-use-id>bg1</tool-use-id><status>completed</status></task-notification>"
-  a "${day}T10:10:05Z" m2 "$(use 1 0 1)" "[$(txt "Nothing has changed.")]"
+  a "${day}T10:10:05Z" m2 "$(use 1 0 1)" "[$(txt "No change: 1 needs you, 2 running")]"
   u "${day}T10:20:00Z" "<system-reminder>boilerplate is no wake</system-reminder>"
   u "${day}T11:00:00Z" "Backstop: check the ledger"
   a "${day}T11:00:05Z" m3 "$(use 5 0 1)" "[$(txt "$long")]"
@@ -83,16 +83,16 @@ check "the row is appended to scorecard.jsonl beside the ledger" "$card $row" "$
 check "it is stamped with the day and the version" '2026-11-19 ["9.9.9"]' "$(jq -c '"\(.day) \(.versions)"' -r <<<"$row")"
 check "workload: entries open at any point of the day, entries settled that day (archive read too)" \
   '{"open":2,"settled":1}' "$(jq -c .workload <<<"$row")"
-check "messages: count, per open entry, nothing changed, over 1,500 characters, median length" \
-  '{"count":3,"per_open":1.5,"nothing_changed":1,"over_1500":1,"median_chars":27}' "$(jq -c .messages <<<"$row")"
+check "messages: count, per open entry, nothing changed, no-change lines, over 1,500 characters, median length, wakes ending in one after no action" \
+  '{"count":3,"per_open":1.5,"nothing_changed":1,"no_change_lines":1,"over_1500":1,"median_chars":33,"after_no_action":{"count":1,"by_cause":{"watcher":1}}}' "$(jq -c .messages <<<"$row")"
 check "needs: recorded, the day's alerts, alerts of a need alerted before plus reminders past the one" '{"recorded":1,"alerted":2,"alerted_twice":2}' "$(jq -c .needs <<<"$row")"
 check "guards: the day's blocks and passes, by guard" '{"watch":{"blocks":1,"passes":1}}' "$(jq -c .guards <<<"$row")"
 check "timer: the day's outages, median and worst minutes" '{"outages":2,"median_minutes":12.5,"worst_minutes":20}' "$(jq -c .timer <<<"$row")"
 check "remote: the day's rest-to-wake minutes and unreadable reads by reason" \
   '{"wakes":2,"median_minutes":2.25,"worst_minutes":3.5,"unreadable":{"no-ssh":1,"ssh":2}}' "$(jq -c .remote <<<"$row")"
 check "questions: null with no question-flag log, never a count from the transcript" null "$(jq -c .questions <<<"$row")"
-check "wakes: count, per open entry, by cause, and those that changed nothing" \
-  '{"count":3,"per_open":1.5,"by_cause":{"backstop":1,"owner":1,"watcher":1},"changed_nothing":1}' "$(jq -c .wakes <<<"$row")"
+check "wakes: count, per open entry, by cause, and those that changed nothing, by cause too" \
+  '{"count":3,"per_open":1.5,"by_cause":{"backstop":1,"owner":1,"watcher":1},"changed_nothing":1,"changed_nothing_by_cause":{"watcher":1}}' "$(jq -c .wakes <<<"$row")"
 check "tokens: once per API call, weighted, per open entry, and the no-change share" \
   '{"total":125,"weighted":71,"per_open":35.5,"nothing_changed_share":0.08}' "$(jq -c .tokens <<<"$row")"
 R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9 >/dev/null
@@ -219,5 +219,17 @@ check "the row is stamped with the running copy's version by default" \
   a "${day}T15:00:05Z" m9 "$(use 1 0 1)" "[$(bash_call "bash skills/super-agent/scripts/owner-read.sh r.json --dir d")]"; } > "$tmp/t4.jsonl"
 check "an owner read writes the file reconcile reads, so its wake changed something" 0 \
   "$(R --day "$day" --transcript "$tmp/t4.jsonl" --version 9.9.9 | jq .row.wakes.changed_nothing)"
+
+# --- the no-change line pattern: status.sh's exact form, its near misses refused --
+source "$s/lib/changed.sh"
+# shellcheck disable=SC2154  # sa_no_change_re is set by lib/changed.sh
+ncl() { jq -rn --arg t "$1" --arg re "$sa_no_change_re" '$t | test($re)'; }
+for t in "No change" "No change: 1 needs you, 3 running, 2 waiting" "No change: 12 running" "No change: 1 needs you, 2 waiting"; do
+  check "the no-change line is counted: $t" true "$(ncl "$t")"
+done
+for t in "No change: 0 running" "No change: 2 waiting, 1 running" "No change: 1 running, 1 running" \
+  "No change, all quiet" "no change: 1 running" " No change" "No change: 1 running at 10:00" "No change: 1 needs you, "; do
+  check "a near miss is not: $t" false "$(ncl "$t")"
+done
 
 finish

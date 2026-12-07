@@ -122,29 +122,31 @@ watch that you did not launch is adopted in place of steps 1 and 2
    `rethread`, which is rung 3's. On the first wake, compare `.thread.branch`
    from `t3 thread show` with the entry's branch: the PR is found by branch, so
    when they differ, `ledger.sh --ledger <ledger> set <key> branch <json>`.
-3. **Watch.** Start `scripts/watch.sh --ledger <ledger> --fleet <fleet>
-   --timeout 7000` (seconds) with Bash `run_in_background: true` and
-   `timeout: 7200000` (ms), then end your turn. On exit 1 `running`, one
-   already watches: end the turn. Keep one backstop schedule per super
-   agent thread, firing while the watcher lives too: `list_scheduled_tasks`
-   first, and only when none is bound here, `schedule_task` the `backstop` of
-   `scripts/schedules.sh --fleet <fleet>` (hourly, bound to this thread). When
-   `ledger.sh --ledger <ledger> list --open` is empty, `delete_scheduled_task`
-   it: the loop is done.
-4. **Wake.** The watcher's exit or the schedule wakes you. A watcher wake runs
-   step 5. A backstop wake runs `scripts/pulse.sh --ledger <ledger> --fleet
-   <fleet>` instead, with step 5's flags. Read its `skill` first (below).
-   `end_turn` true (`alive` true, `changed` false) ends the turn: it posts
-   nothing, and reads nothing else; `alive` false starts the watcher; `changed`
-   true makes its `summary` the answer step 5 acts on. **A stale copy**
-   (`skill.stale` true in a pulse or reconcile answer): say so once in chat
+3. **Watch.** While the `backstop` of `scripts/schedules.sh --fleet <fleet>
+   --ledger <ledger>` is `enabled`, keep one hourly backstop schedule bound
+   here (`list_scheduled_tasks`, then `schedule_task` if none); otherwise
+   `delete_scheduled_task` it. Then ask `scripts/watch.sh --ledger <ledger>
+   --owed` in the foreground: on `reconcile`, run step 5; on `watcher`, start
+   `scripts/watch.sh` with step 5's flags and `--timeout 7000` (seconds), Bash
+   `run_in_background: true` and `timeout: 7200000` (ms). Then end your turn.
+4. **Wake.** A watcher wake runs step 5. A backstop wake runs
+   `scripts/pulse.sh` with step 5's flags. Read its `skill` first (below).
+   `end_turn` true (`alive` true, `changed` false) posts the text and ends the
+   turn; `alive` false starts the watcher; `changed` true makes its `summary`
+   the answer step 5 acts on. **A stale copy**
+   (`skill.stale` true): say so once in chat
    ([handover](reference/handover.md#a-stale-copy)).
-5. **Reconcile.** Reconcile first on every wake, unless step 4's pulse just
-   ran it: `scripts/reconcile.sh --ledger <ledger> --fleet <fleet> --quota
-   <file> --instance <id>` (`<file>` and `<id>` from
+5. **Reconcile.** Reconcile first on every wake, unless the pulse ran it
+   or the watcher's answer carries a `summary`: `scripts/reconcile.sh
+   --ledger <ledger> --fleet <fleet> --quota <file> --instance <id>`
+   (`<file>` and `<id>` from
    [the status block](reference/status-block.md#every-wake)). Do each action
-   it prints (Acting on the summary), post its `status.block` (Escalation
-   format), then start the watcher again while an entry is open.
+   it prints (Acting on the summary), post its text (or status's block
+   when this wake recorded a need), then rerun step 3's `--owed`
+   question. **The text**, the lines after the JSON line
+   of a reconcile, pulse or watcher answer, is the wake's whole chat message:
+   post it as printed, adding nothing. Run those scripts bare, never through a
+   filter.
 
 The watcher, a schedule and a shell's exit wake you
 ([watch](reference/watching.md#watch)). A block from the
@@ -176,8 +178,7 @@ After it you post into a supervised thread only at one of the six
 ## Acting on the summary
 
 Reconcile prints what you owe as three lists, each row naming its entry; a row
-stays in every answer until you clear its cause, so a wake that does nothing
-prints it again. Per-row steps:
+stays in every answer until you clear its cause. Per-row steps:
 [reference/wake-actions.md](reference/wake-actions.md).
 
 - `cleanup`: a settled or closed entry's threads and worktree to tidy.
@@ -292,8 +293,7 @@ One fixed step, read from the ledger alone (never rebuild it from the
 transcript):
 `scripts/ledger.sh --ledger <ledger> self`, then
 `scripts/ledger.sh --ledger <ledger> list --open`, then `scripts/reconcile.sh`
-with step 5's flags, then start the watcher, then do the summary's rows (Acting
-on the summary), post its `status` as step 5 does, and launch its
+with step 5's flags, then act on its answer as step 5 does and launch its
 `ready` rows; `list`'s
 other `waiting` rows get a place rerun when a machine could have come back.
 Then check the morning report ([schedules](reference/lessons.md#schedules)

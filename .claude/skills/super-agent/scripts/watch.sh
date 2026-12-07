@@ -4,7 +4,7 @@
 # exit is what wakes the super agent.
 #
 #   watch --ledger <file> [--owed] [--interval <s>] [--timeout <s>] [--recheck <s>]
-#         [--stall-window <s>] [--wait-window <s>] [--fleet <file>]
+#         [--stall-window <s>] [--wait-window <s>] [--fleet <file>] [--quota <file>] [--instance <id>]
 #
 # Polls every open ledger entry, in ledger order, each `--interval` seconds
 # (default 30). A change is a difference from the entry's `observed` baseline,
@@ -55,15 +55,24 @@
 # again, and the next good read clears it silently. Each poll's failed read, each
 # linked-machine rest it sees and the wake that reports one are lines of
 # `remote-watch.jsonl` beside the ledger, which the scorecard counts.
+# It exits only when reconcile would print a changed row or an owed action. So on a
+# `checks-finished`, a `pr-opened` or a `stall-window` it runs `reconcile` itself (its
+# window, `--fleet`, `--quota` and `--instance` passed on) and exits only when the
+# answer is changed (`changed` in _lib.sh, a stall the stall window counted not
+# counting: below the cap it moves no row, and at the cap its `escalate` row does);
+# it then prints the event with reconcile's answer as `summary`, and reconcile's text
+# section after it. Otherwise reconcile has moved the baseline (a stall counted, the
+# window restarted) and it keeps watching, the same event of the same look held quiet
+# for the rest of this watch. A reconcile that fails leaves the event printed as before.
 # Settled and closed entries are not watched; a `merged` entry (PR merged,
 # thread still running) is, and wakes `run-finished` when the thread rests, unless
 # its `pr-merged` was held and has not been raised yet. The
 # ledger is read again each poll, so an entry added mid-watch is watched from
 # its next poll on (once `reconcile` has observed it). Only one watcher runs per
-# ledger: its pid is held in `<ledger>.watch`, and a second start exits 1 naming
-# the running one, so a backstop wake can start it blindly. Watch writes nothing
-# else but the SSH state and log above, so an unreconciled change is reported again
-# by the next watch. A super agent that stops answering its wakes is the wake
+# ledger: its pid is held in `<ledger>.watch`, and a second start returns at once,
+# exit 0, naming the running one and starting nothing. Watch itself writes nothing
+# else but the SSH state and log above (its own reconcile writes the ledger), so an
+# unreconciled change is reported again by the next watch. A super agent that stops answering its wakes is the wake
 # timer's (`wake-timer.sh`).
 #
 # `--owed` (the other flags unused) is the one read-only answer to whether a
@@ -73,34 +82,37 @@
 # no lock and writes nothing, and counts entries the way the watcher's own start
 # does: a `launching` entry is no open entry here.
 #
-# stdout: {key, thread, event, observed} for a change, `observed` the snapshot
+# stdout: {key, thread, event, observed} for a change, plus `summary` (reconcile's JSON
+#         answer) and then reconcile's text section on the lines after it when the
+#         watcher reconciled the event itself; `observed` the snapshot
 #         {status, run_count, pending, gate, waiting, rest_at, pr: {number, state[, merged_at, checks, head]}}; {key, thread,
 #         event, detail} for `thread-mismatch`, `thread-unreadable` and
 #         `pr-unreadable`; {key: null, thread: null, event: "machine-unreadable",
 #         machine, reason, since} for a machine unreadable 300 s; {key: null, thread: null, event: "timeout",
 #         watching, unobserved} once --timeout passes, `watching` the keys it
 #         polled and `unobserved` the open keys it skipped
-#         a watcher already running is {error, running: <pid, or null when
-#         its lock reads empty>}
+#         a watcher already running is {started: false, running: <pid, or
+#         null when its lock reads empty>}
 #         `--owed`: {owed: watcher|reconcile|none, open: <the open entries counted>}
 #         `event` is one of pr-merged, pr-closed, pending-approval,
 #         run-finished, stall-window, pr-opened, checks-finished,
 #         thread-mismatch, thread-unreadable, pr-unreadable, machine-unreadable or timeout
-# exit: 0 a change, the timeout or an `--owed` answer · 1 no open entry, none `reconcile` has
-#       observed yet, or a watcher already running · 2 usage, an unreadable
+# exit: 0 a change, the timeout, a watcher already running or an `--owed` answer · 1 no open
+#       entry, or none `reconcile` has observed yet · 2 usage, an unreadable
 #       ledger, or a lock it cannot take
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: watch --ledger <file> [--owed] [--interval <s>] [--timeout <s>] [--recheck <s>] [--stall-window <s>] [--wait-window <s>] [--fleet <file>]'
+usage='usage: watch --ledger <file> [--owed] [--interval <s>] [--timeout <s>] [--recheck <s>] [--stall-window <s>] [--wait-window <s>] [--fleet <file>] [--quota <file>] [--instance <id>]'
 sa_help "$usage" "$@"
 ledger='' interval=30 timeout='' recheck=90 window=$sa_stall_window wait_window=$sa_wait_window owed=false
-fleet=$sa_default_fleet
+fleet=$sa_default_fleet pass=() # pass: the flags its own reconcile takes
 while [ $# -gt 0 ]; do
   case $1 in
     --owed) owed=true; shift ;;
     --ledger) sa_flag_value "$usage" "${2:-}"; ledger=$2; shift 2 ;;
-    --fleet) sa_flag_value "$usage" "${2:-}"; fleet=$2; shift 2 ;;
+    --fleet) sa_flag_value "$usage" "${2:-}"; fleet=$2; pass+=("$1" "$2"); shift 2 ;;
+    --quota|--instance) sa_flag_value "$usage" "${2:-}"; pass+=("$1" "$2"); shift 2 ;;
     --interval) sa_flag_value "$usage" "${2:-}"; interval=$2; shift 2 ;;
     --timeout) sa_flag_value "$usage" "${2:-}"; timeout=$2; shift 2 ;;
     --recheck) sa_flag_value "$usage" "${2:-}"; recheck=$2; shift 2 ;;
@@ -161,8 +173,8 @@ for try in 1 2; do
   if ln "$mine" "$lock" 2>/dev/null; then break; fi
   pid=$(cat "$lock" 2>/dev/null)
   if watcher_alive "$lock"; then
-    jq -cn --arg p "$pid" '{error: "a watcher already runs on this ledger", running: (if $p == "" then null else ($p | tonumber) end)}'
-    printf 'a watcher already runs on this ledger (pid %s)\n' "${pid:-unknown}" >&2; exit 1
+    jq -cn --arg p "$pid" '{started: false, running: (if $p == "" then null else ($p | tonumber) end)}'
+    exit 0
   fi
   rm -f "$lock"
   [ "$try" -lt 2 ] || sa_tooling "cannot take $lock"
@@ -208,38 +220,11 @@ stall_window_of() {
        and $now - $since >= (if $n.waiting then $ww else $w end) then "stall-window" else empty end'
 }
 
-# A linked machine that cannot be read: the 300 s offer's state and the scorecard's log.
-down_file="$ledger.ssh-down" rlog="$(dirname "$ledger")/remote-watch.jsonl"
-down_after=300
-rest_logged='{}' # {<key>: <rest_at>}, each linked-machine rest logged once (Bash 3.2: no associative array)
-rlog_line() { # <jq filter> [<jq args>...]: one line of the remote log, stamped `at`
-  local f=$1; shift
-  jq -cn --argjson now "$(sa_now_s)" "$@" "{at: (\$now | todate)} + ($f)" >> "$rlog" 2>/dev/null || true
-}
+# Linked machines: one read per poll, and the offer past 300 s unreadable.
+source "$(dirname "${BASH_SOURCE[0]}")/watch.d/remote.sh" || sa_tooling "cannot source watch.d/remote.sh"
 
-# remote_poll: read every linked machine once (an owner-run entry's thread is the owner's,
-# so not read); log and hold each unreadable one, drop every other machine (read fine,
-# or no open entry left on it), and exit once with `machine-unreadable` past `down_after`.
-remote_poll() {
-  local state now m
-  sa_remote_read "$fleet" "$(jq -c '[.[] | select(.owner_run != true)]' <<<"$open")"
-  state=$(jq -c 'objects' "$down_file" 2>/dev/null) || state=''
-  [ -n "$state" ] || state='{}'
-  now=$(sa_now_s)
-  while IFS= read -r m; do
-    rlog_line '{event: "unreadable", machine: $d.machine, environment_id: $e, reason: $d.reason}' --argjson d "$(jq -c --arg e "$m" '.[$e]' <<<"$sa_remote_down")" --arg e "$m"
-  done < <(jq -r 'keys[]' <<<"$sa_remote_down")
-  state=$(jq -c --argjson d "$sa_remote_down" --argjson now "$now" '
-    [$d | to_entries[] | {key: (.value.machine // .key), value: .value.reason}] as $down
-    | with_entries(select(.key as $k | any($down[]; .key == $k)))
-    | reduce $down[] as $x (.; .[$x.key] = (.[$x.key] // {since: $now, offered: false}) + {reason: $x.value})' <<<"$state")
-  m=$(jq -r --argjson now "$now" --argjson a "$down_after" 'first(to_entries[] | select(.value.offered != true and $now - .value.since >= $a) | .key) // empty' <<<"$state")
-  [ -z "$m" ] || state=$(jq -c --arg m "$m" '.[$m].offered = true' <<<"$state")
-  if [ "$state" = '{}' ]; then rm -f "$down_file"; else printf '%s\n' "$state" > "$down_file"; fi
-  [ -n "$m" ] || return 0
-  jq -cn --arg m "$m" --argjson s "$state" '{key: null, thread: null, event: "machine-unreadable", machine: $m, reason: $s[$m].reason, since: ($s[$m].since | todate)}'
-  exit 0
-}
+# Whether an event wakes the super agent: some only on a changed reconcile.
+source "$(dirname "${BASH_SOURCE[0]}")/watch.d/woken.sh" || sa_tooling "cannot source watch.d/woken.sh"
 
 start=$SECONDS
 while :; do
@@ -292,10 +277,14 @@ while :; do
       fi
       [ -z "$event" ] && event=$(stall_window_of "$entry" "$obs")
       [ -z "$event" ] && continue
+      summary=''
+      # a quiet event's reconcile moved the ledger: the next poll reads it afresh
+      woken "$event" "$entry" "$obs" || break
       [ -z "$at_rest" ] || rlog_line '{event: "wake", key: $k, machine: $m, rest_at: ($r | tonumber | todate), reported: $ev}' \
         --arg k "$key" --arg m "$(jq -r '.machine // .environment_id' <<<"$entry")" --arg r "$at_rest" --arg ev "$event"
-      jq -cn --arg k "$key" --arg t "$thread" --arg e "$event" --argjson o "$obs" \
-        '{key: $k, thread: $t, event: $e, observed: $o}'
+      jq -cn --arg k "$key" --arg t "$thread" --arg e "$event" --argjson o "$obs" --arg s "$summary" \
+        '{key: $k, thread: $t, event: $e, observed: $o} + (if $s == "" then {} else {summary: ($s | fromjson)} end)'
+      [ -z "$summary" ] || printf '%s\n' "$text"
     else
       [ "$(jq -r '.error // ""' <<<"$entry")" = "$obs_kind" ] && continue
       jq -cn --arg k "$key" --arg t "$thread" --arg e "$obs_kind" --argjson d "$obs_detail" \

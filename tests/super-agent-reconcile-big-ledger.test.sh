@@ -24,7 +24,7 @@ for n in 5 6; do
 done
 jq -c '.pad = ("x" * 140000)' "$led" > "$tmp/big.json" && mv "$tmp/big.json" "$led"
 check "the test ledger is over 128 KiB" true "$([ "$(wc -c < "$led")" -gt 131072 ] && echo true)"
-out=$(bash "$s/reconcile.sh" --ledger "$led" 2>"$tmp/err"); rc=$?
+out=$(bash "$s/reconcile.sh" --ledger "$led" 2>"$tmp/err"); rc=$?; out=${out%%$'\n'*}
 check_rc "a ledger over 128 KiB reconciles" 0 "$rc"
 check "and reports its entries" "$repo#5 $repo#6" "$(jq -r '[.entries[].key] | join(" ")' <<<"$out")"
 check "with nothing on stderr" "" "$(cat "$tmp/err")"

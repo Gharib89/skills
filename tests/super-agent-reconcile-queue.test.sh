@@ -15,7 +15,7 @@ export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake
 sa_fake_install "$tmp/bin"
 led=$tmp/ledger.json
 repo=Gharib89/skills
-R() { bash "$s/reconcile.sh" --ledger "$led" "$@"; }
+R() { bash "$s/reconcile.sh" --ledger "$led" "$@" | sed -n 1p; }
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
 
 # fixture: tickets 5 and 6, just launched, each with a running thread, no PR and

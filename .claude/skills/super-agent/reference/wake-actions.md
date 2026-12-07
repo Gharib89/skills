@@ -89,7 +89,7 @@ By `reason`:
   link, the held call in the action, your recommendation in `--why`; a held
   thread is not a stall.
 - `fault` (`detail` the error kind): see [stall ladder](stall-ladder.md#errors);
-  start the watcher again after escalating.
+  after escalating, ask `--owed` as SKILL.md's step 3 does.
 - `stall-cap`: the entry is at rest at 3 stalls. A `stalled` row may print on
   the same wake: run rung 3 of the [stall ladder](stall-ladder.md) first, or
   judge it does not apply, then record the need.
