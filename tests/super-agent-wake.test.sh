@@ -79,8 +79,9 @@ L unneed $repo#5 >/dev/null; R >/dev/null
 stop
 out=$(P)
 check "a lock holding a dead pid is a dead watcher, started again" "true watcher" "$(runs "$out")"
+args=$(/bin/ps -p "$(jq .watcher.pid <<<"$out")" -o args=)
 check "its pid is a live watch.sh, holding the lock" "yes $(cat "$led.watch")" \
-  "$(/bin/ps -p "$(jq .watcher.pid <<<"$out")" -o args= | grep -q 'watch\.sh' && echo yes) $(jq .watcher.pid <<<"$out")"
+  "$(grep -q 'watch\.sh' <<<"$args" && echo yes) $(jq .watcher.pid <<<"$out")"
 check "and the wake ends the turn: nothing is left to judge" true "$(jq .end_turn <<<"$out")"
 check "a second wake finds it running and starts none" "true none" "$(runs "$(P)")"
 stopw; rm -f "$led.watch"
