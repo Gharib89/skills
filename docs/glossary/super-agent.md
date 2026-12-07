@@ -55,7 +55,7 @@ Any owner message that asks and tells nothing: why, what, when, how. A message t
 _Avoid_: owner ask (a request is an ask too), query
 
 **Answer-only turn**:
-The turn an owner question starts: the reply opens with an answer built from the record re-read in that turn, offers the fix as a numbered option recorded as a need with the reason word `ask-first`, and changes nothing. Only read-only calls and the watcher restart run in it, and no reconcile unless the watch guard asks. The owner's reply is the go. The observe hook logs each changing call made in one, and passes it.
+The turn an owner question starts: the reply opens with an answer built from the record re-read in that turn, offers the fix as a numbered option recorded as a need with the reason word `ask-first`, and changes nothing. Only read-only calls run in it, and no reconcile or wake command unless the watch guard asks, its answer then acted on as on any wake. The owner's reply is the go. The observe hook logs each changing call made in one, and passes it.
 _Avoid_: read-only mode, dry run
 
 **Ask-first action**:

@@ -22,10 +22,10 @@ its `summary`.
 ## settle
 
 The wake command tidied an ended entry and cleared its `cleanup_owed`: its
-worktree removed, or kept with worktree.sh's reason in the row's `kept` (report
-it to the owner), or none held. What is left is a T3 call only you have. Do
-cleanup's steps 1 and 2 for the row's `thread`. A helper still running is left
-as it is: no row returns for it.
+worktree removed, or kept with worktree.sh's reason in the row's `kept` (it
+posts nothing, as in cleanup's step 3), or none held. What is left is a T3 call
+only you have. Do cleanup's steps 1 and 2 for the row's `thread`. A helper still
+running is left as it is: no row returns for it.
 
 ## cleanup
 

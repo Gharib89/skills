@@ -8,7 +8,7 @@ rule; this page holds what backs it.
 
 - The reply opens with the answer, offers the fix as a numbered option, and
   changes nothing. Only read-only calls run in it, and the wake command when
-  the watch guard blocks the stop.
+  the watch guard blocks the stop, its answer then acted on as on any wake.
 - A message that asks and tells gets the answer first, then exactly the told
   action. A request phrased as a question ("can you launch 1234?") is a request.
 - The answer is built from the record, re-read in that turn: a ledger entry, a
