@@ -8,6 +8,7 @@
 - [An acknowledge mark](#an-acknowledge-mark)
 - [A ruling](#a-ruling)
 - [The digest](#the-digest)
+- [Away and off hours](#away-and-off-hours)
 
 `scripts/` is under this skill's base directory. Reconcile and the wake command
 print the block for you, as `status` in their answer (`status.sh --help` lists
@@ -46,6 +47,9 @@ way. Every `status` answer:
   **no-change line** (`no_change`) when it is empty: post that text as
   SKILL.md's step 4 says. A merge, a launch, a change to the waiting list and
   every need reach the owner this way.
+- `away`, present only on a run without `--digest` while away or in off hours,
+  is the [away line](#away-and-off-hours) to post in place of the block, which
+  is then empty.
 - `raised` lists the needs this block alerts: a need not alerted before, and a
   blocking need's one reminder. Nothing to do with it; the block carries them.
   A need you record after this wake's wake command is in no block yet: run
@@ -185,3 +189,51 @@ does, so the next block leaves them out.
 Run it on the owner's "status", at the morning report and on the wake where
 `ledger.sh list` shows `waiting` empty after the last block's `Waiting` row.
 Give detail about one ticket only when the owner asks about it.
+
+The first digest after an away or an off-hours stretch ends is the **return
+digest**: a bold `Back after <duration>: ...` headline, every open need in
+full, blocking needs first, a `Since <time>` section of what merged, launched
+and failed, then the rest of the digest with no `Needs you` row. The morning
+report is that text, so no second one is posted. A morning report already
+scheduled keeps its time: re-run `scripts/schedules.sh --fleet <fleet>` to move
+it to the start of work hours. A digest at a morning time inside off hours
+alerts no need.
+
+## Away and off hours
+
+The **posture file** (`posture.json` beside the ledger) is written only by
+`scripts/posture.sh` and read by the scripts that judge posture: status, watch,
+the wake timer's tick, setup and the scorecard. Run `posture.sh` only on the
+owner's own `away`, `away until HH:MM` or `back`; for other words about
+leaving, ask. Read the posture with `posture.sh --ledger <ledger> --fleet
+<fleet> show`. Convert the owner's time to 24-hour local `HH:MM`, and a
+duration to the clock time it ends.
+
+- `away` or `away until 17:00`: `posture.sh --ledger <ledger> --fleet <fleet>
+  away [until 17:00]`. Away means "reach me on the phone for a blocking need";
+  with no time it ends at the next start of work hours. A message from the owner
+  while away gets its answer and does not end away.
+- `back`: `posture.sh --ledger <ledger> --fleet <fleet> back`, then post
+  `status.sh --ledger <ledger> --digest`'s block as printed: the [return
+  digest](#the-digest).
+  Typed in off hours, it lasts until work hours next end.
+
+`posture.sh` exit 1 means the posture is set but publishing did not switch:
+tell the owner, quoting `publish.status`; the next tick retries.
+
+**Off hours** is the clock: a day outside the fleet file's `work_week` or a time
+outside its `work_hours`. It means "do not reach me": a blocking need raised
+then is alerted at the next start of work hours. `away` typed in off hours opts
+that stretch into phone alerts. A fleet file written before `work_hours`
+existed has none and is judged at `09:00-18:00`: re-run setup to set the
+owner's own hours.
+
+While away or in off hours the watcher holds every change that is not urgent
+([watch](watching.md#watch)). Each wake's text is then the **away line**, `Away
+since 13:50: 2 need you, 4 merged, 2 launched` (or `Off hours since 18:00:
+...`): post it as printed, never the block.
+
+The wake timer runs `posture.sh tick`, which switches T3 Connect publishing off
+at the start of off hours and on at the start of work hours (and `away` typed
+in off hours switches it on), then reads `t3 connect status` back. A tick that
+fails is retried at the next one.

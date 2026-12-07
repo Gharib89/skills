@@ -8,8 +8,9 @@
 #   schedules --fleet <file> [--ledger <file>] [--morning <HH:MM>] [--retro-day <0-6>]
 #
 # The morning report runs in the super agent's own thread at `--morning`
-# (default 08:00) on the fleet file's `work_week` (weekday numbers, 0 is
-# Sunday, in week order; default Monday to Friday). Every fire first counts the
+# (default the start of the fleet file's `work_hours`, 09:00 when it has none)
+# on the fleet file's `work_week` (weekday numbers, 0 is Sunday, in week order;
+# default Monday to Friday). Every fire first counts the
 # scorecard rows still missing (`scorecard.sh row`, whether or not a handover
 # follows), then hands over to a fresh super-agent thread only when
 # `handover.sh --due` says the loaded skill copy is stale; each
@@ -34,13 +35,15 @@
 #         `schedule` the `schedule_task` trigger object; `retro` is empty when
 #         the fleet file has no active repos
 # exit: 0 a proposal · 2 usage, an unreadable --ledger, or a fleet file that is unreadable or whose
-#       `work_week` is not a non-empty list of distinct days 0 to 6
+#       `work_week` is not a non-empty list of distinct days 0 to 6, or (with no
+#       --morning) whose `work_hours` is not one local range HH:MM-HH:MM
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
+source "$(dirname "${BASH_SOURCE[0]}")/lib/posture.sh" || sa_tooling "cannot source lib/posture.sh"
 
 usage='usage: schedules --fleet <file> [--ledger <file>] [--morning <HH:MM>] [--retro-day <0-6>]'
 sa_help "$usage" "$@"
-fleet='' ledger='' morning='08:00' day=''
+fleet='' ledger='' morning='' day=''
 while [ $# -gt 0 ]; do
   case $1 in
     --fleet) sa_flag_value "$usage" "${2:-}"; fleet=$2 ;;
@@ -56,6 +59,10 @@ done
 jq -e '((.active_repos // []) | type) == "array"' "$fleet" >/dev/null 2>&1 || sa_tooling "$fleet: not a fleet file (active_repos must be an array)"
 
 week=$(sa_work_week "$fleet") || { printf '%s\n' "$week"; exit 2; }
+if [ -z "$morning" ]; then
+  hours=$(sa_work_hours "$fleet") || { printf '%s\n' "$hours"; exit 2; }
+  morning=$(jq -r '"\(.start / 60 | floor | tostring | "0" + . | .[-2:]):\(.start % 60 | tostring | "0" + . | .[-2:])"' <<<"$hours")
+fi
 linked=false
 if [ -n "$ledger" ]; then
   sa_read "$ledger"

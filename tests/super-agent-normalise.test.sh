@@ -14,9 +14,11 @@ mkdir -p "$tmp/bin" "$tmp/tools" "$tmp/fake"
 for t in bash env jq awk sed grep cat cp mktemp mv rm mkdir dirname basename tr head tail date timeout sort cut find wc diff chmod; do
   ln -s "$(command -v "$t")" "$tmp/tools/$t" || exit 2
 done
-export PATH="$tmp/bin:$tmp/tools" SA_FAKE=$tmp/fake
+export PATH="$tmp/bin:$tmp/tools" SA_FAKE=$tmp/fake XDG_CONFIG_HOME=$tmp/config
 sa_fake_install "$tmp/bin"
 fleet=$tmp/fleet.json led=$tmp/ledger.json
+# present whatever the real clock reads: off hours would hold the block (posture.json beside the ledger)
+printf '{"present_until": 9999999999}\n' > "$tmp/posture.json"
 printf '%s\n' '{"machines":{"home":{"slots":5},"box":{"slots":5}},"active_repos":["Acme/Widgets"]}' > "$fleet"
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
 LC() { bash "$s/launch-check.sh" --fleet "$fleet" --ledger "$led" --own home --machine box --load 1 --free-gb 8 "$@"; }

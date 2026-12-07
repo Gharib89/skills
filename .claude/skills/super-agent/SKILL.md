@@ -111,10 +111,9 @@ not launch is adopted in place of steps 1 and 2
    --ledger <ledger>`, `<id>` the id `t3_thread_launch` returned, with no turn
    end between the two; post its `status`, or on an owner turn run step 4 and
    post its text instead, which starts the watcher. A triaged ticket now
-   shipping takes a new launch and record, never `rethread` (rung 3's). On the
-   first wake, compare `.thread.branch` from `t3 thread show` with the entry's
-   branch, and when they differ `ledger.sh --ledger <ledger> set <key> branch
-   <json>`.
+   shipping takes a new launch and record, never `rethread` (rung 3's). Check
+   its branch on the first wake
+   ([step-ins](reference/step-ins.md#sending-the-launch)).
 3. **Watch.** While the `backstop` of `scripts/schedules.sh --fleet <fleet>
    --ledger <ledger>` is `enabled`, keep one hourly backstop schedule bound
    here (`list_scheduled_tasks`, then `schedule_task` if none); otherwise
@@ -209,6 +208,8 @@ any thread the owner names, by its id.
   ([handing over](reference/handing-over.md)). The call guard refuses a send
   into a thread the ledger does not hold or the owner runs or steers.
 - "Reset its stalls": `reset-stalls <key>`, which records a ruling.
+- "Away", "away until 17:00", "back": `posture.sh`, and after `back` post the
+  return digest ([away](reference/status-block.md#away-and-off-hours)).
 
 ## Escalation
 

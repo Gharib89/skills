@@ -43,7 +43,8 @@
 #        [--reads <dir>] [--stall-window <s>] [--wait-window <s>]
 #
 # stdout: one JSON line {watcher, acted, changed, end_turn, summary, skill}, then the text
-#         section, the whole chat message: the status block, or the no-change line.
+#         section, the whole chat message: `wake_text` (lib/posture.sh) of the status
+#         answer, the away line, the status block or the no-change line.
 #         `watcher` {running, pid, owed}; `acted` {removed, launched}, the keys whose
 #         worktree went and {key, thread} per launch; `summary` reconcile's answer with
 #         the rows done taken out (a finished `cleanup` row as a `settle` row {key, thread,
@@ -57,6 +58,7 @@
 set -uo pipefail
 here=$(dirname "${BASH_SOURCE[0]}")
 source "$here/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
+source "$here/lib/posture.sh" || sa_tooling "cannot source lib/posture.sh"
 
 usage='usage: wake --ledger <file> [--fleet <file>] [--quota <file>] [--machine <key>] [--instance <id>] [--reads <dir>] [--stall-window <s>] [--wait-window <s>]'
 sa_help "$usage" "$@"
@@ -223,7 +225,8 @@ if [ "$launched" != '[]' ]; then
   after=$(jq -c '.status // null' "$ledger")
   sa_update "$ledger" '.status = $s' --argjson s "$before"; sa_unlock
   if st=$(bash "$here/status.sh" --ledger "$ledger" ${spass[@]+"${spass[@]}"}); then
-    text=$(jq -r 'if .block != "" then .block else .no_change end' <<<"$st")
+    # shellcheck disable=SC2154  # sa_jq_wake_text comes from lib/posture.sh
+    text=$(jq -r "$sa_jq_wake_text"'wake_text' <<<"$st")
   else
     # a failed status keeps reconcile's text, so the ledger keeps the status record that text came from
     sa_update "$ledger" '.status = $s' --argjson s "$after"; sa_unlock

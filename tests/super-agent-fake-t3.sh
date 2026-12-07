@@ -4,6 +4,9 @@
 #
 # `environment list --json`: `environments.json` after a migration warning.
 # `thread send <id> <msg>`: exit 1 for a thread with no file, else SA_T3_SEND_RC or SA_T3_RC.
+# `connect publish [--disable]`: records enabled or disabled in `publish`, exits SA_T3_PUBLISH_RC (0).
+# `connect status`: prints the indented line `Publish agent activity: <state>` (enabled until
+# `publish` says otherwise), or SA_T3_STATUS_LINE indented in its place; exits SA_T3_STATUS_RC (0).
 # `thread show <id> --json`: the migration warning, then `threads/<id>.json`.
 # `thread list --project <id> --json`: `thread-list.json`, else no threads.
 # `thread start <project> - --branch <b> ... --json`: exits SA_T3_START_RC when set,
@@ -16,6 +19,18 @@ if [ "$1 $2" = "environment list" ]; then
   warn
   [ -f "$SA_FAKE/environments.json" ] || { echo "environment list failed" >&2; exit 1; }
   cat "$SA_FAKE/environments.json"; exit 0
+fi
+if [ "$1 $2" = "connect publish" ]; then
+  [ "${SA_T3_PUBLISH_RC:-0}" = 0 ] || { echo "fake t3: publish failed" >&2; exit "$SA_T3_PUBLISH_RC"; }
+  if [ "${3:-}" = --disable ]; then echo disabled > "$SA_FAKE/publish"; else echo enabled > "$SA_FAKE/publish"; fi
+  exit 0
+fi
+if [ "$1 $2" = "connect status" ]; then
+  # the real shape (t3 connect status, 2026-12-07): a header, then indented lines
+  printf '%s\n' 'T3 Connect' '  Exposure: publish-only'
+  if [ -n "${SA_T3_STATUS_LINE:-}" ]; then printf '  %s\n' "$SA_T3_STATUS_LINE"
+  else printf '  Publish agent activity: %s\n' "$(cat "$SA_FAKE/publish" 2>/dev/null || echo enabled)"; fi
+  exit "${SA_T3_STATUS_RC:-0}"
 fi
 if [ "$1 $2" = "thread send" ]; then
   [ -f "$SA_FAKE/threads/$3.json" ] || { echo "thread $3 not found" >&2; exit 1; }

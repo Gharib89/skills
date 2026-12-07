@@ -5,7 +5,7 @@
 #
 #   watch --ledger <file> [--owed] [--interval <s>] [--timeout <s>] [--recheck <s>]
 #         [--stall-window <s>] [--wait-window <s>] [--fleet <file>] [--quota <file>] [--instance <id>]
-#         [--wake <thread>]
+#         [--hold <s>] [--wake <thread>]
 #
 # Polls every open ledger entry, in ledger order, each `--interval` seconds
 # (default 30). A change is a difference from the entry's `observed` baseline,
@@ -77,6 +77,13 @@
 # unreconciled change is reported again by the next watch. A super agent that stops answering its wakes is the wake
 # timer's (`wake-timer.sh`).
 #
+# While the owner is away or in off hours (`sa_posture`, lib/posture.sh) it wakes at once only
+# for a permission hold, a run finished at its merge gate, a fault, or an event whose own
+# reconcile raised a blocking need, an escalation, a stall to nudge or a ready row to launch
+# (watch.d/woken.sh). Any other change is held: it keeps watching, and exits once with `held`
+# when `--hold` seconds (default 3600) have passed since the first held change, or at once when
+# the owner is present again; an urgent exit reports everything and ends the hold.
+#
 # `--owed` (the other flags unused) is the one read-only answer to whether a
 # watcher is owed, asked by the watch guard (`watch-guard.sh`): `watcher` when an
 # open entry has been observed and no live watch.sh holds the lock, `reconcile`
@@ -93,7 +100,8 @@
 #         {status, run_count, pending, gate, waiting, rest_at, pr: {number, state[, merged_at, checks, head]}}; {key, thread,
 #         event, detail} for `thread-mismatch`, `thread-unreadable` and
 #         `pr-unreadable`; {key: null, thread: null, event: "machine-unreadable",
-#         machine, reason, since} for a machine unreadable 300 s; {key: null, thread: null, event: "timeout",
+#         machine, reason, since} for a machine unreadable 300 s; {key: null, thread: null,
+#         event: "held", since} (the first held change, ISO) when a hold ends; {key: null, thread: null, event: "timeout",
 #         watching, unobserved} once --timeout passes, `watching` the keys it
 #         polled and `unobserved` the open keys it skipped
 #         a watcher already running is {started: false, running: <pid, or
@@ -101,18 +109,18 @@
 #         `--owed`: {owed: watcher|reconcile|none, open: <the open entries counted>}
 #         `event` is one of pr-merged, pr-closed, pending-approval,
 #         run-finished, stall-window, owner-run-due, pr-opened, checks-finished,
-#         thread-mismatch, thread-unreadable, pr-unreadable, machine-unreadable or timeout
+#         thread-mismatch, thread-unreadable, pr-unreadable, machine-unreadable, held or timeout
 # exit: 0 a change, the timeout, a watcher already running or an `--owed` answer · 1 no open
 #       entry, or none `reconcile` has observed yet · 2 usage, an unreadable
-#       ledger, or a lock it cannot take
+#       ledger, posture or fleet file, or a lock it cannot take
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: watch --ledger <file> [--owed] [--interval <s>] [--timeout <s>] [--recheck <s>] [--stall-window <s>] [--wait-window <s>] [--fleet <file>] [--quota <file>] [--instance <id>] [--wake <thread>]'
+usage='usage: watch --ledger <file> [--owed] [--interval <s>] [--timeout <s>] [--recheck <s>] [--stall-window <s>] [--wait-window <s>] [--fleet <file>] [--quota <file>] [--instance <id>] [--hold <s>] [--wake <thread>]'
 sa_help "$usage" "$@"
 source "$(dirname "${BASH_SOURCE[0]}")/watch.d/wake.sh" || sa_tooling "cannot source watch.d/wake.sh"
 watch_wake "${BASH_SOURCE[0]}" "$@"
-ledger='' interval=30 timeout='' recheck=90 window=$sa_stall_window wait_window=$sa_wait_window owed=false
+ledger='' interval=30 timeout='' recheck=90 window=$sa_stall_window wait_window=$sa_wait_window owed=false hold=3600
 fleet=$sa_default_fleet pass=() # pass: the flags its own reconcile takes
 while [ $# -gt 0 ]; do
   case $1 in
@@ -123,6 +131,7 @@ while [ $# -gt 0 ]; do
     --interval) sa_flag_value "$usage" "${2:-}"; interval=$2; shift 2 ;;
     --timeout) sa_flag_value "$usage" "${2:-}"; timeout=$2; shift 2 ;;
     --recheck) sa_flag_value "$usage" "${2:-}"; recheck=$2; shift 2 ;;
+    --hold) sa_flag_value "$usage" "${2:-}"; hold=$2; shift 2 ;;
     --stall-window) sa_flag_value "$usage" "${2:-}"; sa_window_flag "$usage" "$2"; window=$2; shift 2 ;;
     --wait-window) sa_flag_value "$usage" "${2:-}"; sa_window_flag "$usage" "$2"; wait_window=$2; shift 2 ;;
     *) sa_tooling "$usage" ;;
@@ -131,6 +140,7 @@ done
 case $interval in ''|0|*[!0-9]*) sa_tooling "$usage" ;; esac
 case $timeout in *[!0-9]*) sa_tooling "$usage" ;; esac
 case $recheck in ''|*[!0-9]*) sa_tooling "$usage" ;; esac
+case $hold in ''|*[!0-9]*) sa_tooling "$usage" ;; esac
 [ -n "$ledger" ] || sa_tooling "$usage"
 
 # load: the ledger's open, observed entries in $open and the open ones not yet
@@ -202,11 +212,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/watch.d/events.sh" || sa_tooling "cannot 
 source "$(dirname "${BASH_SOURCE[0]}")/watch.d/remote.sh" || sa_tooling "cannot source watch.d/remote.sh"
 
 # Whether an event wakes the super agent: some only on a changed reconcile.
+source "$(dirname "${BASH_SOURCE[0]}")/watch.d/held.sh" || sa_tooling "cannot source watch.d/held.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/watch.d/woken.sh" || sa_tooling "cannot source watch.d/woken.sh"
 
 start=$SECONDS
 while :; do
   load
+  held_poll
   remote_poll
   while IFS= read -r entry; do
     key=$(jq -r .key <<<"$entry") thread=$(jq -r .thread <<<"$entry")

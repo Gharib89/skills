@@ -11,7 +11,7 @@ s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/fake"
-export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake
+export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake XDG_CONFIG_HOME=$tmp/config
 sa_fake_install "$tmp/bin"
 led=$tmp/ledger.json
 repo=Gharib89/skills
@@ -139,9 +139,10 @@ check "and names the field" "$led: status is not an object with merged_ack and f
 # --- no script writes the ledger but sa_update -----------------------------------
 # sa_write is the bare write; outside lib/ledger-io.sh it may name only the fleet and
 # quota files and the super agent folder's settings (the hooks, the cut and its
-# skills.json), never a ledger.
+# skills.json) and posture.sh its posture file under sa_lock, never a ledger.
 check "sa_write names no ledger outside sa_update" "" \
   "$(grep -rn 'sa_write' "$s" | grep -v "^$s/lib/ledger-io.sh:" | grep -v 'sa_write "\$fleet' | grep -v 'sa_write "\$fleet_file"' | grep -v 'sa_write "\$save"' \
+    | grep -v "^$s/posture.sh:.*sa_write \"\\\$file\"" \
     | grep -vE "^$s/lib/home.sh:.*\(sa_write \"(\\\$settings|\\\$cut_file|\\\$\(sa_home_skills\))\"")"
 check "nothing redirects into a ledger" "" "$(grep -rnE '>>? *"\$(ledger|led|1)"' "$s")"
 

@@ -5,9 +5,11 @@ s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/bin" "$tmp/fake"
-export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake
+export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake XDG_CONFIG_HOME=$tmp/config
 sa_fake_install "$tmp/bin"
 led=$tmp/ledger.json
+# present whatever the real clock reads: off hours would hold the block (posture.json beside the ledger)
+printf '{"present_until": 9999999999}\n' > "$tmp/posture.json"
 repo=Gharib89/skills
 W() { bash "$s/watch.sh" --ledger "$led" --interval 1 --recheck 0 "$@"; }
 calls() { cat "$SA_FAKE/calls" 2>/dev/null; }

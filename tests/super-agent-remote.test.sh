@@ -17,6 +17,8 @@ mkdir -p "$tmp/bin" "$tmp/fake"
 export PATH="$tmp/bin:$PATH" SA_FAKE=$tmp/fake
 sa_fake_install "$tmp/bin"
 led=$tmp/ledger.json fleet=$tmp/fleet.json
+# present whatever the real clock reads: off hours would hold the watcher (posture.json beside the ledger)
+printf '{"present_until": 9999999999}\n' > "$tmp/posture.json"
 repo=Gharib89/skills
 printf '%s\n' '{"machines": {"alpha": {"environment_id": "env-a", "ssh": "alpha", "slots": 3},
   "beta": {"environment_id": "env-b", "ssh": "me@beta", "slots": 3}}}' > "$fleet"

@@ -35,6 +35,12 @@
 # fails, keeps its previous facts and is probed on the next run that finds it
 # reachable.
 #
+# The fleet file's `work_hours` ("HH:MM-HH:MM", proposed 09:00-18:00 beside `work_week`,
+# the owner's value kept) is refused by name when it is no such range with its start
+# before its end. Setup also reads `t3 connect status` and warns when it does not
+# say `Publish agent activity: enabled` (the phone gets nothing; no warning while the
+# posture has publishing off) or fails (setup.d/publish.sh); it never fails for it.
+#
 # Every linked machine also carries a tested `ssh` string, and --check-only adds a
 # check-only machine: setup.d/machines.sh says how.
 #
@@ -106,6 +112,7 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 source "$(dirname "${BASH_SOURCE[0]}")/lib/ssh.sh" || { printf '{"error":"cannot source lib/ssh.sh"}\n'; exit 2; }
+source "$(dirname "${BASH_SOURCE[0]}")/lib/posture.sh" || { printf '{"error":"cannot source lib/posture.sh"}\n'; exit 2; }
 
 usage='usage: setup (--propose | --write) [--fleet <file>] [--name <machine>] [--instances <file>] [--settings <file>] [--ssh <machine>=<ssh string>]... [--check-only <machine>=<ssh string>]...'
 sa_help "$usage" "$@"
@@ -164,6 +171,7 @@ if [ -f "$fleet_file" ]; then
     elif ((if .work_week == null then [1] else .work_week end) | type == "array" and length > 0 and length == (unique | length) and all(type == "number" and . >= 0 and . <= 6 and . == floor)) | not then "work_week must be a non-empty list of distinct weekday numbers 0 to 6"
     else empty end' "$fleet_file")
   [ -z "$bad" ] || sa_tooling "$fleet_file: $bad"
+  hours_check=$(sa_work_hours "$fleet_file") || { printf '%s\n' "$hours_check"; exit 2; }
   sa_fleet_no_brief "$fleet_file"
   existing=$(cat "$fleet_file")
 fi
@@ -201,8 +209,8 @@ probe_out=$(bash "$(dirname "${BASH_SOURCE[0]}")/probe.sh" --json 2>/dev/null </
 local_m=$(jq -c "$machine_jq"' machine(.; $f; {reserve: 1})' --argjson f "$floor_gb" <<<"$probe_out")
 ! jq -e .gpu_failed >/dev/null <<<"$probe_out" || warn "nvidia-smi failed: gpu left as the file has it"
 facts=$(jq -cn --arg n "$name" --arg h "$host" --argjson m "$local_m" '{machines: {($n): ($m.facts + {hostname: $h})}}')
-proposed=$(jq -cn --arg n "$name" --argjson m "$local_m" --argjson f "$floor_gb" --arg last_fix "$last_fix_new" \
-  '{machines: {($n): $m.proposal}, thread_ram_floor_gb: $f, active_repos: [], work_week: [1,2,3,4,5], five_hour_floor: 0.1, weekly_reserve: 0.05,
+proposed=$(jq -cn --arg n "$name" --argjson m "$local_m" --argjson f "$floor_gb" --arg last_fix "$last_fix_new" --arg wh "$sa_work_hours_default" \
+  '{machines: {($n): $m.proposal}, thread_ram_floor_gb: $f, active_repos: [], work_week: [1,2,3,4,5], work_hours: $wh, five_hour_floor: 0.1, weekly_reserve: 0.05,
     waivers: [
       {id: "codex-usage-limit", condition: "Codex answers a review request with a usage-limit notice: drive the fallback reviewer and record Codex as not landed; do not hold the merge gate for it."},
       {id: "offline-live-e2e", condition: "A live end-to-end proof needs a real T3 server or other machines: prove it through the scripts over fake CLIs and say so in the PR body."},
@@ -210,6 +218,9 @@ proposed=$(jq -cn --arg n "$name" --argjson m "$local_m" --argjson f "$floor_gb"
 
 source "$(dirname "${BASH_SOURCE[0]}")/setup.d/machines.sh" || { printf '{"error":"cannot source setup.d/machines.sh"}\n'; exit 2; }
 linked_machines
+
+source "$(dirname "${BASH_SOURCE[0]}")/setup.d/publish.sh" || { printf '{"error":"cannot source setup.d/publish.sh"}\n'; exit 2; }
+publish_check
 
 # GitHub accounts, the active one marked.
 if acct=$(gh auth status --json hosts 2>/dev/null </dev/null) \

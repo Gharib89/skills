@@ -34,7 +34,8 @@ skill's base directory.
    on the next run.
 3. Show the owner the proposal: each machine's slots,
    the thresholds, the `work_week` (weekday numbers in week order, 0 is
-   Sunday; proposed Monday to Friday), each of `instances` with its driver,
+   Sunday; proposed Monday to Friday) and `work_hours` (one local range,
+   proposed `09:00-18:00`), each of `instances` with its driver,
    instance id, quota source and auth result, each provider marked
    `unavailable` with its `reason` (a `cursor` or `grok` instance is `unknown`,
    not `unavailable`: no CLI prints its usage, `grok usage` points to `/usage`
@@ -44,7 +45,9 @@ skill's base directory.
    and every line of `warnings` (a failed probe over ssh
    lands there; so does a Claude instance with no
    `env.CLAUDE_CONFIG_DIR`: with none it reads the default account, so each
-   extra account needs its own).
+   extra account needs its own; so does a `t3 connect status` that fails or
+   does not say `Publish agent activity: enabled`, since the phone then gets
+   nothing, unless the posture has publishing off, as in off hours).
    Each provider carries `weekly_weight` 1 and the file `five_hour_floor` 0.1
    and `weekly_reserve` 0.05; a codex instance also its own `five_hour_floor`
    0.3 and `weekly_reserve` 0.1, which a Codex review request is declined under.
@@ -73,8 +76,9 @@ skill's base directory.
    the owner connects once by hand first: setup never accepts a new host key. A
    machine the owner wants to check but not place work on is added with
    `--check-only <machine>=<string>`.
-4. Ask the owner to confirm or adjust it, the `work_week` set to their own
-   working days (the morning report and the retro follow it). After the yes,
+4. Ask the owner to confirm or adjust it, the `work_week` and `work_hours` set
+   to their own working days and hours (the morning report, the retro and
+   [off hours](status-block.md#away-and-off-hours) follow them). After the yes,
    run it again with `--write` and the same flags, then apply the
    owner's adjustments by editing the written file.
 5. Tell the owner to keep the fleet file in their dotfiles, so every machine a

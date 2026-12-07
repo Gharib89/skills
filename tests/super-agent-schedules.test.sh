@@ -30,7 +30,7 @@ check_rc "schedules with a day outside 0 to 6 exits 2" 2 "$(S --retro-day 7 >/de
 # --- the schedule proposal -------------------------------------------------------
 out=$(S); rc=$?
 check_rc "schedules exits 0" 0 "$rc"
-check "a morning report in this thread on weekdays at 08:00" 'this-thread fixed_time 08:00 [1,2,3,4,5]' \
+check "a morning report in this thread on weekdays at the work hours start, 09:00 by default" 'this-thread fixed_time 09:00 [1,2,3,4,5]' \
   "$(jq -r '.morning | "\(.bind) \(.schedule.type) \(.schedule.timeOfDay) \(.schedule.weekdays | tojson)"' <<<"$out")"
 check "the morning prompt counts the missing scorecard rows first, every fire, then hands over only when handover.sh --due says so" true \
   "$(jq '.morning.prompt | startswith("Morning report: first count the missing scorecard rows, scripts/scorecard.sh row --ledger <ledger>") and contains("never a hold") and contains("scripts/handover.sh --due") and contains("`due` is true") and contains("hand over nothing")' <<<"$out")"
@@ -57,6 +57,14 @@ printf 'not json\n' > "$tmp/bad.json"
 check_rc "an unreadable ledger exits 2" 2 "$(S --ledger "$tmp/bad.json" >/dev/null 2>&1; echo $?)"
 out=$(S --morning 07:30 --retro-day 1)
 check "the time and day are flags" '07:30 1' "$(jq -r '"\(.morning.schedule.timeOfDay) \(.retro[0].schedule.weekdays[0])"' <<<"$out")"
+# --- the morning report runs at the fleet file's work hours start ----------------
+jq '.work_hours = "07:15-16:00"' "$fleet" > "$tmp/hours.json"
+out=$(bash "$s/schedules.sh" --fleet "$tmp/hours.json")
+check "the morning report runs at the work hours start" '07:15' "$(jq -r .morning.schedule.timeOfDay <<<"$out")"
+out=$(bash "$s/schedules.sh" --fleet "$tmp/hours.json" --morning 06:00)
+check "an explicit --morning still wins" '06:00' "$(jq -r .morning.schedule.timeOfDay <<<"$out")"
+jq '.work_hours = "9-18"' "$fleet" > "$tmp/badhours.json"
+check_rc "a malformed work_hours exits 2" 2 "$(bash "$s/schedules.sh" --fleet "$tmp/badhours.json" >/dev/null 2>&1; echo $?)"
 # --- the work week comes from the fleet file ------------------------------------
 jq '.work_week = [0,1,2,3,4]' "$fleet" > "$tmp/sun.json"
 out=$(bash "$s/schedules.sh" --fleet "$tmp/sun.json")

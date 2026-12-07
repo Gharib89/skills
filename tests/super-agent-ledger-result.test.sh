@@ -9,8 +9,11 @@ source tests/lib.sh
 
 s=skills/super-agent/scripts
 tmp=$(mktemp -d) || exit 2
+export XDG_CONFIG_HOME=$tmp/config
 trap 'rm -rf "$tmp"' EXIT
 led=$tmp/ledger.json
+# present whatever the real clock reads: off hours would hold the block (posture.json beside the ledger)
+printf '{"present_until": 9999999999}\n' > "$tmp/posture.json"
 L() { bash "$s/ledger.sh" --ledger "$led" "$@"; }
 
 out=$(L add --task second-view-1 --result "Second view on acme/widgets#4: 9 points https://github.com/acme/widgets/issues/4#issuecomment-1" \

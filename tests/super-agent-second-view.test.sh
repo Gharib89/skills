@@ -10,7 +10,7 @@ source tests/super-agent-fake.sh
 source tests/super-agent-route-lib.sh
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
-export SA_FAKE=$tmp/fake
+export SA_FAKE=$tmp/fake XDG_CONFIG_HOME=$tmp/config
 source tests/super-agent-second-view-lib.sh
 sv_install
 git init -q "$repo" && git -C "$repo" -c user.email=a@b -c user.name=n commit -q --allow-empty -m init || exit 2

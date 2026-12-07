@@ -51,7 +51,7 @@
 #         followed a passed request; each of the other three from the logs beside the
 #         ledger, null with no log), one line per row to raise; `week`
 #         is the first and last work day read for a window of work days
-# exit: 0 answered · 2 usage, an unreadable ledger or fleet file, no thread id, no transcript
+# exit: 0 answered · 2 usage, an unreadable ledger, fleet or posture file, no thread id, no transcript
 #       for it, an unread version, a malformed transcript, log, trial table, quota or review-check history, targets or
 #       pattern file, a week or work day missing its row, or a file that could not
 #       be read or written
@@ -127,6 +127,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/floor.sh" || sa_tooling "cann
 source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/wakes.sh" || sa_tooling "cannot source scorecard.d/wakes.sh"
 
 source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/slim.sh" || sa_tooling "cannot source scorecard.d/slim.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/scorecard.d/quiet.sh" || sa_tooling "cannot source scorecard.d/quiet.sh"
 
 rows='' counted=() skipped=()
 for day in "${days[@]}"; do
@@ -258,6 +259,7 @@ row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
    tokens: {total: ($tok | total), weighted: ($tok | weighted | round), per_open: ($tok | weighted | per($open)),
      nothing_changed_share: (if ($tok | weighted) > 0 then (($nctok | weighted) / ($tok | weighted) * 100 | round) / 100 else null end)}}
   ' <<<"$slim") || sa_tooling "cannot count the row for $day"
+card_quiet "$day"
 rows+="$row"$'\n' counted+=("$day")
 done
 

@@ -49,6 +49,29 @@ after windows are read this way.
   `No change: 1 needs you, 3 running`. `after_no_action` counts the wakes
   that changed nothing yet posted a message, in all and `by_cause` (baseline
   31 on 19 Nov; target 0 from the watcher).
+- **Messages while the owner is not typing**: `messages.per_hour_not_typing`
+  rates the messages in gaps of 60 minutes or more between the owner's own
+  typed messages (a turn start that is no watcher, timer, backstop or other
+  wake line), a gap running to the next one, or after the last one to the
+  transcripts' last entry, cut to the day. `all` and `quiet` each give `hours`,
+  `messages` and `per_hour` (`null` with no hours); `quiet` keeps the minutes
+  in off hours (outside the fleet file's `work_week` and `work_hours`) or in
+  the away window of `posture.json` (ended by a `back`; only the latest one is
+  known), and `quiet_share` is its share of `all`'s messages. Baseline 5.7 an
+  hour (45 messages in 474 minutes of the three longest gaps, measured from
+  the pinned thread's 19 Nov transcript); `quiet.per_hour` targets 1 or less.
+  The 60 minutes is a guess that holds those gaps (about 158 minutes each),
+  not re-measured on that day.
+- **Pushes**: `pushes` counts, from the T3 service log (`SA_T3_SERVICE_LOG`,
+  default `~/.t3/userdata/logs/boot-service.log`), the pinned thread's
+  turn-end pushes: `publishing agent activity for thread` entries with that
+  thread id and a `completed` or `failed` phase, the third of a turn's pushes
+  and the only one that notifies the phone (measured by a probe of how the
+  phone is kept silent in off hours). `turn_end` is the day's count and
+  `off_hours` those outside work hours, target 0. The entries have a
+  time and no date, so the date is counted back from the log's last write, a
+  day for each time that runs backwards: a silent day in the log shifts the
+  dates before it. `null` with no readable log or no thread id, never 0.
 - **Nothing changed**: a message matching any pattern in
   [nothing-changed.txt](nothing-changed.txt), case-insensitive.
 - **Wake**: a turn start, a user entry that is no tool result and no harness

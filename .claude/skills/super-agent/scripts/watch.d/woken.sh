@@ -11,9 +11,17 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/owner-run.sh" || sa_tooling "canno
 # woken <event> <entry> <snapshot>: whether this event wakes the super agent. A
 # checks-finished, pr-opened, stall-window or owner-run-due does only when its own reconcile prints a
 # changed row or an owed action, which it then prints; a look already held quiet stays so.
+# While the owner is away or in off hours (`posture_held`, watch.d/held.sh) every event but a
+# permission hold and a run finished at a gate (a gate to judge) is reconciled this way, and wakes
+# only for an urgent answer: a blocking need it raised, an escalation, a stall to nudge or a
+# ready row to launch. A changed answer that is none of those is held for the `held` wake.
 quiet='{}'
 woken() {
-  case $1 in checks-finished|pr-opened|stall-window|owner-run-due) ;; *) return 0 ;; esac
+  if $posture_held; then
+    case $1 in pending-approval) return 0 ;; run-finished) [ "$(jq -r '.gate == true' <<<"$3")" != true ] || return 0 ;; esac
+  else
+    case $1 in checks-finished|pr-opened|stall-window|owner-run-due) ;; *) return 0 ;; esac
+  fi
   local fp ans held c
   fp=$(jq -cn --arg e "$1" --argjson x "$2" --argjson o "$3" '[$e, $x.rest_since, $x.stalls, $x.error, $o] | tostring')
   [ "$(jq -r --arg k "$key" --arg f "$fp" '.[$k] == $f' <<<"$quiet")" != true ] || return 1
@@ -22,8 +30,13 @@ woken() {
   sa_answer "$ans"
   held=$(sa_held "$ledger")
   # a read that fails is never a verdict: it wakes
-  c=$(jq -r --argjson held "$held" "$sa_jq_norm$sa_jq_changed"'changed($held; false)' <<<"$summary") || { summary='' text=''; return 0; }
-  [ "$c" != true ] || return 0
+  c=$(jq -r --argjson held "$held" --argjson hold "$posture_held" "$sa_jq_norm$sa_jq_changed"'changed($held; false) as $c
+    | if ($hold | not) then (if $c then "wake" else "quiet" end)
+      elif any((.status.raised // [])[]; .class == "blocking") or ((.escalate // []) | length) > 0 or ((.stalled // []) | length) > 0
+        or ($c and ((.ready // []) | length) > 0) then "wake"
+      elif $c then "hold" else "quiet" end' <<<"$summary") || { summary='' text=''; return 0; }
+  [ "$c" != wake ] || return 0
+  [ "$c" != hold ] || held_mark
   quiet=$(jq -c --arg k "$key" --arg f "$fp" '.[$k] = $f' <<<"$quiet")
   return 1
 }

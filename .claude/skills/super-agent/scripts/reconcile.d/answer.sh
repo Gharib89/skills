@@ -6,6 +6,8 @@
 
 # shellcheck disable=SC2154  # ledger, doc, status_flags and the lists come from reconcile.sh and _lib.sh
 
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/posture.sh" || sa_tooling "cannot source lib/posture.sh"
+
 # reconcile_outcomes: leaves $outcomes, a map from each triage entry owing cleanup to what its
 # issue shows now (`closed`, `ready`, `parent`, `needs-info` or `none`; null with an
 # `issue-unreadable` error when the read failed or lacks a field the outcome needs: its
@@ -79,8 +81,6 @@ reconcile_answer() {
        | select($r != null and (needed(.key; $r.reason) | not)) | {key, thread, reason: $r.reason, detail: $r.detail}]
        + $rem),
      errors: $errs, skill: $sk, status: $status}' <<<"$doc" || return
-  # The text section, the whole chat message for this wake: the changed block, else
-  # the no-change line, else the status error.
-  jq -r 'if (.block // "") != "" then .block elif .no_change != null then .no_change
-    else "Status failed: \(.error // "no answer")" end' <<<"$status"
+  # The text section, the whole chat message for this wake (`wake_text`, lib/posture.sh).
+  jq -r "$sa_jq_wake_text"'wake_text' <<<"$status"
 }
