@@ -43,9 +43,9 @@ this thread settles itself. The old thread, in this order:
    `Handover: read <bearings file>. Morning report at <HH:MM>.` If the launch
    fails, recreate the deleted schedules (the backstop only while
    `schedules.sh --fleet <fleet> --ledger <ledger>` answers it `enabled`),
-   run the wake command (SKILL.md step 4), post the `status.sh --ledger
-   <file> --digest` block and say in one chat line that the handover failed:
-   the next morning retries.
+   run the wake command (SKILL.md step 4) and post the `status.sh --ledger
+   <file> --digest` block in place of its text, then say in one chat line that
+   the handover failed: the next morning retries.
 5. Settle this thread: `t3_thread_organize` action `settle` on it.
 6. Post one line in chat: `Pin the new super agent: <link>`, the successor's
    `link`. No T3 tool pins a thread.
@@ -53,12 +53,12 @@ this thread settles itself. The old thread, in this order:
 **When your first message carries a `Handover:` line, you are the
 successor.** Record your own thread id first, `scripts/ledger.sh --ledger
 <ledger> self`, replacing your predecessor's. Read the bearings file it names,
-run After a restart or
-compaction, then recreate the schedules bound to this thread with no question
-asked (the owner's yes to the morning report covers them): the morning report
-from `scripts/schedules.sh --fleet <fleet> --morning <HH:MM>`, `<HH:MM>` from
-the `Handover:` line, and the backstop as SKILL.md's The loop step 3 says.
-Then post the `status.sh --ledger <file> --digest` block.
+run After a restart or compaction, then recreate the schedules bound to this
+thread with no question asked (the owner's yes to the morning report covers
+them): the morning report from `scripts/schedules.sh --fleet <fleet> --morning
+<HH:MM>`, `<HH:MM>` from the `Handover:` line, and the backstop as SKILL.md's
+The loop step 3 says. Then post the `status.sh --ledger <file> --digest` block
+in place of the wake command's text.
 
 ## A stale copy
 

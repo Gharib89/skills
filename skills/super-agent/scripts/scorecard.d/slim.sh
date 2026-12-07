@@ -7,9 +7,9 @@
 # an assistant entry's usage, texts and tool calls. A tool result that is a wake
 # command's answer (its JSON line has `watcher` and `acted`) keeps `wk`: `acted`
 # when it removed or launched anything or its text is a status block, not the
-# no-change line, and `judge` when its summary holds a verify or escalate row.
+# no-change line (`sa_no_change_re`), and `judge` when its summary holds a verify or escalate row.
 slim=$(for i in ${files[@]+"${!files[@]}"}; do
-  jq -cR --argjson f "$i" "$sa_jq_real_call"'fromjson? // empty | select(type == "object" and (.isSidechain | not))
+  jq -cR --argjson f "$i" --arg ncl "$sa_no_change_re" "$sa_jq_real_call"'fromjson? // empty | select(type == "object" and (.isSidechain | not))
     | if .type == "user" then (.message.content) as $c
       | {f: $f, ts: .timestamp, u: true, origin: (.origin.kind? // null),
          skip: ((.isCompactSummary // false) or (.isMeta // false)), compact: (.isCompactSummary // false),
@@ -22,7 +22,7 @@ slim=$(for i in ${files[@]+"${!files[@]}"}; do
            | split("\n") as $l | ($l[0] | fromjson? // null) as $j
            | select($j | type == "object" and has("watcher") and has("acted"))
            | {acted: ((($j.acted.removed // []) + ($j.acted.launched // []) | length > 0)
-               or (($l[1] // "") | length > 0 and (startswith("No change") | not))),
+               or (($l[1] // "") | length > 0 and (test($ncl) | not))),
               judge: (($j.summary.verify // []) + ($j.summary.escalate // []) | length > 0)}] | first)}
     elif real_call then .message as $m
       | {f: $f, ts: .timestamp, id: $m.id,

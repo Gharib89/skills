@@ -19,7 +19,7 @@ source tests/super-agent-wake-lib.sh
 
 reset
 wake_fixture
-out=$(bash "$s/wake.sh" --ledger "$led" --fleet "$fleet" --quota "$quota" --machine home 2>"$tmp/err"); rc=$?
+out=$(wake_cmd 2>"$tmp/err"); rc=$?
 check_rc "the wake command exits 0" 0 "$rc"
 check "the merged entry's worktree is removed" no "$([ -d "$wt" ] && echo yes || echo no)"
 check "and its cleanup is no longer owed" false "$(jq '.entries["acme/widgets#3"].cleanup_owed' "$led")"

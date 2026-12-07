@@ -47,7 +47,7 @@ The PreToolUse hook (`scripts/guard.sh`) in the super agent folder's generated s
 _Avoid_: write lock, permission
 
 **Watch guard**:
-The Stop hook (`scripts/watch-guard.sh`) in the same generated settings that refuses the super agent's turn end once while `watch.sh --owed` says a watcher is owed (an open, observed entry and no live watcher, or open entries to reconcile first), naming the open entries and the wake command to run; the stop after that passes. It logs each block and each unwatched pass to `watch-guard.jsonl` beside the ledger, which the scorecard counts, and allows the stop when it cannot judge. The wake command still starts the watcher itself.
+The Stop hook (`scripts/watch-guard.sh`) in the same generated settings that refuses the super agent's turn end once while `watch.sh --owed` says a watcher is owed (an open, observed entry and no live watcher, or open entries to reconcile first), naming the open entries and the wake command to run; the stop after that passes. It logs each block and each unwatched pass to `watch-guard.jsonl` beside the ledger, which the scorecard counts, and allows the stop when it cannot judge. The guard starts nothing: the wake command starts the watcher.
 _Avoid_: watchdog, heartbeat
 
 **Owner question**:
@@ -83,7 +83,7 @@ The one script (`scripts/wake.sh`) every wake runs: it reconciles, removes the w
 _Avoid_: pulse (its earlier, read-only form), heartbeat
 
 **Wake action**:
-A row in one of the three lists reconcile prints for what the super agent owes after a wake: `cleanup` (an entry ended: settle its thread, remove its worktree), `verify` (a ship PR merged: check it against the issue's criteria) and `escalate` (only the owner can unblock it: a permission hold, a fault, a stall at the cap, a closed PR or issue). A row stays in every answer until the super agent clears its cause (`cleanup_owed` or `verify_owed` set false, or a recorded need), so a wake that does nothing prints it again. The super agent does what the lists print, and never sets an entry's stage: reconcile moves it.
+A row in one of the lists the wake command leaves for the super agent after a wake: `settle` (it removed an ended entry's worktree: settle the thread, printed once), `cleanup` (an ended entry it could not tidy), `verify` (a ship PR merged: check it against the issue's criteria) and `escalate` (only the owner can unblock it: a permission hold, a fault, a stall at the cap, a closed PR or issue). A `cleanup`, `verify` or `escalate` row stays in every answer until its cause is cleared (`cleanup_owed` or `verify_owed` set false, by the wake command or the super agent, or a recorded need), so a wake that does nothing prints it again. The super agent does what the lists print, and never sets an entry's stage: reconcile moves it.
 _Avoid_: todo, task (that is a ledger kind), notification
 
 **Stall**:

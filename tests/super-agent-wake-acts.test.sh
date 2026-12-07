@@ -4,8 +4,9 @@
 # without a question, or whose start fails, becomes an escalate row with its reason and
 # is left as it was; a cleanup it cannot do stays the model's; the text is the last
 # output; the watcher runs when it returns, whatever it did, and wakes this thread on its
-# exit. The case where everything goes through is the replay's
-# (tests/super-agent-replay-wake-command.test.sh).
+# exit. Route asks only on a raise, which the wake command never passes, and place
+# never asks, so `no_instance` is the question case. The case where everything goes
+# through is the replay's (tests/super-agent-replay-wake-command.test.sh).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -14,7 +15,7 @@ source tests/super-agent-launch-lib.sh
 source tests/super-agent-wake-lib.sh
 
 # W: the wake command on the fixture's ledger; J: its JSON line; E <key>: that key's escalate rows
-W() { bash "$s/wake.sh" --ledger "$led" --fleet "$fleet" --quota "$quota" --machine home 2>>"$tmp/err"; }
+W() { wake_cmd 2>>"$tmp/err"; }
 J() { sed -n 1p <<<"$out"; }
 E() { J | jq -c --arg k "$1" '[(.summary.escalate // [])[] | select(.key == $k) | {reason, launch: .detail.launch}]'; }
 # fresh: the fixture again, the last case's watcher stopped
@@ -88,6 +89,11 @@ out=$(W)
 check "a wake with nothing changed prints the no-change line, and nothing after it" "No change: 2 running" "$(sed 1d <<<"$out")"
 check "and ends the turn: nothing to judge, the watcher running" "true true" "$(J | jq -r '"\(.end_turn) \(.watcher.running)"')"
 
+# --- the quota read: refreshed before a launch, never on a wake with none -----------
+jq -c '.wake = "kept"' "$quota" > "$tmp/q" && mv "$tmp/q" "$quota"
+SA_WAKE_ID=u bash "$s/wake.sh" --ledger "$led" --fleet "$fleet" --quota "$quota" --machine home >/dev/null 2>>"$tmp/err"
+check "a wake with nothing to launch reads no quota" kept "$(jq -r .wake "$quota")"
+
 # --- the watcher wakes this thread when it exits -------------------------------------
 sa_stop_watcher "$led"; rm -f "$led.watch"
 sa_thread th-new-1 idle 2 0 "$SA_FAKE/wt/feat/add-a-gadget-9" feat/add-a-gadget-9 "Stopped."
@@ -95,6 +101,10 @@ timeout 20 bash "$s/watch.sh" --ledger "$led" --interval 1 --recheck 0 --wake th
 check "an event exit sends the wake line to the super agent's own thread" 1 \
   "$(grep -c '^t3 thread send th-super Watcher: run-finished on acme/widgets#9. Run the wake command.$' "$SA_FAKE/calls")"
 check "and prints the watch's own answer" run-finished "$(sed -n 1p "$tmp/w.out" | jq -r .event)"
+
+fresh
+SA_WAKE_ID=u bash "$s/wake.sh" --ledger "$led" --fleet "$fleet" --quota "$quota" --machine home >/dev/null 2>>"$tmp/err"
+check "a wake with a ready row reads quota again first, under its own wake id" wake-u "$(jq -r .wake "$quota")"
 
 # --- no open entry: no watcher is owed -----------------------------------------------
 fresh

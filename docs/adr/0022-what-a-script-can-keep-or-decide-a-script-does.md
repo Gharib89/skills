@@ -14,3 +14,7 @@ A guarantee the super agent keeps by remembering a sentence is only as good as i
 - A routine wake's actions and text are a script's, not the model's: when a wake does the same thing every time, the script prints the words and the super agent posts them as printed.
 - Each guard logs its blocks and passes beside the ledger, and the scorecard counts them, so a guard that never fires is a deletion candidate and a pass with the condition still true (the target is 0) is a bug to fix.
 - This extends ADR 0020's rule that the super agent speaks only at step-ins: the same distrust of the model's memory, applied to what it must do rather than what it may say.
+
+## Amended by #1399
+
+The watcher is now started by the **wake command** (`wake.sh`), the script every wake runs, which also removes the worktrees owed, launches the ready waiting rows placed on this machine and prints the text; the super agent judges only the `verify`, `escalate` and `settle` rows left. That is this decision applied to a whole routine wake. The consequence above still holds: the super agent runs the wake command itself, so a missing watch guard leaves the loop working.

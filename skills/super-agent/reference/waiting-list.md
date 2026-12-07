@@ -42,13 +42,13 @@ reconcile, since a row whose issue closed stays on it until then.
   ship (labelled `ready-for-agent`, the only launch those edges hold), and its
   repo is under its ship cap, `max_ships` in the fleet file (3 when unset),
   counting the repo's open entries and the ready rows ahead of it.
-  The wake command launches each ticket row, which still places it: a row
-  that comes back `waiting` stays on the list. It passes each of the row's
-  `areas` as `--area`, or `--whole-repo` when it has none. A row placement
-  wrote becomes ready the same way. A row it cannot launch is an `escalate`
-  row ([wake-actions](wake-actions.md#escalate)).
+  The wake command launches each ticket row with no open need on its key,
+  which still places it: a row that comes back `waiting` stays on the list.
+  It passes each of the row's `areas` as `--area`, or `--whole-repo` when it
+  has none. A row placement wrote becomes ready the same way. A row it cannot
+  launch is an `escalate` row ([wake-actions](wake-actions.md#escalate)).
 - A `task:<slug>` row is a one-off task nothing fit: it is ready on every
-  wake, and relaunches with `launch.sh task` and the row's `ask`, `repo`,
+  wake, and you relaunch it with `launch.sh task` and the row's `ask`, `repo`,
   `skill` (`--no-skill` for a row with none) and place flags
   ([tasks](tasks.md#launching-a-task)).
 - `dropped`: a row whose issue closed, already removed from the ledger.

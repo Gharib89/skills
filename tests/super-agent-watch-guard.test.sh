@@ -63,9 +63,10 @@ msg=$(jq -r .reason <<<"$out")
 check "the message names the count of open entries" 1 "$(grep -c '1 open' <<<"$msg")"
 check "and the wake command with this ledger's and fleet's paths" 1 \
   "$(grep -cF "wake.sh' --ledger '$led' --fleet '$fleet'\`" <<<"$msg")"
-check "and step 4's quota, machine and instance flags, which the guard cannot know" 3 \
-  "$(grep -oE -- '--quota|--machine|--instance' <<<"$msg" | sort -u | wc -l)"
-check "and says to end the turn" 1 "$(grep -c 'end the turn' <<<"$msg")"
+check "and step 4's quota, machine, instance and reads flags, which the guard cannot know" 4 \
+  "$(grep -oE -- '--quota|--machine|--instance|--reads' <<<"$msg" | sort -u | wc -l)"
+check "and says no watcher runs, then to act on the answer" "1 1" \
+  "$(grep -c 'no watcher is running' <<<"$msg") $(grep -c 'act on its answer' <<<"$msg")"
 out=$(H "$again"); rc=$?
 check "the second stop passes, with no output" "0 " "$rc $out"
 check "the log holds a block then a pass, each a JSON line with a time and an event" "block pass" \
@@ -78,8 +79,8 @@ check "a stop with a live watcher passes silently and logs nothing" "0 0" "$(
 # --- reconcile owed first names the same wake command, which reconciles first -----
 rm -f "$led" "$log"; add 5; add 6
 msg=$(jq -r .reason <<<"$(H "$stop")")
-check "reconcile first: the count of open entries, and the wake command" "1 1" \
-  "$(grep -c '2 open' <<<"$msg") $(grep -cF "wake.sh' --ledger '$led' --fleet '$fleet'" <<<"$msg")"
+check "reconcile first: the count of open entries, the reconcile owed, and the wake command" "1 1 1" \
+  "$(grep -c '2 open' <<<"$msg") $(grep -c 'a reconcile is owed' <<<"$msg") $(grep -cF "wake.sh' --ledger '$led' --fleet '$fleet'" <<<"$msg")"
 
 # --- a hook that cannot judge allows the stop and leaves a log line ---------------
 rm -f "$log"; printf 'not json' > "$led"

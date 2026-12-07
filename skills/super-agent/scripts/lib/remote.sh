@@ -4,6 +4,15 @@
 # there. `watch`, `reconcile` and `wake` (through reconcile) read through it.
 source "$(dirname "${BASH_SOURCE[0]}")/ssh.sh" || { printf '{"error":"cannot source lib/ssh.sh"}\n'; exit 2; }
 
+# sa_thread_json <id>: a local thread's `.thread` object as `t3 thread show --json`
+# answers it, from the one stdout line that opens a JSON object (the CLI's migration
+# warning is on stdout too). Exit 1 when the thread cannot be read.
+sa_thread_json() {
+  local raw
+  raw=$(t3 thread show "$1" --json 2>/dev/null </dev/null) || return 1
+  grep '^{"' <<<"$raw" | tail -1 | jq -ce '.thread' 2>/dev/null
+}
+
 # sa_remote_read <fleet file> <entries>: one SSH call per machine holding one of the
 # entries (a JSON array; those with no `environment_id` are skipped), found by its
 # `environment_id` in the fleet file's `machines`, over that machine's `ssh` string

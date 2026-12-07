@@ -14,16 +14,17 @@
 `scripts/` is under this skill's base directory. Reconcile marks an entry
 `cleanup_owed` when it settles or closes and a ship entry `verify_owed` when it
 first reaches `merged` or `settled` with a merged PR; the rows below stay until
-the super agent clears the field or records a need
-([watching](watching.md#the-wakes-actions)). The wake command (`wake.sh`) does
-the rows it can first and leaves the rest in its `summary`.
+the field is cleared (the wake command clears `cleanup_owed` for the rows it
+finishes) or a need is recorded ([watching](watching.md#the-wakes-actions)).
+The wake command (`wake.sh`) does the rows it can first and leaves the rest in
+its `summary`.
 
 ## settle
 
 The wake command removed an ended entry's worktree and cleared its
 `cleanup_owed`: what is left is a T3 call only you have. Do cleanup's steps 1
-and 2 for the row's `thread`. A helper still running needs no later wake: settle
-it when it rests, from `t3_thread_list`.
+and 2 for the row's `thread`. A helper still running is left as it is: no row
+returns for it.
 
 ## cleanup
 
@@ -111,15 +112,17 @@ By `reason`:
   ([handing over](handing-over.md#owner-steered)).
 - `owner-run`: the owner took the thread 3 days ago; ask "watch or drop?". It
   prints once.
-- `launch` (`detail.launch` what happened), from the wake command: `remote`,
-  placed on `detail.machine`, which the T3 CLI cannot start: launch it
-  yourself (SKILL.md step 1), no need. `start-failed` (`detail.error`, the
-  entry dropped and its row put back) and `record-failed` (a thread started,
-  `detail.thread`, its entry not bound: bind it with `launch.sh record` on
-  `detail.launch_file`), and any other launch reason: record the need, the
-  error its `--why`.
-- `no-project`, `no-instance`, `no-owner-skill`, `stale-ship`, `route-ask`, from
-  the wake command's launch of a ready row (`detail.launch` launch's reason):
+- `launch` (`detail.launch` what happened), from the wake command:
+  - `remote`: placed on `detail.machine`, which the T3 CLI cannot start.
+    Launch it yourself (SKILL.md step 1); no need.
+  - `record-failed`: a thread started (`detail.thread`) with its entry
+    unbound. Bind it with `launch.sh record --launch <detail.launch_file>
+    --thread <detail.thread>`; only if that fails, record a need with
+    `--reason launch`.
+  - `start-failed` (`detail.error`; the entry dropped, its row put back) and
+    any other launch reason: record the need, the error its `--why`.
+- `no-project`, `no-instance`, `no-owner-skill`, `stale-ship`, from the wake
+  command's launch of a ready row (`detail.launch` launch's reason):
   record the need as for that launch refusal. The row stays queued, and the wake
   command does not try it again while its need is open.
 - `cleanup`, from the wake command: `worktree.sh remove` refused (`detail` its

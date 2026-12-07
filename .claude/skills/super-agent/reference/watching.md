@@ -25,9 +25,9 @@ lists the fields; this file holds the rules behind them.
   sends this thread `Watcher: <event> on <key>. Run the wake command.`
 - It exits only on a changed row or an owed action. On `checks-finished`,
   `pr-opened` or `stall-window` it runs reconcile itself and exits only when
-  that answer changed something (a stall below the cap moves no row), with the
-  answer as `summary` and its text after the JSON line. Otherwise that
-  reconcile moved the baseline and it keeps watching.
+  that answer changed something (a stall below the cap moves no row); its
+  `Watcher:` line names the event, and the wake command's answer carries the
+  change. Otherwise that reconcile moved the baseline and it keeps watching.
 - A finished run is reported only if it is still at rest `--recheck` seconds
   later (default 90): a run awaiting its own subagent restarts.
 - `stall-window` is an entry at rest with no new run for `--stall-window`
@@ -90,8 +90,9 @@ watcher wakes nothing in the loop. `wake-timer.sh`, a systemd user timer every
 `reconcile` marks an entry `cleanup_owed` when it settles or closes, and a ship
 entry `verify_owed` when it first reaches `merged` or `settled` with a merged
 PR (an entry settled before these fields existed has neither, so no row). Its
-`cleanup`, `verify` and `escalate` rows stay in every answer until the super
-agent clears the field or, for `escalate`, records a need:
+`cleanup`, `verify` and `escalate` rows stay in every answer until the field
+is cleared (the wake command clears `cleanup_owed` for the rows it finishes)
+or, for `escalate`, a need is recorded:
 [wake-actions](wake-actions.md) holds each row's steps. The wake command
 (`wake.sh`) runs reconcile, does the cleanup and launch rows it can, and starts
 the watcher. `ledger set` refuses `stage`: reconcile

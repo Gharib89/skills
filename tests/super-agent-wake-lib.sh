@@ -1,18 +1,27 @@
 #!/usr/bin/env bash
 # Fixtures for the wake command's tests. Source it after tests/super-agent-launch-lib.sh,
 # whose bare PATH, fleet, ledger, quota and `issue` helper it builds on: it adds
-# `setsid` and `git` to that PATH, and the helpers below.
+# `setsid`, `git`, `sleep`, `pkill` and `ln` to that PATH, and the helpers below.
 # shellcheck disable=SC2034 # wt is read by the sourcing test
 # shellcheck disable=SC2154 # tmp, s, led and the sa_* helpers come from the libraries before it
-for t in setsid git sleep pkill ln; do PATH=/usr/local/bin:/usr/bin:/bin; ln -s "$(command -v $t)" "$tmp/tools/$t" 2>/dev/null; done; PATH=$tmp/bin:$tmp/tools
+for t in setsid git sleep pkill ln; do
+  p=$(PATH=/usr/local/bin:/usr/bin:/bin; command -v "$t") && (PATH=/usr/local/bin:/usr/bin:/bin; ln -s "$p" "$tmp/tools/$t") || exit 2
+done
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 wt=$tmp/repo/wt-3
 
 # watcher_runs: yes when the ledger's lock names a live watch.sh
 watcher_runs() {
-  local p sid
+  local p args
   p=$(cat "$led.watch" 2>/dev/null)
-  [ -n "$p" ] && /bin/ps -p "$p" -o args= 2>/dev/null | grep -q 'watch\.sh' && echo yes || echo no
+  args=$([ -n "$p" ] && /bin/ps -p "$p" -o args= 2>/dev/null)
+  grep -q 'watch\.sh' <<<"$args" && echo yes || echo no
+}
+# wake_cmd [flag]...: the wake command on the fixture, its wake id pinned (SA_WAKE_ID) and
+# the saved quota read stamped with it, so its refresh reprints the read the case set
+wake_cmd() {
+  jq -c '.wake = "wake-t"' "$quota" > "$tmp/quota.tmp" && mv "$tmp/quota.tmp" "$quota" || return 2
+  SA_WAKE_ID=t bash "$s/wake.sh" --ledger "$led" --fleet "$fleet" --quota "$quota" --machine home "$@"
 }
 # with_project <thread id> <project id>: the thread as `t3 thread show` answers it, in that project
 with_project() {

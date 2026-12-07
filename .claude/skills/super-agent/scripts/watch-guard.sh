@@ -2,9 +2,9 @@
 # The watch guard: a Stop hook that refuses the super agent's turn end once while
 # a watcher is owed. It asks `watch.sh --owed`, the one test of whether a watcher
 # is owed. With a watcher owed (`watcher`, or `reconcile` first) it blocks the
-# stop and names the open entries and the wake command, which reconciles and
-# starts the watcher, less step 4's session flags, which it asks the model to
-# add; the stop that
+# stop and names the open entries, what is owed and the wake command, which
+# reconciles and starts the watcher, less step 4's session flags, which it asks
+# the model to add, then act on its answer; the stop that
 # follows (the hook input's `stop_hook_active` true) passes. Every wake command
 # starts the watcher itself, so a missing hook leaves the loop working.
 #
@@ -60,9 +60,10 @@ case $owed in
 esac
 if [ "$active" = true ]; then log pass; exit 0; fi
 
-# The wake command reconciles first and starts the watcher; the quota file, machine
-# and instance are the session's (SKILL.md step 4), which the guard cannot know.
-what="$open open entries and no watcher is running. Run the wake command, \`bash $(sa_shq "$here/wake.sh") --ledger $(sa_shq "$ledger") --fleet $(sa_shq "$fleet")\`, adding step 4's \`--quota <file> --machine <key> --instance <id>\`"
+# The wake command reconciles first and starts the watcher; the quota file, machine,
+# instance and reads are the session's (SKILL.md step 4), which the guard cannot know.
+why='no watcher is running'; [ "$owed" = watcher ] || why='a reconcile is owed'
+what="$open open entries and $why. Run the wake command (SKILL.md step 4), \`bash $(sa_shq "$here/wake.sh") --ledger $(sa_shq "$ledger") --fleet $(sa_shq "$fleet")\`, adding its \`--quota <file> --machine <key> --instance <id> --reads <dir>\`"
 log block
-jq -cn --arg r "Watch guard: $what, then end the turn." '{decision: "block", reason: $r}'
+jq -cn --arg r "Watch guard: $what, and act on its answer." '{decision: "block", reason: $r}'
 exit 0
