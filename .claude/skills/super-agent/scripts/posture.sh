@@ -24,8 +24,8 @@
 # agent sends over SSH (ADR 0023), and the only command it sends. A machine whose recorded state
 # (`remote_published`) is already the wanted one is skipped; one that fails keeps its last state,
 # so the next tick retries it, and it raises no need and leaves the exit code alone. A posture file
-# written before this change has no `remote_published`, so the first tick after it switches every
-# linked machine once, which is idempotent.
+# with no `remote_published` has recorded no machine, so the next switch runs on every linked
+# machine once, which is idempotent.
 #
 # `away` also starts a need thread for each open blocking need, and `back` closes
 # them (need-thread.sh), last, once the posture file's lock is let go.
@@ -113,7 +113,7 @@ if [ -n "$want" ] && [ "$want" != "$(jq -r '.published // empty' <<<"$doc")" ]; 
     status=$(t3 connect status 2>/dev/null </dev/null) || status=''
     found=$(sa_publish_line "$status")
     [ -z "$found" ] || line=$(jq -Rn --arg l "$found" '$l')
-    ! sa_publish_done "$want" "$found" || ok=true
+    if sa_publish_done "$want" "$found"; then ok=true; fi
   fi
   if $ok; then
     doc=$(jq -c --arg w "$want" '.published = $w' <<<"$doc"); sa_write "$file" "$doc"
@@ -144,7 +144,7 @@ if [ -n "$want" ]; then
     else
       remote=$(jq -c --arg m "$m" --arg w "$want" --argjson l "$line" --argjson e "$rrc" '. + [{machine: $m, wanted: $w, ok: false, status: $l, exit: $e}]' <<<"$remote")
     fi
-  done < <([ ! -f "$fleet" ] || sa_linked_machines "$fleet")
+  done < <(sa_linked_machines "$fleet")
 fi
 [ "$remote" != '[]' ] || remote=null
 # `away` starts a need thread for each open blocking need, `back` closes them (need-thread.sh),
