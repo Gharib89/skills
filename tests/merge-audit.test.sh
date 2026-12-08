@@ -38,4 +38,22 @@ check "and the PR is read back merged after the call" true \
   "$(awk '/^host_pr_merge/ { m = 1 } m && /^host_pr_get/ { r = 1 } END { print (r ? "true" : "false") }' "$SHIP_FAKE/calls")"
 check "merged answers true" true "$(jq -r .merged <<<"$out")"
 
+# The base moves mid-audit, after the owner's word on A (#1601): the merge is
+# refused stale-base, and the audit's fresh base merge, admitted at its own
+# head, merges.
+git -C "$work/seed" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "a sibling PR merges"
+git -C "$work/seed" push -q "$origin" main
+reset; push_at "$A"; pr 1 open "$A"
+out=$(runas audit-pr-7 7 none "$A" 2>/dev/null); rc=$?
+check_rc "a base that moved after the audit's admission is refused" 1 "$rc"
+check "as stale-base" "stale-base: behind 1 on origin/main" "$(jq -r .error <<<"$out")"
+no_merge "a base that moved mid-audit"
+g fetch -q origin; g switch -q --detach "$A"; g merge -q --no-edit origin/main; M=$(g rev-parse HEAD)
+admit audit-pr-7 "$M"
+reset; push_at "$M"; pr 1 open "$M"; pr 2 merged "$M"
+out=$(runas audit-pr-7 7 none "$M" 2>/dev/null); rc=$?
+check_rc "the fresh base merge, admitted at its head, merges" 0 "$rc"
+check "the merged head is the fresh merge" "host_pr_merge${T}7${T}fix: x (#7)${T}$M" \
+  "$(grep '^host_pr_merge' "$SHIP_FAKE/calls")"
+
 finish

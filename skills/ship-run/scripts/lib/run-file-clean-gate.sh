@@ -208,6 +208,12 @@ EOGAPS
            elif $c | test("^met: .*[^ ]") then empty
            else "criterion " + $n + ": " + $c end),
        $criteria_held[],
+       # No merge carries a suite pass: an audit re-runs it after any base move (#1601).
+       ([rests("Suite: ")[] | capture("^(?<n>.+?): (?<w>pass|flaky|break) at (?<s>[0-9a-f]{7,64})(: |$)")]
+         | group_by(.n)[] | last | .s as $s
+         | if .w == "break" then "suite " + .n + ": break at " + $s
+           elif ($head | startswith($s)) or ($s | startswith($head)) then empty
+           else "suite " + .n + ": " + .w + " at " + $s + ", not head " + $head + ": re-run it" end),
        # A review agent stopped twice at the time limit returned no report, so
        # the gate names it as a review that did not complete, never a pass (#1458).
        ([$subagents | split("\n")[] | sub("^- "; "") | sub("[ \\t\\r]+$"; "") | select(startswith("Cut: ") and endswith(": did not complete"))

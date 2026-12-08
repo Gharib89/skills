@@ -22,6 +22,7 @@
 #   run-file ran <name>... <where>
 #   run-file prove <test> <path>... [--fix <commit> | --mutant <patch>] <where> [-- <command>...]
 #   run-file probe <ref> <where> -- <command>...
+#   run-file suite <name> <where> -- <command>...
 #   run-file call <why> <where> -- <command>...
 #   run-file note <section> <line> <where>
 #   <where>: --file <path> | --issue <n|slug> [--scratchpad <dir>]
@@ -57,20 +58,7 @@
 # call, refused whole when either half would be. `open 4` is the
 # one open admitted while phase 3 is open, the overlap the run has; any other
 # open over an open phase is refused.
-# `--criteria <file|->` takes the issue's spec text (`-` is stdin; the text
-# `null`, a failed read, is refused) and records each of its checkbox lines
-# (`-`, `*`, `+` or numbered) outside a fence as `- <n>: <text>` under
-# `## Criteria`, the full set a run owes; where a criteria heading lists
-# top-level lines but no checkbox, those, to the next heading at its level or
-# above. The run attests each as `Criterion <n>: met: <proof>` or
-# `Criterion <n>: not met: <reason>` (the last such line deciding, a line
-# anywhere in the file like `Stop:`); `gate clean` holds on an entry with no
-# line and on any `<n>`, entry or not, whose last line is not met. No criteria
-# writes no section and warns naming `run-file note Criteria`. An init
-# on an issue number with `--from-profile` and no `--criteria` reads the issue
-# and, where it holds criteria, warns on stderr naming the flag; `gate clean`
-# (so `gate summary` and `gate admit clean`) holds the same run
-# (`criteria: the Run file has no ## Criteria but issue #<n> has <k> criteria`).
+# `--criteria <file|->`: lib/run-file-criteria.sh's header.
 # Below the checklist it writes sections the run fills: `Verification results`
 # where `--from-profile` took the names from the profile's headings, or
 # `--verifications` names a comma list of name-shaped words (one
@@ -147,7 +135,8 @@
 # does not open on `gh api` or `az rest` and an argument, a `gh api` naming
 # the `graphql` endpoint (the cloud sandbox's proxy refuses GitHub GraphQL,
 # which `gh issue edit` and its kin use, #254), or one carrying an
-# `Authorization` header, whose credential the line would publish. `note`
+# `Authorization` header, whose credential the line would publish. `suite`:
+# lib/run-file-verb-suite.sh's header. `note`
 # appends <line> under `## <section>`, creating the section at the end of the
 # file when the record has none: the one way a run writes its `Round:`, `Stop:`,
 # `Criterion` and evidence lines, since a heredoc edit of the record from a
@@ -259,7 +248,7 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: run-file init <issue|slug> [--scratchpad <dir>] [--rebuild] [--state <n>=<spec>] [--tripwires <t>] [--verifications <v>] [--reviewers <r>] [--legs <l>] [--from-profile [<path>]] [--criteria <file|->] | open <n> | next <n> | close <n> [--result <name>=<word>[: <note>]] [--head <sha>] | skip <n> <reason> | grade <patch|minor|breaking> | gate record <file|-> [--head <sha>] | gate read --head <sha> | gate clean <ci-file|-> --head <sha> | gate summary <pr> | gate admit <clean <ci-file|->|human|waiver> [--ruling <text>] --head <sha> | timing | ran <name>... <where> | prove <test> <path>... [--fix <commit> | --mutant <patch>] <where> [-- <command>...] | probe <ref> <where> -- <command>... | call <why> <where> -- <command>... | note <section> <line>, each taking <where>: --file <path> or --issue <n|slug> [--scratchpad <dir>, default ${XDG_STATE_HOME:-~/.local/state}/ship/<repo key>] resolving <root>/ship-<issue>/run.md'
+usage='usage: run-file init <issue|slug> [--scratchpad <dir>] [--rebuild] [--state <n>=<spec>] [--tripwires <t>] [--verifications <v>] [--reviewers <r>] [--legs <l>] [--from-profile [<path>]] [--criteria <file|->] | open <n> | next <n> | close <n> [--result <name>=<word>[: <note>]] [--head <sha>] | skip <n> <reason> | grade <patch|minor|breaking> | gate record <file|-> [--head <sha>] | gate read --head <sha> | gate clean <ci-file|-> --head <sha> | gate summary <pr> | gate admit <clean <ci-file|->|human|waiver> [--ruling <text>] --head <sha> | timing | ran <name>... <where> | prove <test> <path>... [--fix <commit> | --mutant <patch>] <where> [-- <command>...] | probe <ref> <where> -- <command>... | suite <name> <where> -- <command>... | call <why> <where> -- <command>... | note <section> <line>, each taking <where>: --file <path> or --issue <n|slug> [--scratchpad <dir>, default ${XDG_STATE_HOME:-~/.local/state}/ship/<repo key>] resolving <root>/ship-<issue>/run.md'
 ship_help "$usage" "$@"
 ship_args "$usage" arg "$@"
 verb=$1; shift

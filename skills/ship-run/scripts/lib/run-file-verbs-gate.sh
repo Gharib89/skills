@@ -261,6 +261,10 @@ probe)
   jq -cn --arg f "$file" --arg r "$ref" --arg c "$cmd" --argjson x "$rc" --arg h "$head" --arg l "$last" \
     '{run_file: $f, ref: $r, command: $c, exit: $x, head: $h, last: $l}'
   ;;
+suite)
+  # shellcheck source=run-file-verb-suite.sh
+  source "$SHIP_SCRIPTS/lib/run-file-verb-suite.sh"
+  ;;
 call)
   why=${1:-}
   case $why in '' | -*) ship_tooling "$usage" ;; esac
