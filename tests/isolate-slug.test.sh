@@ -41,4 +41,11 @@ check_rc "--rework reaches an existing doubled branch" 0 "$rc"
 check "it keeps the PR's own branch name" \
   "$repo/.claude/worktrees/x-9-9 feat/x-9-9" "$(jq -r '"\(.worktree) \(.branch)"' <<<"$out")"
 
+# A type outside ship_branch_types makes a branch cleanup would never find:
+# refused before any branch or worktree is made.
+out=$(cd "$repo" && bash "$m" 5 triage z 2>/dev/null); rc=$?
+check_rc "a type outside the set exits 2" 2 "$rc"
+check "and names the type" true "$(jq -r '.error | endswith(": triage")' <<<"$out")"
+check "no branch is made" "" "$(git -C "$repo" branch --list 'triage/*')"
+
 finish

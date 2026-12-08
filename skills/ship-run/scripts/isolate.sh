@@ -73,6 +73,9 @@ done
 # An audit checks out the contributor's PR branch the way a rework checks out
 # its own: the same reuse, fast-forward and refusal rules.
 if [ -n "$audit" ]; then ! $in_place || ship_tooling "$usage"; rework=true; fi
+# A new branch of another type is one cleanup, resume and adoption never find;
+# --rework (an audit too) names no branch: it reaches an existing one whatever its type.
+$rework || [[ $type =~ ^($ship_branch_types)$ ]] || ship_tooling "type must be one of $ship_branch_types: $type"
 { $in_place && [ "${#carry[@]}" -gt 0 ]; } && ship_tooling "--carry has no meaning with --in-place: the clone already holds its files"
 
 # carry_into <dir>: copy each --carry file from the main checkout into <dir>,

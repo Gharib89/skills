@@ -96,4 +96,20 @@ check_rc "a single match exits ok" 0 "$rc"
 check "and is removed" "$tmp/wt-d feat/d-79 true true" \
   "$(jq -r '[.worktree, .branch, .worktree_removed, .branch_deleted] | join(" ")' <<<"$out")"
 
+# Another skill's branch for the same issue (super-agent's `triage/<slug>-<n>`)
+# is never the run's: beside the run's branch it is no ambiguity, and alone it
+# is not found, so its worktree stays.
+g worktree add -q "$tmp/wt-e" -b fix/e-80
+g branch triage/e-80
+g worktree add -q "$tmp/wt-tri" -b triage/t-81
+out=$(cd "$repo" && bash "$c" 80 2>/dev/null); rc=$?
+check_rc "the run's branch beside a triage branch exits ok" 0 "$rc"
+check "and only the run's branch is removed" "$tmp/wt-e fix/e-80 true true" \
+  "$(jq -r '[.worktree, .branch, .worktree_removed, .branch_deleted] | join(" ")' <<<"$out")"
+check "the triage branch stays" "  triage/e-80" "$(g branch --list triage/e-80)"
+out=$(cd "$repo" && bash "$c" 81 2>/dev/null); rc=$?
+check_rc "a lone triage worktree exits ok" 0 "$rc"
+check "and nothing is found" "null null" "$(jq -r '[.worktree, .branch] | map(tostring) | join(" ")' <<<"$out")"
+check "the triage worktree stays" yes "$(exists "$tmp/wt-tri")"
+
 finish

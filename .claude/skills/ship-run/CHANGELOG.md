@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.99.1 (2026-12-08)
+
+### Bug Fixes
+
+- **ship-run**: A triage branch for the same issue is never the run's
+  ([#1609](https://github.com/Gharib89/skills/pull/1609),
+  [`4a73077`](https://github.com/Gharib89/skills/commit/4a73077053fe23d8c551f130582cb46676f0f2d8))
+
+
 ## v0.99.0 (2026-12-08)
 
 ### Features
