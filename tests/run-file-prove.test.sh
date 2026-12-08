@@ -200,4 +200,9 @@ check "the line says mutating, not reverting" \
   "Reverted-fix: tests/added.test.sh: red at $head mutating added.sh" "$(tail -n 1 "$rf")"
 check "and the answer names the mutant" "$T/mut.patch" "$(jq -r .mutant <<<"$out")"
 
+prove tests/added.test.sh added.sh --mutant "$T/mut.patch" --fix "$head"
+check_rc "--mutant beside --fix is refused, whichever comes first" 2 "$status"
+check "and the refused call left the last line alone" \
+  "Reverted-fix: tests/added.test.sh: red at $head mutating added.sh" "$(tail -n 1 "$rf")"
+
 finish

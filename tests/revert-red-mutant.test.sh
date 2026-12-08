@@ -28,16 +28,18 @@ git -C "$repo" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
 printf '%s\n' 'moved() { echo n; }' > "$repo/moved.sh"
 printf '%s\n' 'cd "$(dirname "$0")/.." || exit 2' 'source moved.sh' '[ "$(moved)" = n ]' > "$repo/tests/moved.test.sh"
 printf '%s\n' 'cd "$(dirname "$0")/.." || exit 2' 'source moved.sh' '[ -n "$(type -t moved)" ]' > "$repo/tests/loose.test.sh"
+printf '%s\n' 'helper() { :; }' > "$repo/helper.sh"
+printf '%s\n' 'cd "$(dirname "$0")/.." || exit 2' 'source moved.sh' 'source helper.sh || exit 3' '[ "$(moved)" = n ]' > "$repo/tests/chain.test.sh"
 git -C "$repo" add -A && git -C "$repo" commit -qm 'move the module'
 
-# patch <name> <old> <new>: a unified diff mutating moved.sh, made on a scratch copy.
-patch() {
+# mkpatch <name> <old> <new>: a unified diff mutating moved.sh, made on a scratch copy.
+mkpatch() {
   local f=$T/$1.patch
   (cd "$repo" && sed "s/$2/$3/" moved.sh > "$T/moved.mut" && diff -u --label a/moved.sh --label b/moved.sh moved.sh "$T/moved.mut" > "$f")
   printf '%s' "$f"
 }
-good=$(patch good 'echo n' 'echo x')
-noop=$(patch noop 'echo n' 'echo n ')
+good=$(mkpatch good 'echo n' 'echo x')
+noop=$(mkpatch noop 'echo n' 'echo n ')
 printf '%s\n' '--- a/moved.sh' '+++ b/moved.sh' '@@ -1 +1 @@' '-nothing like it' '+x' > "$T/stale.patch"
 printf '%s\n' '--- a/README' '+++ b/README' '@@ -1 +1 @@' '-base' '+changed' > "$T/other.patch"
 printf '%s\n' '--- a/moved.sh' '+++ /dev/null' '@@ -1 +0,0 @@' '-moved() { echo n; }' > "$T/delete.patch"
@@ -55,9 +57,15 @@ check_rc "a mutant the test does not notice stays green: refused" 1 "$(rc tests/
 check_rc "a mutant that changes nothing stays green: refused" 1 "$(rc tests/moved.test.sh moved.sh --mutant "$noop")"
 check_rc "a mutant that deletes the file is a missing-module red: refused" 1 "$(rc tests/moved.test.sh moved.sh --mutant "$T/delete.patch")"
 check "and says so" yes "$(grep -q 'names moved.sh as missing' "$T/err" && echo yes || echo no)"
+printf '%s\n' '--- a/moved.sh' '+++ b/moved.sh' '@@ -1 +1 @@' '-moved() { echo n; }' '+moved() { echo n; } ' '--- a/helper.sh' '+++ /dev/null' '@@ -1 +0,0 @@' '-helper() { :; }' > "$T/two.patch"
+check_rc "a mutant whose red names another file it deleted as missing is refused" 1 "$(rc tests/chain.test.sh moved.sh --mutant "$T/two.patch")"
+check "and the refusal names that file" yes "$(grep -q 'names helper.sh as missing' "$T/err" && echo yes || echo no)"
 check_rc "a mutant that does not apply at HEAD is tooling" 2 "$(rc tests/moved.test.sh moved.sh --mutant "$T/stale.patch")"
+check "and says it does not apply" yes "$(grep -q 'does not apply at HEAD' "$T/err" && echo yes || echo no)"
 check_rc "a mutant that touches no listed path is tooling" 2 "$(rc tests/moved.test.sh moved.sh --mutant "$T/other.patch")"
+check "and names the path it leaves alone" yes "$(grep -q 'does not touch moved.sh' "$T/err" && echo yes || echo no)"
 check_rc "a mutant file that does not exist is tooling" 2 "$(rc tests/moved.test.sh moved.sh --mutant "$T/none.patch")"
 check_rc "--mutant with no value is tooling" 2 "$(rc tests/moved.test.sh moved.sh --mutant)"
 check_rc "--mutant beside --fix is tooling" 2 "$(rc tests/moved.test.sh moved.sh --fix HEAD --mutant "$good")"
+check "and says to give one" yes "$(grep -q 'give one' "$T/err" && echo yes || echo no)"
 check "the working tree is untouched" "$(cat "$repo/moved.sh")" "moved() { echo n; }"

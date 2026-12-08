@@ -4,7 +4,7 @@
 
 # `close 4` reads the checkout's own diff (the working tree, untracked files
 # included, against the merge base of HEAD and origin/HEAD); it needs:
-#   `Reverted-fix: <test path>: red at <sha> reverting <path>...` (produced) or
+#   `Reverted-fix: <test path>: red at <sha> reverting|mutating <path>...` (produced) or
 #     `Reverted-fix: <test path>: n/a: <reason>` (attested) for each test file
 #     the diff adds or changes, deletions aside. A red line stands while neither
 #     the test nor a path it lists has changed since <sha> in the working tree,
@@ -43,9 +43,9 @@ is_test_path() {
   return 1
 }
 # A produced red line, by the shape `prove` writes: the head revert-red ran on
-# and the paths it reverted.
+# and the paths it reverted or, with a mutant patch, mutated.
 red_re='^red at ([0-9a-f]{7,64}) (reverting|mutating) ([^[:space:]].*)$'
-# A red line stands while neither its test nor a path it reverted has changed
+# A red line stands while neither its test nor a path it reverted or mutated has changed
 # since its head, read against the working tree, untracked files included: a
 # later commit that touches neither keeps it.
 fresh_red() { # fresh_red <top> <test> <sha> <paths>: 0 fresh, 1 not, with why set

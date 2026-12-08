@@ -50,7 +50,7 @@
 # stdout: {test, paths, red, command[, fix][, mutant]}   red: true when the test
 #   failed on the reverted tree and its log names no file the fix added as
 #   missing; command: the argv that ran, `["bash", <test>]` by default; fix: the
-#   commit named, where one was given; mutant: the patch named, where one was
+#   commit named, where one was given; mutant: the patch, as an absolute path
 # stderr: the test's last 40 lines when it went red, the evidence it failed (or,
 #   exit 2, when it was already red at HEAD); on a green run, one line saying the
 #   test does not prove the fix
@@ -104,7 +104,7 @@ verdict() {
 if [ -n "$mutant" ]; then
   [ -z "$fix" ] || ship_tooling "--mutant and --fix both name how to prove the red: give one"
   [ -f "$mutant" ] || ship_tooling "--mutant $mutant is no file"
-  mutant=$(realpath -- "$mutant") || ship_tooling "cannot resolve --mutant $mutant"
+  case $mutant in /*) ;; *) mutant=$PWD/$mutant ;; esac
 fi
 # `cd ""` succeeds without moving, so the toplevel is read and checked first.
 root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -n "$root" ] || ship_tooling "not inside a git repository"
@@ -194,7 +194,9 @@ if [ -n "$mutant" ]; then
     grep -qxF -- "$p" <<<"$touched" || ship_tooling "--mutant $mutant does not touch $p: a mutant breaks each <path> it proves"
   done
   git -C "$wt" apply -- "$mutant" || ship_tooling "--mutant $mutant does not apply at HEAD"
-  added=("$@")
+  # Any file the patch touches, not only the listed paths: a red naming one of
+  # them as missing is as empty as one naming a listed path.
+  while IFS= read -r p; do added+=("$p"); done <<<"$touched"
 fi
 for p in "$@"; do
   # A mutant takes nothing out: the files stay and the patch already broke them.
