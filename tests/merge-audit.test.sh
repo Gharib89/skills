@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# An Audit run (ADR 0025) keeps its own Run file, keyed by the `audit-pr-<pr>`
+# slug: `run-file init` writes it fresh, so no reviewer round the contributor's
+# run spent counts against it, the owner's "merge" is a `human` admission at the
+# reviewed head, and `merge <pr> none <head> --run audit-pr-<pr>` reads that
+# record, merges the head and reads the PR back merged. A slug with no admission
+# merges nothing. Driven over tests/merge-lib.sh's origin and Host fake.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+source tests/merge-lib.sh
+
+printf '%s\n' '## Reviewers' '' '### claude' '' '### codex' > "$work/profile.md"
+out=$(cd "$repo" && bash "$runfm" init audit-pr-7 --from-profile "$work/profile.md" 2>/dev/null); rc=$?
+check_rc "init writes the audit's own Run file" 0 "$rc"
+check "under the audit's slug" "$rr/ship-audit-pr-7/run.md" "$(jq -r .run_file <<<"$out")"
+check "its reviewers phase names each reviewer" true \
+  "$(grep -q '^- \[ \] 7 · Reviewers: claude, codex' "$rr/ship-audit-pr-7/run.md" && echo true)"
+check "with no round spent: a fresh cap per reviewer" 0 "$(grep -c '^Round:' "$rr/ship-audit-pr-7/run.md")"
+
+( cd "$repo" && bash "$runfm" gate admit human --head "$A" --issue audit-pr-7 >/dev/null 2>&1 ); rc=$?
+check_rc "the owner's merge is a human admission at the reviewed head" 0 "$rc"
+
+reset; push_at "$A"; pr 1 open "$A"; pr 2 merged "$A"
+out=$(runas audit-pr-8 7 none "$A" 2>/dev/null); rc=$?
+check_rc "a slug with no admission merges nothing" 1 "$rc"
+check "naming the missing record" true "$(jq -r .error <<<"$out" | grep -q '^no-gate-record' && echo true)"
+no_merge "no admission"
+
+reset; push_at "$A"; pr 1 open "$A"; pr 2 merged "$A"
+out=$(runas audit-pr-7 7 none "$A" 2>/dev/null); rc=$?
+check_rc "merge none with the audit's slug merges the admitted head" 0 "$rc"
+check "the reviewed head reaches the host's merge call" "host_pr_merge${T}7${T}fix: x (#7)${T}$A" \
+  "$(grep '^host_pr_merge' "$SHIP_FAKE/calls")"
+check "and the PR is read back merged after the call" true \
+  "$(awk '/^host_pr_merge/ { m = 1 } m && /^host_pr_get/ { r = 1 } END { print (r ? "true" : "false") }' "$SHIP_FAKE/calls")"
+check "merged answers true" true "$(jq -r .merged <<<"$out")"
+
+finish
