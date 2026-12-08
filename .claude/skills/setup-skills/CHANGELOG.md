@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.43.0 (2026-12-08)
+
+### Features
+
+- **ship-run**: Preflight drops a fallback reviewer the running account cannot use
+  ([#1591](https://github.com/Gharib89/skills/pull/1591),
+  [`b1035de`](https://github.com/Gharib89/skills/commit/b1035de056567650c7d92daf8cf2522be4a63f3f))
+
+
 ## v0.42.1 (2026-12-07)
 
 ### Bug Fixes
