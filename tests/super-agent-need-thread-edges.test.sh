@@ -28,9 +28,12 @@ check "a near miss in another word is no answer" null "$(answer_of 'Answers: 1')
 started
 jq -c '.messages = [{role: "assistant", text: ["Held.", {type: "text", text: "Answer: 2"}]}]' "$SA_FAKE/threads/th-new-1.json" > "$tmp/t" && mv "$tmp/t" "$SA_FAKE/threads/th-new-1.json"
 check "a text of parts is read as the parts joined" 2 "$(NT poll >/dev/null; nthread 88 | jq -c .answer.option)"
-started
+fresh; need88
+SA_NOW=$(at '2026-11-23 14:00'); away 13:50 17:00
+S >/dev/null
 jq -c '.thread.pendingRequestCount = null' "$SA_FAKE/threads/th-new-1.json" > "$tmp/t" && mv "$tmp/t" "$SA_FAKE/threads/th-new-1.json"
-check "a null pending count reads as none, with no shell error, and the poll still answers" 0 "$(NT poll 2>&1 >/dev/null; echo $?)"
+check "a null pending count reads as none, with no shell error, and the poll still answers" '0 false' \
+  "$(NT poll 2>&1 >/dev/null; echo $?) $(nthread 88 | jq -r .asked)"
 
 # --- a thread the owner deleted ------------------------------------------------------------
 started
