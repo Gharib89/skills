@@ -190,6 +190,8 @@ added=()
 if [ -n "$mutant" ]; then
   touched=$(git apply --numstat -z -- "$mutant" 2>/dev/null | tr '\0' '\n' | awk -F'\t' 'NF >= 3 { print $3 }') \
     || ship_tooling "--mutant $mutant is not a patch git can read"
+  # A patch that edits the test could turn it red without the subject breaking.
+  ! grep -qxF -- "$test_path" <<<"$touched" || ship_tooling "--mutant $mutant touches the test $test_path: a mutant breaks the subject, not the test"
   for p in "$@"; do
     grep -qxF -- "$p" <<<"$touched" || ship_tooling "--mutant $mutant does not touch $p: a mutant breaks each <path> it proves"
   done
