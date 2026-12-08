@@ -246,8 +246,7 @@ sa_thread_file_ok() { case $1 in */*) return 1 ;; esac; }
 # prints the version in its first reply too, so the version alone is no summary). A thread is found by the id and worktree path the entry holds,
 # never by a process name, which once matched the wrong process. On failure it
 # returns 1 with $obs_kind (thread-unreadable, thread-mismatch, pr-unreadable)
-# and $obs_detail, a JSON object. `t3` prints its migration warning on stdout,
-# so the answer is the one line that opens a JSON object.
+# and $obs_detail, a JSON object. A local read is `sa_thread_line`, within 30 seconds.
 # With `sa_thread_only` set it stops after the thread read: $obs is then only
 # {status, run_count, pending}, and the PR is not looked up.
 # shellcheck disable=SC2034  # obs, obs_kind and obs_detail are read by the callers

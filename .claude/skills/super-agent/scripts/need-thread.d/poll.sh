@@ -59,9 +59,10 @@ nt_poll() {
   nt_config
   now=$(sa_now_s)
   sa_read "$ledger"
-  # the lock nt_raise and nt_still take is let go after each need, never held over a thread read,
-  # since a writer waiting on it gives up after 30 seconds
-  while IFS= read -r k; do nt_raise "$k" false; sa_unlock; done \
+  # Each loop below lets go, at the top of each row, the lock its last write (nt_raise, nt_still,
+  # sa_update) took, so a start or a thread read never runs under a lock taken for another need:
+  # a writer waiting on it gives up after 30 seconds.
+  while IFS= read -r k; do sa_unlock; nt_raise "$k" false; done \
     < <(jq -r '(.needs // [])[] | select(.need_thread.retry == true and (.need_thread.id // null) == null) | .key' <<<"$doc")
   sa_read "$ledger"
   while IFS= read -r row; do

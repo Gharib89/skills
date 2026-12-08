@@ -23,8 +23,8 @@
 # pending leaves. The commands are the fleet file's `need_thread` {command, fallback, wait}, run by
 # `bash -c` with the message on stdin and $SA_NEED_TITLE and $SA_NEED_PROJECT set. --fleet
 # defaults to `super-agent/fleet.json` under $XDG_CONFIG_HOME. Each event is a line of
-# `need-threads.jsonl` beside the ledger: started, fallback, failed, unknown (a start that exited
-# with no thread id), asked, answered, refused, late, gone and settled.
+# `need-threads.jsonl` beside the ledger: started, fallback, failed, unknown (a start that exited 0
+# or timed out naming no thread), asked, answered, refused, late, gone and settled.
 #
 # stdout: `raise` {key, started, thread, via} (via ask or notify, null when none started) ·
 #         `away` {started: [the `raise` object of each thread started]} · `back` {closed: [keys]} ·

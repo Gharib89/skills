@@ -5,9 +5,9 @@
 # holds the local reads (`wake`, `launch record`, the need threads) beside the remote one.
 source "$(dirname "${BASH_SOURCE[0]}")/ssh.sh" || { printf '{"error":"cannot source lib/ssh.sh"}\n'; exit 2; }
 
-# sa_json_line <output>: the last line of a T3 CLI's output that opens a JSON object (the CLI's
-# migration warning is on stdout too), so `t3 thread start --json`'s thread id is
-# `sa_json_line "$out" | jq -r '.threadId // empty'`.
+# sa_json_line <output>: the last line of a command's output that opens a JSON object, the answer
+# of a T3 CLI call (its migration warning is on stdout too) or of a script such as launch.sh, so
+# `t3 thread start --json`'s thread id is `sa_json_line "$out" | jq -r '.threadId // empty'`.
 sa_json_line() { grep '^{"' <<<"$1" | tail -1; }
 
 # sa_thread_line <id> [<show flag>...]: a local thread's `t3 thread show --json` line, within 30
