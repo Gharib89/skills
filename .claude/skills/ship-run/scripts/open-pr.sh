@@ -8,7 +8,7 @@
 #
 #   open-pr <issue|none> --title "<conventional-commit subject>" --body-file <path>
 #   open-pr <issue|none> --verify
-#   open-pr <issue> --rework
+#   open-pr <issue|none> --rework
 #
 # Run from the run's branch. `none` for the issue is a task-spec run: no
 # closing link, no branch-suffix check.
@@ -35,7 +35,8 @@
 # the mechanic finds it before pushing, refuses where there is none, pushes, and
 # answers with it, creating nothing. Its title and body are rewritten through
 # update-pr-title and update-pr-body, so no --title or --body-file is taken, and
-# `created_at` is null: the PR was opened by an earlier run.
+# `created_at` is null: the PR was opened by an earlier run. `none --rework` is
+# the Audit run's push (ADR 0025) to a contributor's PR, on a branch of any name.
 #
 # Grade check. Where the issue's Run file records a `Grade: minor` or `Grade:
 # breaking`, a title whose type grades patch (anything but `feat` or a `!`) is
@@ -71,7 +72,7 @@
 # exit: 0 · 1 title grades below the recorded Grade, body lacks a template heading, the body checker refused the body, push failed, or for --rework or --verify no open PR on the branch, or for --verify a draft, another base or no closing link · 2 usage, wrong branch, the recorded grade, the profile or its PR template, the branch's PR or the host's create body or command could not be read, or the body checker could not answer
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
-usage='usage: open-pr <issue|none> --title "<subject>" --body-file <path> | open-pr <issue|none> --verify | open-pr <issue> --rework'
+usage='usage: open-pr <issue|none> --title "<subject>" --body-file <path> | open-pr <issue|none> --verify | open-pr <issue|none> --rework'
 ship_help "$usage" "$@"
 ship_args "$usage" "issue|none" "$@"
 n=$1; shift
@@ -85,7 +86,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 case $mode in
-  rework) [ -z "$title$file" ] && [ "$n" != none ] || ship_tooling "$usage" ;;
+  rework) [ -z "$title$file" ] || ship_tooling "$usage" ;;
   verify) [ -z "$title$file" ] || ship_tooling "$usage" ;;
   create) [ -n "$title" ] && [ -n "$file" ] || ship_tooling "$usage" ;;
 esac
