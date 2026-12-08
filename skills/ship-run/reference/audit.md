@@ -104,16 +104,19 @@ check to re-run and record with `close 3 --result <name>=<word> --issue
 audit-pr-<pr>`, and each opening `suite <name>` is a suite to re-run in that
 form. Post the summary with
 `comment-pr <pr> --body-file`, naming the gate read, each commit the audit
-pushed and each `flaky` suite, and stop at the gate. The summary carries an
-**audit section** after its Clean gate line, `gate summary`'s `audit` lines:
-**Blockers** (`blockers_line`), **To weigh before merging** (`weigh_line`, each
-flaky suite among them) and **Stays on the machine** (`stays_line`). Record
-each entry as the run meets it, `run-file note Audit "<Label>: <text>" --issue
-audit-pr-<pr>`: `Blocker:` a finding the audit could not settle, `Weigh:` what
-the owner should weigh though nothing holds the merge (a migration a revert
-does not undo), `Stays:` what the audit leaves on the machine. A `stale-base`
-refusal from `merge` below takes the same catch-up before the owner is asked
-again. On the owner's "merge":
+pushed and each `flaky` suite, and stop at the gate.
+
+The summary carries an **audit section** after its Clean gate line, `gate
+summary`'s `audit` lines: **Blockers** (`blockers_line`), **To weigh before
+merging** (`weigh_line`, each flaky suite among them) and **Stays on the
+machine** (`stays_line`). Record each entry as the run meets it, `run-file note
+Audit "<Label>: <text>" --issue audit-pr-<pr>`: `Blocker:` a finding the audit
+could not settle, `Weigh:` what the owner should weigh though nothing holds the
+merge (a migration a revert does not undo), `Stays:` each **audit ledger**
+entry the owner chose to keep or cleanup could not undo.
+
+A `stale-base` refusal from `merge` below takes the same catch-up before the
+owner is asked again. On the owner's "merge":
 
 1. `run-file gate admit human --head <head> --issue audit-pr-<pr>` at the
    reviewed head.
@@ -126,21 +129,28 @@ again. On the owner's "merge":
 
 `audit.push` false means ship cannot push to the PR's head branch: it sits on a
 fork, and ship pushes only to origin's branches, whatever the fork's maintainer
-edits setting (`push_detail` names both). The audit runs every phase above but
-**pushes nothing**:
+edits setting (`push_detail` names the fork and that setting). The audit runs
+every phase above but **pushes nothing**: phase 1's and phase 8's catch-up skip
+the push and the `ci-wait` re-run, and the summary names no pushed commit.
 
 - `isolate --audit <pr> <audit.branch> --report-only` fetches the PR's head
   from the host's PR ref (`refs/pull/<pr>/head`) onto the local branch
   `audit-pr-<pr>`, tracking nothing. A host that serves no such ref (Azure
   DevOps) stops `no PR head on origin`.
 - Behind its base, the catch-up merge is local only, so the proof runs on the
-  head as it would land; record `Weigh: behind <base> by <n>; the merge was
-  tested locally, not pushed`.
+  head as it would land. `merge` refuses a head behind its base `stale-base`,
+  and only the contributor can merge the base in, so record `Blocker: behind
+  <base> by <n>: the contributor merges the base in, then the audit reads the
+  new head`.
 - Each finding that holds, the audit's own and a reviewer's, is not fixed: post
   it with `post-thread <pr> <path> <line> --body-file <file>`, one call per
-  finding on a line of the head, and record `Blocker: <finding> (<url>)`. A
-  reviewer's finding already in a thread takes a `reply-thread` saying it holds
-  and stays unresolved.
+  finding on a line of the PR's head, and record `Blocker: <finding> (<url>)`.
+  A finding with no line on the PR's head (one the local base merge causes)
+  gets no thread: record it as `Blocker: <finding>` alone. A reviewer's finding
+  already in a thread takes a `reply-thread` saying the finding holds, and the
+  thread is left unresolved.
 - `run-file skip 6 "report-only: nothing to push"`; `open-pr` is never run.
 - The verdict is posted and the run stops at the gate as above. On the owner's
-  "merge", the same four steps, `cleanup none audit-pr-<pr>`.
+  "merge", the same four steps, `<head>` being `read-pr`'s `head_sha`, never
+  the local catch-up merge. `merge` reads the fork off the PR: it deletes no
+  branch on origin and keeps the merged head under `audit-pr-<pr>` for cleanup.

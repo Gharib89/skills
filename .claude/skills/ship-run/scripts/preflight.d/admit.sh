@@ -124,9 +124,10 @@ if [ -n "$audit" ]; then
   else
     # Ship pushes only to origin's branches, so a fork's head is report-only
     # even with maintainer edits on: push_detail says which.
-    audit_json=$(jq -c --argjson p "$audit" '{pr: $p, slug: "audit-pr-\($p)", branch: .head_ref, head_sha, base_ref,
-        push: (.fork == null),
+    audit_json=$(jq -c --argjson p "$audit" --arg on ": ship pushes only to origin's branches" '{pr: $p, slug: "audit-pr-\($p)",
+        branch: .head_ref, head_sha, base_ref, push: (.fork == null),
         push_detail: (.fork | if . == null then null
-          else "head on fork \(.repo)" + ({"false": " with maintainer edits off", "true": ": ship pushes only to origin'"'"'s branches"}[.maintainer_edits | tostring] // "") end)}' <<<"$pr")
+          else "head on fork \(.repo)" + (if .maintainer_edits == false then " with maintainer edits off"
+            elif .maintainer_edits == true then $on else "" end) end)}' <<<"$pr")
   fi
 fi

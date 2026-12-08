@@ -189,7 +189,7 @@
 #     criteria` and `Clean gate held by` lines are its two `_line` fields, the
 #     unattended hand-back's last line its `closing_line`. It refuses, naming
 #     the step to run, with exit 2 and {error, closing_line} where that answer
-#     or the head is absent. audit is null but on an audit's Run file
+#     or the head is absent. audit is null except on an audit's Run file
 #     (`ship-audit-pr-<pr>`), where it is the verdict's audit section:
 #     {blockers[], weigh[], stays[], blockers_line, weigh_line, stays_line},
 #     from the `## Audit` lines `Blocker:`, `Weigh:` and `Stays:`, each suite

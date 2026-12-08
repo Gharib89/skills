@@ -2,6 +2,14 @@
 # Run-file mechanic: the clean merge gate. Sourced by ../run-file.sh, never run.
 # shellcheck disable=SC2154,SC2034 # shares the globals of run-file.sh (file, head, verb, usage)
 
+# A `Suite: <name>: <pass|flaky|break> at <sha>[: <note>]` rest, read the one way
+# both `gate clean` and `gate summary`'s audit section read it: an array of rests
+# in, each suite's last line out as {n, w, s, t}, t the rest as written. No
+# single quote may appear below: the string is spliced into a quoted program.
+SHIP_SUITES='
+      def suites_last: [.[] | capture("^(?<n>.+?): (?<w>pass|flaky|break) at (?<s>[0-9a-f]{7,64})(: |$)") as $c
+        | $c + {t: .}] | group_by(.n) | map(last);'
+
 gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
   local ci first profile_path profile reviewers verifications lines record_dir rhead='' rverdict='' rgates=null drafts='[]' p answer
   local stamps s cover='{}' scope='{}' vname vpaths sr_stamp sr c descends='{}'
@@ -116,6 +124,7 @@ EOGAPS
     ($text | split("\n")) as $lines
     | ($lines | map(sub("^- "; "") | sub("[ \\t\\r]+$"; ""))) as $evidence
     | '"$SHIP_REVIEW_GRAMMAR"'
+    '"$SHIP_SUITES"'
       def stale($what; $sha): $what + " at " + $sha + ", which does not cover head " + $head;
       def unstamped($what): $what + " with no head stamp to cover head " + $head;
       def settled($name): (stop($name) | word) == "tree unchanged" and reviewed($name) and (reraised($name) | not) and $cover[stop($name) | stamp] == true;
@@ -209,8 +218,7 @@ EOGAPS
            else "criterion " + $n + ": " + $c end),
        $criteria_held[],
        # No merge carries a suite pass: an audit re-runs it after any base move (#1601).
-       ([rests("Suite: ")[] | capture("^(?<n>.+?): (?<w>pass|flaky|break) at (?<s>[0-9a-f]{7,64})(: |$)")]
-         | group_by(.n)[] | last | .s as $s
+       (rests("Suite: ") | suites_last[] | .s as $s
          | if .w == "break" then "suite " + .n + ": break at " + $s
            elif ($head | startswith($s)) or ($s | startswith($head)) then empty
            else "suite " + .n + ": " + .w + " at " + $s + ", not head " + $head + ": re-run it" end),

@@ -61,6 +61,8 @@ host_pr_thread_create${T}7${T}abc1234${T}src/app.ts${T}42" "$(cut -f1-5 "$SHIP_F
 done
 
 for bad in "7 src/app.ts 0 --body-file $body" "7 src/app.ts x --body-file $body" "7 src/app.ts 42" \
+  "7 src/app.ts 4a --body-file $body" "7 src/app.ts -1 --body-file $body" "7 src/app.ts 042 --body-file $body" \
+  "7 src/app.ts '' --body-file $body" "7 src/app.ts '42 ' --body-file $body" \
   "7 '' 42 --body-file $body" "x src/app.ts 42 --body-file $body" "7 src/app.ts 42 --body-file $work/missing"; do
   out=$(cd "$repo" && eval bash "$mech" "$bad" 2>/dev/null); rc=$?
   check_rc "usage error: $bad" 2 "$rc"

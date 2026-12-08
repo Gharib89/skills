@@ -248,10 +248,11 @@ host_pr_thread_create() { # <pr> <head_sha> <path> <line> <body-file>
       '{body: $b, commit_id: $c, path: $p, line: $l, side: "RIGHT"}' \
     | _gh_create -X POST "$R/pulls/$pr/comments" --input - --jq '{id: (.id | tostring), url: .html_url}'; }
   _thread_find() {
-    api "$R/pulls/$pr/comments?per_page=100" --paginate --jq '.[]' \
-      | jq -s --arg me "$me" --arg p "$path" --rawfile b "$file" \
-        '[.[] | select(.in_reply_to_id == null and .user.login == $me and .path == $p and .body == $b)] | last
-         | select(. != null) | {id: (.id | tostring), url: .html_url}'
+    local raw
+    raw=$(api "$R/pulls/$pr/comments?per_page=100" --paginate --jq '.[]') || return 1
+    jq -s --arg me "$me" --arg p "$path" --rawfile b "$file" \
+      '[.[] | select(.in_reply_to_id == null and .user.login == $me and .path == $p and .body == $b)] | last
+       | select(. != null) | {id: (.id | tostring), url: .html_url}' <<<"$raw"
   }
   _gh_create_verify _thread_post _thread_find
 }

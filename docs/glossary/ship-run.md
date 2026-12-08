@@ -61,7 +61,7 @@ An attended Ship run a human starts on an issue whose earlier run left its PR op
 _Avoid_: iteration, follow-up run
 
 **Audit run**:
-An attended Ship run the owner starts on a **contributor PR**, one opened by someone else, by hand or by a Ship run on another machine, to take it to the merge gate. It reads the PR's gate, merges the current base in and repairs what the merge breaks, proves the head locally and with the live checks the profile's Verification entries select, runs a review round, fixes each finding on the PR's own branch, records the owner's merge in a Run file of its own, and ends with the machine as it found it, apart from what the owner chose to keep.
+An attended Ship run the owner starts on a **contributor PR**, one opened by someone else, by hand or by a Ship run on another machine, to take it to the merge gate. It reads the PR's gate, merges the current base in and repairs what the merge breaks, proves the head locally and with the live checks the profile's Verification entries select, runs a review round, fixes each finding on the PR's own branch (a **report-only audit** posts each as a thread instead), records the owner's merge in a Run file of its own, and ends with the machine as it found it, apart from what the owner chose to keep.
 _Avoid_: PR audit skill, owner review, rework (a rework run reworks a PR an earlier run of the same issue left open)
 
 **Audit ledger**:

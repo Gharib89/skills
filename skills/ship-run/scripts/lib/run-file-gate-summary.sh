@@ -23,11 +23,11 @@ gate_summary_audit() { # <unfenced Run file lines>, with head set
   { ship_section Audit <<<"$1"; echo '#--suites'; ship_section Verification <<<"$1"; } | jq -Rn --arg head "$head" '
     [inputs | sub("[ \t\r]+$"; "")] | (index("#--suites") // length) as $cut
     | .[:$cut] as $audit | .[$cut + 1:] as $verif
-    | def tagged($t): [$audit[] | select(startswith($t + ": ")) | ltrimstr($t + ": ")];
+    | '"$SHIP_SUITES"'
+      def tagged($t): [$audit[] | select(startswith($t + ": ")) | ltrimstr($t + ": ")];
       def line: if . == [] then "none" else join("; ") end;
-      ([$verif[] | select(startswith("Suite: ")) | ltrimstr("Suite: ")
-        | capture("^(?<n>.+?): (?<w>pass|flaky|break) at (?<s>[0-9a-f]{7,64})(: |$)") as $c | $c + {t: .}]
-       | group_by(.n) | map(last) | map(select(.w == "flaky" and (.s as $s | $head | startswith($s)))) | map("suite " + .t)) as $flaky
+      ([$verif[] | select(startswith("Suite: ")) | ltrimstr("Suite: ")] | suites_last
+       | map(select(.w == "flaky" and (.s as $s | $head | startswith($s)))) | map("suite " + .t)) as $flaky
     | {blockers: tagged("Blocker"), weigh: (tagged("Weigh") + $flaky), stays: tagged("Stays")}
     | . + {blockers_line: (.blockers | line), weigh_line: (.weigh | line), stays_line: (.stays | line)}'
 }

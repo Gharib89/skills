@@ -20,6 +20,7 @@ ship_args "$usage" "pr arg arg" "$@"
 pr=$1 path=$2 line=$3; shift 3
 [[ $line =~ ^[1-9][0-9]*$ ]] || ship_tooling "$usage"
 [ "${1:-}" = --body-file ] && [ $# -eq 2 ] || ship_tooling "$usage"
+[ -r "$2" ] || ship_tooling "cannot read $2"
 ship_require_no_trigger "$2"
 ship_load_host
 head=$(host_pr_get "$pr" | jq -er '.head_sha | select(type == "string" and . != "")') \

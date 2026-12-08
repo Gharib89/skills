@@ -47,6 +47,7 @@
 # origin`. With `--report-only`, the audit of a head ship cannot push to,
 # the PR's head is fetched from origin's `refs/pull/<pr>/head` (GitHub serves
 # every PR's head there, a fork's too) onto the local branch `audit-pr-<pr>`,
+# in place of `<branch>`, a fork's name that may clash with a local one,
 # tracking nothing, so no push lands on any branch: `no PR head on origin:
 # <ref>` where origin serves none, as Azure DevOps does.
 #
