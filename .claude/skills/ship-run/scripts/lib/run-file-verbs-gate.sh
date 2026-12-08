@@ -202,7 +202,10 @@ prove)
     # Run file, named by its content digest, lets the self-review read whether
     # it broke behaviour or only the subject's loading.
     rel=mutants/$(git hash-object -- "$mutant").patch || ship_tooling "cannot digest the mutant patch $mutant"
-    mkdir -p "$(dirname "$file")/mutants" && cp -- "$mutant" "$(dirname "$file")/$rel" \
+    # Content-addressed, so an existing copy is this patch: an earlier line may
+    # name it, and a fresh one lands whole through a rename.
+    dst=$(dirname "$file")/$rel
+    [ -e "$dst" ] || { mkdir -p "${dst%/*}" && cp -- "$mutant" "$dst.tmp.$$" && mv -f -- "$dst.tmp.$$" "$dst"; } \
       || ship_tooling "cannot keep a copy of the mutant patch beside $file"
     line+=" with patch $rel"
     out=$(jq -c --arg c "$(dirname "$file")/$rel" '. + {mutant_copy: $c}' <<<"$out") \

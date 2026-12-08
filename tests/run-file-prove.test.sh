@@ -219,6 +219,13 @@ check "the behavioural line's patch reads back after the original is gone" \
 check "and so does the load-breaking one, so the two are told apart from the record" \
   "$(cat "$T/load.keep")" "$(cat "$(dirname "$rf")/$load")"
 cp "$T/mut.keep" "$T/mut.patch"
+# A re-prove with the same patch keeps the copy an earlier line names, untouched.
+echo 'not the patch' > "$(dirname "$rf")/$load"
+cp "$T/load.keep" "$T/load.patch"
+prove tests/added.test.sh added.sh --mutant "$T/load.patch"
+check "a re-prove with the same patch leaves the existing copy alone" 'not the patch' "$(cat "$(dirname "$rf")/$load")"
+check "and leaves no temp file beside it" "" "$(find "$(dirname "$rf")/mutants" -type f ! -name '*.patch')"
+cp "$T/load.keep" "$(dirname "$rf")/$load"
 
 prove tests/added.test.sh added.sh --mutant "$T/mut.patch" --fix "$head"
 check_rc "--mutant beside --fix is refused, whichever comes first" 2 "$status"
