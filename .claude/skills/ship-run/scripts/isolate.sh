@@ -5,7 +5,7 @@
 #
 #   isolate <issue|none> <type> <slug> [--carry <file>...] [--in-place]
 #   isolate <issue> <type> <slug> --rework [--carry <file>...]
-#   isolate --audit <pr> <branch> [--carry <file>...]
+#   isolate --audit <pr> <branch> [--report-only] [--carry <file>...]
 #
 # `none` as the issue argument is the task-spec run: it is the literal branch
 # and worktree suffix, and every check runs unchanged. One trailing `-<n>` on
