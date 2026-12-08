@@ -101,8 +101,9 @@ addcheck='. + (if $check == null then {} else {check: $check} end)'
 ship_load_host
 
 # The unserved check, after the quota check and before any post: a reviewer that
-# refused this account's last request in the host's recent comments would refuse
-# this one too, so nothing is posted (one read, no request). No evidence requests.
+# refused this account's last request, under 24h ago, in the host's recent
+# comments would refuse this one too, so nothing is posted (one read, no request).
+# No evidence, or a stale refusal, requests.
 # A block with no `Unserved-reply:` makes no host call here.
 unserved=
 # read-checked: $row is ship_reviewer_by_name's parsed block, and a failed jq here reads as no Unserved-reply, which only skips the check
