@@ -274,7 +274,7 @@ EOF
 }
 
 rung_turn() {
-  local f o rows='' pairs='' row files pair tab='	' new='' rec changed='' p
+  local f o rows='' pairs='' row files pair tab='	' new='' rec changed='' p ws=''
   if [ "$#" -eq 0 ]; then
     # Every uncommitted change, untracked files included. NUL-separated, so
     # no path comes back quoted; a rename's second record is its old path,
@@ -304,7 +304,8 @@ rung_turn() {
       '') ;;
       new-root) new="$new ${f%/*}" ;;
       # Every member's suite: no file is handed to its affected tests.
-      workspace) while IFS= read -r row; do
+      workspace) ws=1
+        while IFS= read -r row; do
           [ -n "$row" ] && case $nl$rows in *"$nl$row$nl"*) ;; *) rows="$rows$row$nl" ;; esac
         done <<EOF
 $TURN_ROWS
@@ -318,6 +319,7 @@ EOF
          pairs="$pairs$o$tab$f$nl" ;;
     esac
   done
+  [ -n "$ws" ] && pairs=''
   if [ -n "$new" ]; then
     record new-root unavailable
     printf -- '--- new-root: unavailable ---\nnew root %s: re-run setup-harness\n' "${new# }" >&2

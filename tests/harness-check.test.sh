@@ -241,6 +241,14 @@ check "each member's whole suite ran" "typecheck-web
 tests-web
 typecheck-docs
 tests-docs" "$(cat "$ARGS_LOG")"
+stub related 'echo "related $*" >> "$ARGS_LOG"'
+r2=$(repo workspace-mixed "TURN_ROWS='web/|web|*.ts package.json|args typecheck-web|args tests-web|related {files}'
+WORKSPACE_FILES='package.json'")
+mkdir -p "$r2/web/src"; touch "$r2/web/src/a.ts"
+: > "$ARGS_LOG"
+run "$r2" turn package.json web/src/a.ts
+check "a workspace file beside a member file runs the member's whole suite" "typecheck-web
+tests-web" "$(cat "$ARGS_LOG")"
 run "$r" turn web/package.json
 check "a member's own manifest still selects that member alone" \
   '{"rung":"turn","verdict":"pass","checks":{"typecheck:web":"pass","tests:web":"pass"}}' "$out"
