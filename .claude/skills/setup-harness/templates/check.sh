@@ -273,6 +273,11 @@ EOF
   fi
 }
 
+# <row>: append the row to `rows` (rung_turn's) unless it is already there.
+add_row() {
+  case $nl$rows in *"$nl$1$nl"*) ;; *) rows="$rows$1$nl" ;; esac
+}
+
 rung_turn() {
   local f o rows='' pairs='' row files pair tab='	' new='' rec changed='' p ws=''
   if [ "$#" -eq 0 ]; then
@@ -306,7 +311,7 @@ rung_turn() {
       # Every member's suite: no file is handed to its affected tests.
       workspace) ws=1
         while IFS= read -r row; do
-          [ -n "$row" ] && case $nl$rows in *"$nl$row$nl"*) ;; *) rows="$rows$row$nl" ;; esac
+          [ -n "$row" ] && add_row "$row"
         done <<EOF
 $TURN_ROWS
 EOF
@@ -314,7 +319,7 @@ EOF
       # A deleted file still selects its member, whose typecheck may now
       # break, but is an argument to affected tests only in a row naming
       # {paths}, whose selector maps a path to tests by name.
-      *) case $nl$rows in *"$nl$o$nl"*) ;; *) rows="$rows$o$nl" ;; esac
+      *) add_row "$o"
          case ${o#*|*|*|*|*|} in *'{paths}'*) ;; *) [ -e "$f" ] || continue ;; esac
          pairs="$pairs$o$tab$f$nl" ;;
     esac
