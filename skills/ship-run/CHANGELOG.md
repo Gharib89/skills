@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.99.0 (2026-12-08)
+
+### Features
+
+- **ship-run**: /ship-run --audit <pr> takes a contributor PR through the merge
+  ([#1611](https://github.com/Gharib89/skills/pull/1611),
+  [`ac132a5`](https://github.com/Gharib89/skills/commit/ac132a58b19995e8d81da0dc75c3d7a3a5c5b249))
+
+
 ## v0.98.0 (2026-12-08)
 
 ### Features
