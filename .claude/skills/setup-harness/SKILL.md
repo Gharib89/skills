@@ -3,7 +3,7 @@ name: setup-harness
 description: "Set up this repo's agent harness for Claude Code: one check entry point (scripts/check.sh), a pre-commit runner, the linters, formatters, typecheckers and tests it runs, hooks that run them after every edit and at every turn end, vendored language servers proven by a real LSP hover, and a cloud setup that installs them in every Claude Code on the web session, proven in a real one; each third-party tool pinned and passed through an install check. Independent of Ship; run it before /setup-skills. Re-run any time for a gap report that proposes only what is missing, broken or behind, keeping the repo's own additions and standing choices."
 disable-model-invocation: true
 metadata:
-  version: 0.17.1
+  version: 0.18.0
   harness-schema: 4
 ---
 
@@ -11,7 +11,7 @@ metadata:
 
 Give every Claude Code session in this repo a fast, measured way to check its own work: `scripts/check.sh` answers "is this change good" at three rungs, Claude Code hooks run the fast rungs on every edit and every stop, and the pre-commit runner holds the commit. The run is explore, present, confirm, write, prove. Nothing is written before the human confirms it as a diff, and nothing third-party is installed before it passes the install check.
 
-**Paths are contracts.** `scripts/check.sh`, `.claude/hooks/check-hook.sh`, `.claude/hooks/cloud-setup.sh` and `docs/agents/harness.md` are read by hooks and by a re-run, and `setup-skills` is to read the profile; write them at exactly those paths. Configuration is committed at project scope (`.claude/settings.json`, `.claude/hooks/`, the runner config); anything machine-specific goes to `.claude/settings.local.json`, and the report names it as such.
+**Paths are contracts.** `scripts/check.sh`, `.claude/hooks/check-hook.sh`, `.claude/hooks/cloud-setup.sh`, `.claude/hooks/install-release.sh` and `docs/agents/harness.md` are read by hooks and by a re-run, and `setup-skills` is to read the profile; write them at exactly those paths. Configuration is committed at project scope (`.claude/settings.json`, `.claude/hooks/`, the runner config); anything machine-specific goes to `.claude/settings.local.json`, and the report names it as such.
 
 ## Process
 
@@ -55,7 +55,7 @@ On a re-run, the gap report in the layout gap-report.md `## The report` gives, e
 2. **Detection** as detection.md's report lists it.
 3. **Questions**, numbered, each with a recommendation: every new fixture tree and every new candidate root ([reference/detection.md](reference/detection.md)), asking excluded or read, and root or ignored, each with the human's reason, every role with two tools and no caller, a runner choice where more than one config has no shim, the cloud verdict with its evidence, each blocked host a step needs (does the environment's Custom allowlist admit it?), the run recipe Offer where surfaces.md makes one, each question a catalog `Traps:` line asks (js-ts Playwright Test's `webServer.command`), and the detected secrets scanner's commit hook ([reference/runner.md](reference/runner.md) `## Writing hooks`), recommending yes.
 4. **The install-check table**, glue in full after it, then **Found, not installed** with each refusal's reason.
-5. **The writes, as diffs**: runner config additions, the manifest line of each pinned dev dependency (and, on an `unlocked` root, the lockfile its exact dev add writes), each vendored language server plugin with its `enabledPlugins` line, config files a catalog `Constraints:` or `Traps:` line writes, the `scripts/check.sh` configuration block, `.claude/hooks/check-hook.sh`, the cloud setup's `STEPS` block (or the diff to the repo's own cloud script), the `.claude/settings.json` hook entries, `docs/agents/harness.md` and the `CLAUDE.md` block (its `LSP` paragraph when a language server is wired).
+5. **The writes, as diffs**: runner config additions, the manifest line of each pinned dev dependency (and, on an `unlocked` root, the lockfile its exact dev add writes), each vendored language server plugin with its `enabledPlugins` line, config files a catalog `Constraints:` or `Traps:` line writes, the `scripts/check.sh` configuration block, `.claude/hooks/check-hook.sh`, the cloud setup's `STEPS` block (or the diff to the repo's own cloud script), `.claude/hooks/install-release.sh`'s `RELEASES` block, the `.claude/settings.json` hook entries, `docs/agents/harness.md` and the `CLAUDE.md` block (its `LSP` paragraph when a language server is wired).
 
 ### 5. Confirm
 
