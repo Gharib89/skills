@@ -73,7 +73,8 @@
 # its next poll on (once `reconcile` has observed it). Only one watcher runs per
 # ledger: its pid is held in `<ledger>.watch`, and a second start returns at once,
 # exit 0, naming the running one and starting nothing. Watch itself writes nothing
-# else but the SSH state and log above (its own reconcile writes the ledger), so an
+# else but the SSH state and log above and its need-thread poll's (an answer, a start;
+# its own reconcile writes the rest), so an
 # unreconciled change is reported again by the next watch. A super agent that stops answering its wakes is the wake
 # timer's (`wake-timer.sh`).
 #
@@ -226,7 +227,8 @@ while :; do
   held_poll
   remote_poll
   # an answer a need thread ended on is an owed action: the watcher exits on it (need-thread.sh)
-  nt=$(bash "$(dirname "${BASH_SOURCE[0]}")/need-thread.sh" --ledger "$ledger" --fleet "$fleet" poll) || nt=''
+  nt=$(bash "$(dirname "${BASH_SOURCE[0]}")/need-thread.sh" --ledger "$ledger" --fleet "$fleet" poll) \
+    || { printf 'watch: need-thread poll failed, retried next poll: %s\n' "$nt" >&2; nt=''; }
   if [ -n "$nt" ] && [ "$(jq '.new | length' <<<"$nt")" -gt 0 ]; then
     jq -c '{key: null, thread: null, event: "need-answered", lines: .new}' <<<"$nt"
     exit 0

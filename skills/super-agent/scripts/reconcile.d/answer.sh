@@ -46,7 +46,10 @@ reconcile_answer() {
 
   # The need threads, read once the ledger is free: an answer recorded or a late one dropped
   # (`need_threads`) and the rows owed for them, which `escalate` carries.
-  nt=$(bash "$(dirname "${BASH_SOURCE[0]}")/../need-thread.sh" --ledger "$ledger" ${fleet:+--fleet "$fleet"} poll) || nt='{"new":[],"owed":[]}'
+  # A failed poll is said, never read as nothing owed.
+  nt=$(bash "$(dirname "${BASH_SOURCE[0]}")/../need-thread.sh" --ledger "$ledger" ${fleet:+--fleet "$fleet"} poll) \
+    || nt=$(jq -cn --arg e "$(jq -r '.error // empty' <<<"$nt" 2>/dev/null)" \
+      '{new: ["need threads not read: need-thread.sh poll failed" + (if $e == "" then "" else ": " + $e end)], owed: []}')
 
   # The ledger goes in on stdin: one argument over 128 KiB (MAX_ARG_STRLEN) fails with "Argument list too long".
   skill=$(sa_skill_stale)

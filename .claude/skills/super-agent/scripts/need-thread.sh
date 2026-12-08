@@ -10,7 +10,7 @@
 # `raise` starts the thread for one need if it should have one: the posture is away (not carried
 # into off hours), the need is open, blocking, has options (not `--answer-in`) and no answer, its
 # own entry's thread has no pending request, and it has no current thread (with `--reminder`, the
-# current one is closed first, why reminder). `away` raises each open blocking need that has none.
+# current one is closed first, its closing `why` `reminder`). `away` raises each open blocking need that has none.
 # `back` closes every current thread. `poll` reads each current thread and each closing one:
 # a start that has not reached its pending request in the fleet file's `need_thread.wait` seconds
 # (default 300) is replaced by the notify-only fallback; an `Answer: <n>` in range is recorded on
@@ -22,7 +22,7 @@
 # refusal, late answer and settling is a line of `need-threads.jsonl` beside the ledger.
 #
 # stdout: `raise` {key, started, thread, via} (via ask or notify, null when none started) ·
-#         `away` {started: [that, for each thread started]} · `back` {closed: [keys]} ·
+#         `away` {started: [the `raise` object of each thread started]} · `back` {closed: [keys]} ·
 #         `poll` {new, owed}: `new` the lines to tell (an answer recorded, an answer refused, a late
 #         answer dropped), `owed` {key, thread, reason, detail} rows, reason `need-answered` for
 #         each need holding an answer and `need-thread-cleanup` for each thread still closing
@@ -30,6 +30,7 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 source "$(dirname "${BASH_SOURCE[0]}")/lib/need-thread.sh" || sa_tooling "cannot source lib/need-thread.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/need-thread.d/poll.sh" || sa_tooling "cannot source need-thread.d/poll.sh"
 
 usage='usage: need-thread --ledger <file> [--fleet <file>] (raise <key> [--reminder] | away | back | poll)'
 sa_help "$usage" "$@"

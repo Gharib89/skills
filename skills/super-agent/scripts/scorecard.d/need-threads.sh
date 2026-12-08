@@ -19,8 +19,8 @@ card_need_threads() {
   if [ -r "$qsvc" ]; then
     have=true waiting=$(need_waiting "$qsvc" | jq -Rsc 'split("\n") | map(select(length > 0)) | unique') || sa_tooling "$qsvc: cannot read"
   fi
-  row=$(jq -c --arg day "$day" --argjson nl "$nlog" --argjson tl "$ntlog" --argjson w "$waiting" --argjson have "$have" "$sa_jq_iso"'
-    def same($x): .key == $x.key and .action == $x.action;
+  row=$(jq -c --arg day "$day" --argjson nl "$nlog" --argjson tl "$ntlog" --argjson w "$waiting" --argjson have "$have" "$sa_jq_norm$sa_jq_iso"'
+    def same($x): (.key | norm_repo) == ($x.key | norm_repo) and .action == $x.action;
     def raised: select(.away == true and (.event | IN("alert", "reminder")));
     def asked_for($r): [($tl // [])[] | select(.event == "asked" and same($r) and .at >= $r.at)
       | select(. as $a | [($nl // [])[] | raised | select(same($r) and .at > $r.at and .at <= $a.at)] | length == 0)];

@@ -76,58 +76,47 @@ nt_project() {
   return 0
 }
 
-# nt_run <command> <title> <message>: the thread id the command prints, the `threadId` of the
-# last stdout line that opens a JSON object; nothing and exit 1 for a command that failed.
+# nt_run <command> <title> <message>: the thread id the command prints within 30 seconds. With no
+# id read, exit 1 when the command failed, so no thread was made and the fallback may start one,
+# and exit 2 when it exited 0 or timed out, so a thread may exist and nothing more is started (a
+# host create posts once).
 nt_run() {
-  local out
-  out=$(SA_NEED_TITLE=$2 SA_NEED_PROJECT=$nt_project_id bash -c "$1" <<<"$3" 2>/dev/null) || return 1
-  grep '^{"' <<<"$out" | tail -1 | jq -r '.threadId // empty' 2>/dev/null
+  local out rc
+  out=$(SA_NEED_TITLE=$2 SA_NEED_PROJECT=$nt_project_id timeout 30 bash -c "$1" <<<"$3" 2>/dev/null); rc=$?
+  out=$(sa_json_line "$out" | jq -r '.threadId // empty' 2>/dev/null)
+  [ -z "$out" ] || { printf '%s\n' "$out"; return 0; }
+  case $rc in 0|124) return 2 ;; *) return 1 ;; esac
 }
 
-# nt_show <id>: the need thread's `t3 thread show` answer line, its newest message included; exit
-# 1 when it cannot be read, which a poll skips.
-nt_show() {
-  local raw line
-  raw=$(t3 thread show "$1" --json --messages 1 2>/dev/null </dev/null) || return 1
-  line=$(grep '^{"' <<<"$raw" | tail -1)
-  jq -e '(.thread | type) == "object"' <<<"$line" >/dev/null 2>&1 || return 1
-  printf '%s\n' "$line"
-}
-
-# nt_answer_of <show line>: {answer: "<n>" or "other", words} when the last nonblank line of the
-# newest assistant message is exactly `Answer: <n>` or `Answer: other` (words: the lines above
-# it, trimmed), else null.
-nt_answer_of() {
-  jq -c '([.messages[]? | select(.role == "assistant")] | last | .text // "") as $t
-    | ($t | split("\n") | map(select(test("\\S")))) as $l | ($l | last // "" | gsub("^\\s+|\\s+$"; "")) as $last
-    | if ($last | test("^Answer: ([0-9]+|other)$")) then {answer: ($last | sub("^Answer: "; "")),
-        words: ($l[:-1] | join("\n") | gsub("^\\s+|\\s+$"; ""))} else null end' <<<"$1"
-}
-
-# nt_set <key> <why the old id closes, or ""> <new id, or ""> <via> <title>: the need's new
-# current thread, the old id (if any) moved to `closing` first, so one need never has two open questions.
+# nt_set <key> <why the old id closes, or ""> <new id, or ""> <via> <title> <retry>: the need's new
+# current thread, the old id (if any) moved to `closing` first, so one need never has two open
+# questions. `retry` true marks a start that made no thread, which each poll tries again.
 nt_set() {
   sa_update "$ledger" "$sa_jq_norm$sa_jq_needs"'.needs |= map(if (.key | norm_repo) == ($k | norm_repo) then
       (if $w == "" then . else need_thread_close($w) end)
       | .need_thread = {id: (if $i == "" then null else $i end), title: $t, via: (if $i == "" then null else $v end), started: $now,
-          asked: false, answer: null, closing: (.need_thread.closing // [])}
-    else . end)' --arg k "$1" --arg w "$2" --arg i "$3" --arg v "$4" --arg t "$5" --arg now "$(nt_now)"
+          asked: false, answer: null, retry: ($r == "true"), closing: (.need_thread.closing // [])}
+    else . end)' --arg k "$1" --arg w "$2" --arg i "$3" --arg v "$4" --arg t "$5" --arg r "$6" --arg now "$(nt_now)"
 }
 
 # nt_launch <need json> <title> <ask message, or "" for the fallback alone> <why the old id closes, or "">:
 # start the need's thread with the ask command, and the notify-only fallback at once when that
-# command fails or prints no id; both failing leaves the need with no current thread and a `failed` log line.
+# command failed. Both failing leaves no current thread, a `failed` log line and `retry`; a start
+# that may have made a thread it did not name leaves an `unknown` line and starts nothing more.
 # Leaves $nt_result {key, started, thread, via}.
 nt_launch() {
-  local need=$1 title=$2 key action id='' via='' ev
+  local need=$1 title=$2 key action id='' via='' ev rc=1
   key=$(jq -r .key <<<"$need") action=$(jq -r .action <<<"$need")
   nt_config
   nt_project_id=$(nt_project)
-  if [ -n "$3" ] && id=$(nt_run "$need_cmd" "$title" "$3") && [ -n "$id" ]; then via=ask
-  elif id=$(nt_run "$need_fallback" "$title" "Reply with exactly this line and do nothing else, run no tools: $title") && [ -n "$id" ]; then via=notify
-  else id=''; fi
-  nt_set "$key" "$4" "$id" "$via" "$title"
-  case $via in ask) ev=started ;; notify) ev=fallback ;; *) ev=failed ;; esac
+  if [ -n "$3" ]; then id=$(nt_run "$need_cmd" "$title" "$3"); rc=$?; [ "$rc" -ne 0 ] || via=ask; fi
+  if [ "$rc" -eq 1 ]; then
+    id=$(nt_run "$need_fallback" "$title" "Reply with exactly this line and do nothing else, run no tools: $title"); rc=$?
+    [ "$rc" -ne 0 ] || via=notify
+  fi
+  [ "$rc" -eq 0 ] || id=''
+  nt_set "$key" "$4" "$id" "$via" "$title" "$([ "$rc" -eq 1 ] && echo true || echo false)"
+  case $via:$rc in ask:*) ev=started ;; notify:*) ev=fallback ;; *:1) ev=failed ;; *) ev=unknown ;; esac
   nt_log "$ev" "$key" "$action" "$id" "$via"
   nt_result=$(jq -cn --arg k "$key" --arg t "$id" --arg v "$via" '{key: $k, started: ($t != ""), thread: (if $t == "" then null else $t end), via: (if $v == "" then null else $v end)}')
 }
@@ -136,11 +125,12 @@ nt_launch() {
 # not carried into off hours) and the need is open, blocking, has options (an `--answer-in` need
 # is answered in its own thread), has no answer, and its own entry's thread has no pending
 # request (it already shows as `Input`). A first alert starts only a need with no current
-# thread; a reminder moves the current thread to closing first. Leaves $nt_result.
+# thread; a reminder moves the current thread to closing first. It reads and starts under the
+# ledger lock, so a raise from `status` and one from `away` never both start. Leaves $nt_result.
 nt_raise() {
   local key=$1 rem=$2 need post
   nt_result=$(jq -cn --arg k "$key" '{key: $k, started: false, thread: null, via: null}')
-  sa_read "$ledger"
+  sa_lock "$ledger"; sa_read "$ledger"
   need=$(jq -c --arg k "$key" "$sa_jq_norm"'(first((.needs // [])[] | select((.key | norm_repo) == ($k | norm_repo))) // null) as $n
     | if $n == null then null else $n + {pending: (first((.entries // {})[] | select((.key | norm_repo) == ($k | norm_repo)) | .observed.pending // 0) // 0)} end' <<<"$doc")
   post=$(sa_posture "$ledger" "$fleet") || { printf '%s\n' "$post"; exit 2; }
@@ -168,66 +158,4 @@ nt_back() {
   sa_read "$ledger"
   nt_closed=$(jq -c '[(.needs // [])[] | select((.need_thread.id // null) != null) | .key]' <<<"$doc")
   [ "$nt_closed" = '[]' ] || sa_update "$ledger" "$sa_jq_norm$sa_jq_needs"'.needs |= map(need_thread_close("back"))'
-}
-
-# nt_poll: read every current thread and every thread in `closing`, once. Leaves $nt_result
-# {new, owed}: `new` the lines to tell (an answer recorded, an answer refused, a late answer
-# dropped), `owed` a `need-answered` row for each need holding an answer and a `need-thread-cleanup`
-# row for each thread still in `closing`. An unreadable thread is skipped until the next poll.
-nt_poll() {
-  local row key id th ans j kind new='[]' now list why dropped drop gone started owed
-  nt_config
-  now=$(sa_now_s)
-  sa_read "$ledger"
-  while IFS= read -r row; do
-    key=$(jq -r .key <<<"$row") id=$(jq -r .need_thread.id <<<"$row")
-    th=$(nt_show "$id") || continue
-    ans=$(nt_answer_of "$th")
-    if [ "$ans" != null ]; then
-      j=$(jq -c --argjson a "$ans" "$sa_jq_norm$sa_jq_needs$sa_jq_need_thread"'nt_judge($a)' <<<"$row")
-      kind=$(jq -r .kind <<<"$j")
-      sa_update "$ledger" "$sa_jq_norm$sa_jq_needs"'(.needs |= map(if (.key | norm_repo) == ($k | norm_repo) then need_thread_close($w)
-          | (if $a == null then . else .need_thread.answer = $a end) else . end)) | (if $r == null then . else .rulings += [$r] end)' \
-        --arg k "$key" --arg w "$kind" --argjson a "$(jq -c .answer <<<"$j")" \
-        --argjson r "$([ "$kind" = answered ] && sa_ruling_row "$(jq -r .text <<<"$j")" || echo null)"
-      new=$(jq -c --arg l "$(jq -r .text <<<"$j")" '. + [$l]' <<<"$new")
-      nt_log "$kind" "$key" "$(jq -r .action <<<"$row")" "$id" "$(jq -r .need_thread.via <<<"$row")"
-    elif [ "$(jq -r .need_thread.via <<<"$row")" = ask ] && [ "$(jq -r .need_thread.asked <<<"$row")" != true ]; then
-      started=$(jq -r "$sa_jq_iso"'.need_thread.started | iso_s' <<<"$row")
-      if [ "$(jq -r .thread.pendingRequestCount <<<"$th")" -ge 1 ]; then
-        sa_update "$ledger" "$sa_jq_norm"'.needs |= map(if (.key | norm_repo) == ($k | norm_repo) then .need_thread.asked = true else . end)' --arg k "$key"
-        nt_log asked "$key" "$(jq -r .action <<<"$row")" "$id" ask
-      elif [ "$started" != null ] && [ $((now - started)) -gt "$need_wait" ]; then
-        nt_launch "$row" "$(jq -r .need_thread.title <<<"$row")" "" no-question
-      fi
-    fi
-  done < <(jq -c '(.needs // [])[] | select((.need_thread.id // null) != null)' <<<"$doc")
-  # the threads closed: a late answer is dropped once, and a settled one with nothing pending leaves
-  sa_read "$ledger"
-  while IFS= read -r row; do
-    list=$(jq -r .list <<<"$row") key=$(jq -r .key <<<"$row") id=$(jq -r .id <<<"$row") why=$(jq -r .why <<<"$row") dropped=$(jq -r '.dropped // false' <<<"$row")
-    th=$(nt_show "$id") || continue
-    drop=false
-    if [ "$dropped" != true ] && [ "$why" != answered ] && [ "$why" != refused ] && [ "$(nt_answer_of "$th")" != null ]; then
-      drop=true
-      new=$(jq -c --arg l "$key: dropped a late answer in need thread $id: the need was already answered elsewhere" '. + [$l]' <<<"$new")
-      nt_log late "$key" "$(jq -r .action <<<"$row")" "$id" ""
-    fi
-    gone=$(jq -r '.thread.pendingRequestCount == 0 and .thread.settled == true' <<<"$th")
-    [ "$drop" = true ] || [ "$gone" = true ] || continue
-    [ "$gone" != true ] || nt_log settled "$key" "$(jq -r .action <<<"$row")" "$id" ""
-    sa_update "$ledger" "$sa_jq_norm"'.[$l] |= map(if (.key | norm_repo) == ($k | norm_repo) and ((.need_thread.closing // []) | any(.id == $i)) then
-        .need_thread.closing |= [.[] | if .id == $i then ((if $d then .dropped = true else . end) | select($g | not)) else . end] else . end)' \
-      --arg l "$list" --arg k "$key" --arg i "$id" --argjson d "$drop" --argjson g "$gone"
-  done < <(jq -c '((.needs // []) | map(.list = "needs")) + ((.cleared_needs // []) | map(.list = "cleared_needs"))
-      | .[] | . as $n | (.need_thread.closing // [])[] | {list: $n.list, key: $n.key, action: $n.action, id, why, dropped}' <<<"$doc")
-  sa_read "$ledger"
-  owed=$(jq -c "$sa_jq_norm$sa_jq_needs"'. as $d
-    | def thread($k): first(($d.entries // {})[] | select((.key | norm_repo) == ($k | norm_repo)) | .thread) // null;
-    [(.needs // [])[] | select(.need_thread.answer != null) | {key, thread: thread(.key), reason: "need-answered",
-        detail: (.need_thread.answer | if .option != null then "option \(.option) (\(.label))" + (if .consequence then ": \(.consequence)" else "" end)
-          else "their own words: \(.other)" end)}]
-    + [((.needs // []) + (.cleared_needs // []))[] | .key as $k | (.need_thread.closing // [])[]
-        | {key: $k, thread: .id, reason: "need-thread-cleanup", detail: "answer its pending question as answered elsewhere, then settle it"}]' <<<"$doc")
-  nt_result=$(jq -cn --argjson n "$new" --argjson o "$owed" '{new: $n, owed: $o}')
 }

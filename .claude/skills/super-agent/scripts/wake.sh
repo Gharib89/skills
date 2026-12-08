@@ -203,7 +203,7 @@ if [ -n "$fleet" ] && [ -n "$quota" ] && [ -n "$machine" ] && [ -n "$own" ]; the
             "--branch", $a.workspaceStrategy.branch] else [] end)
       | .[] | tostring' <<<"$ans")
     started=$(jq -r '.args.message' <<<"$ans" | t3 thread start "$project" - "${targs[@]}" --json 2>&1); src=$?
-    tid=$(grep '^{"' <<<"$started" | tail -1 | jq -r '.threadId // empty' 2>/dev/null)
+    tid=$(sa_json_line "$started" | jq -r '.threadId // empty' 2>/dev/null)
     if [ "$src" -ne 0 ] || [ -z "$tid" ]; then
       undo "$key" "$wrow"
       escalate "$key" launch "$(jq -cn --arg e "$(tail -3 <<<"$started")" --argjson c "$src" '{launch: "start-failed", exit: $c, error: $e}')"

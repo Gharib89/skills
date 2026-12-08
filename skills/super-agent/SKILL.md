@@ -165,7 +165,7 @@ stays in every answer until you clear its cause. Per-row steps:
 - `verify`: a merged ship PR to check against its issue's acceptance criteria.
 - `escalate`: what only the owner can unblock (a `remote` launch aside: launch
   it): record one need per row (Escalation format) with `--reason <the row's
-  reason>`, which silences that row only; a row needing nothing yet takes an
+  reason>`, silencing that row only; a row needing nothing yet takes an
   [acknowledge mark](reference/status-block.md#an-acknowledge-mark).
 
 The other lists report:
@@ -181,11 +181,11 @@ The other lists report:
   line, each key with its title, and ask whether to launch any.
 - `parents_done`: close each spec parent yourself, as
   [wake-actions](reference/wake-actions.md#parents_done) says.
-- `woke`: a settled triage thread reran; `Running` shows it again.
+- `woke`: a settled triage thread reran; `Running` shows it.
 - `at_rest` with a merge-gate summary is no stall: a hold follows
   [merge-gate holds](reference/wake-actions.md#merge-gate-holds).
-- `errors` of an entry: its `escalate` row covers them; say others in one chat
-  line.
+- `errors` of an entry: its `escalate` row covers them; say others, and
+  `need_threads`, in one chat line.
 
 ## The owner's overrides
 

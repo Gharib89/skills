@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# super-agent's need threads at their edges (#1398): the Answer line read through the markdown a
+# model puts around it, a thread deleted by the owner, an answer in a thread the reminder closed,
+# and a start that failed (tried again) or may have made a thread it did not name (never again).
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+source tests/lib.sh
+source tests/super-agent-fake.sh
+source tests/super-agent-need-thread-lib.sh
+
+started() {
+  fresh; need88
+  SA_NOW=$(at '2026-11-23 14:00'); away 13:50 17:00
+  S >/dev/null
+  th th-new-1 1 false
+  NT poll >/dev/null
+}
+answer_of() { started; th th-new-1 0 false "$1"; NT poll >/dev/null; nthread 88 | jq -c '.answer.option // .answer'; }
+
+# --- the Answer line, through markdown -----------------------------------------------------
+check "a backticked Answer line is read" 1 "$(answer_of $'Merging.\n`Answer: 1`')"
+check "a bold one is read" 1 "$(answer_of '**Answer: 1**')"
+check "one closing on a period is read" 1 "$(answer_of 'Answer: 1.')"
+check "a quoted one is read" 1 "$(answer_of '> Answer: 1')"
+check "a near miss with no space is no answer" null "$(answer_of 'Answer:1')"
+check "a near miss naming two options is no answer" null "$(answer_of 'Answer: 1 or 2')"
+check "a near miss in another word is no answer" null "$(answer_of 'Answers: 1')"
+started
+jq -c '.messages = [{role: "assistant", text: ["Held.", {type: "text", text: "Answer: 2"}]}]' "$SA_FAKE/threads/th-new-1.json" > "$tmp/t" && mv "$tmp/t" "$SA_FAKE/threads/th-new-1.json"
+check "a text of parts is read as the parts joined" 2 "$(NT poll >/dev/null; nthread 88 | jq -c .answer.option)"
+started
+jq -c '.thread.pendingRequestCount = null' "$SA_FAKE/threads/th-new-1.json" > "$tmp/t" && mv "$tmp/t" "$SA_FAKE/threads/th-new-1.json"
+check "a null pending count reads as none, and the poll still answers" 0 "$(NT poll >/dev/null; echo $?)"
+
+# --- a thread the owner deleted ------------------------------------------------------------
+started
+rm "$SA_FAKE/threads/th-new-1.json"
+check "a deleted current thread is let go, its id cleared with no cleanup row" $'null\n[]\ngone' \
+  "$(out=$(NT poll); nthread 88 | jq -c '.id'; jq -c '.owed' <<<"$out"; jq -r 'select(.event == "gone") | .event' "$ntlog")"
+started
+P back >/dev/null
+rm "$SA_FAKE/threads/th-new-1.json"
+check "a deleted closing thread leaves, so its cleanup row ends" '[]' "$(NT poll | jq -c .owed)"
+
+# --- an answer in a thread the reminder closed ---------------------------------------------
+started
+NT raise $repo#88 --reminder >/dev/null
+th th-new-1 0 false $'Answer: 1'
+out=$(NT poll)
+check "it is the first answer to the open need, so it is recorded" 1 "$(nthread 88 | jq -c .answer.option)"
+check "and told once" '["widgets#88: the owner answered 1 (Merge it) in its need thread"]' "$(jq -c .new <<<"$out")"
+check "the reminder's thread closes, why answered, and the first is marked read" \
+  '[{"id":"th-new-1","why":"reminder","dropped":true},{"id":"th-new-2","why":"answered","dropped":false}]' "$(nthread 88 | jq -c .closing)"
+check "a second poll records nothing more" '[] 1' "$(NT poll | jq -c .new) $(jq '.rulings | length' "$led")"
+
+# --- starts that fail ------------------------------------------------------------------------
+fresh; need88
+SA_NOW=$(at '2026-11-23 14:00'); away 13:50 17:00
+printf '{"need_thread": {"command": "exit 1", "fallback": "exit 1"}}\n' > "$fleet"
+NT raise $repo#88 >/dev/null
+check "both commands failing leaves no thread, a failed line and a retry" 'null true failed' \
+  "$(nthread 88 | jq -r '"\(.id) \(.retry)"') $(jq -r 'select(.event == "failed") | .event' "$ntlog")"
+printf '{}\n' > "$fleet"
+NT poll >/dev/null
+check "the next poll starts it" "th-new-1 false" "$(nthread 88 | jq -r '"\(.id) \(.retry)"')"
+fresh; need88
+SA_NOW=$(at '2026-11-23 14:00'); away 13:50 17:00
+printf '{"need_thread": {"command": "echo started", "fallback": "touch %s/fallback-ran"}}\n' "$tmp" > "$fleet"
+NT raise $repo#88 >/dev/null
+check "a start that exits 0 naming no thread starts no fallback and is not tried again" 'null false unknown no-fallback' \
+  "$(nthread 88 | jq -r '"\(.id) \(.retry)"') $(jq -r 'select(.event == "unknown") | .event' "$ntlog") $([ -e "$tmp/fallback-ran" ] && echo fallback || echo no-fallback)"
+NT poll >/dev/null
+check "and a poll does not start it again" 0 "$(starts)"
+
+finish

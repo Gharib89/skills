@@ -58,6 +58,7 @@ fi
 id=$3
 warn
 f="$SA_FAKE/threads/$id.json"
-[ -f "$f" ] || { echo "thread $id not found" >&2; exit 1; }
+# the real CLI's words for a deleted thread (t3 thread show on a missing id, 2026-12-08)
+[ -f "$f" ] || { echo "Thread $id is no longer available." >&2; exit 1; }
 cat "$f"
 exit "${SA_T3_RC:-0}"

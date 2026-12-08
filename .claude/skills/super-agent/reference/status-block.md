@@ -238,21 +238,24 @@ since 13:50: 2 need you, 4 merged, 2 launched` (or `Off hours since 18:00:
 A phone notification shows a thread's title and `Input`, `Approval` or `Done`,
 never the message, so while away a blocking need reaches the phone as its own
 **need thread**, started by a script and never by you:
-`scripts/need-thread.sh` (its header has the rules). Status starts one as it
-alerts a blocking need while away, and `posture.sh away` starts one for each
-blocking need already open. None starts at the desk, in off hours, for an offer,
-for a need answered in its own thread (`--answer-in`), or while the need's own
-thread already has a pending request. The thread runs the fleet file's
-`need_thread.command` (Claude on Haiku by default, not through route), titled
-with the action as a question, and asks the owner with the need's reason as the
+`scripts/need-thread.sh` (its header has the rules). `status.sh` starts one as
+it alerts a blocking need while away, and `posture.sh away` starts one for each
+blocking need already open. None starts while present, in off hours, for an
+offer, for a need answered in its own thread (`--answer-in`), or while the
+need's own thread already has a pending request. The thread runs the fleet
+file's `need_thread.command` ([setup](setup.md)), titled with the action as a
+question, and asks the owner with the need's reason as the question's header
 chip and its options in order. A start that raises no question within
 `need_thread.wait` seconds, or fails, is replaced by a notify-only thread with
-the same title. The 4-hour reminder starts a fresh thread titled ticket first
-(`skills#1362 still needs you: merge with 1 review finding open?`) and closes
-the first. The watcher reads each need thread's last line, `Answer: <n>` or
-`Answer: other`, and a reply in range comes back as a `need-answered` row; the
-first answer wins, and a late one is dropped with one line. An answer here
-(`ledger.sh answer`), `back` or `unneed` closes the thread, and a
+the same title; when both fail, each poll tries again. The 4-hour reminder
+starts a fresh thread titled with the ticket first
+(`skills#1362 still needs you: merge with 1 review finding open?`)
+and closes the first. The watcher reads each need thread's last line, `Answer:
+<n>` or `Answer: other`, and a reply in range comes back as a `need-answered`
+row; the first answer wins, even one in a thread the reminder, the fallback or
+`back` closed, and a later one is dropped with one line. An answer
+in the pinned thread (`ledger.sh answer`), `back` or `unneed` closes the
+thread, and a
 `need-thread-cleanup` row prints until it is settled
 ([wake actions](wake-actions.md#escalate)).
 

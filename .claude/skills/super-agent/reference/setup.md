@@ -226,7 +226,7 @@ Each is optional: a fleet file without it keeps the default.
 - `need_thread`: `{command, fallback, wait}`, the start of a [need
   thread](status-block.md#need-threads) and its notify-only fallback, each a
   shell command reading the message on stdin with `$SA_NEED_TITLE` and
-  `$SA_NEED_PROJECT` set and printing `t3 thread start --json`'s answer, and
+  `$SA_NEED_PROJECT` set and printing `t3 thread start --json`'s output, and
   `wait` the seconds a start has to raise its question (300). Absent, the start
   is Claude on Haiku and the fallback Codex on `gpt-6-luna`.
 - `repos.<owner/name>.machine`: pins the repo to one machine key

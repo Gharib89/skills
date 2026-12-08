@@ -124,7 +124,7 @@
 #         entry at rest at 3 stalls), `pr-closed` or `issue-closed` (until its cleanup is
 #         done), `needs-owner` (a task's question), `owner-steered` (at rest past the
 #         window after the owner's message),
-#         `owner-run` (once, 3 days after the owner took the entry, whatever its needs);
+#         `owner-run` (once, 3 days after the owner took the entry, whatever its needs), `need-answered`, `need-thread-cleanup`;
 #         `at_rest` one {key, thread}; `woke` one {key, thread, kind} per settled
 #         triage entry reopened now; `errors` one {key, kind, detail}, `kind`
 #         `thread-unreadable`, `thread-mismatch`, `pr-unreadable`,
