@@ -21,7 +21,7 @@
 # shell's "command not found". A run that reaches a host, at HEAD or reverted, is
 # exit 2, since the red it shows is the stub's 127.
 #
-#   revert-red <test> <path>... [--fix <commit>] [-- <command>...]
+#   revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [-- <command>...]
 #
 # <test> and each <path> are files relative to the repo root; a directory is refused.
 # With no <command>, <test> runs under bash, so it is a `.sh` file and another
@@ -38,11 +38,19 @@
 # red is exit 1, red false. The route out: commit the new file with the lines
 # the test reads stubbed, then commit their real body and prove that second
 # commit with `--fix <commit>`; or revert a path the fix changed and the test
-# reads instead.
-# stdout: {test, paths, red, command[, fix]}   red: true when the test failed on
-#   the reverted tree and its log names no file the fix added as missing;
-#   command: the argv that ran, `["bash", <test>]` by default; fix: the commit
-#   named, where one was given
+# reads instead; or, where the subject is new at its path because a refactor
+# moved it, prove the test with `--mutant <patch>`.
+#
+# `--mutant <patch>` takes no path out. It applies <patch>, a unified diff that
+# breaks the subject's behaviour in place, to the temp worktree at HEAD, so the
+# files the test reads all exist and a red can only be the behaviour. The patch
+# must apply at HEAD and touch every <path>, and is refused with `--fix`. A red
+# naming a mutated file as missing is refused as above, so a patch that deletes
+# the file proves nothing.
+# stdout: {test, paths, red, command[, fix][, mutant]}   red: true when the test
+#   failed on the reverted tree and its log names no file the fix added as
+#   missing; command: the argv that ran, `["bash", <test>]` by default; fix: the
+#   commit named, where one was given; mutant: the patch named, where one was
 # stderr: the test's last 40 lines when it went red, the evidence it failed (or,
 #   exit 2, when it was already red at HEAD); on a green run, one line saying the
 #   test does not prove the fix
@@ -51,21 +59,25 @@
 #       verdict, red false, is still on stdout) · 2 tooling,
 #       a bad call, a non-`.sh` test with no command, a command not naming the
 #       test, a test already red at HEAD, a `--fix` path a later commit added
-#       or whose change does not reverse at HEAD, or a tree that reached a
+#       or whose change does not reverse at HEAD, a `--mutant` patch that is
+#       missing, does not apply at HEAD or leaves a <path> alone, or a tree that reached a
 #       host, none of
 #       which is a verdict
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
-usage='usage: revert-red <test> <path>... [--fix <commit>] [-- <command>...]'
+usage='usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [-- <command>...]'
 ship_help "$usage" "$@"
 ship_args "$usage" "arg arg" "$@"
 test_path=$1
 shift
-paths=() fix=""
+paths=() fix="" mutant=""
 while [ $# -gt 0 ] && [ "$1" != -- ]; do
   if [ "$1" = --fix ]; then
     ship_flag_value "$usage" "${2:-}"
     fix=$2; shift 2
+  elif [ "$1" = --mutant ]; then
+    ship_flag_value "$usage" "${2:-}"
+    mutant=$2; shift 2
   else
     paths+=("$1"); shift
   fi
@@ -83,10 +95,17 @@ set -- "${paths[@]}"
 # so `--` keeps a word like `--test` or `-c` a word.
 verdict() {
   local red=$1; shift
-  jq -cn --arg t "$test_path" --argjson r "$red" --arg f "$fix" --argjson c "$(jq -nc '$ARGS.positional' --args -- "${command[@]}")" \
-    '{test: $t, paths: $ARGS.positional, red: $r, command: $c} + (if $f == "" then {} else {fix: $f} end)' --args -- "$@"
+  jq -cn --arg t "$test_path" --argjson r "$red" --arg f "$fix" --arg m "$mutant" --argjson c "$(jq -nc '$ARGS.positional' --args -- "${command[@]}")" \
+    '{test: $t, paths: $ARGS.positional, red: $r, command: $c} + (if $f == "" then {} else {fix: $f} end) + (if $m == "" then {} else {mutant: $m} end)' --args -- "$@"
 }
 
+# The patch is read from where the caller stands, so it is made absolute before
+# the cd to the repo's top.
+if [ -n "$mutant" ]; then
+  [ -z "$fix" ] || ship_tooling "--mutant and --fix both name how to prove the red: give one"
+  [ -f "$mutant" ] || ship_tooling "--mutant $mutant is no file"
+  mutant=$(realpath -- "$mutant") || ship_tooling "cannot resolve --mutant $mutant"
+fi
 # `cd ""` succeeds without moving, so the toplevel is read and checked first.
 root=$(git rev-parse --show-toplevel 2>/dev/null) && [ -n "$root" ] || ship_tooling "not inside a git repository"
 cd "$root" || ship_tooling "cannot enter $root"
@@ -168,7 +187,18 @@ if [ "$rc" -ne 0 ]; then
 fi
 
 added=()
+if [ -n "$mutant" ]; then
+  touched=$(git apply --numstat -z -- "$mutant" 2>/dev/null | tr '\0' '\n' | awk -F'\t' 'NF >= 3 { print $3 }') \
+    || ship_tooling "--mutant $mutant is not a patch git can read"
+  for p in "$@"; do
+    grep -qxF -- "$p" <<<"$touched" || ship_tooling "--mutant $mutant does not touch $p: a mutant breaks each <path> it proves"
+  done
+  git -C "$wt" apply -- "$mutant" || ship_tooling "--mutant $mutant does not apply at HEAD"
+  added=("$@")
+fi
 for p in "$@"; do
+  # A mutant takes nothing out: the files stay and the patch already broke them.
+  [ -z "$mutant" ] || break
   if ! git cat-file -e "$base:$p" 2>/dev/null; then
     # A path a later commit added is not this fix's to take out.
     if [ -n "$fix" ] && ! git cat-file -e "$fix:$p" 2>/dev/null; then
@@ -195,7 +225,9 @@ list=$(printf '%s, ' "$@")
 list=${list%, }
 if [ "$rc" -eq 0 ]; then
   verdict false "$@"
-  if [ -n "$fix" ]; then
+  if [ -n "$mutant" ]; then
+    echo "revert-red: $test_path stays green with the mutant applied to $list, so it does not prove their behaviour." >&2
+  elif [ -n "$fix" ]; then
     echo "revert-red: $test_path stays green with ${fix:0:12}'s change to $list reverted, so it does not prove that fix." >&2
   else
     echo "revert-red: $test_path stays green with $list reverted, so it does not prove the fix." >&2
@@ -215,7 +247,9 @@ for p in ${added[@]+"${added[@]}"}; do
   [ -z "$stem" ] || names+=(-e "'$stem'" -e ".$stem'" -e "/$stem'")
   if grep -qF "${names[@]}" <<<"$missing_lines"; then
     verdict false "$@"
-    echo "revert-red: $test_path goes red with $list reverted, but its error names $p as missing, which says nothing about the fix's behaviour: commit $p with the lines the test reads stubbed, then commit their real body and prove that second commit with --fix <commit>; or revert a path the fix changed and the test reads." >&2
+    what="reverted"
+    [ -z "$mutant" ] || what="mutated"
+    echo "revert-red: $test_path goes red with $list $what, but its error names $p as missing, which says nothing about the fix's behaviour: commit $p with the lines the test reads stubbed, then commit their real body and prove that second commit with --fix <commit>; or revert a path the fix changed and the test reads; or, where a refactor moved the subject, break it in place with --mutant <patch>." >&2
     exit 1
   fi
 done

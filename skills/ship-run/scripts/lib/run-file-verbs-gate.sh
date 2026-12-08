@@ -164,11 +164,14 @@ prove)
   [ ${#args[@]} -ge 2 ] || ship_tooling "$usage"
   # <where> ends at `--`; the command tail, `--` included, goes to revert-red as
   # typed.
-  where=() fixarg=()
+  where=() fixarg=() how=reverting
   while [ $# -gt 0 ] && [ "$1" != -- ]; do
     if [ "$1" = --fix ]; then
       ship_flag_value "$usage" "${2:-}"
       fixarg=(--fix "$2"); shift 2
+    elif [ "$1" = --mutant ]; then
+      ship_flag_value "$usage" "${2:-}"
+      fixarg+=(--mutant "$2"); how=mutating; shift 2
     else
       where+=("$1"); shift
     fi
@@ -193,7 +196,7 @@ prove)
   [ "$rc" -eq 0 ] || { printf '%s\n' "$answer"; exit "$rc"; }
   out=$(jq -c --arg f "$file" --arg h "$head" '. + {run_file: $f, head: $h}' <<<"$answer" 2>/dev/null) \
     || ship_tooling "revert-red did not print a JSON verdict"
-  append_to_section "## Evidence" "Reverted-fix: ${recorded[0]}: red at $head reverting ${recorded[*]:1}"
+  append_to_section "## Evidence" "Reverted-fix: ${recorded[0]}: red at $head $how ${recorded[*]:1}"
   jq -c . <<<"$out"
   ;;
 ran)
