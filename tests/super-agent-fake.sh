@@ -50,7 +50,7 @@
 # outlives its test's PATH would call the real `t3`.
 unset T3CODE_THREAD_ID
 # sa_stop_watcher <ledger>: stop the watcher a wake command left running on that ledger.
-# The wake command starts it with setsid: its whole session goes, the --wake wrapper
+# The fake systemd-run starts it with setsid: its whole session goes, the --wake wrapper
 # included, unless that session is the test's own.
 sa_stop_watcher() {
   local p sid
@@ -172,14 +172,8 @@ FAKE
 #!/usr/bin/env bash
 printf 'notify-send %s\n' "$*" >> "$SA_FAKE/calls"
 FAKE
-  cat > "$1/systemctl" <<'FAKE'
-#!/usr/bin/env bash
-printf 'systemctl %s\n' "$*" >> "$SA_FAKE/calls"
-[ "$*" = "--user is-active super-agent-wake.timer" ] || exit 1
-[ ! -f "$SA_FAKE/timer-unreadable" ] || { echo 'Failed to connect to bus' >&2; exit 1; }
-[ ! -f "$SA_FAKE/timer-inactive" ] || { echo inactive; exit 3; }
-echo active
-FAKE
+  printf '%s\n' "$(< "${BASH_SOURCE[0]%/*}/super-agent-fake-systemctl.sh")" > "$1/systemctl"
+  printf '%s\n' "$(< "${BASH_SOURCE[0]%/*}/super-agent-fake-systemd-run.sh")" > "$1/systemd-run"
   cat > "$1/ssh" <<'FAKE'
 #!/usr/bin/env bash
 printf 'ssh %s\n' "$*" >> "$SA_FAKE/calls"
@@ -195,7 +189,7 @@ if [ -d "$m" ] && [ ! -f "$f.rc" ]; then SA_FAKE=$m PATH=$m/bin:$PATH exec bash 
 [ ! -f "$f.err" ] || cat "$f.err" >&2
 exit "$(cat "$f.rc" 2>/dev/null || echo 0)"
 FAKE
-  chmod +x "$1/notify-send" "$1/systemctl" "$1/uptime" "$1/sleep" "$1/t3" "$1/gh" "$1/pgrep" "$1/ps" "$1/nproc" "$1/free" "$1/hostname" "$1/ssh"
+  chmod +x "$1/notify-send" "$1/systemctl" "$1/systemd-run" "$1/uptime" "$1/sleep" "$1/t3" "$1/gh" "$1/pgrep" "$1/ps" "$1/nproc" "$1/free" "$1/hostname" "$1/ssh"
   mkdir -p "$SA_FAKE/threads" "$SA_FAKE/gh" "$SA_FAKE/probe" "$SA_FAKE/provider" "$SA_FAKE/ssh"
 }
 

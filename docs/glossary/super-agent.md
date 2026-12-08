@@ -79,7 +79,7 @@ A thread at rest on a usage-limit line such as `You've hit your 5-hour limit · 
 _Avoid_: rate-limit pause
 
 **Wake command**:
-The one script (`scripts/wake.sh`) every wake runs: it reconciles, removes the worktrees of ended entries whose threads rest on this machine, launches the ready tickets placed on this machine through the T3 CLI, starts the watcher detached when one is owed, and prints one JSON line, then the text to post (the changed status block or the no-change line). What it cannot do without a question becomes an `escalate` row with its reason; `verify` and `escalate` rows, and settling the threads, stay the super agent's. A watcher it starts sends a `Watcher:` line to the super agent's own thread when it exits. After a compaction the super agent runs it alone.
+The one script (`scripts/wake.sh`) every wake runs: it reconciles, removes the worktrees of ended entries whose threads rest on this machine, launches the ready tickets placed on this machine through the T3 CLI, starts the watcher as a `systemd-run --user` unit when one is owed (outside the thread's scope, which T3 stops between turns), and prints one JSON line, then the text to post (the changed status block or the no-change line). What it cannot do without a question becomes an `escalate` row with its reason; `verify` and `escalate` rows, and settling the threads, stay the super agent's. A watcher it starts sends a `Watcher:` line to the super agent's own thread when it exits. After a compaction the super agent runs it alone.
 _Avoid_: pulse (its earlier, read-only form), heartbeat
 
 **Wake action**:
