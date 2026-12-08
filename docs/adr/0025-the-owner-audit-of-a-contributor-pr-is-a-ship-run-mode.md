@@ -21,3 +21,7 @@ The audit is an **audit run**, a mode of ship-run invoked on a PR number (`/ship
 - Each audit run starts a fresh review cap per reviewer, since the contributor's rounds reviewed a head the audit has changed.
 - Without an isolation recipe, an audit takes a machine lock on each shared resource it uses (a local database stack, an emulator), so two audits wait on each other instead of clashing.
 - The audit adds no checks of its own for semantic merge breaks such as clashing migration versions: local proof after the base merge catches what tests cover, and the rest belongs in each repo's own CI.
+
+## Amended by #1604
+
+The report-only fallback covers every head on a fork, maintainer edits on or off: ship pushes only to origin's branches, and pushing to a fork's branch would be a push route of its own. Preflight's audit answer carries `push`, true only for a head on origin, and `push_detail` naming the fork. A report-only audit checks the head out from `refs/pull/<pr>/head` onto a local branch with no upstream, posts each finding with `post-thread`, and its merge-gate summary carries the audit section (blockers, things to weigh, what stays on the machine). Azure DevOps serves no `refs/pull/<pr>/head`, so a fork PR there stops at the checkout.
