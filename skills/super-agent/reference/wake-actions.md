@@ -116,8 +116,8 @@ By `reason`:
 - `need-answered` (`detail` the option the owner picked, or `other: <their
   words>`): the owner answered a [need thread](status-block.md#need-threads),
   and the script recorded it as a ruling. Carry out that option as if the owner
-  had typed it, then `ledger.sh unneed <key>`: the row prints until you do. No
-  new need.
+  had typed it, then `ledger.sh --ledger <ledger> unneed <key>`: the row prints
+  until you do. No new need.
 - `need-thread-cleanup` (`thread` the need thread): the need thread closed,
   because the owner answered it or the pinned thread, `back` or `unneed` ran,
   or the reminder or the fallback replaced it. Answer its pending question, if
