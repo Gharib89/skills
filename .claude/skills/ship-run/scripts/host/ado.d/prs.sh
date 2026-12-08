@@ -25,7 +25,8 @@ _pr_norm() {
     base_ref: (.targetRefName | ltrimstr("refs/heads/")), draft: (.isDraft // false),
     state: (if .status == "completed" then "merged" elif .status == "active" then "open" else "closed" end),
     mergeable: (if .mergeStatus == "conflicts" then "conflict" elif .mergeStatus == "succeeded" then "clean" else "unknown" end),
-    created_at: (.creationDate | if . == null then null else '"$_utc"' end)}'
+    created_at: (.creationDate | if . == null then null else '"$_utc"' end),
+    fork: (.forkSource | if . == null then null else {repo: (.repository.name // "a fork"), maintainer_edits: null} end)}'
 }
 host_pr_get() { azx repos pr show "${ORG[@]}" --id "$1" | _pr_norm "$(_pr_url "$1")"; }
 host_pr_for_branch() {
@@ -157,6 +158,27 @@ host_pr_request_review() { # <pr> <login>
 # no event to read it back from, so there is no instant to give.
 host_pr_requested_at() { return 1; }
 # A closed thread: visible, and a comment-resolution policy reads it as settled.
+# An active thread on a file line of the head (rightFile: the source side),
+# found again on a lost answer the way host_pr_comment finds its own.
+host_pr_thread_create() { # <pr> <head_sha> <path> <line> <body-file>
+  local pr=$1 path=/${3#/} line=$4 file=$5 f out start; f=$(mktemp); trap 'rm -f "$f"; trap - RETURN' RETURN
+  start=$(( $(date -u +%s) - SKEW ))
+  jq -n --rawfile b "$file" --arg p "$path" --argjson l "$line" '{comments: [{parentCommentId: 0, content: $b, commentType: 1}],
+    status: "active", threadContext: {filePath: $p, rightFileStart: {line: $l, offset: 1}, rightFileEnd: {line: $l, offset: 1}}}' > "$f"
+  _thread_post() { AZW_TRIES=1 invokew POST git pullRequestThreads 7.1 --route-parameters project="$SHIP_PROJECT" repositoryId="$SHIP_REPO" pullRequestId="$pr" --in-file "$f"; }
+  _thread_find() {
+    local me raw; me=$(host_identity) || return 1
+    raw=$(_threads_raw "$pr") || return 1
+    jq -e '.value | type == "array"' <<<"$raw" >/dev/null || return 1  # a read that answered nothing is no verdict
+    jq --arg me "$me" --arg p "$path" --rawfile b "$file" --argjson s "$start" "$SHIP_LOGIN_NORM"'
+      [.value[] | select(.comments[0].content == $b and .threadContext.filePath == $p
+        and ((.comments[0].publishedDate // empty) | '"$_utc"' | fromdateiso8601) >= $s
+        and ('"$_author_login"' // "" | norm) == ($me | norm))] | last | select(. != null)' <<<"$raw"
+  }
+  out=$(_ado_create_verify _thread_post _thread_find) || { printf '%s\n' "$out"; return 1; }
+  jq --arg u "$(_pr_url "$pr")" '{id: (.id | tostring), url: ($u + "?discussionId=" + (.id | tostring))}' <<<"$out"
+}
+
 host_pr_comment() { # <pr> <body-file>
   local pr=$1 file=$2 f out start; f=$(mktemp); trap 'rm -f "$f"; trap - RETURN' RETURN
   start=$(( $(date -u +%s) - SKEW ))

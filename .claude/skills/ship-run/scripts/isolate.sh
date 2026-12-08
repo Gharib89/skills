@@ -44,13 +44,17 @@
 # `<branch>` is the contributor PR's head branch, whatever its name, checked
 # out by the `--rework` rules into the worktree `audit-pr-<pr>`, the only path
 # that is the audit's. A head on a fork is not on origin: `no PR branch on
-# origin`.
+# origin`. With `--report-only`, the audit of a head ship cannot push to,
+# the PR's head is fetched from origin's `refs/pull/<pr>/head` (GitHub serves
+# every PR's head there, a fork's too) onto the local branch `audit-pr-<pr>`,
+# tracking nothing, so no push lands on any branch: `no PR head on origin:
+# <ref>` where origin serves none, as Azure DevOps does.
 #
 # stdout: {worktree, branch, base, in_place, reused, carried[], missing[]}
-# exit: 0 created or reused · 1 branch or worktree exists, no PR branch on origin for --rework, dirty tree for --in-place, or a launched worktree dirty or ahead of origin/HEAD · 2 git or usage failure
+# exit: 0 created or reused · 1 branch or worktree exists, no PR branch on origin for --rework, no PR head on origin for --report-only, dirty tree for --in-place, or a launched worktree dirty or ahead of origin/HEAD · 2 git or usage failure
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
-usage='usage: isolate <issue|none> <type> <slug> [--carry <file>...] [--in-place] (from a host-launched worktree on a <type>/<slug>-<issue> branch: adopts it, reused true) | isolate <issue> <type> <slug> --rework [--carry <file>...] | isolate --audit <pr> <branch> [--carry <file>...]'
+usage='usage: isolate <issue|none> <type> <slug> [--carry <file>...] [--in-place] (from a host-launched worktree on a <type>/<slug>-<issue> branch: adopts it, reused true) | isolate <issue> <type> <slug> --rework [--carry <file>...] | isolate --audit <pr> <branch> [--report-only] [--carry <file>...]'
 ship_help "$usage" "$@"
 audit=''
 if [ "${1:-}" = --audit ]; then
@@ -60,12 +64,13 @@ else
   ship_args "$usage" "issue|none arg arg" "$@"
   n=$1; type=$2; slug=$3; shift 3
 fi
-carry=(); in_place=false rework=false
+carry=(); in_place=false rework=false report_only=false
 while [ $# -gt 0 ]; do
   case $1 in
     --carry) shift; while [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; do carry+=("$1"); shift; done ;;
     --in-place) in_place=true; shift ;;
     --rework) rework=true; shift ;;
+    --report-only) [ -n "$audit" ] || ship_tooling "$usage"; report_only=true; branch=$slug; shift ;;
     *) ship_tooling "unknown flag: $1" ;;
   esac
 done
@@ -101,7 +106,11 @@ root=$(ship_main_checkout) || ship_tooling "not inside a git checkout"
 [ -n "$audit" ] || branch=$(ship_branch "$type" "$slug" "$n")
 log=$(mktemp); trap 'rm -f "$log"' EXIT
 git -C "$root" fetch origin >"$log" 2>&1 || { ship_tail40 "$log"; ship_tooling "git fetch origin failed"; }
-if $rework; then
+if $report_only; then
+  ref=refs/pull/$audit/head
+  git -C "$root" fetch origin "$ref" >"$log" 2>&1 || { ship_tail40 "$log"; ship_fail "no PR head on origin: $ref"; }
+  base=$(git -C "$root" rev-parse -q --verify FETCH_HEAD) || ship_tooling "cannot read the fetched $ref"
+elif $rework; then
   base=$(git -C "$root" rev-parse -q --verify "refs/remotes/origin/$branch") || ship_fail "no PR branch on origin: $branch"
 else
   base=$(cd "$root" && ship_base_ref) || ship_tooling "cannot resolve origin/HEAD"
@@ -184,6 +193,8 @@ elif git -C "$root" show-ref --verify --quiet "refs/heads/$branch"; then
   esac
   git -C "$root" branch -f "$branch" "$base" >"$log" 2>&1 || { ship_tail40 "$log"; ship_tooling "git branch -f failed"; }
   add=("$branch")
+elif $report_only; then
+  add=(-b "$branch" "$base")
 else
   add=(--track -b "$branch" "origin/$branch")
 fi

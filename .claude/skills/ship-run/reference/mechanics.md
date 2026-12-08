@@ -26,7 +26,8 @@ preflight's admission, the claim and its labels (`manage-issue`), `read-issue`,
 unattended lane's `list-prs` and `select`.
 
 A non-gating call a mechanic already covers (`reflect`, `comment-issue`,
-`comment-pr`, `isolate`, `cleanup`) still runs through it. Any other host call
+`comment-pr`, `post-thread`, `isolate`, `cleanup`) still runs through it. Any
+other host call
 is a **direct call** the run makes itself, logged first with `run-file call
 "<why>" --issue <issue> -- gh api ...`, which writes the line under the Run
 file's `## Direct calls`. A direct call made in two runs, where this
