@@ -22,6 +22,7 @@ seed=$tmp/seed
   g -C "$seed" checkout -q feat/x-7
   g -C "$seed" commit -q --allow-empty -m pr
   g -C "$seed" checkout -q main
+  g -C "$seed" branch feature/y-8
   git clone -q --bare "$seed" "$tmp/origin.git"
   git clone -q "$tmp/origin.git" "$tmp/repo"
 } >/dev/null 2>&1 || { echo "fixture setup failed" >&2; exit 2; }
@@ -91,5 +92,11 @@ check "the refusal names it" "worktree exists: $wt" "$(jq -r .error <<<"$out")"
 
 check_rc "--rework has no in-place form" 2 \
   "$(cd "$repo" && bash "$m" 7 feat x --rework --in-place >/dev/null 2>&1; echo $?)"
+
+# A PR branch made before ship held types to ship_branch_types, or by hand on
+# another prefix, still reworks: --rework names no new branch.
+out=$(cd "$repo" && bash "$m" 8 feature y --rework 2>/dev/null); rc=$?
+check_rc "a PR branch on another prefix reworks" 0 "$rc"
+check "on that branch" "feature/y-8" "$(jq -r .branch <<<"$out")"
 
 finish
