@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.97.0 (2026-12-08)
+
+### Features
+
+- **ship-run**: Run-file prove accepts a mutant patch when a refactor moves the subject
+  ([#1594](https://github.com/Gharib89/skills/pull/1594),
+  [`eb9bbb7`](https://github.com/Gharib89/skills/commit/eb9bbb7af01bddc9e0a4c70ca45b6d6cfadfe195))
+
+
 ## v0.96.1 (2026-12-08)
 
 ### Bug Fixes
