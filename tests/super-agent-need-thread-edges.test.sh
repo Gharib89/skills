@@ -30,7 +30,7 @@ jq -c '.messages = [{role: "assistant", text: ["Held.", {type: "text", text: "An
 check "a text of parts is read as the parts joined" 2 "$(NT poll >/dev/null; nthread 88 | jq -c .answer.option)"
 started
 jq -c '.thread.pendingRequestCount = null' "$SA_FAKE/threads/th-new-1.json" > "$tmp/t" && mv "$tmp/t" "$SA_FAKE/threads/th-new-1.json"
-check "a null pending count reads as none, and the poll still answers" 0 "$(NT poll >/dev/null; echo $?)"
+check "a null pending count reads as none, with no shell error, and the poll still answers" 0 "$(NT poll 2>&1 >/dev/null; echo $?)"
 
 # --- a thread the owner deleted ------------------------------------------------------------
 started
@@ -71,5 +71,18 @@ check "a start that exits 0 naming no thread starts no fallback and is not tried
   "$(nthread 88 | jq -r '"\(.id) \(.retry)"') $(jq -r 'select(.event == "unknown") | .event' "$ntlog") $([ -e "$tmp/fallback-ran" ] && echo fallback || echo no-fallback)"
 NT poll >/dev/null
 check "and a poll does not start it again" 0 "$(starts)"
+
+# --- the ledger lock is not held over a thread read ------------------------------------------
+fresh; need88; need55
+SA_NOW=$(at '2026-11-23 14:00'); away 13:50 17:00
+S >/dev/null
+th th-new-1 1 false; th th-new-2 1 false
+mkdir -p "$tmp/wrap"
+printf '#!/usr/bin/env bash\n[ "$1 $2" != "thread show" ] || [ ! -e "%s.lock" ] || echo locked >> "%s/locked"\nexec "%s/bin/t3" "$@"\n' \
+  "$led" "$tmp" "$tmp" > "$tmp/wrap/t3"
+chmod +x "$tmp/wrap/t3"
+PATH="$tmp/wrap:$PATH" NT poll >/dev/null
+check "a poll that marked one need asked reads the next thread with the ledger unlocked" 'true true none' \
+  "$(nthread 88 | jq -r .asked) $(nthread 55 | jq -r .asked) $([ -e "$tmp/locked" ] && echo locked || echo none)"
 
 finish

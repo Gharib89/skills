@@ -5,8 +5,9 @@
 # started as its own small thread, a need thread, that asks the owner one question: a pending
 # question shows as `Input`. The thread ends on `Answer: <n>` (or `Answer: other` with the
 # owner's words above it), which `nt_poll` reads. The thread is a field on the need
-# (`need_thread`, never an entry), {id, title, via: ask|notify, started, asked, answer,
-# closing: [{id, why, dropped}]}: `id` the one current thread (null once closed), `closing` the
+# (`need_thread`, never an entry), {id, title, via: ask|notify, started, asked, answer, retry,
+# closing: [{id, why, dropped}]}: `id` the one current thread (null once closed), `retry` true
+# when no start made a thread, so each poll starts it again, `closing` the
 # threads the pinned thread's super agent still has to answer as "answered elsewhere" and settle,
 # which is the cleanup row until `nt_poll` reads each of them settled. It reads the caller's
 # $ledger and $fleet, and writes `need-threads.jsonl` beside the ledger.

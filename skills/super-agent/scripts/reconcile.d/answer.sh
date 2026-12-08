@@ -4,8 +4,9 @@
 # `status.block` when a row changed, else the no-change line (`status.no_change`),
 # else `Status failed: <error>`. The super agent posts it as printed and adds nothing.
 # After status it polls the need threads (`need-thread.sh poll`): `need_threads` carries the
-# lines that poll tells (an answer recorded or refused, a late answer dropped), and `escalate`
-# its owed rows, `need-answered` and `need-thread-cleanup`.
+# lines that poll tells (an answer recorded or refused, a late answer dropped, or "need threads
+# not read" when the poll fails), and `escalate` its owed rows, `need-answered` and
+# `need-thread-cleanup`.
 
 # shellcheck disable=SC2154  # ledger, doc, status_flags and the lists come from reconcile.sh and _lib.sh
 

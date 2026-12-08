@@ -59,10 +59,13 @@ nt_poll() {
   nt_config
   now=$(sa_now_s)
   sa_read "$ledger"
-  while IFS= read -r k; do nt_raise "$k" false; done \
+  # the lock nt_raise and nt_still take is let go after each need, never held over a thread read,
+  # since a writer waiting on it gives up after 30 seconds
+  while IFS= read -r k; do nt_raise "$k" false; sa_unlock; done \
     < <(jq -r '(.needs // [])[] | select(.need_thread.retry == true and (.need_thread.id // null) == null) | .key' <<<"$doc")
   sa_read "$ledger"
   while IFS= read -r row; do
+    sa_unlock
     key=$(jq -r .key <<<"$row") id=$(jq -r .need_thread.id <<<"$row")
     th=$(sa_thread_line "$id" --messages 1); rc=$?
     if [ "$rc" -eq 3 ]; then
@@ -91,6 +94,7 @@ nt_poll() {
   # settled with nothing pending, archived or deleted leaves.
   sa_read "$ledger"
   while IFS= read -r row; do
+    sa_unlock
     list=$(jq -r .list <<<"$row") key=$(jq -r .key <<<"$row") id=$(jq -r .id <<<"$row") why=$(jq -r .why <<<"$row")
     th=$(sa_thread_line "$id" --messages 1); rc=$?
     [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ] || continue

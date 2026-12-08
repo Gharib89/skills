@@ -11,15 +11,20 @@
 # into off hours), the need is open, blocking, has options (not `--answer-in`) and no answer, its
 # own entry's thread has no pending request, and it has no current thread (with `--reminder`, the
 # current one is closed first, its closing `why` `reminder`). `away` raises each open blocking need that has none.
-# `back` closes every current thread. `poll` reads each current thread and each closing one:
+# `back` closes every current thread. A failed start runs the fallback; when both fail the need
+# is marked `retry`. `poll` first starts again each need marked `retry`, then reads each current
+# thread and each closing one:
 # a start that has not reached its pending request in the fleet file's `need_thread.wait` seconds
 # (default 300) is replaced by the notify-only fallback; an `Answer: <n>` in range is recorded on
 # the need and as a ruling, one out of range is refused, `Answer: other` returns the owner's words;
-# a late answer to a closed thread is dropped once; a closing thread that is settled with nothing
+# an answer in a thread the reminder, the fallback or `back` closed is recorded when the need is
+# open and unanswered, any other late answer is dropped once; a current thread the CLI says is no
+# longer available is let go; a closing thread that is deleted, archived, or settled with nothing
 # pending leaves. The commands are the fleet file's `need_thread` {command, fallback, wait}, run by
 # `bash -c` with the message on stdin and $SA_NEED_TITLE and $SA_NEED_PROJECT set. --fleet
-# defaults to `super-agent/fleet.json` under $XDG_CONFIG_HOME. Each start, ask, fallback, answer,
-# refusal, late answer and settling is a line of `need-threads.jsonl` beside the ledger.
+# defaults to `super-agent/fleet.json` under $XDG_CONFIG_HOME. Each event is a line of
+# `need-threads.jsonl` beside the ledger: started, fallback, failed, unknown (a start that exited
+# with no thread id), asked, answered, refused, late, gone and settled.
 #
 # stdout: `raise` {key, started, thread, via} (via ask or notify, null when none started) ·
 #         `away` {started: [the `raise` object of each thread started]} · `back` {closed: [keys]} ·
