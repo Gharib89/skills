@@ -56,6 +56,11 @@ req='@codex review  🤖 Posted by a ship run.'
 c() { jq -cn --arg a "$1" --arg b "$2" --arg t "$3" --argjson i "$4" '{author: $a, body: $b, created_at: $t, issue: $i}'; }
 comments() { printf '%s\n' "$@" | jq -s .; }   # newest first, as the host answers
 
+ship_unserved() { # <comments-json> [<login>]: the library function over the block, as me
+  ( source "$scripts/_lib.sh"
+    row=$(ship_reviewers "$(cat "$repo/docs/agents/ship.md")" | jq -c ".[] | select(.name == \"codex\") | .login = \"${2:-$bot}\"")
+    ship_reviewer_unserved "$1" "$row" me )
+}
 warn() { ( cd "$repo" && bash "$scripts/preflight.sh" none 2>/dev/null ) | jq -r '[.warnings[] | select(test("codex"))] | join("; ")'; }
 ask()  { ( cd "$repo" && bash "$scripts/request-review.sh" 7 --reviewer codex 2>/dev/null ); }
 
@@ -93,5 +98,22 @@ touch "$SHIP_FAKE/host_repo_recent_comments.1.fail"
 check "an unreadable host answers as no evidence" '' "$(warn)"
 rm -f "$SHIP_FAKE/host_repo_recent_comments.1.fail"
 
+
+# Near misses, each read as no refusal for me: the bot's reply sits on another PR
+# or before my request; or the refusal is not the reply's text.
+check "a refusal on another PR is not the reply to my request" '' "$(ship_unserved "$(comments "$(c "$bot" "$refusal" 2026-12-07T13:39:21Z 6)" "$(c me "$req" 2026-12-07T13:39:16Z 5)")")"
+check "a refusal posted before my request is not its reply" '' "$(ship_unserved "$(comments "$(c me "$req" 2026-12-07T13:39:16Z 5)" "$(c "$bot" "$refusal" 2026-12-07T13:00:00Z 5)")")"
+check "a reply that is not the refusal clears me" '' "$(ship_unserved "$(comments "$(c "$bot" 'Codex Review: Didn'"'"'t find any major issues.' 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)")")"
+check "my newer request still unanswered leaves the older refusal deciding" 'create a Codex account' \
+  "$(ship_unserved "$(comments "$(c me "$req" 2026-12-08T09:00:00Z 9)" "$(c "$bot" "$refusal" 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)")")"
+check "the text matches in any case, and a Login: without [bot] still matches" 'create a Codex account' \
+  "$(ship_unserved "$(comments "$(c "$bot" 'TO USE CODEX HERE, CREATE A CODEX ACCOUNT' 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)")" chatgpt-codex-connector)"
+check "malformed comments are no evidence" '' "$(ship_unserved 'not json')"
+
+# request-review over a failed read requests as usual.
+touch "$SHIP_FAKE/host_repo_recent_comments.1.fail"
+out=$(ask); rc=$?
+check_rc "a failed comments read still requests" 0 "$rc"
+rm -f "$SHIP_FAKE/host_repo_recent_comments.1.fail"
 
 finish

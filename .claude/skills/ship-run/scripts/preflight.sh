@@ -89,7 +89,9 @@
 #   from the project copy or cannot be compared with it (an identical copy is
 #   not listed), and one line per merge call (`merge.sh`, `run-file.sh gate
 #   admit`) no allow rule matches at the path ship runs it from; and, on every
-#   runtime, one line per merged PR
+#   runtime, one line per reviewer whose `Unserved-reply:` its reply to this
+#   account's latest request holds (`<name>: unserved for <account>, ...`), and
+#   one line per merged PR
 #   that closes the issue (only an open one is `existing PR`): never a
 #   reason, and the exit code is unchanged. `already claimed` with no `*-<n>`
 #   branch on origin and no open closing PR says so after the assignee.

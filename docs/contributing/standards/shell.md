@@ -10,7 +10,9 @@ exceptions bound these rules.
   capped at the last 40 lines, with the message of every exit-1 and exit-2
   error. Exit 0 success, 1 the operation failed, 2 tooling. One named
   exception: `request-review` exits 3 when its block's `Quota-check:` declines
-  the round (`not reviewed: quota`, nothing posted), an answer and no failure.
+  the round (`not reviewed: quota`) or the host's comments show the reviewer
+  refusing this account (`not reviewed: unserved`), nothing posted, an answer
+  and no failure.
   A second: super-agent's `reconcile`, `wake` and `watch` answers print their
   JSON line, then a plain-text section for chat; a caller parses line 1 only.
   The one call that

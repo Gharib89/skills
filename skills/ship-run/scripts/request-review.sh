@@ -37,7 +37,9 @@
 # stdout: {pr, name, login, requested, readback[], requested_at}, plus `check`
 #         {exit, line} when the block has a Quota-check (`failed_open` true on
 #         a fail-open exit); a declined round prints requested false, readback
-#         [], requested_at null and `not_reviewed` "quota"
+#         [], requested_at null and `not_reviewed` "quota"; one the host's comments
+#         show the reviewer refusing this account prints the same with `not_reviewed`
+#         "unserved" and `unserved_reply`, the block's text it matched
 # exit: 0 requested and read back · 1 not read back (never-queued after one retry) · 2 usage ·
 #       3 the round was declined, nothing posted: the Quota-check (not reviewed: quota) or
 #       the host's recent comments, which show the reviewer refusing this account

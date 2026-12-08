@@ -66,16 +66,16 @@ ship_reviewer_derive() {
 # No answered request, a block with no `Unserved-reply:` or comment transport:
 # nothing, because no evidence must not cost a round.
 ship_reviewer_unserved() {
-  jq -r --argjson row "$2" --arg me "$3" '
+  jq -r --argjson row "$2" --arg me "$3" "$SHIP_LOGIN_NORM"'
     ($row.unserved_reply // "") as $needle
     | (($row.request // "") | select(startswith("comment ")) | ltrimstr("comment ")) as $phrase
-    | if $needle == "" or $phrase == null or ($row.login // "") == "" then empty else
+    | if $needle == "" or ($row.login // "") == "" then empty else
         (.) as $all
-        | [$all[] | select((.author | ascii_downcase) == ($me | ascii_downcase) and (.body | startswith($phrase)))]
+        | [$all[] | select((.author | norm) == ($me | norm) and (.body | startswith($phrase)))]
         | sort_by(.created_at) | reverse
         | [.[] | . as $r
             | [$all[] | select(.issue == $r.issue and .created_at >= $r.created_at
-                               and (.author | ascii_downcase) == ($row.login | ascii_downcase))]
+                               and (.author | norm) == ($row.login | norm))]
             | sort_by(.created_at) | first // empty]
         | first // empty
         | select((.body | ascii_downcase) | contains($needle | ascii_downcase))
