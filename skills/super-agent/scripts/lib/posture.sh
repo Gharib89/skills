@@ -103,7 +103,7 @@ sa_posture_file() { printf '%s/posture.json\n' "$(dirname "$1")"; }
 # that is no JSON object, or a field of the wrong shape, prints a refusal naming the
 # file and the field and returns 2. The shapes: `away` {since, until} and `back`
 # {at, since} (since null when typed while present) in epoch seconds, `present_until`
-# a number, `published` `on` or `off`; each may be absent.
+# a number, `published` `on` or `off`, `remote_published` {<machine>: `on` or `off`}; each may be absent.
 sa_posture_read() {
   local bad
   [ -e "$1" ] || { printf '{}\n'; return 0; }
@@ -115,7 +115,9 @@ sa_posture_read() {
      (select(has("back") and ((.back | type == "object" and (.at | num) and (.since | num or . == null)) | not))
         | "back is not {at, since} in epoch seconds, since a number or null"),
      (select(has("present_until") and (.present_until | num | not)) | "present_until is not epoch seconds"),
-     (select(has("published") and (.published | IN("on", "off") | not)) | "published is not on or off")]
+     (select(has("published") and (.published | IN("on", "off") | not)) | "published is not on or off"),
+     (select(has("remote_published") and ((.remote_published | type == "object" and all(.[]; IN("on", "off"))) | not))
+        | "remote_published is not an object of on or off")]
     | first // empty end' "$1" 2>/dev/null) || bad='not a posture file (a JSON object)'
   [ -z "$bad" ] || (sa_tooling "$1: $bad") || return 2
   jq -c . "$1"

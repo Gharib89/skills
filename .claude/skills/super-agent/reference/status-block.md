@@ -218,11 +218,14 @@ duration to the clock time it ends.
   digest](#the-digest).
   Typed in off hours, it lasts until work hours next end.
 
-`posture.sh` exit 1 means the posture is set but publishing did not switch:
-tell the owner, quoting `publish.status`; the next tick retries. A
-`need_threads.error` in its answer means no need thread started for the open
-needs and nothing retries: tell the owner, quoting it, and run `away` again once
-it is fixed.
+`posture.sh` exit 1 means the posture is set but publishing did not switch: tell
+the owner, quoting `publish.status`; the next tick retries. A linked machine
+publishes on its own switch, so the same call also sets it over that machine's
+`ssh` string (`remote`, one entry per machine acted on); a machine that does not
+answer keeps its last state, the next tick retries it, and it is no need and no
+exit 1. A `need_threads.error` in its answer means no need thread started for
+the open needs and nothing retries: tell the owner, quoting it, and run `away`
+again once it is fixed.
 
 **Off hours** is the clock: a day outside the fleet file's `work_week` or a time
 outside its `work_hours`. It means "do not reach me": a blocking need raised
@@ -264,5 +267,6 @@ thread, and a
 
 The wake timer runs `posture.sh tick`, which switches T3 Connect publishing off
 at the start of off hours and on at the start of work hours (and `away` typed
-in off hours switches it on), then reads `t3 connect status` back. A tick that
-fails is retried at the next one.
+in off hours switches it on), then reads `t3 connect status` back, on this
+machine and on each linked one over SSH. A tick that fails is retried at the
+next one.

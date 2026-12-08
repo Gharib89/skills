@@ -33,7 +33,7 @@ The posture the owner types (`away`, `away until 17:00`, ended by `back`): "reac
 _Avoid_: away mode, do not disturb
 
 **Off hours**:
-The posture the clock sets: a day outside the fleet file's `work_week` or a time outside its `work_hours`. It means "do not reach me": a blocking need raised then is alerted at the next start of work hours, and T3 Connect publishing is switched off for the stretch. `back` typed in off hours keeps the owner present until work hours next end.
+The posture the clock sets: a day outside the fleet file's `work_week` or a time outside its `work_hours`. It means "do not reach me": a blocking need raised then is alerted at the next start of work hours, and T3 Connect publishing is switched off for the stretch, on this machine and on each linked one. `back` typed in off hours keeps the owner present until work hours next end.
 _Avoid_: night mode, quiet hours, away (the typed posture)
 
 **Posture file**:

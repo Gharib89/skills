@@ -149,4 +149,68 @@ check_rc "away whose switch fails exits 1" 1 "$rc"
 check "and says why on stderr" "posture: switching publishing on failed: t3 exit 3, status line none" "$(cat "$tmp/err")"
 check "yet the away itself is recorded" away "$(jq -r .posture.kind <<<"$out")"
 
+# --- the switch is mirrored to every linked machine over its fleet-file ssh string ---
+source tests/super-agent-on-machine-lib.sh
+mfleet=$tmp/machines-fleet.json
+jq -n '{work_week: [1,2,3,4,5], work_hours: "09:00-18:00", machines: {
+  alpha: {environment_id: "env-a", ssh: "alpha"}, beta: {environment_id: "env-b", ssh: "me@beta"},
+  gamma: {ssh: "gamma", check_only: true}}}' > "$mfleet"
+M() { local t=$1; shift; SA_NOW=$(at "$t") bash "$s/posture.sh" --ledger "$led" --fleet "$mfleet" "$@"; }
+mreset() { reset; rm -rf "$SA_FAKE/machines" "$SA_FAKE/ssh-calls"; rm -f "$SA_FAKE/ssh"/*; sa_on_machine alpha true; sa_on_machine me@beta true; }
+mstate() { cat "$SA_FAKE/machines/${1/beta/me@beta}/publish" 2>/dev/null || echo untouched; }
+scalls() { local n; n=$(grep -c "^$1"$'\t' "$SA_FAKE/ssh-calls" 2>/dev/null); echo "${n:-0}"; }
+off_cmd='t3 connect publish --disable && t3 connect status' on_cmd='t3 connect publish && t3 connect status'
+
+mreset
+mkdir -p "$tmp/state"; printf '{"published":"on"}\n' > "$post"
+out=$(M 'Mon 2026-11-23 18:01' tick); rc=$?
+check_rc "a change to off hours exits 0" 0 "$rc"
+check "it runs the disable form on every linked machine" "disabled disabled" "$(mstate alpha) $(mstate beta)"
+check "each machine's command is the fixed disable and status read, one ssh call each" "1 1" "$(scalls alpha) $(scalls me@beta)"
+check "and the status is read back there, recorded per machine" "off off" "$(jq -r '.remote_published | "\(.alpha) \(.beta)"' "$post")"
+check "the answer names each machine's result" '[{"machine":"alpha","wanted":"off","ok":true,"status":"Publish agent activity: disabled"},{"machine":"beta","wanted":"off","ok":true,"status":"Publish agent activity: disabled"}]' "$(jq -c .remote <<<"$out")"
+check "a check-only machine is not touched" 0 "$(scalls gamma)"
+check "and not recorded" null "$(jq -c '.remote_published.gamma' "$post")"
+rm -f "$SA_FAKE/ssh-calls"
+M 'Mon 2026-11-23 18:02' tick >/dev/null
+check "a second tick sends no ssh call" 0 "$(wc -l 2>/dev/null < <(cat "$SA_FAKE/ssh-calls" 2>/dev/null))"
+M 'Tue 2026-11-24 09:01' tick >/dev/null
+check "a change to work hours runs the enable form on every linked machine" "enabled enabled" "$(mstate alpha) $(mstate beta)"
+check "and records on" "on on" "$(jq -r '.remote_published | "\(.alpha) \(.beta)"' "$post")"
+mreset
+M 'Mon 2026-11-23 22:00' away >/dev/null
+check "away runs the enable form on every linked machine" "enabled enabled" "$(mstate alpha) $(mstate beta)"
+check "back switches no machine" "" "$(rm -f "$SA_FAKE/ssh-calls"; M 'Mon 2026-11-23 23:00' back >/dev/null; cat "$SA_FAKE/ssh-calls" 2>/dev/null)"
+
+# a machine that does not answer keeps its last state; the next tick retries it, and no need is raised
+mreset
+mkdir -p "$tmp/state"; printf '{"published":"on","remote_published":{"alpha":"on","beta":"on"}}\n' > "$post"
+sa_ssh me@beta 255 '' 'ssh: connect to host beta port 22: Connection refused'
+out=$(M 'Mon 2026-11-23 18:01' tick 2>"$tmp/err"); rc=$?
+check_rc "a machine that did not answer leaves the tick at exit 0" 0 "$rc"
+check "the others are switched" "disabled" "$(mstate alpha)"
+check "it keeps its last state" "off on" "$(jq -r '.remote_published | "\(.alpha) \(.beta)"' "$post")"
+check "the answer says why" "false 255" "$(jq -r '.remote[1] | "\(.ok) \(.exit)"' <<<"$out")"
+check "the local switch is unaffected" off "$(jq -r .published "$post")"
+check "no need is recorded" absent "$([ -e "$led" ] && echo present || echo absent)"
+rm -f "$SA_FAKE/ssh-calls"
+M 'Mon 2026-11-23 18:06' tick >/dev/null
+check "the next tick retries only the machine still on" "0 1" "$(scalls alpha) $(scalls me@beta)"
+rm -f "$SA_FAKE/ssh"/*
+M 'Mon 2026-11-23 18:11' tick >/dev/null
+check "and sets it once it answers" "disabled off" "$(mstate beta) $(jq -r .remote_published.beta "$post")"
+mreset
+mkdir -p "$tmp/state"; printf '{"published":"on","remote_published":{"alpha":"on","beta":"on"}}\n' > "$post"
+SA_T3_STATUS_LINE='Publish agent activity: unknown' M 'Mon 2026-11-23 18:01' tick >/dev/null 2>&1
+check "a status that does not read the wanted line is not recorded" "on on" "$(jq -r '.remote_published | "\(.alpha) \(.beta)"' "$post")"
+
+# the only remote commands are the fixed publish command and the status read
+mreset
+M 'Mon 2026-11-23 18:01' tick >/dev/null; M 'Tue 2026-11-24 09:01' tick >/dev/null
+check "every remote command is the fixed disable or enable form" "$(printf '%s\n' "$off_cmd" "$on_cmd" | sort | paste -sd'|')" "$(cut -f2 "$SA_FAKE/ssh-calls" | sort -u | paste -sd'|')"
+
+# a malformed remote_published is refused like the other fields
+mreset; mkdir -p "$tmp/state"; printf '{"remote_published":{"alpha":"maybe"}}\n' > "$post"
+check_rc "a remote_published value other than on or off exits 2" 2 "$(M 'Mon 2026-11-23 13:50' show >/dev/null 2>&1; echo $?)"
+
 finish

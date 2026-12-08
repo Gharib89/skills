@@ -79,6 +79,13 @@ after windows are read this way.
   time and no date, so the date is counted back from the log's last write, a
   day for each time that runs backwards: a silent day in the log shifts the
   dates before it. `null` with no readable log or no thread id, never 0.
+  `pushes_linked` counts the same entries, of any thread, in each linked
+  machine's own service log, read over its fleet-file `ssh` string with one
+  fixed command (the log's mtime, then the log; a check-only machine is never
+  read): `machines.<name>` is `{turn_end, off_hours}` or `null` for a machine
+  that did not answer, and `off_hours` their sum over the machines that did,
+  target 0 (`null` with none answering, and `pushes_linked` is `null` with no
+  linked machine).
 - **Nothing changed**: a message matching any pattern in
   [nothing-changed.txt](nothing-changed.txt), case-insensitive.
 - **Wake**: a turn start, a user entry that is no tool result and no harness
@@ -191,43 +198,8 @@ spent the second first.
 
 ## Codex reviews
 
-`review-check` (a ship profile's `Quota-check:` for Codex) logs each decision as
-one line of `review-checks.jsonl`, beside the ledger: {at, repo, pr, lines, size
-(`large` or `small`, as `review-check` sizes it), instance, verdict (`request`,
-`skip` or `unchecked`), step, reason}. The weekly review reads the
-`codex_reviews` numbers from it, `quota.jsonl` and the ledger's `review_limits`;
-`landed` alone reads the host. With no log yet each logged number is `null`; a
-line that is not JSON exits 2 naming the file.
-
-- **`read_share`**: `{large, small}`, the share (0 to 1) of the week's distinct
-  `repo#pr` decisions whose verdict was `request`, by size, the last decision on
-  a PR counting and `unchecked` ones left out; `null` for a size with no PR.
-- **`landed`**: `{large, small}`, the share (0 to 1, rounded to 3 decimals) of
-  the PRs merged in the week on which Codex landed a round, by the size
-  `review-check` uses. A round landed when the PR holds a review by Codex's
-  login (findings) or a comment by it whose first prose line is `Codex Review:
-  Didn't find any major issues` (a clean round, which posts no review); its
-  status and refusal comments are no round. The repos read are those the
-  ledger's entries, its archive rows updated in or after the week, and the
-  week's `review-checks.jsonl` lines name, one GitHub search per repo through
-  `gh`, reading each PR's first 100 reviews and comments: a PR merged in the
-  week with more and no round among them is a failed read, and so is a search
-  matching more PRs than it returns (GitHub's search stops at 1,000). `null` for
-  a size with no merged PR, and `null` whole when no repo is named or any repo's
-  read fails, so a failed read never reads as 0; a failed read names its repo
-  and reason on stderr. It differs from `read_share`: `read_share` counts the
-  requests the check let through, per PR it checked, and `landed` counts the
-  rounds that reached a merged PR, whether or not the check ran.
-- **`weekly_unused`**: for each weekly window of a codex instance that ended in
-  the week (the window rule of Quota balance above), `{instance, unused}`, the
-  points of its weekly quota left, `remaining` times 100, rounded. Target
-  under 30 (`max` 29): one row names the window with the most left.
-- **`refused_after_pass`**: how many of the ledger's open `review_limits` rows
-  for reviewer `codex`, whose `since` is in the week, follow a `request`
-  decision in that repo in `review-checks.jsonl` made earlier that same week. A
-  row `ledger unlimit` already cleared is not seen, so the count is a lower
-  bound. Target 0: one row names
-  the repos.
+What the `codex_reviews` numbers count is in
+[codex-reviews.md](codex-reviews.md).
 
 ## Logs
 

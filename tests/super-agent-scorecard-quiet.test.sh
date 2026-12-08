@@ -90,4 +90,23 @@ printf '{"day":"%s","messages":{"per_hour_not_typing":{"quiet":{"per_hour":null}
 check "a null number raises nothing" '[]' \
   "$(bash "$sc" review --ledger "$led" --fleet "$tmp/fleet.json" --from "$day" --work-days 1 | jq -c .needs)"
 
+# --- pushes_linked: every linked machine's own service log, read over its fleet-file ssh string (#1400) ---
+# alpha and beta are linked, gamma is check-only (never read); each answers with the log's mtime, then the log.
+jq -n '{machines: {alpha: {environment_id: "env-a", ssh: "alpha"}, beta: {environment_id: "env-b", ssh: "me@beta"},
+  gamma: {ssh: "gamma", check_only: true}}}' > "$tmp/linked-fleet.json"
+rlog() { { date -u -d "${day} 20:00:00" +%s; cat; }; }
+sa_ssh alpha 0 "$({ pe 07:00:20 th-a completed; pe 08:00:00 th-b failed; pe 10:00:00 th-a completed; pe 07:00:00 th-a running; } | rlog)"
+sa_ssh me@beta 0 "$({ pe 19:00:00 th-c completed; } | rlog)"
+L() { rm -f "$SA_FAKE/ssh-calls"; SA_T3_SERVICE_LOG=$slog R --transcript "$tmp/t.jsonl" --version 9.9.9 --thread pinned-1 --fleet "$tmp/linked-fleet.json" "$@" | jq -c .row.pushes_linked; }
+check "each linked machine's completed and failed pushes, any thread, and the sum in off hours" \
+  '{"off_hours":3,"machines":{"alpha":{"turn_end":3,"off_hours":2},"beta":{"turn_end":1,"off_hours":1}}}' "$(L --day "$day")"
+check "a check-only machine is not read, and each linked one is read once by one fixed command" \
+  "alpha me@beta  1" "$(cut -f1 "$SA_FAKE/ssh-calls" | sort -u | tr '\n' ' ') $(cut -f2 "$SA_FAKE/ssh-calls" | sort -u | wc -l | tr -d ' ')"
+sa_ssh me@beta 255 '' 'ssh: connect to host beta port 22: Connection refused'
+check "a machine that does not answer is null, never 0, and the sum counts the others" \
+  '{"off_hours":2,"machines":{"alpha":{"turn_end":3,"off_hours":2},"beta":null}}' "$(L --day "$day")"
+sa_ssh alpha 255 '' 'ssh: connect to host alpha port 22: Connection refused'
+check "with none answering the sum is null" '{"off_hours":null,"machines":{"alpha":null,"beta":null}}' "$(L --day "$day")"
+check "a fleet file with no linked machine has no pushes_linked" null "$(P --day "$day" >/dev/null; SA_T3_SERVICE_LOG=$slog R --transcript "$tmp/t.jsonl" --version 9.9.9 --thread pinned-1 --fleet "$tmp/fleet.json" --day "$day" | jq -c .row.pushes_linked)"
+
 finish
