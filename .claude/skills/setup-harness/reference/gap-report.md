@@ -31,6 +31,8 @@ Each gap kind takes exactly one disposition:
 | An `Excluded:` line whose prefix holds no tracked file | Write: the removal, its alternative in the runner config's `exclude:` and its prefix in `check.sh`'s `EXCLUDED` |
 | A hook `timeout` off deadline plus max(10 s, deadline / 4) | Write |
 | prek's git shim, `$(git rev-parse --git-path hooks)/pre-commit`, lacking `--skip-on-missing-config`, the mark `prek install --allow-missing-config` writes ([runner.md](runner.md)) | Offer: reinstall it with that flag, a change to this machine that commits nothing |
+| A root whose `Workspace:` config names members under it, with no `WORKSPACE_FILES` entry for the manifest and workspace config files at that root | Write: its `WORKSPACE_FILES` names |
+| A hand-added `TURN_ROWS` row with empty typecheck, tests and affected tests fields whose globs only keep a workspace root's manifest from reporting `new-root`, once `WORKSPACE_FILES` names that manifest | Offer: its removal, which the human approves; the row stays until then, like any line the repo added |
 | A new root whose stack has a catalog entry | Write: its `TURN_ROWS` row and runner additions |
 | A secrets signal ([catalog/secrets.md](../catalog/secrets.md)) at `Scanner: None.`, with no `Declined: <scanner> pre-commit hook` line | Offer: the scanner's commit hook, its cloud setup install row and `Scanner: <scanner>` (recommended); a decline with a reason is recorded `Declined: <scanner> pre-commit hook: <reason>`. A runner config already carrying that scanner's hook is the repo's own evidence: no Offer, the hook kept as written, a missing install row and `Scanner:` written |
 | `Scanner: <scanner>` and the runner config still carries its hook | Not a gap: the hook is kept and nothing is proposed for it |

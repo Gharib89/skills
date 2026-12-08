@@ -226,6 +226,36 @@ for p in "$r/../outside.py" ../outside.py ../gone/x.py; do
     '{"rung":"turn","verdict":"skipped","checks":{"turn":"skipped"}}' "$out"
 done
 
+# A pnpm workspace: member globs name the manifest, so the root package.json
+# matches them under no row's prefix. WORKSPACE_FILES names it a workspace file:
+# a change to one re-checks every member, and is no new root (#1585).
+r=$(repo workspace "TURN_ROWS='web/|web|*.ts package.json|args typecheck-web|args tests-web|
+docs/|docs|*.ts package.json|args typecheck-docs|args tests-docs|'
+WORKSPACE_FILES='package.json pnpm-workspace.yaml'")
+mkdir -p "$r/web" "$r/docs"
+: > "$ARGS_LOG"
+run "$r" turn package.json
+check "a workspace file re-checks every member, with no row of its own" \
+  '{"rung":"turn","verdict":"pass","checks":{"typecheck:web":"pass","tests:web":"pass","typecheck:docs":"pass","tests:docs":"pass"}}' "$out"
+check "each member's whole suite ran" "typecheck-web
+tests-web
+typecheck-docs
+tests-docs" "$(cat "$ARGS_LOG")"
+stub related 'echo "related $*" >> "$ARGS_LOG"'
+r2=$(repo workspace-mixed "TURN_ROWS='web/|web|*.ts package.json|args typecheck-web|args tests-web|related {files}'
+WORKSPACE_FILES='package.json'")
+mkdir -p "$r2/web/src"; touch "$r2/web/src/a.ts"
+: > "$ARGS_LOG"
+run "$r2" turn package.json web/src/a.ts
+check "a workspace file beside a member file runs the member's whole suite" "typecheck-web
+tests-web" "$(cat "$ARGS_LOG")"
+run "$r" turn web/package.json
+check "a member's own manifest still selects that member alone" \
+  '{"rung":"turn","verdict":"pass","checks":{"typecheck:web":"pass","tests:web":"pass"}}' "$out"
+run "$r" turn svc/package.json
+check "a manifest under no listed prefix is still a new root" \
+  '{"rung":"turn","verdict":"unavailable","checks":{"new-root":"unavailable"}}' "$out"
+
 # A fixture tree the profile excludes: its files belong to no row, even one
 # whose prefix covers them, and are no new root.
 r=$(repo excluded "EDIT_GLOBS='*.py'
