@@ -13,8 +13,26 @@ summary_unavailable() { # <msg>: ship_tooling's exit-2 shape, with the unavailab
   jq -cn --arg e "$1" '{error: $e, closing_line: "Not ready: the gate could not read its evidence (the error above); a run re-reads it before anyone merges."}'
   printf '%s\n' "$1" >&2; exit 2
 }
+# An audit run's verdict section (#1604), null on any other run: what the
+# owner reads before saying "merge". Its lists come from the `## Audit` lines
+# `Blocker:`, `Weigh:` and `Stays:`, plus each suite whose last line is flaky
+# at the head, which the merge carries; each renders as a `_line`, `none` when
+# empty. The audit is known by its Run file's directory, `ship-audit-pr-<pr>`.
+gate_summary_audit() { # <unfenced Run file lines>, with head set
+  [[ $(basename "$(dirname "$file")") =~ ^ship-audit-pr-[1-9][0-9]*$ ]] || { echo null; return 0; }
+  { ship_section Audit <<<"$1"; echo '#--suites'; ship_section Verification <<<"$1"; } | jq -Rn --arg head "$head" '
+    [inputs | sub("[ \t\r]+$"; "")] | (index("#--suites") // length) as $cut
+    | .[:$cut] as $audit | .[$cut + 1:] as $verif
+    | '"$SHIP_SUITES"'
+      def tagged($t): [$audit[] | select(startswith($t + ": ")) | ltrimstr($t + ": ")];
+      def line: if . == [] then "none" else join("; ") end;
+      ([$verif[] | select(startswith("Suite: ")) | ltrimstr("Suite: ")] | suites_last
+       | map(select(.w == "flaky" and at_head($head))) | map("suite " + .t)) as $flaky
+    | {blockers: tagged("Blocker"), weigh: (tagged("Weigh") + $flaky), stays: tagged("Stays")}
+    | . + {blockers_line: (.blockers | line), weigh_line: (.weigh | line), stays_line: (.stays | line)}'
+}
 gate_summary() { # gate_summary <pr>, with file already parsed
-  local pr=$1 ci_file pull answer rc lines entries recorded=false
+  local pr=$1 ci_file pull answer rc lines entries audit recorded=false
   ci_file="$(dirname "$file")/ci-wait.json"
   # Exit 2, not the exit 1 of a held gate: a read that failed is no verdict.
   [ -f "$ci_file" ] || summary_unavailable "no saved ci-wait answer at $ci_file: run \`ci-wait $pr --save <issue|slug>\`, then re-run"
@@ -33,7 +51,8 @@ gate_summary() { # gate_summary <pr>, with file already parsed
   entries=$(ship_section Criteria <<<"$lines" | jq -Rn '[inputs | sub("[ \\t\\r]+$"; "") | select(test("^- [1-9][0-9]*: "))
       | {key: (sub("^- "; "") | sub(":.*"; "")), value: sub("^- [1-9][0-9]*: "; "")}] | from_entries') \
     || summary_unavailable "cannot read the criteria entries"
-  jq -c --arg head "$head" --argjson recorded "$recorded" --argjson entries "$entries" '
+  audit=$(gate_summary_audit "$lines") || summary_unavailable "cannot read the audit entries"
+  jq -c --arg head "$head" --argjson recorded "$recorded" --argjson entries "$entries" --argjson audit "$audit" '
     ([.held_by[] | select(startswith("criterion "))
       | capture("^criterion (?<n>[0-9]+): (?<rest>.*)$") | "criterion " + .n + " (" + ($entries[.n] // "?") + "): " + .rest]) as $unmet
     | {clean, head: $head, held_by,
@@ -43,6 +62,7 @@ gate_summary() { # gate_summary <pr>, with file already parsed
          elif $recorded then "none"
          else "unverified: the Run file has no ## Criteria, so the gate read none" end),
        clean_gate_held_by_line: (if .clean then "none" else (.held_by | join("; ")) end),
+       audit: $audit,
        # A hold on the merge policy alone leaves the evidence clean: the
        # human who merges is what that policy asks for.
        closing_line: (if .clean or all(.held_by[]; startswith("merge policy: ")) then "Ready to merge: a human merges from the PR."

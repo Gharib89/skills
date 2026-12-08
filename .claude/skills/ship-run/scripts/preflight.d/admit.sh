@@ -116,11 +116,18 @@ audit_json=null
 if [ -n "$audit" ]; then
   # A read missing a field the audit is admitted with, or holding it empty, is no read at all.
   if ! pr=$(host_pr_get "$audit") \
-    || ! st=$(jq -er 'if all(.state, .head_ref, .head_sha, .base_ref; type == "string" and . != "") then .state else null end' <<<"$pr" 2>/dev/null); then
+    || ! st=$(jq -er 'if all(.state, .head_ref, .head_sha, .base_ref; type == "string" and . != "") and has("fork")
+        then .state else null end' <<<"$pr" 2>/dev/null); then
     reasons+=("not auditable: PR #$audit unreadable")
   elif [ "$st" != open ]; then
     reasons+=("not auditable: PR #$audit is $st")
   else
-    audit_json=$(jq -c --argjson p "$audit" '{pr: $p, slug: "audit-pr-\($p)", branch: .head_ref, head_sha, base_ref}' <<<"$pr")
+    # Ship pushes only to origin's branches, so a fork's head is report-only
+    # even with maintainer edits on: push_detail says which.
+    audit_json=$(jq -c --argjson p "$audit" --arg on ": ship pushes only to origin's branches" '{pr: $p, slug: "audit-pr-\($p)",
+        branch: .head_ref, head_sha, base_ref, push: (.fork == null),
+        push_detail: (.fork | if . == null then null
+          else "head on fork \(.repo)" + (if .maintainer_edits == false then " with maintainer edits off"
+            elif .maintainer_edits == true then $on else "" end) end)}' <<<"$pr")
   fi
 fi

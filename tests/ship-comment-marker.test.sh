@@ -23,6 +23,7 @@ cat > "$work/adapter.sh" <<ADAPTER
 source "$PWD/tests/host-fake.sh" || return 1
 host_pr_comment() { cp "\$2" "\$SHIP_FAKE/posted"; _host_fake host_pr_comment "\$@"; }
 host_pr_reply_thread() { cp "\$3" "\$SHIP_FAKE/posted"; _host_fake host_pr_reply_thread "\$@"; }
+host_pr_thread_create() { cp "\$5" "\$SHIP_FAKE/posted"; _host_fake host_pr_thread_create "\$@"; }
 ADAPTER
 export SHIP_HOST_ADAPTER=$work/adapter.sh
 
@@ -112,6 +113,12 @@ check "and leaves the caller's file alone" 'round summary' "$(cat "$work/body.md
 reset
 mech reply-thread 7 t1 --body-file "$work/body.md" >/dev/null
 check "reply-thread hands the host the file then the visible line and the marker" "round summary
+
+$L
+$M" "$(cat "$SHIP_FAKE/posted")"
+reset
+mech post-thread 7 src/app.ts 3 --body-file "$work/body.md" >/dev/null
+check "post-thread hands the host the file then the visible line and the marker" "round summary
 
 $L
 $M" "$(cat "$SHIP_FAKE/posted")"

@@ -9,6 +9,7 @@
 - [Phase 6: the same PR](#phase-6-the-same-pr)
 - [Phase 7: reviewers](#phase-7-reviewers)
 - [Phases 8 and 9: the gate and the merge](#phases-8-and-9-the-gate-and-the-merge)
+- [Report-only: a head the audit cannot push to](#report-only-a-head-the-audit-cannot-push-to)
 
 `/ship-run --audit <pr>` takes a **contributor PR**, one someone else opened,
 by hand or through a Ship run on another machine, to the merge gate and, on the
@@ -34,12 +35,13 @@ rounds read a head this audit changes. Where the PR closes an issue, its
 ## Phase 0: admission and the worktree
 
 `preflight --audit <pr>` in place of `preflight <issue>`. On `ok`, its `audit`
-names `{pr, slug, branch, head_sha, base_ref}`; a `not auditable: <detail>`
-reason stops the run before any change. Then `isolate --audit <pr>
-<audit.branch>` with the profile's `Carry:` files: it checks the PR's branch out
-into the worktree `audit-pr-<pr>`, reusing one that is clean at the PR's head.
-A head on a fork is not on origin and stops `no PR branch on origin`, since this
-audit pushes its fixes to the PR's branch.
+names `{pr, slug, branch, head_sha, base_ref, push, push_detail}`; a `not
+auditable: <detail>` reason stops the run before any change. Then `isolate
+--audit <pr> <audit.branch>` with the profile's `Carry:` files: it checks the
+PR's branch out into the worktree `audit-pr-<pr>`, reusing one that is clean at
+the PR's head. With `audit.push` false, a fork's head, the run is
+[report-only](#report-only-a-head-the-audit-cannot-push-to) and adds
+`--report-only`.
 
 ## Phase 1: the gate read
 
@@ -102,13 +104,57 @@ check to re-run and record with `close 3 --result <name>=<word> --issue
 audit-pr-<pr>`, and each opening `suite <name>` is a suite to re-run in that
 form. Post the summary with
 `comment-pr <pr> --body-file`, naming the gate read, each commit the audit
-pushed and each `flaky` suite, and stop at the gate. A `stale-base` refusal
-from `merge` below takes the same catch-up before the owner is asked again. On
-the owner's "merge":
+pushed and each `flaky` suite, and stop at the gate.
+
+The summary carries an **audit section** after its Clean gate line, `gate
+summary`'s `audit` lines: **Blockers** (`blockers_line`), **To weigh before
+merging** (`weigh_line`, each flaky suite among them) and **Stays on the
+machine** (`stays_line`). Record each entry as the run meets it, `run-file note
+Audit "<Label>: <text>" --issue audit-pr-<pr>`: `Blocker:` a finding the audit
+could not settle, `Weigh:` what the owner should weigh though nothing holds the
+merge (a migration a revert does not undo), `Stays:` each **audit ledger**
+entry the owner chose to keep or cleanup could not undo.
+
+A `stale-base` refusal from `merge` below takes the same catch-up before the
+owner is asked again. On the owner's "merge":
 
 1. `run-file gate admit human --head <head> --issue audit-pr-<pr>` at the
    reviewed head.
 2. `merge <pr> none <head> --run audit-pr-<pr> --worktree <worktree>`.
 3. `read-pr <pr>` answers `state: merged`, the REST read that the merge landed.
-4. `cleanup none <audit.branch>`, which removes the audit's worktree and its
-   local branch.
+4. `cleanup none <branch>`, `isolate`'s `branch`, which removes the audit's
+   worktree and its local branch.
+
+## Report-only: a head the audit cannot push to
+
+`audit.push` false means ship cannot push to the PR's head branch: it sits on a
+fork, and ship pushes only to origin's branches, whatever the fork's maintainer
+edits setting (`push_detail` names the fork and that setting). The audit runs
+every phase above but **pushes nothing**: phase 1's and phase 8's catch-up skip
+the push and the `ci-wait` re-run, and the summary names no pushed commit.
+
+- `isolate --audit <pr> <audit.branch> --report-only` fetches the PR's head
+  from the host's PR ref (`refs/pull/<pr>/head`) onto the local branch
+  `audit-pr-<pr>`, tracking nothing. A host that serves no such ref (Azure
+  DevOps) stops `no PR head on origin`.
+- Behind its base, the catch-up merge is made on a detached HEAD (`git switch
+  --detach`, then the merge), so the proof runs on the head as it would land
+  while `audit-pr-<pr>` stays at the PR's head; `git switch audit-pr-<pr>`
+  after the proof. `merge` refuses a head behind its base `stale-base`, and
+  only the contributor can merge the base in, so record `Blocker: behind <base>
+  by <n>: the contributor merges the base in, then the audit reads the new
+  head`. To read that new head, re-run the same `isolate`: it fast-forwards the
+  clean worktree to it.
+- Each finding that holds, the audit's own and a reviewer's, is not fixed: post
+  it with `post-thread <pr> <path> <line> --body-file <file>`, one call per
+  finding on a line the PR's diff shows, and record `Blocker: <finding>
+  (<url>)`. A finding on no such line (an unchanged line, a file the PR leaves
+  alone, or one the local base merge causes), or one `post-thread` answers
+  `status` 422, gets no thread: record it as `Blocker: <finding>` alone. A
+  reviewer's finding already in a thread takes a `reply-thread` saying the
+  finding holds, and the thread is left unresolved.
+- `run-file skip 6 "report-only: nothing to push"`; `open-pr` is never run.
+- The verdict is posted and the run stops at the gate as above. On the owner's
+  "merge", the same four steps, `<head>` being `read-pr`'s `head_sha`, never
+  the local catch-up merge. `merge` reads the fork off the PR: it deletes no
+  branch on origin and keeps the merged head under `audit-pr-<pr>` for cleanup.

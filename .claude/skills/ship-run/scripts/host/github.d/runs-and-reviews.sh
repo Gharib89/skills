@@ -238,6 +238,25 @@ host_pr_reply_thread() { # <pr> <thread-id> <body-file>
   _gh_create_verify _reply_post _reply_find
 }
 
+# A review comment with no in_reply_to opens a thread whose id is that
+# comment's id, as a string, the id host_pr_threads answers. `line` with `side`
+# RIGHT names a line of the head's file; `commit_id` pins it to the head read.
+host_pr_thread_create() { # <pr> <head_sha> <path> <line> <body-file>
+  local pr=$1 sha=$2 path=$3 line=$4 file=$5 me
+  me=$(host_identity) || { [ -n "$me" ] && printf '%s\n' "$me"; return 1; }
+  _thread_post() { jq -n --rawfile b "$file" --arg c "$sha" --arg p "$path" --argjson l "$line" \
+      '{body: $b, commit_id: $c, path: $p, line: $l, side: "RIGHT"}' \
+    | _gh_create -X POST "$R/pulls/$pr/comments" --input - --jq '{id: (.id | tostring), url: .html_url}'; }
+  _thread_find() {
+    local raw
+    raw=$(api "$R/pulls/$pr/comments?per_page=100" --paginate --jq '.[]') || return 1
+    jq -s --arg me "$me" --arg p "$path" --rawfile b "$file" \
+      '[.[] | select(.in_reply_to_id == null and .user.login == $me and .path == $p and .body == $b)] | last
+       | select(. != null) | {id: (.id | tostring), url: .html_url}' <<<"$raw"
+  }
+  _gh_create_verify _thread_post _thread_find
+}
+
 # The thread id is a root comment id, so the GraphQL path finds the thread
 # carrying it to get the node id resolveReviewThread takes: a walk of the PR's
 # threads, one GraphQL page per hundred threads. Where GraphQL was refused, the

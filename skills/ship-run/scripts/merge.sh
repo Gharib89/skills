@@ -64,7 +64,9 @@
 # The remote branch is deleted under a lease on the PR's head, so a branch
 # recreated under the same name after the merge keeps its commits: it is noted
 # on stderr and left, and `remote_branch_deleted` reads true, since no ref on
-# origin still points at the PR's head.
+# origin still points at the PR's head. A fork's head (`fork` set) deletes
+# nothing, its branch being the fork's, and reads true; the merged head is kept
+# for cleanup under `audit-pr-<pr>`, the report-only audit's branch.
 #
 # stdout: {merged, issue_closed, remote_branch_deleted, base_updated,
 #          claim_released, ready_for_agent_removed}
@@ -131,7 +133,10 @@ title=$(jq -er '.title // empty' <<<"$prj") || ship_tooling "PR $pr has no title
 branch=$(jq -er '.head_ref // empty' <<<"$prj") || ship_tooling "PR $pr has no head_ref"
 base=$(jq -er '.base_ref // empty' <<<"$prj") || ship_tooling "PR $pr has no base_ref"
 head=$(jq -er '.head_sha // empty' <<<"$prj") || ship_tooling "PR $pr has no head_sha"
-[ "$branch" != "$base" ] || ship_tooling "PR head is the base branch; refusing"
+# A fork's head (`fork` set) is a branch of the fork, never origin's: its name may
+# be the base's own, and there is nothing on origin to delete.
+fork=$(jq -c '.fork // null' <<<"$prj")
+[ "$fork" != null ] || [ "$branch" != "$base" ] || ship_tooling "PR head is the base branch; refusing"
 
 # 1. Merge, then verify: the read-back is what says the call took.
 if [ "$state" = merged ]; then merged=true
@@ -201,8 +206,13 @@ fi
 [ "$merged" = true ] || { echo "PR $pr did not reach merged; stopping before any cleanup" >&2; finish 1; }
 # Remote deletion removes its tracking ref too. Keep the host-confirmed head so
 # cleanup can still distinguish merged commits from later local-only work.
-git -C "$main" update-ref "refs/ship/merged/$branch" "$head" \
-  || { echo "cannot retain merged head for cleanup; remote branch kept" >&2; finish 1; }
+# A fork's head is kept under the report-only audit's own branch, `audit-pr-<pr>`
+# (isolate --report-only), the name cleanup is given, since the fork's branch
+# name is not one this machine holds.
+merged_ref=$branch
+[ "$fork" = null ] || merged_ref=audit-pr-$pr
+git -C "$main" update-ref "refs/ship/merged/$merged_ref" "$head" \
+  || { echo "cannot retain merged head for cleanup; stopping before any branch delete" >&2; finish 1; }
 
 # 2. The linked issue: give the host's automation a beat, then close explicitly.
 if [ "$issue" != none ]; then
@@ -219,8 +229,12 @@ fi
 # 3. Remote branch: delete under a lease on the PR's head, then prove. ls-remote
 # --exit-code returns 2 only when no ref matches; 0 at another commit is a branch
 # recreated under the name, kept; anything else (0 at the PR's head, 128 transient) is not proof.
-git -C "$main" push --force-with-lease="refs/heads/$branch:$head" origin --delete "$branch" >/dev/null 2>&1 || true
-at=$(git -C "$main" ls-remote --exit-code origin "refs/heads/$branch" 2>/dev/null); rc=$?
+# A fork's branch is not on origin, so there is none to delete.
+if [ "$fork" != null ]; then at="" rc=2
+else
+  git -C "$main" push --force-with-lease="refs/heads/$branch:$head" origin --delete "$branch" >/dev/null 2>&1 || true
+  at=$(git -C "$main" ls-remote --exit-code origin "refs/heads/$branch" 2>/dev/null); rc=$?
+fi
 at=${at%%[[:space:]]*}
 if [ "$rc" -eq 2 ]; then remote_deleted=true
 elif [ "$rc" -eq 0 ] && [ "$at" != "$head" ]; then
