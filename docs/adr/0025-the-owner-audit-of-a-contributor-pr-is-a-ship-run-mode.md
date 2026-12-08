@@ -16,3 +16,6 @@ The audit is an **audit run**, a mode of ship-run invoked on a PR number (`/ship
 - The audit fixes its findings test-first and pushes them to the PR's branch, since its base merge already writes there.
 - Every audit keeps an audit ledger, and runs on its own database and ports where the profile gives a recipe for that.
 - Live checks are chosen by the profile's `## Verification` entries, with long device recipes in a repo doc an entry links to.
+- An audit run is attended only, like a rework run: its merge needs the owner's word, and its live checks may need a key or a device only the owner has.
+- Where the audit cannot push to the PR's branch (a fork with maintainer edits off), it falls back to reporting its findings as review threads and stops at the gate.
+- Each audit run starts a fresh review cap per reviewer, since the contributor's rounds reviewed a head the audit has changed.
