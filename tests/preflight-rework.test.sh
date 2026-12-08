@@ -242,7 +242,7 @@ check "a dirty worktree still stops" "[\"worktree exists: $work/repo/.claude/wor
 
 # --rework has no unattended and no free-text form.
 check_rc "--rework --unattended is a usage error" 2 "$(preflight 5 --rework --unattended >/dev/null; echo $?)"
-check "--rework --unattended names the usage line" 'usage: preflight <issue|none> [--unattended] | preflight <issue> --rework [--feedback] | preflight <issue> --resume | preflight canary' \
+check "--rework --unattended names the usage line" 'usage: preflight <issue|none> [--unattended] | preflight <issue> --rework [--feedback] | preflight <issue> --resume | preflight --audit <pr> | preflight canary' \
   "$(preflight 5 --rework --unattended | jq -r .error)"
 check_rc "--rework on a free-text run is a usage error" 2 "$(preflight none --rework >/dev/null; echo $?)"
 check_rc "--rework with free text in place of the issue is a usage error" 2 \

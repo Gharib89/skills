@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fixture shared by tests/live-run-ship.test.sh and tests/live-run-paths.test.sh, sourced
-# after tests/lib.sh from the repo root: the fake gh, claude and npx (the fake codex in tests/live-run-codex-lib.sh), the seed, and drive.
+# after tests/lib.sh from the repo root: the fake gh and claude (the fake codex in tests/live-run-codex-lib.sh, npx and the audit path's pieces in tests/live-run-stub-lib.sh), the seed, and drive.
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir "$T/bin"
@@ -48,6 +48,7 @@ field() { sed -n "s/.* $1=\([^ ]*\).*/\1/p" <<<"$fields "; } # <name>: a -f or -
 # Every write, in order, so a test can read what came before what.
 [ "$method" = GET ] || echo "$method $path" >> "$S/writes"
 case "$method $path" in
+  "POST pulls"|"PATCH git/refs/heads/main") source "${0%/*}/audit-gh" ;;
   # The fixture lock's refs, one file per ref under refs/, holding its sha; a
   # create of an existing ref fails as GitHub's 422 does.
   "GET git/matching-refs/"*) p=${path#git/matching-refs/}; [ ! -e "$S/refs-read-fails" ] || exit 1
@@ -163,8 +164,9 @@ sleep "${STUB_SLEEP:-0}"
 { git status --porcelain --untracked-files=normal; jq -r '.skills["find-docs"].ref' skills-lock.json; } > "$S/clone"
 n=${*: -1}; n=${n#/ship-run }; n=${n%% *}
 # `/ship-run --unattended` names no issue: it selects the oldest open,
-# unassigned ready-for-agent one, as Ship's select does.
-case $n in --unattended) n=$(jq -s '[.[] | select(.state == "open" and .assignees == []
+# unassigned ready-for-agent one, as Ship's select does. `--audit <pr>` keys its
+# Run file by `audit-pr-<pr>`.
+case $n in --audit) n=${*: -1}; n=audit-pr-${n##* } ;; --unattended) n=$(jq -s '[.[] | select(.state == "open" and .assignees == []
   and any(.labels[]; .name == "ready-for-agent"))] | min_by(.number) | .number' "$S"/issues/*.json) ;; esac
 # A later message names no issue: it is the cut run's.
 case ${*: -1} in /ship-run\ *) echo "$n" > "$S/last-n" ;; *) n=$(cat "$S/last-n") ;; esac
@@ -258,6 +260,7 @@ case $play in
   garbled) echo 'not json'; exit 0 ;;
   silent) exit 0 ;;
   no-reply) reply="" ;;
+  audit-*) source "${0%/*}/audit-plays" ;;
 esac
 # STUB_USAGE=1: the usage fields a real result carries, two models (a parent
 # and a child agent's); unset, a result without them.
@@ -275,26 +278,8 @@ else
 fi
 CLAUDE
 
-cat > "$T/bin/npx" <<'NPX'
-#!/usr/bin/env bash
-# `skills add <source> --skill <k> ...`: logs its arguments, then installs <k>
-# into the working directory and records <source>'s `#<ref>` in the lock; a
-# skill named in $LIVE_STUB/npx-fails fails instead, and one in
-# $LIVE_STUB/npx-noop exits 0 having installed nothing; with
-# $LIVE_STUB/npx-locks it leaves the index locked, as a crashed git would.
-S=$LIVE_STUB
-printf '%s\n' "$*" >> "$S/npx.log"
-[ "$1" != -y ] || shift
-src=$3 k=$5
-! grep -qxF "$k" "$S/npx-fails" 2>/dev/null || { echo "install of $k failed"; exit 1; }
-! grep -qxF "$k" "$S/npx-noop" 2>/dev/null || exit 0
-dir=.claude/skills
-[[ " $* " != *" --agent codex "* ]] || dir=.agents/skills
-mkdir -p "$dir/$k" && echo "$src" > "$dir/$k/SKILL.md"
-jq --arg k "$k" --arg r "${src##*#}" '.skills[$k] = {ref: $r}' skills-lock.json > lock && mv lock skills-lock.json
-[ ! -e "$S/npx-locks" ] || touch .git/index.lock
-NPX
 source tests/live-run-codex-lib.sh
+source tests/live-run-stub-lib.sh
 chmod +x "$T/bin/"*
 export PATH="$T/bin:$PATH"
 

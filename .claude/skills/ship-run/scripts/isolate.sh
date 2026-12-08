@@ -5,6 +5,7 @@
 #
 #   isolate <issue|none> <type> <slug> [--carry <file>...] [--in-place]
 #   isolate <issue> <type> <slug> --rework [--carry <file>...]
+#   isolate --audit <pr> <branch> [--carry <file>...]
 #
 # `none` as the issue argument is the task-spec run: it is the literal branch
 # and worktree suffix, and every check runs unchanged. One trailing `-<n>` on
@@ -39,14 +40,26 @@
 # (`existing branch: <branch> has commits origin lacks`), since the PR cannot
 # show them.
 #
+# `--audit <pr> <branch>` is the Audit run's form (ADR 0025), attended only:
+# `<branch>` is the contributor PR's head branch, whatever its name, checked
+# out by the `--rework` rules into the worktree `audit-pr-<pr>`, the only path
+# that is the audit's. A head on a fork is not on origin: `no PR branch on
+# origin`.
+#
 # stdout: {worktree, branch, base, in_place, reused, carried[], missing[]}
 # exit: 0 created or reused · 1 branch or worktree exists, no PR branch on origin for --rework, dirty tree for --in-place, or a launched worktree dirty or ahead of origin/HEAD · 2 git or usage failure
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
-usage='usage: isolate <issue|none> <type> <slug> [--carry <file>...] [--in-place] (from a host-launched worktree on a <type>/<slug>-<issue> branch: adopts it, reused true) | isolate <issue> <type> <slug> --rework [--carry <file>...]'
+usage='usage: isolate <issue|none> <type> <slug> [--carry <file>...] [--in-place] (from a host-launched worktree on a <type>/<slug>-<issue> branch: adopts it, reused true) | isolate <issue> <type> <slug> --rework [--carry <file>...] | isolate --audit <pr> <branch> [--carry <file>...]'
 ship_help "$usage" "$@"
-ship_args "$usage" "issue|none arg arg" "$@"
-n=$1; type=$2; slug=$3; shift 3
+audit=''
+if [ "${1:-}" = --audit ]; then
+  ship_args "$usage" "pr arg" "${@:2}"
+  audit=$2; branch=$3; n=none; type=''; slug=audit-pr-$2; shift 3
+else
+  ship_args "$usage" "issue|none arg arg" "$@"
+  n=$1; type=$2; slug=$3; shift 3
+fi
 carry=(); in_place=false rework=false
 while [ $# -gt 0 ]; do
   case $1 in
@@ -57,6 +70,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 { $rework && { $in_place || [ "$n" = none ]; }; } && ship_tooling "$usage"
+# An audit checks out the contributor's PR branch the way a rework checks out
+# its own: the same reuse, fast-forward and refusal rules.
+if [ -n "$audit" ]; then ! $in_place || ship_tooling "$usage"; rework=true; fi
 { $in_place && [ "${#carry[@]}" -gt 0 ]; } && ship_tooling "--carry has no meaning with --in-place: the clone already holds its files"
 
 # carry_into <dir>: copy each --carry file from the main checkout into <dir>,
@@ -79,7 +95,7 @@ carry_into() {
 $rework || slug=${slug%-"$n"}
 
 root=$(ship_main_checkout) || ship_tooling "not inside a git checkout"
-branch=$(ship_branch "$type" "$slug" "$n")
+[ -n "$audit" ] || branch=$(ship_branch "$type" "$slug" "$n")
 log=$(mktemp); trap 'rm -f "$log"' EXIT
 git -C "$root" fetch origin >"$log" 2>&1 || { ship_tail40 "$log"; ship_tooling "git fetch origin failed"; }
 if $rework; then
@@ -124,8 +140,14 @@ if $in_place; then
 fi
 
 container=$(ship_worktree_container)
-wt="$container/$slug-$n"
-for existing in "$container"/*-"$n"/; do
+# An audit's worktree is its exact path: an issue's `*-<n>` worktree whose
+# number is the PR's is another run's.
+if [ -n "$audit" ]; then
+  wt=$container/$slug; cands=("$wt/")
+else
+  wt="$container/$slug-$n"; cands=("$container"/*-"$n"/)
+fi
+for existing in "${cands[@]}"; do
   [ "$n" != none ] || [ "$existing" = "$wt/" ] || continue
   [ -d "$existing" ] || continue
   existing=${existing%/}

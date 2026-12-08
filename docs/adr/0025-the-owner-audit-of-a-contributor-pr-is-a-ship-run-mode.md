@@ -1,0 +1,23 @@
+# The owner's audit of a contributor PR is a ship-run mode, not a skill of its own
+
+A repo owner whose contributors open PRs, by hand or through `/ship-run` on their own machines, had no skill for the step before merge: auditing and testing someone else's PR. In personal-life-hub the owner audited PRs #108 and #109 by hand on 2026-12-07, and each agent rebuilt the procedure and diverged on how to merge and what to clean up (#1598).
+
+The audit is an **audit run**, a mode of ship-run invoked on a PR number (`/ship-run --audit <pr>`), the way `--rework` is a mode that adopts an existing PR with a Run file of its own. It reuses ship's profile reader, Run file and scripts in place: the gate read, the base-freshness check, the review round, `run-file gate admit human` and `merge.sh <pr> none <head> --run <slug>`, and cleanup. What is new is the audit's own steps: repairing what a base merge breaks beyond textual conflicts, local proof of the suites CI skips, live checks chosen by the profile's Verification entries, and the audit ledger its cleanup reads.
+
+## Considered Options
+
+- **A separate `/audit-pr` skill (rejected):** five of its eight steps map onto ship-run scripts, so it would either call into ship-run's folder across skills or copy the scripts, a second copy this repo treats as a finding.
+- **Extending `--rework` to a PR it did not open (rejected):** a rework run is keyed on an issue whose claim is the caller's own, and keeps that claim; a contributor PR's claim belongs to the contributor's run.
+- **A ship-run mode keyed on the PR (chosen).**
+
+## Consequences
+
+- The owner's merge is a `human` admission in the audit run's own Run file, merged through the existing `merge.sh` route; no second admission path is added to `merge.sh`, and a REST merge that bypasses it is not a designed path.
+- The audit fixes its findings test-first and pushes them to the PR's branch, since its base merge already writes there.
+- Every audit keeps an audit ledger, and runs on its own database and ports where the profile gives a recipe for that.
+- Live checks are chosen by the profile's `## Verification` entries, with long device recipes in a repo doc an entry links to.
+- An audit run is attended only, like a rework run: its merge needs the owner's word, and its live checks may need a key or a device only the owner has.
+- Where the audit cannot push to the PR's branch (a fork with maintainer edits off), it falls back to reporting its findings as review threads and stops at the gate.
+- Each audit run starts a fresh review cap per reviewer, since the contributor's rounds reviewed a head the audit has changed.
+- Without an isolation recipe, an audit takes a machine lock on each shared resource it uses (a local database stack, an emulator), so two audits wait on each other instead of clashing.
+- The audit adds no checks of its own for semantic merge breaks such as clashing migration versions: local proof after the base merge catches what tests cover, and the rest belongs in each repo's own CI.

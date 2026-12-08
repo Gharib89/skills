@@ -44,10 +44,8 @@ The branch `<type>` (`feat`, `fix`, `docs`, ...) and `<slug>` come from the
 `<slug>-<issue>` in the main checkout's worktree container
 ([runtime-map.md](runtime-map.md)), lists the container once in the repo's
 shared exclude file (`<git common dir>/info/exclude`), copies each `--carry
-<file>` (the profile's `Carry:` files) in one way, and prints the path. For a
-`<slug>` already ending in `-<issue>`, `isolate` drops that suffix so the number
-appears once; `--rework` keeps the slug as given, since it names the PR's own
-branch. Unattended, `isolate ... --in-place` does the same fetch and branch in
+<file>` (the profile's `Carry:` files) in one way, and prints the path.
+Unattended, `isolate ... --in-place` does the same fetch and branch in
 the sandbox clone, which is already isolation: no worktree, no carry.
 
 Creating the worktree is `isolate`'s call alone, rather than a runtime's
