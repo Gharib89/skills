@@ -16,9 +16,10 @@ Run: `gitleaks git --pre-commit --staged --redact`
 Hook: local
 Pin: package go github.com/zricethezav/gitleaks/v8
 Route: `GOBIN="$HOME/.local/bin" go install github.com/zricethezav/gitleaks/v8@{version}`; Blocked: release binaries
-Done test: `[[ "$(go version -m "$(command -v gitleaks)" 2>&1) " == *gitleaks/v8[[:space:]]{version}[[:space:]]* ]]`
-Constraints: needs a Go toolchain, for the install and for the done test; with none, the cloud setup installs one as a runtime row before this one. `gitleaks protect --staged` is the deprecated spelling of the same scan. The vendor's `.pre-commit-hooks.yaml` runs the same command as `gitleaks-system`.
-Traps: apt's `gitleaks` lags many releases behind (8.16.0 on Ubuntu against 8.30.1 upstream, measured 2026-12-06) and cannot take the pin. A `go install` build prints a placeholder for `gitleaks version`, since the release build sets the version by linker flag, so the done test reads the module version Go recorded in the binary (`go version -m`). The cloud image's Go 1.24.7 is older than gitleaks 8.30.1 asks for, and `go install` fetches the newer toolchain from the Go proxy by itself (measured in a cloud session, 2026-12-06).
+Release: gitleaks/gitleaks `gitleaks_{version}_{os}_{x64}.{archive}` `gitleaks_{version}_checksums.txt`
+Done test: `v={version}; [[ " $(gitleaks version 2>&1) " == *[!0-9.]${v#v}[!0-9.-]* ]] && exit 0; [[ "$(go version -m "$(command -v gitleaks)" 2>&1) " == *gitleaks/v8[[:space:]]{version}[[:space:]]* ]]`
+Constraints: the cloud route needs a Go toolchain; with none, the cloud setup installs one as a runtime row before this one. `gitleaks protect --staged` is the deprecated spelling of the same scan. The vendor's `.pre-commit-hooks.yaml` runs the same command as `gitleaks-system`.
+Traps: apt's `gitleaks` lags many releases behind (8.16.0 on Ubuntu against 8.30.1 upstream, measured 2026-12-06) and cannot take the pin. A `go install` build prints a placeholder for `gitleaks version`, since the release build sets the version by linker flag, so the done test also reads the module version Go recorded in the binary (`go version -m`), which a release build lacks. The cloud image's Go 1.24.7 is older than gitleaks 8.30.1 asks for, and `go install` fetches the newer toolchain from the Go proxy by itself (measured in a cloud session, 2026-12-06).
 
 ### ggshield
 Publisher: GitGuardian

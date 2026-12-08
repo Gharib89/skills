@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.44.0 (2026-12-08)
+
+### Features
+
+- **setup-harness**: --local installs a go install tool from its checksummed release on a host
+  without Go ([#1606](https://github.com/Gharib89/skills/pull/1606),
+  [`6a94826`](https://github.com/Gharib89/skills/commit/6a948265e4a4faba297f29f190cd44d7c3fbb839))
+
+
 ## v0.43.0 (2026-12-08)
 
 ### Features

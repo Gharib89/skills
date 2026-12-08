@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.70.1 (2026-12-08)
+
+### Bug Fixes
+
+- **super-agent**: The watcher outlives the turn, and record waits for the worktree
+  ([#1607](https://github.com/Gharib89/skills/pull/1607),
+  [`ea5962d`](https://github.com/Gharib89/skills/commit/ea5962d442c265d85071c33a5046bcbfe8900b56))
+
+
 ## v0.70.0 (2026-12-08)
 
 ### Features
