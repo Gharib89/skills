@@ -68,6 +68,10 @@ _Avoid_: PR audit skill, owner review, rework (a rework run reworks a PR an earl
 What an audit run records as it starts or creates anything on the machine: processes and servers, containers, an emulator it booted, files left in the worktree, accounts and rows in a local database, and migrations applied to a shared one. Its cleanup removes every entry the owner did not choose to keep, never a secret the owner asked to keep, and reports what it could not undo.
 _Avoid_: cleanup list, teardown list
 
+**Flaky suite**:
+A local suite an audit run proves the head with (the full rung, an e2e leg CI skips on a PR) that failed and then passed on its one re-run, the failed run having warmed what it needed. It is recorded and named in the verdict, and does not hold the gate; a suite that fails its re-run too is a break.
+_Avoid_: retry pass, intermittent failure
+
 **Resumed run**:
 An attended Ship run continued through `/ship-run <issue> --resume` in a session that did not start it or lost it (a `claude --resume`, a T3 thread after a restart). Preflight admits it only when the claim is the caller's alone, the issue's Run file exists and one worktree is on the issue's branch; it enters that worktree, takes the claim bare, skips `isolate` and `run-file init`, and continues from the Run file's open phase. The fresh invocation is what reloads ship's text and frontmatter hooks, so a run is never continued by "continue".
 _Avoid_: continued run, restarted run
@@ -85,7 +89,7 @@ The recorded conditions permitting an attended run to merge without a reply: the
 _Avoid_: auto-merge (a host flag that can merge before Ship finishes its reviews)
 
 **Covered head**:
-The PR head a piece of clean-gate evidence still answers for. A reviewer's unchanged-tree stop or a Verification's pass covers the head it was recorded on, and a later head reached from it only by clean merges of the base, each one's tree what merging the two parents gives with no conflict to resolve. A Verification whose profile entry names `Paths:` also covers a later head when none of the files those paths match has changed since; a path matching no file at either head proves nothing. The Local gate record covers its own head alone. Evidence that does not cover the PR head holds the clean gate.
+The PR head a piece of clean-gate evidence still answers for. A reviewer's unchanged-tree stop or a Verification's pass covers the head it was recorded on, and a later head reached from it only by clean merges of the base, each one's tree what merging the two parents gives with no conflict to resolve. A Verification whose profile entry names `Paths:` also covers a later head when none of the files those paths match has changed since; a path matching no file at either head proves nothing. The Local gate record, and an audit run's suite, covers its own head alone. Evidence that does not cover the PR head holds the clean gate.
 _Avoid_: current, fresh, up to date
 
 **Small lane**:
