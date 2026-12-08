@@ -12,10 +12,11 @@
 # exit: 0 fresh · 1 behind (catch up, then re-run) · 2 the base could not be resolved,
 #   or HEAD is the default branch itself (run from the worktree: there HEAD is
 #   the base, so "fresh" would answer nothing about the run's own branch)
-#   Catching up is a rebase only while the branch is not on origin. Once it is,
-#   a rebase rewrites published commits and the plain push `open-pr` makes is
-#   refused, so the advice is to merge the base in; the squash merge lands one
-#   commit on the base either way.
+#   Catching up is always a merge of the base, never a rebase: phase 5 runs
+#   before `open-pr`, so the branch is not on origin yet, and a rebase would
+#   rewrite the commit SHAs the Run file already cites (Reverted-fix, Stop). A
+#   merge also keeps the plain push `open-pr` makes (and any later push) a
+#   fast-forward; the squash merge lands one commit on the base either way.
 #   An unresolvable base fails: a check that could not ask its question must
 #   not answer "fresh". Offline is fine (the last-known ref still compares).
 set -uo pipefail
@@ -37,16 +38,9 @@ behind=$(git rev-list --count "HEAD..$base") || ship_tooling "cannot compare HEA
 ahead=$(git rev-list --count "$base..HEAD")
 fresh=true; [ "$behind" -eq 0 ] || fresh=false
 if ! $fresh; then
-  # Rebase only a branch known not to be on origin, read off the remote-tracking
-  # ref the fetch above refreshed rather than ls-remote, so the answer holds
-  # offline. A detached HEAD takes the merge advice, which is never wrong.
-  advice="merge $base in, which keeps the next push a plain one, and re-run:"
-  if [ -n "$branch" ] && ! git rev-parse --verify -q "refs/remotes/origin/$branch" >/dev/null; then
-    advice="rebase onto it and re-run:"
-  fi
   # The header plus the newest 39 commits: 40 lines in all, the size the
   # mechanics cap their stderr evidence at. `behind` in the JSON stays the full count.
-  { echo "branch has not seen these commits on $base; $advice"; git log --oneline -39 "HEAD..$base"; } >&2
+  { echo "branch has not seen these commits on $base; merge $base in, which keeps cited commit SHAs reachable, and re-run:"; git log --oneline -39 "HEAD..$base"; } >&2
 fi
 jq -cn --argjson f "$fresh" --arg b "$base" --argjson behind "$behind" --argjson ahead "$ahead" --argjson fe "$fetched" --arg br "$branch" \
   '{fresh: $f, base: $b, behind: $behind, ahead: $ahead, fetched: $fe, branch: (if $br == "" then null else $br end)}'

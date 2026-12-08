@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# base-fresh's advice on a behind branch: rebase only while the branch is not on
-# origin. Once it is, a rebase rewrites published commits and the plain push
-# `open-pr` makes is refused non-fast-forward, so the advice is to merge the
-# base in. Driven end to end over a throwaway bare origin under the OS temp dir.
+# base-fresh's advice on a behind branch is always to merge the base in, pushed
+# or not. Phase 5 runs before `open-pr`, so the branch is never on origin there,
+# and a rebase would rewrite the commit SHAs the Run file already cites. Driven
+# end to end over a throwaway bare origin under the OS temp dir.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -29,22 +29,29 @@ out=$("$base_fresh" 2>"$tmp/err"); rc=$?
 check_rc "a behind branch on origin exits behind" 1 "$rc"
 check "a behind branch on origin keeps the verdict" "$want" "$(jq -c . <<<"$out")"
 check "a behind branch on origin is told to merge the base in" \
-  "branch has not seen these commits on origin/main; merge origin/main in, which keeps the next push a plain one, and re-run:" \
+  "branch has not seen these commits on origin/main; merge origin/main in, which keeps cited commit SHAs reachable, and re-run:" \
   "$(head -1 "$tmp/err")"
 
 g checkout -q fix/local-2
 out=$("$base_fresh" 2>"$tmp/err"); rc=$?
 check_rc "a behind branch not on origin exits behind" 1 "$rc"
 check "a behind branch not on origin keeps the verdict" "${want/fix\/pushed-1/fix\/local-2}" "$(jq -c . <<<"$out")"
-check "a behind branch not on origin is told to rebase" \
-  "branch has not seen these commits on origin/main; rebase onto it and re-run:" \
+check "a behind branch not on origin is told to merge the base in" \
+  "branch has not seen these commits on origin/main; merge origin/main in, which keeps cited commit SHAs reachable, and re-run:" \
   "$(head -1 "$tmp/err")"
+
+# Following that advice keeps a commit a Run file line cites reachable from HEAD.
+cited=$(git rev-parse HEAD)
+g merge -q --no-edit origin/main >/dev/null 2>&1
+check_rc "a cited commit is still an ancestor after the refresh" 0 "$(git merge-base --is-ancestor "$cited" HEAD; echo $?)"
+check "the merged branch is fresh" true "$("$base_fresh" 2>/dev/null | jq .fresh)"
+g reset -q --hard "$cited"
 
 g checkout -q --detach fix/local-2
 out=$("$base_fresh" 2>"$tmp/err")
 check "a detached HEAD carries a null branch" '[true,null]' "$(jq -c '[has("branch"), .branch]' <<<"$out")"
-check "a detached HEAD, whose push state is unknown, is told to merge the base in" \
-  "branch has not seen these commits on origin/main; merge origin/main in, which keeps the next push a plain one, and re-run:" \
+check "a detached HEAD is told to merge the base in" \
+  "branch has not seen these commits on origin/main; merge origin/main in, which keeps cited commit SHAs reachable, and re-run:" \
   "$(head -1 "$tmp/err")"
 
 # On the default branch itself the check answers nothing useful (HEAD is the
