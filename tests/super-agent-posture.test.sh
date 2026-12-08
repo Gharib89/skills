@@ -204,6 +204,18 @@ mkdir -p "$tmp/state"; printf '{"published":"on","remote_published":{"alpha":"on
 SA_T3_STATUS_LINE='Publish agent activity: unknown' M 'Mon 2026-11-23 18:01' tick >/dev/null 2>&1
 check "a status that does not read the wanted line is not recorded" "on on" "$(jq -r '.remote_published | "\(.alpha) \(.beta)"' "$post")"
 
+# a machine whose T3 hangs is cut off by the time limit, and the posture file's lock is free meanwhile
+mreset
+mkdir -p "$tmp/state"; printf '{"published":"on","remote_published":{"alpha":"on","beta":"on"}}\n' > "$post"
+printf '#!/usr/bin/env bash\nexec /usr/bin/sleep 5\n' > "$SA_FAKE/machines/me@beta/bin/t3"; chmod +x "$SA_FAKE/machines/me@beta/bin/t3"
+SA_REMOTE_TIMEOUT=2 M 'Mon 2026-11-23 18:01' tick >"$tmp/hung.out" 2>/dev/null & hung=$!
+for _ in $(seq 40); do grep -q "^me@beta"$'\t' "$SA_FAKE/ssh-calls" 2>/dev/null && break; /usr/bin/sleep 0.05; done
+check "the lock is let go while a machine is still being asked" "free" "$([ -e "$post.lock" ] && echo held || echo free)"
+wait "$hung"; rc=$?
+check_rc "a hung machine leaves the exit code 0" 0 "$rc"
+check "it is recorded as a failure with the ssh exit" "false" "$(jq -r '.remote[] | select(.machine == "beta") | .ok' "$tmp/hung.out")"
+check "it keeps its last state, the answering machine is recorded" "off on" "$(jq -r '.remote_published | "\(.alpha) \(.beta)"' "$post")"
+
 # the only remote commands are the fixed publish command and the status read
 mreset
 M 'Mon 2026-11-23 18:01' tick >/dev/null; M 'Tue 2026-11-24 09:01' tick >/dev/null

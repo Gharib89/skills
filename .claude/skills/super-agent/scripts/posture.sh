@@ -128,23 +128,33 @@ fi
 # `ssh` string; a check-only machine is never touched), whose T3 publishes on its own switch. This is
 # the one write this super agent sends over SSH (ADR 0023): the fixed command below, nothing else.
 # A machine whose recorded state already is the wanted one is skipped; one that fails keeps its last
-# state, so the next tick retries it, and it raises no need and does not change the exit code.
-remote=[]
+# state, so the next tick retries it, and it raises no need and does not change the exit code. The
+# posture file's lock is let go for the calls (a hung machine must not hold a `tick` out of it), each
+# bounded by `timeout`, and taken again to record the machines that answered.
+remote=[] done_m=()
 if [ -n "$want" ]; then
+  sa_unlock
   if [ "$want" = on ]; then rcmd='t3 connect publish && t3 connect status'; else rcmd='t3 connect publish --disable && t3 connect status'; fi
   while IFS=$'\t' read -r m target; do
     [ "$(jq -r --arg m "$m" '.remote_published[$m] // empty' <<<"$doc")" != "$want" ] || continue
     out='' rrc=1
-    if sa_ssh_target_ok "$target"; then out=$(ssh "${sa_ssh_opts[@]}" "$target" "$rcmd" 2>/dev/null </dev/null) && rrc=0 || rrc=$?; fi
+    if sa_ssh_target_ok "$target"; then out=$(timeout "${SA_REMOTE_TIMEOUT:-60}" ssh "${sa_ssh_opts[@]}" -o ServerAliveInterval=5 -o ServerAliveCountMax=2 "$target" "$rcmd" 2>/dev/null </dev/null) && rrc=0 || rrc=$?; fi
     found=$(sa_publish_line "$out") line=null
     [ -z "$found" ] || line=$(jq -Rn --arg l "$found" '$l')
     if [ "$rrc" -eq 0 ] && sa_publish_done "$want" "$found"; then
-      doc=$(jq -c --arg m "$m" --arg w "$want" '.remote_published[$m] = $w' <<<"$doc"); sa_write "$file" "$doc"
+      done_m+=("$m")
       remote=$(jq -c --arg m "$m" --arg w "$want" --argjson l "$line" '. + [{machine: $m, wanted: $w, ok: true, status: $l}]' <<<"$remote")
     else
       remote=$(jq -c --arg m "$m" --arg w "$want" --argjson l "$line" --argjson e "$rrc" '. + [{machine: $m, wanted: $w, ok: false, status: $l, exit: $e}]' <<<"$remote")
     fi
   done < <(sa_linked_machines "$fleet")
+  if [ "${#done_m[@]}" -gt 0 ]; then
+    # another writer may have rewritten the file meanwhile: read it again, add only these machines
+    sa_lock "$file"
+    doc=$(sa_posture_read "$file") || { printf '%s\n' "$doc"; exit 2; }
+    doc=$(jq -c --arg w "$want" '.remote_published += (reduce $ARGS.positional[] as $m ({}; .[$m] = $w))' --args "${done_m[@]}" <<<"$doc")
+    sa_write "$file" "$doc"
+  fi
 fi
 [ "$remote" != '[]' ] || remote=null
 # `away` starts a need thread for each open blocking need, `back` closes them (need-thread.sh),
