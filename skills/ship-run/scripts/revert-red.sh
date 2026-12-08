@@ -196,7 +196,7 @@ if [ -n "$mutant" ]; then
   git -C "$wt" apply -- "$mutant" || ship_tooling "--mutant $mutant does not apply at HEAD"
   # Any file the patch touches, not only the listed paths: a red naming one of
   # them as missing is as empty as one naming a listed path.
-  while IFS= read -r p; do added+=("$p"); done <<<"$touched"
+  while IFS= read -r p; do [ -z "$p" ] || added+=("$p"); done <<<"$touched"
 fi
 for p in "$@"; do
   # A mutant takes nothing out: the files stay and the patch already broke them.
