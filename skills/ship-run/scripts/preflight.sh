@@ -102,9 +102,11 @@
 #   and on an admitted resume {run_file, worktree, branch, pr}: the Run file's
 #   path, the worktree's path and branch, and the one open PR closing the issue,
 #   null when there is none. audit is null on every other run, and on an
-#   admitted audit {pr, slug, branch, head_sha, base_ref}: the PR, the
-#   `audit-pr-<pr>` slug its Run file is keyed by, and its head branch, head
-#   sha and base branch.
+#   admitted audit {pr, slug, branch, head_sha, base_ref, push, push_detail}:
+#   the PR, the `audit-pr-<pr>` slug its Run file is keyed by, its head branch,
+#   head sha and base branch, and whether the audit can push to that branch:
+#   push true for a head on origin, false for a fork's head (report-only), with
+#   push_detail naming the fork and its maintainer-edits setting, null on true.
 # exit: 0 actionable · 1 not actionable · 2 tooling, or host-unreachable
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }

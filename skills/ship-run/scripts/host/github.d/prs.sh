@@ -51,7 +51,9 @@ host_pr_get() {
     head_sha: .head.sha, head_ref: .head.ref, base_ref: .base.ref, draft, created_at,
     state: (if .merged then "merged" elif .state == "open" then "open" else "closed" end),
     mergeable: (if .mergeable_state == "dirty" then "conflict"
-                elif .mergeable == true then "clean" else "unknown" end)}'
+                elif .mergeable == true then "clean" else "unknown" end),
+    fork: (if .head.repo.full_name == .base.repo.full_name then null
+           else {repo: (.head.repo.full_name // "a deleted fork"), maintainer_edits: (.maintainer_can_modify // false)} end)}'
 }
 
 # `tojson`, because gh's --jq prints a null result as an empty line, not `null`,

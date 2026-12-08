@@ -6,6 +6,8 @@
 # not read, is `not auditable: <detail>`. No issue is read and no claim reason
 # is raised: the contributor's run holds the issue. Read through the Host fake
 # (tests/host-fake.sh) under a GitHub origin and an Azure DevOps origin.
+# `push` says whether the audit can push to the PR's head branch: only a head
+# on origin itself, so a fork's head is report-only, `push_detail` saying why.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -31,7 +33,7 @@ admitted() {
   rm -rf "$SHIP_FAKE"; mkdir -p "$SHIP_FAKE"
   printf 'me\n'   > "$SHIP_FAKE/host_identity.1.json"
   printf 'true\n' > "$SHIP_FAKE/host_can_push.1.json"
-  jq -n --arg h "$head" '{number: 12, state: "open", head_ref: "contrib/thing", head_sha: $h, base_ref: "main"}' \
+  jq -n --arg h "$head" '{number: 12, state: "open", head_ref: "contrib/thing", head_sha: $h, base_ref: "main", fork: null}' \
     > "$SHIP_FAKE/host_pr_get.1.json"
 }
 preflight() { ( cd "$work/repo" && PATH="$work/bin:$PATH" bash "$scripts/preflight.sh" "$@" 2>/dev/null ); }
@@ -61,7 +63,7 @@ for origin in https://github.com/owner/repo.git https://dev.azure.com/org/proj/_
   out=$(preflight --audit 12)
   check "$h: admitted" '[]' "$(au "$out")"
   check "$h: audit names the PR, its slug, branch, head and base" \
-    "$(jq -nc --arg h "$head" '{pr: 12, slug: "audit-pr-12", branch: "contrib/thing", head_sha: $h, base_ref: "main"}')" \
+    "$(jq -nc --arg h "$head" '{pr: 12, slug: "audit-pr-12", branch: "contrib/thing", head_sha: $h, base_ref: "main", push: true, push_detail: null}')" \
     "$(jq -c .audit <<<"$out")"
   check "$h: no issue is read" 0 "$(grep -c '^host_issue' "$SHIP_FAKE/calls")"
   check "$h: a plain run answers audit null" null "$(jq -c .audit <<<"$(preflight none)")"
@@ -85,6 +87,23 @@ for origin in https://github.com/owner/repo.git https://dev.azure.com/org/proj/_
   admitted
   printf 'not json\n' > "$SHIP_FAKE/host_pr_get.1.json"
   check "$h: an unparseable PR is unreadable" '["not auditable: PR #12 unreadable"]' "$(au "$(preflight --audit 12)")"
+
+  for edits in false true null; do
+    admitted
+    jq --argjson e "$edits" '.fork = {repo: "them/repo", maintainer_edits: $e}' "$SHIP_FAKE/host_pr_get.1.json" > "$work/p" && mv "$work/p" "$SHIP_FAKE/host_pr_get.1.json"
+    out=$(preflight --audit 12)
+    case $edits in
+      false) why="head on fork them/repo with maintainer edits off" ;;
+      true) why="head on fork them/repo: ship pushes only to origin's branches" ;;
+      null) why="head on fork them/repo" ;;
+    esac
+    check "$h: a fork's head (maintainer edits $edits) is admitted" '[]' "$(au "$out")"
+    check "$h: and is report-only, saying why" "false $why" "$(jq -r '"\(.audit.push) \(.audit.push_detail)"' <<<"$out")"
+  done
+
+  admitted
+  jq 'del(.fork)' "$SHIP_FAKE/host_pr_get.1.json" > "$work/p" && mv "$work/p" "$SHIP_FAKE/host_pr_get.1.json"
+  check "$h: a PR read with no fork field is unreadable" '["not auditable: PR #12 unreadable"]' "$(au "$(preflight --audit 12)")"
 
   for k in state head_ref head_sha base_ref; do
     for edit in 'del(.[$k])' '.[$k] = ""'; do

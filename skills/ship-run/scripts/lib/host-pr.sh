@@ -9,7 +9,11 @@
 #                                           host's create first, opening a non-draft PR when the
 #                                           agent runs it as its own shell call (#1239). Reaches no
 #                                           host; may write a payload beside <body-file>.
-#   host_pr_get <pr>                     -> {number,url,title,body,head_sha,head_ref,base_ref,draft,state,mergeable,created_at}
+#   host_pr_get <pr>                     -> {number,url,title,body,head_sha,head_ref,base_ref,draft,state,mergeable,created_at,fork}
+#                                           fork: null for a head branch in this repo, else
+#                                           {repo, maintainer_edits}: the head's repo, and whether
+#                                           its owner lets maintainers push there (null on Azure
+#                                           DevOps, which has no such setting)
 #   host_pr_for_branch <branch>          -> {number,state,head_sha} of the newest PR whose head branch is <branch>, or null
 #   host_pr_checks <pr> <head_sha>       -> [{name,status}]
 #                                           status: pending | success | failure.

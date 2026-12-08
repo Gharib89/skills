@@ -25,7 +25,8 @@ _pr_norm() {
     base_ref: (.targetRefName | ltrimstr("refs/heads/")), draft: (.isDraft // false),
     state: (if .status == "completed" then "merged" elif .status == "active" then "open" else "closed" end),
     mergeable: (if .mergeStatus == "conflicts" then "conflict" elif .mergeStatus == "succeeded" then "clean" else "unknown" end),
-    created_at: (.creationDate | if . == null then null else '"$_utc"' end)}'
+    created_at: (.creationDate | if . == null then null else '"$_utc"' end),
+    fork: (.forkSource | if . == null then null else {repo: (.repository.name // "a fork"), maintainer_edits: null} end)}'
 }
 host_pr_get() { azx repos pr show "${ORG[@]}" --id "$1" | _pr_norm "$(_pr_url "$1")"; }
 host_pr_for_branch() {
