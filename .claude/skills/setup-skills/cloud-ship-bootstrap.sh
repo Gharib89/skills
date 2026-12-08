@@ -26,8 +26,9 @@ cd "$(git rev-parse --show-toplevel)"
 # SCANNER: the executable name of the scanner the local gate's `secrets` gate
 # runs (`gitleaks`), looked up with `command -v`. SCANNER_INSTALL: how to
 # install it when missing, `apt_install <package>`, a registry's own install
-# (`pipx install detect-secrets`), gitleaks' install from setup-skills'
-# reference/harness.md (go, else the harness's release helper), or `:` where the harness profile's `Scanner:`
+# (`pipx install detect-secrets`), gitleaks' install from
+# setup-skills' reference/harness.md (go, else the harness's release
+# helper), or `:` where the harness profile's `Scanner:`
 # names this scanner, since the harness cloud setup above installs it at its
 # pin and a second install would be a second definition.
 SCANNER=__SCANNER__

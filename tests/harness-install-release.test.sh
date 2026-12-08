@@ -109,6 +109,10 @@ install CLAUDE_CODE_REMOTE=true -- faketool v1.2.3
 check_rc "a cloud session exits non-zero" 1 "$rc"
 check "without a download, since the cloud network blocks release assets" "" "$(cat "$log")$(installed)"
 
+install -- f.ketool v1.2.3
+check_rc "a tool name is matched exactly, never as a pattern over another row" 1 "$rc"
+check "so nothing installs" "" "$(installed)"
+
 install -- othertool v1.0.0
 check_rc "a tool with no release row exits non-zero" 1 "$rc"
 check "naming the tool" "install-release: othertool: no release row in .claude/hooks/install-release.sh" "$err"
