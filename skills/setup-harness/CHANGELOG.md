@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.17.1 (2026-12-08)
+
+### Bug Fixes
+
+- **setup-harness**: A workspace root's files re-check every member
+  ([#1593](https://github.com/Gharib89/skills/pull/1593),
+  [`b43c533`](https://github.com/Gharib89/skills/commit/b43c53354033245aa712891e0734f4f4173e238c))
+
+
 ## v0.17.0 (2026-12-06)
 
 ### Features
