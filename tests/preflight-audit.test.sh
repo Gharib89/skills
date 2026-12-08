@@ -65,6 +65,11 @@ for origin in https://github.com/owner/repo.git https://dev.azure.com/org/proj/_
     "$(jq -c .audit <<<"$out")"
   check "$h: no issue is read" 0 "$(grep -c '^host_issue' "$SHIP_FAKE/calls")"
   check "$h: a plain run answers audit null" null "$(jq -c .audit <<<"$(preflight none)")"
+  # 012 would key the Run file audit-pr-12 while the PR reads as 012 elsewhere.
+  out=$(preflight --audit 012); rc=$?
+  check_rc "$h: a PR number with a leading zero is a usage error" "2 usage" "$rc $(jq -r '.error | split(":")[0]' <<<"$out")"
+  out=$(preflight --audit 12 --audit 13); rc=$?
+  check_rc "$h: a second --audit is a usage error" "2 usage" "$rc $(jq -r '.error | split(":")[0]' <<<"$out")"
 
   admitted
   jq '.state = "merged"' "$SHIP_FAKE/host_pr_get.1.json" > "$work/p" && mv "$work/p" "$SHIP_FAKE/host_pr_get.1.json"
@@ -80,6 +85,12 @@ for origin in https://github.com/owner/repo.git https://dev.azure.com/org/proj/_
   admitted
   printf 'not json\n' > "$SHIP_FAKE/host_pr_get.1.json"
   check "$h: an unparseable PR is unreadable" '["not auditable: PR #12 unreadable"]' "$(au "$(preflight --audit 12)")"
+
+  for k in head_ref head_sha base_ref; do
+    admitted
+    jq --arg k "$k" 'del(.[$k])' "$SHIP_FAKE/host_pr_get.1.json" > "$work/p" && mv "$work/p" "$SHIP_FAKE/host_pr_get.1.json"
+    check "$h: a PR read without its $k is unreadable" '["not auditable: PR #12 unreadable"]' "$(au "$(preflight --audit 12)")"
+  done
 done
 
 finish

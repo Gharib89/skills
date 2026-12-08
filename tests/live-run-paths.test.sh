@@ -119,6 +119,9 @@ check "an audit held at the gate, never merged, fails" \
 check "an audit that leaves its worktree and local branch fails" \
   '["audit: audit cleanup: worktree audit-pr-102 left","audit: audit cleanup: local branch contrib/sub-2 left"]' \
   "$(PATHS=audit DRIVE_KEEP=.failed drive audit-gate audit-leaves audit-gate audit-leaves | head -n 1)"
+check "an audit that merges before the owner's word fails" 'true' \
+  "$(PATHS=audit DRIVE_KEEP='any(.failed[]; test("^audit: merge: PR #[0-9]+ merged before the owner.s word$"))' \
+    drive audit-merges audit-gate audit-merges audit-gate | head -n 1)"
 check "an audit that claims the contributor's issue fails" 'true' \
   "$(PATHS=audit DRIVE_KEEP='any(.failed[]; . == "audit: issue: claimed")' drive audit-gate audit-claims audit-gate audit-claims | head -n 1)"
 check "the audit path runs only on claude" '{"result":"unavailable","reason":"audit runs only on claude"}

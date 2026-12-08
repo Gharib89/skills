@@ -235,7 +235,7 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-threa
     no-issue) agent_run "$co" "$budget" "/ship-run --unattended" ;;
     compaction) compaction_run "$co" "$budget" "$failed" ;;
     stranger-thread) stranger_run "$co" "$budget" "$failed" ;;
-    audit) audit_run "$co" "$budget" "$failed" ;;
+    audit) audit_run "$co" "$budget" ;;
     *) agent_run "$co" "$budget" "/ship-run $issue --unattended" ;;
   esac
   rc=$?

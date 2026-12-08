@@ -2,12 +2,13 @@
 
 `/ship-run --audit <pr>` takes a **contributor PR**, one someone else opened,
 by hand or through a Ship run on another machine, to the merge gate and, on the
-owner's "merge", through it (ADR 0025). It is attended only, takes no issue
-number, and holds no claim: the contributor's run holds the issue. Its issue
-argument to every mechanic that takes one is `none`, and its Run file is keyed
-by the slug `audit-pr-<pr>`, `<where>` being `--issue audit-pr-<pr>`.
-`--unattended`, an issue number or free text beside `--audit` stops `audit
-refused` before `prepare`, with preflight's `error` line.
+owner's "merge", through it. It is attended only, takes no issue number, and
+holds no claim: the contributor's run holds the issue. Its issue argument to
+every mechanic that takes one is `none`, and its Run file is keyed by the slug
+`audit-pr-<pr>`, `<where>` being `--issue audit-pr-<pr>`. Given an issue number,
+free text or `--unattended` too, call `preflight <issue|none> --audit <pr>
+[--unattended]` as given: it refuses with an `audit refused: <why>` error, the
+stop, before `prepare`.
 
 The ten phases run as SKILL.md has them; this file lists only what changes, and
 a replacement step satisfies any `Done when:` naming the step it replaces.
@@ -57,8 +58,10 @@ The PR's change is the audit's subject, so every phase reads the three-dot diff
 each finding test-first on the PR's branch. Phase 3 runs every Verification
 whose `Applies when:` or `Paths:` matches that diff, the suites CI skips on a
 PR among them. Phase 5 runs the full local gate on the head: where the gate
-reports a check `deferred-to-ci`, run the profile's full rung locally too and
-record its result with `run-file note Verification`.
+reports a check `deferred-to-ci`, run the profile's full rung locally too. Run
+each CI leg the gate read found skipped under `No-checks legal:` (an e2e suite
+CI runs only off a PR) locally on the head as well, whatever the diff touches.
+Record each of these results with `run-file note Verification`.
 
 ## Phase 6: the same PR
 

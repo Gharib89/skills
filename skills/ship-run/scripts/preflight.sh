@@ -130,7 +130,8 @@ while [ $# -gt 0 ]; do
     --rework) rework=true; shift ;;
     --feedback) feedback=true; shift ;;
     --resume) resume=true; shift ;;
-    --audit) [[ ${2:-} =~ ^[0-9]+$ ]] || ship_tooling "$usage"; audit=$2; shift 2 ;;
+    # A leading zero would key the Run file by another number than the PR's.
+    --audit) [ -z "$audit" ] && [[ ${2:-} =~ ^[1-9][0-9]*$ ]] || ship_tooling "$usage"; audit=$2; shift 2 ;;
     *) ship_tooling "unknown flag: $1" ;;
   esac
 done
@@ -145,8 +146,6 @@ if [ -n "$audit" ]; then
   # From here the audit is the no-issue run: no issue, branch or worktree
   # reason; its PR is admitted in preflight.d/admit.sh.
   n=none
-elif [ -z "$n" ]; then
-  ship_tooling "$usage"
 elif $resume; then
   { [ "$n" = none ] || $unattended || $rework || $feedback; } && ship_tooling "$usage"
   adm='not resumable'

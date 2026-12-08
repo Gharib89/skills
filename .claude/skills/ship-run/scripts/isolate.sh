@@ -54,7 +54,7 @@ usage='usage: isolate <issue|none> <type> <slug> [--carry <file>...] [--in-place
 ship_help "$usage" "$@"
 audit=''
 if [ "${1:-}" = --audit ]; then
-  { [[ ${2:-} =~ ^[0-9]+$ ]] && [ -n "${3:-}" ] && [ "${3#-}" = "$3" ]; } || ship_tooling "$usage"
+  ship_args "$usage" "pr arg" "${@:2}"
   audit=$2; branch=$3; n=none; type=''; slug=audit-pr-$2; shift 3
 else
   ship_args "$usage" "issue|none arg arg" "$@"

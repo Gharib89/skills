@@ -18,12 +18,15 @@ check "its reviewers phase names each reviewer" true \
 check "with no round spent: a fresh cap per reviewer" 0 "$(grep -c '^Round:' "$rr/ship-audit-pr-7/run.md")"
 
 ( cd "$repo" && bash "$runfm" gate admit human --head "$A" --issue audit-pr-7 >/dev/null 2>&1 ); rc=$?
-check_rc "the owner's merge is a human admission at the reviewed head" 0 "$rc"
+check_rc "the owner's merge admits" 0 "$rc"
+adm=$(grep -E "^- [0-9]{2}:[0-9]{2} $A human\$" "$rr/ship-audit-pr-7/run.md")
+check "as a human admission at the reviewed head" 1 "$(grep -c . <<<"$adm")"
 
 reset; push_at "$A"; pr 1 open "$A"; pr 2 merged "$A"
 out=$(runas audit-pr-8 7 none "$A" 2>/dev/null); rc=$?
 check_rc "a slug with no admission merges nothing" 1 "$rc"
-check "naming the missing record" true "$(jq -r .error <<<"$out" | grep -q '^no-gate-record' && echo true)"
+err=$(jq -r .error <<<"$out")
+check "naming the missing record" no-gate-record "${err%%:*}"
 no_merge "no admission"
 
 reset; push_at "$A"; pr 1 open "$A"; pr 2 merged "$A"
