@@ -118,7 +118,7 @@
     "setup-harness": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "bd09bdeff9bdce01bf4da062ed6cc163dd0d8e9fc5c889849a134d58a5f8786a"
+      "computedHash": "f7fc040818719bd256263434c95b0eeda7f60bc72998bb0fa9bbb2ac6915d874"
     },
     "setup-matt-pocock-skills": {
       "source": "mattpocock/skills",
