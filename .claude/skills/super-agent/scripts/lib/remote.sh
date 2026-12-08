@@ -10,12 +10,18 @@ source "$(dirname "${BASH_SOURCE[0]}")/ssh.sh" || { printf '{"error":"cannot sou
 # `t3 thread start --json`'s thread id is `sa_json_line "$out" | jq -r '.threadId // empty'`.
 sa_json_line() { grep '^{"' <<<"$1" | tail -1; }
 
+# sa_bounded <seconds> <command>...: the command under GNU `timeout` (exit 124 when cut off). Where
+# `timeout` is absent (default macOS, #1441) it runs unbounded, as the T3 reads did before.
+sa_bounded() {
+  if command -v timeout >/dev/null 2>&1; then timeout "$@"; else "${@:2}"; fi
+}
+
 # sa_thread_line <id> [<show flag>...]: a local thread's `t3 thread show --json` line, within 30
 # seconds. Exit 3 when the CLI says the thread is no longer available (deleted), 1 when it
 # cannot be read otherwise.
 sa_thread_line() {
   local raw line
-  if ! raw=$(timeout 30 t3 thread show "$1" --json "${@:2}" 2>&1 </dev/null); then
+  if ! raw=$(sa_bounded 30 t3 thread show "$1" --json "${@:2}" 2>&1 </dev/null); then
     grep -q 'is no longer available' <<<"$raw" && return 3
     return 1
   fi

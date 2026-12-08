@@ -6,8 +6,9 @@
 # question shows as `Input`. The thread ends on `Answer: <n>` (or `Answer: other` with the
 # owner's words above it), which `nt_poll` reads. The thread is a field on the need
 # (`need_thread`, never an entry), {id, title, via: ask|notify, started, asked, answer, retry,
-# closing: [{id, why, dropped}]}: `id` the one current thread (null once closed), `retry` true
-# when no start made a thread, so each poll starts it again, `closing` the
+# [unknown,] closing: [{id, why, dropped}]}: `id` the one current thread (null once closed), `retry`
+# true when no start made a thread, so each poll starts it again, `unknown` true when an ask may
+# have made a thread it did not name, so a poll runs the fallback after the wait, `closing` the
 # threads the pinned thread's super agent still has to answer as "answered elsewhere" and settle,
 # which is the cleanup row until `nt_poll` reads each of them settled. It reads the caller's
 # $ledger and $fleet, and writes `need-threads.jsonl` beside the ledger.
@@ -79,11 +80,11 @@ nt_project() {
 
 # nt_run <command> <title> <message>: the thread id the command prints within 30 seconds. With no
 # id read, exit 1 when the command failed, so no thread was made and the fallback may start one,
-# and exit 2 when it exited 0 or timed out, so a thread may exist and nothing more is started (a
-# host create posts once).
+# and exit 2 when it exited 0 or timed out, so a thread may exist (a host create posts once) and
+# the fallback waits for `need_thread.wait` to pass, as for a start that never asks.
 nt_run() {
   local out rc
-  out=$(SA_NEED_TITLE=$2 SA_NEED_PROJECT=$nt_project_id timeout 30 bash -c "$1" <<<"$3" 2>/dev/null); rc=$?
+  out=$(SA_NEED_TITLE=$2 SA_NEED_PROJECT=$nt_project_id sa_bounded 30 bash -c "$1" <<<"$3" 2>/dev/null); rc=$?
   out=$(sa_json_line "$out" | jq -r '.threadId // empty' 2>/dev/null)
   [ -z "$out" ] || { printf '%s\n' "$out"; return 0; }
   case $rc in 0|124) return 2 ;; *) return 1 ;; esac
@@ -91,19 +92,23 @@ nt_run() {
 
 # nt_set <key> <why the old id closes, or ""> <new id, or ""> <via> <title> <retry>: the need's new
 # current thread, the old id (if any) moved to `closing` first, so one need never has two open
-# questions. `retry` true marks a start that made no thread, which each poll tries again.
+# questions. <retry> `true` marks a start that made no thread, which each poll tries again;
+# `unknown` one that may have made a thread it did not name, whose fallback a poll runs once
+# `need_thread.wait` has passed.
 nt_set() {
   sa_update "$ledger" "$sa_jq_norm$sa_jq_needs"'.needs |= map(if (.key | norm_repo) == ($k | norm_repo) then
       (if $w == "" then . else need_thread_close($w) end)
       | .need_thread = {id: (if $i == "" then null else $i end), title: $t, via: (if $i == "" then null else $v end), started: $now,
           asked: false, answer: null, retry: ($r == "true"), closing: (.need_thread.closing // [])}
+        + (if $r == "unknown" then {unknown: true} else {} end)
     else . end)' --arg k "$1" --arg w "$2" --arg i "$3" --arg v "$4" --arg t "$5" --arg r "$6" --arg now "$(nt_now)"
 }
 
 # nt_launch <need json> <title> <ask message, or "" for the fallback alone> <why the old id closes, or "">:
 # start the need's thread with the ask command, and the notify-only fallback at once when that
-# command failed. Both failing leaves no current thread, a `failed` log line and `retry`; a start
-# that may have made a thread it did not name leaves an `unknown` line and starts nothing more.
+# command failed. Both failing leaves no current thread, a `failed` log line and `retry`; an ask
+# that may have made a thread it did not name leaves an `unknown` line and `unknown`, for the
+# poll's fallback after the wait; a fallback alone that did so starts nothing more.
 # Leaves $nt_result {key, started, thread, via}.
 nt_launch() {
   local need=$1 title=$2 key action id='' via='' ev rc=1
@@ -116,7 +121,7 @@ nt_launch() {
     [ "$rc" -ne 0 ] || via=notify
   fi
   [ "$rc" -eq 0 ] || id=''
-  nt_set "$key" "$4" "$id" "$via" "$title" "$([ "$rc" -eq 1 ] && echo true || echo false)"
+  nt_set "$key" "$4" "$id" "$via" "$title" "$(case $rc in 1) echo true ;; 2) [ -n "$3" ] && echo unknown || echo false ;; *) echo false ;; esac)"
   case $via:$rc in ask:*) ev=started ;; notify:*) ev=fallback ;; *:1) ev=failed ;; *) ev=unknown ;; esac
   nt_log "$ev" "$key" "$action" "$id" "$via"
   nt_result=$(jq -cn --arg k "$key" --arg t "$id" --arg v "$via" '{key: $k, started: ($t != ""), thread: (if $t == "" then null else $t end), via: (if $v == "" then null else $v end)}')
@@ -149,7 +154,7 @@ nt_away() {
   nt_started='[]'
   sa_read "$ledger"
   while IFS= read -r k; do
-    nt_raise "$k" false
+    sa_unlock; nt_raise "$k" false
     nt_started=$(jq -c --argjson r "$nt_result" '. + [$r | select(.started)]' <<<"$nt_started")
   done < <(jq -r "$sa_jq_norm$sa_jq_needs"'(.needs // [])[] | select(need_blocking and (.need_thread.id // null) == null) | .key' <<<"$doc")
 }

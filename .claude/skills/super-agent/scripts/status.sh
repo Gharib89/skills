@@ -227,7 +227,8 @@ if [ -n "$block" ] || { $hold && [ "$(jq '.raised | length' <<<"$now")" -gt 0 ];
         | if $r == null then . elif $r.reminder then .reminded = $at else .alerted = $at end] else . end' --argjson n "$now" --arg at "$at" --argjson store "$store" --argjson dg "$digest" --argjson ds "$(sa_now_s)"
   # while away, a blocking need raised also starts its need thread (lib/need-thread.sh decides)
   if [ "$(jq -r .kind <<<"$posture")" = away ]; then
-    while IFS=$'\t' read -r k r; do nt_raise "$k" "$r"; done < <(jq -r '.raised[] | select(.class == "blocking") | [.key, .reminder] | @tsv' <<<"$now")
+    # its write is done: the lock is let go before each start, as nt_poll does
+    while IFS=$'\t' read -r k r; do sa_unlock; nt_raise "$k" "$r"; done < <(jq -r '.raised[] | select(.class == "blocking") | [.key, .reminder] | @tsv' <<<"$now")
   fi
 fi
 

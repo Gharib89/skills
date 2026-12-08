@@ -12,8 +12,9 @@
 # own entry's thread has no pending request, and it has no current thread (with `--reminder`, the
 # current one is closed first, its closing `why` `reminder`). `away` raises each open blocking need that has none.
 # `back` closes every current thread. A failed start runs the fallback; when both fail the need
-# is marked `retry`. `poll` first starts again each need marked `retry`, then reads each current
-# thread and each closing one:
+# is marked `retry`; a start that exited 0 or timed out naming no thread is marked `unknown`.
+# `poll` first starts again each need marked `retry`, runs the fallback for each `unknown` one
+# past the wait below, then reads each current thread and each closing one:
 # a start that has not reached its pending request in the fleet file's `need_thread.wait` seconds
 # (default 300) is replaced by the notify-only fallback; an `Answer: <n>` in range is recorded on
 # the need and as a ruling, one out of range is refused, `Answer: other` returns the owner's words;

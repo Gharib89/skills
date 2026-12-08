@@ -64,6 +64,15 @@ nt_poll() {
   # a writer waiting on it gives up after 30 seconds.
   while IFS= read -r k; do sa_unlock; nt_raise "$k" false; done \
     < <(jq -r '(.needs // [])[] | select(.need_thread.retry == true and (.need_thread.id // null) == null) | .key' <<<"$doc")
+  # an ask that may have made a thread it did not name gets the fallback once the wait has passed
+  sa_read "$ledger"
+  while IFS= read -r k; do
+    sa_unlock; sa_lock "$ledger"; sa_read "$ledger"
+    row=$(jq -c --arg k "$k" "$sa_jq_norm"'first((.needs // [])[] | select((.key | norm_repo) == ($k | norm_repo)
+      and .need_thread.unknown == true and (.need_thread.id // null) == null and .need_thread.answer == null)) // empty' <<<"$doc")
+    [ -z "$row" ] || nt_launch "$row" "$(jq -r .need_thread.title <<<"$row")" "" ""
+  done < <(jq -r --argjson now "$now" --argjson w "$need_wait" "$sa_jq_iso"'(.needs // [])[]
+    | select(.need_thread.unknown == true and (.need_thread.id // null) == null and $now - (.need_thread.started | iso_s) > $w) | .key' <<<"$doc")
   sa_read "$ledger"
   while IFS= read -r row; do
     sa_unlock

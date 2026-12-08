@@ -70,10 +70,20 @@ fresh; need88
 SA_NOW=$(at '2026-11-23 14:00'); away 13:50 17:00
 printf '{"need_thread": {"command": "echo started", "fallback": "touch %s/fallback-ran"}}\n' "$tmp" > "$fleet"
 NT raise $repo#88 >/dev/null
-check "a start that exits 0 naming no thread starts no fallback and is not tried again" 'null false unknown no-fallback' \
+check "a start that exits 0 naming no thread starts no fallback at once and is not tried again" 'null false unknown no-fallback' \
   "$(nthread 88 | jq -r '"\(.id) \(.retry)"') $(jq -r 'select(.event == "unknown") | .event' "$ntlog") $([ -e "$tmp/fallback-ran" ] && echo fallback || echo no-fallback)"
 NT poll >/dev/null
-check "and a poll does not start it again" 0 "$(starts)"
+check "nor does a poll inside the wait" 'no-fallback' "$([ -e "$tmp/fallback-ran" ] && echo fallback || echo no-fallback)"
+SA_NOW=$(at '2026-11-23 14:06'); NT poll >/dev/null
+check "past the wait, a poll runs the notify-only fallback once" 'fallback null' \
+  "$([ -e "$tmp/fallback-ran" ] && echo fallback || echo no-fallback) $(nthread 88 | jq -c .unknown)"
+rm -f "$tmp/fallback-ran"; SA_NOW=$(at '2026-11-23 14:20'); NT poll >/dev/null
+check "and never again" 'no-fallback' "$([ -e "$tmp/fallback-ran" ] && echo fallback || echo no-fallback)"
+
+# --- no `timeout` on PATH (default macOS) ----------------------------------------------------
+mkdir -p "$tmp/empty"
+check "with no timeout on PATH a bounded call runs unbounded" hi \
+  "$(source "$s/lib/remote.sh"; PATH=$tmp/empty sa_bounded 5 echo hi)"
 
 # --- the ledger lock is not held over a thread read ------------------------------------------
 fresh; need88; need55
