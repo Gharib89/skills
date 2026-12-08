@@ -38,7 +38,7 @@ human unassigning by hand. `existing PR` is an open PR whose body
 
 ## The worktree
 
-The branch `<type>` (`feat`, `fix`, `docs`, ...) and `<slug>` come from the
+The branch `<type>` (one of `ship_branch_types`) and `<slug>` come from the
 `read-issue` result. Attended, `isolate <issue> <type> <slug>` fetches, branches
 `<type>/<slug>-<issue>` from `origin/HEAD`, creates the worktree
 `<slug>-<issue>` in the main checkout's worktree container

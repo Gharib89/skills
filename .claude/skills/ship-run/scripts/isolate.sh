@@ -47,6 +47,8 @@ usage='usage: isolate <issue|none> <type> <slug> [--carry <file>...] [--in-place
 ship_help "$usage" "$@"
 ship_args "$usage" "issue|none arg arg" "$@"
 n=$1; type=$2; slug=$3; shift 3
+# A type outside the set would make a branch cleanup, resume and adoption never find.
+[[ $type =~ ^($ship_branch_types)$ ]] || ship_tooling "type must be one of $ship_branch_types: $type"
 carry=(); in_place=false rework=false
 while [ $# -gt 0 ]; do
   case $1 in

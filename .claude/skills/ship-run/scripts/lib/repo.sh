@@ -6,9 +6,11 @@
 ship_branch() { printf '%s/%s-%s' "$1" "$2" "$3"; }
 # ERE for any branch of that shape for issue $1: the one shape isolate adopts a
 # host's worktree on and cleanup removes, so a run never adopts what it leaves.
-# `<type>` is a Conventional Commit type: another skill's thread for the same
-# issue (super-agent's `triage/<slug>-<n>`) is never a run's.
-ship_branch_shape() { printf '^(feat|fix|docs|refactor|chore|perf|test|build|ci|style|revert)/.+-%s$' "$1"; }
+# `<type>` is one of ship_branch_types, which isolate also holds a new branch
+# to: another skill's thread for the same issue (super-agent's
+# `triage/<slug>-<n>`) is never a run's.
+ship_branch_types='feat|fix|docs|refactor|chore|perf|test|build|ci|style|revert'
+ship_branch_shape() { printf '^(%s)/.+-%s$' "$ship_branch_types" "$1"; }
 # ship_worktree_branches <main checkout>: `<path>\t<branch>` for each worktree
 # on a branch in the `git worktree list --porcelain` text on stdin, the main
 # checkout left out: it is never a run's worktree. Cleanup and preflight's
