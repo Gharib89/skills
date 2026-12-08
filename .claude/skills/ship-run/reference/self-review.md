@@ -88,7 +88,8 @@ reads them.
 
 `run-file close 4` holds the loop's `Round:` and `Stop:` lines above, and each
 test file the diff adds or changes to a `Reverted-fix:` line, which proves the
-test fails on the old code; its refusal names what is missing.
+test fails on the old code; its refusal names what is missing, and the
+self-review judges what it says.
 
 - **The red line** is produced: `run-file prove <test> <path>... --issue
   <issue>` runs `revert-red` on committed state, so commit the test and the fix
@@ -100,8 +101,8 @@ test fails on the old code; its refusal names what is missing.
   - A fix commit from a self-review round or a phase-7 round is proven alone
     with `--fix <fix commit>`: only that commit's own change to each path is
     taken out, so each of two fix commits is judged on its own change.
-  - A subject new at its path (a moved module) cannot be reverted: prove it
-    with `--mutant <patch>`, a diff breaking it in place, written as `mutating`.
+  - A subject new at its path cannot be reverted: use
+    `--mutant <patch>`, a diff breaking its behaviour, not its loading.
   - A non-`.sh` test's command, after `--`, runs at the top of a fresh
     temporary worktree with nothing installed:
     `run-file prove tests/test_x.py src/x.py --issue 12 -- uv run pytest

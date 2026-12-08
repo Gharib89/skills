@@ -60,7 +60,8 @@
 #       a bad call, a non-`.sh` test with no command, a command not naming the
 #       test, a test already red at HEAD, a `--fix` path a later commit added
 #       or whose change does not reverse at HEAD, a `--mutant` patch that is
-#       missing, does not apply at HEAD or leaves a <path> alone, or a tree that reached a
+#       missing, unreadable to git, given with `--fix`, does not apply at HEAD,
+#       touches the test or leaves a <path> alone, or a tree that reached a
 #       host, none of
 #       which is a verdict
 set -uo pipefail
