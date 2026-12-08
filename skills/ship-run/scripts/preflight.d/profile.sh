@@ -100,6 +100,17 @@ else
       echo "warning: could not read the copilot_code_review ruleset; $copilot_name Trigger: $copilot_trigger is unchecked" >&2
     fi
   fi
+  # A reviewer a comment triggers refuses an account it is not connected to, and
+  # the host's recent comments already hold that refusal: one read, no request.
+  # No evidence, or a host that cannot answer, warns of nothing.
+  if [ "$(jq -r '[.[] | select(.unserved_reply != null)] | length' <<<"$rows" 2>/dev/null)" -gt 0 ] 2>/dev/null \
+     && recent=$(host_repo_recent_comments); then
+    while IFS= read -r row; do
+      needle=$(ship_reviewer_unserved "$recent" "$row" "$me")
+      [ -z "$needle" ] || reviewer_warnings+=("$(jq -r --arg me "$me" --arg n "$needle" \
+        '"\(.name): unserved for \($me), the reply to its latest request was the refusal \"\($n)\"; the round is skipped"' <<<"$row")")
+    done < <(jq -c '.[] | select(.unserved_reply != null)' <<<"$rows")
+  fi
   reviewers=$(jq -c --arg n "$copilot_name" --arg r "$review_on_push" \
     'map({name, review_on_push: (if .name == $n and ($r == "true" or $r == "false") then ($r == "true") else null end)})' <<<"$rows")
 fi

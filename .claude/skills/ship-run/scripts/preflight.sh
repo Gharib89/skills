@@ -220,6 +220,7 @@ if [ -n "$mode" ]; then
   rm -f "$t"
 fi
 reviewers='[]'
+reviewer_warnings=()
 self_review_cap=null
 subagent_limit=null
 merge_gate_ruler=null
@@ -245,7 +246,7 @@ fi
 # sandbox has no personal folder, so both are skipped there. On Codex a personal
 # skill shadows nothing, since the session lists every copy (runtime-map.md),
 # and the allow rules are Claude Code's own settings, so both are skipped there.
-warnings=()
+warnings=("${reviewer_warnings[@]+"${reviewer_warnings[@]}"}")
 if [ "$runtime" = claude-code ] && ! ship_cloud_sandbox; then
   while IFS= read -r warning; do
     warnings+=("$warning")

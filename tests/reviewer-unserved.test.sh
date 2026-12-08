@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# A comment-triggered reviewer (native Codex) answers only an account that has
+# its own reviewer account connected to the host; any other account's request
+# draws a refusal reply and no review (#1586). A block's `Unserved-reply:` is a
+# phrase of that refusal. Preflight reads the host's recent comments, the ones it
+# already holds, pairs the running account's latest request with the reviewer's
+# next reply on the same PR, and warns when that reply is the refusal;
+# `request-review` then posts nothing and exits 3 (`not reviewed: unserved`).
+# An account the reviewer served, or one with no answered request, is unchanged.
+#
+# Driven end to end over the Host fake from fixture comment lists.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+source tests/lib.sh
+
+scripts=$PWD/skills/ship-run/scripts
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+repo=$work/repo
+export SHIP_FAKE=$work/fake SHIP_HOST_ADAPTER=$PWD/tests/host-fake.sh
+mkdir -p "$repo/docs/agents" "$SHIP_FAKE"
+git -C "$repo" init -q
+git -C "$repo" remote add origin https://github.com/owner/repo.git
+printf 'me\n'   > "$SHIP_FAKE/host_identity.1.json"
+printf 'true\n' > "$SHIP_FAKE/host_can_push.1.json"
+cat > "$repo/docs/agents/ship.md" <<'EOF'
+## Reviewers
+
+### primary
+
+Login: primary[bot]
+Trigger: on-request
+Request: None.
+Workflow: None.
+Cap: 1
+Resolve: resolve-thread
+Gating: no
+Fallback-for: None.
+
+### codex
+
+Login: chatgpt-codex-connector[bot]
+Trigger: on-request
+Request: comment @codex review
+Workflow: native codex
+Cap: 1
+Resolve: resolve-thread
+Gating: no
+Fallback-for: primary
+Unserved-reply: create a Codex account
+
+## Coding standards
+EOF
+
+refusal='To use Codex here, [create a Codex account and connect to github](https://x).'
+req='@codex review  🤖 Posted by a ship run.'
+c() { jq -cn --arg a "$1" --arg b "$2" --arg t "$3" --argjson i "$4" '{author: $a, body: $b, created_at: $t, issue: $i}'; }
+comments() { printf '%s\n' "$@" | jq -s .; }   # newest first, as the host answers
+
+warn() { ( cd "$repo" && bash "$scripts/preflight.sh" none 2>/dev/null ) | jq -r '[.warnings[] | select(test("codex"))] | join("; ")'; }
+ask()  { ( cd "$repo" && bash "$scripts/request-review.sh" 7 --reviewer codex 2>/dev/null ); }
+
+# Case 1: my latest request on PR 5 drew the refusal.
+bot='chatgpt-codex-connector[bot]'
+comments "$(c "$bot" "$refusal" 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)" \
+  > "$SHIP_FAKE/host_repo_recent_comments.1.json"
+check "preflight warns, naming the reviewer and the account" \
+  'codex: unserved for me, the reply to its latest request was the refusal "create a Codex account"; the round is skipped' "$(warn)"
+: > "$SHIP_FAKE/calls"
+out=$(ask); rc=$?
+check_rc "request-review exits 3 on the unserved account" 3 "$rc"
+check "not reviewed: unserved, nothing requested" 'false unserved' "$(jq -r '"\(.requested) \(.not_reviewed)"' <<<"$out")"
+check "no comment was posted" '' "$(grep -c '^host_pr_comment	' "$SHIP_FAKE/calls" | sed 's/^0$//')"
+
+# Case 2: the same account, later served (a real review answered its newest request).
+comments "$(c "$bot" 'Codex Review: Didn'"'"'t find any major issues.' 2026-12-08T09:00:30Z 9)" "$(c me "$req" 2026-12-08T09:00:20Z 9)" \
+  "$(c "$bot" "$refusal" 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)" \
+  > "$SHIP_FAKE/host_repo_recent_comments.1.json"
+check "a later served request clears the warning" '' "$(warn)"
+: > "$SHIP_FAKE/calls"
+out=$(ask); rc=$?
+check_rc "request-review requests as before" 0 "$rc"
+check "the request posted" 'true' "$(jq -r .requested <<<"$out")"
+
+# Case 3: someone else was refused; I never asked.
+comments "$(c "$bot" "$refusal" 2026-12-07T13:39:21Z 5)" "$(c teammate "$req" 2026-12-07T13:39:16Z 5)" \
+  > "$SHIP_FAKE/host_repo_recent_comments.1.json"
+check "another account's refusal is no evidence about mine" '' "$(warn)"
+
+# Case 4: no comments, or the read fails: unchanged.
+echo '[]' > "$SHIP_FAKE/host_repo_recent_comments.1.json"
+check "no answered request, no warning" '' "$(warn)"
+touch "$SHIP_FAKE/host_repo_recent_comments.1.fail"
+check "an unreadable host answers as no evidence" '' "$(warn)"
+rm -f "$SHIP_FAKE/host_repo_recent_comments.1.fail"
+

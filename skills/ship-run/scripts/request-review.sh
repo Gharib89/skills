@@ -39,7 +39,9 @@
 #         a fail-open exit); a declined round prints requested false, readback
 #         [], requested_at null and `not_reviewed` "quota"
 # exit: 0 requested and read back · 1 not read back (never-queued after one retry) · 2 usage ·
-#       3 the Quota-check declined the round (not reviewed: quota)
+#       3 the round was declined, nothing posted: the Quota-check (not reviewed: quota) or
+#       the host's recent comments, which show the reviewer refusing this account
+#       (not reviewed: unserved, from the block's `Unserved-reply:`)
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 usage='usage: request-review <pr> --reviewer <name>'
@@ -95,6 +97,22 @@ if [ -n "$cmd" ]; then
 fi
 addcheck='. + (if $check == null then {} else {check: $check} end)'
 ship_load_host
+
+# The unserved check, after the quota check and before any post: a reviewer that
+# refused this account's last request in the host's recent comments would refuse
+# this one too, so nothing is posted (one read, no request). No evidence requests.
+# A block with no `Unserved-reply:` makes no host call here.
+unserved=
+# read-checked: $row is ship_reviewer_by_name's parsed block, and a failed jq here reads as no Unserved-reply, which only skips the check
+if jq -e '.unserved_reply != null' >/dev/null <<<"$row"; then
+  unserved=$(ship_reviewer_unserved "$(host_repo_recent_comments 2>/dev/null)" "$row" "$(host_identity 2>/dev/null)")
+fi
+if [ -n "$unserved" ]; then
+  jq -cn --argjson pr "$pr" --arg n "$name" --arg l "$login" --argjson check "$check" --arg u "$unserved" \
+    '{pr: $pr, name: $n, login: $l, requested: false, readback: [], requested_at: null, not_reviewed: "unserved", unserved_reply: $u}
+     | . + (if $check == null then {} else {check: $check} end)'
+  exit 3
+fi
 
 # The comment transport. One post, already verified by the adapter, so there is
 # no second attempt to make: a phrase that posted twice would draw two rounds.

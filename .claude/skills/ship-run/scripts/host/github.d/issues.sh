@@ -28,6 +28,11 @@ host_issue_comments() {
   c=$(api "$R/issues/$1/comments" --paginate --jq '.[] | {author: .user.login, body, created_at}' | jq -s .) || return 1
   _gh_writers <<<"$c"
 }
+host_repo_recent_comments() {
+  # paged: the newest 100 comments of the repository, newest first, are all the evidence wanted
+  api "$R/issues/comments" -X GET -f sort=created -f direction=desc -f per_page=100 \
+    --jq '.[] | {author: .user.login, body, created_at, issue: (.issue_url | split("/") | last | tonumber)}' | jq -s .
+}
 # GitHub has native issue dependencies, so a failed query is "unavailable" rather than empty.
 host_issue_blockers_open() {
   api "$R/issues/$1/dependencies/blocked_by" --paginate --jq '.[] | select(.state == "open") | .number' | jq -s .

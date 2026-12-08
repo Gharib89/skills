@@ -50,6 +50,7 @@ Resolve: <on-push and on-request: how a dispositioned thread is resolved, else N
 Gating: <yes | no>
 Fallback-for: <the reviewer this one stands in for, driven only when that reviewer exits not reviewed, is capped with findings (its Cap: spent, the last round's fixes changing the tree) or stops not landed (a later round did not land after a fix changed the tree); on-request only, else None.>
 Quota-check: <optional, on-request only: a command ship runs from the checkout's top before each request, the PR number its last argument; exit 0 requests, 1 skips the round as `not reviewed: quota` and drives the fallback, any other exit requests anyway; else None.>
+Unserved-reply: <optional, `Request: comment` only: a phrase of the reply this reviewer posts to an account it does not serve (native Codex: `create a Codex account`). Preflight warns, and `request-review` posts nothing and exits 3 as `not reviewed: unserved`, when the reviewer's reply to the running account's latest request in the host's recent comments holds it; else None.>
 Instructions: <path of the file this reviewer reads, or None.>
 
 ## Coding standards

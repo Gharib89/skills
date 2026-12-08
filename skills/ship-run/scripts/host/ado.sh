@@ -158,6 +158,8 @@ host_issue_comments() {
   invoke GET wit comments 7.1-preview --route-parameters project="$SHIP_PROJECT" workItemId="$1" \
     | jq '[.comments[] | {author: .createdBy.uniqueName, body: .text, created_at: .createdDate, writer: null}]'
 }
+# No repo-wide comment listing: every work item's comments are its own read.
+host_repo_recent_comments() { echo '[]'; }
 # Predecessor links (System.LinkTypes.Dependency-Reverse) are the blockers; ADO
 # has the concept, so a failed read is "unavailable" rather than empty.
 host_issue_blockers_open() {
