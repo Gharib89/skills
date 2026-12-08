@@ -99,13 +99,22 @@ check_rc "a PR whose head origin does not serve is refused" 1 "$rc"
 check "the refusal names the ref" "no PR head on origin: refs/pull/14/head" "$(jq -r .error <<<"$out")"
 
 # A read of the PR ref that fails (a dropped connection) is tooling, never the
-# refusal above: a git that fails ls-remote with 128 stands in for it.
-shim=$tmp/shim; mkdir -p "$shim"
-printf '#!/bin/sh\nfor a; do [ "$a" = ls-remote ] && exit 128; done\nexec %s "$@"\n' "$(command -v git)" > "$shim/git"
-chmod +x "$shim/git"
-out=$(cd "$repo" && PATH=$shim:$PATH bash "$m" --audit 15 fork/third --report-only 2>/dev/null); rc=$?
+# refusal above: a git that exits 128 on one call stands in for it, first on
+# ls-remote, then on the fetch of a ref ls-remote saw.
+git_path=$(printf '%q' "$(command -v git)")
+shim() { # <dir> <case pattern matched against "$*">
+  mkdir -p "$1"
+  printf '#!/bin/sh\ncase "$*" in %s) exit 128 ;; esac\nexec %s "$@"\n' "$2" "$git_path" > "$1/git"
+  chmod +x "$1/git"
+}
+shim "$tmp/shim-ls" '*ls-remote*'
+out=$(cd "$repo" && PATH=$tmp/shim-ls:$PATH bash "$m" --audit 15 fork/third --report-only 2>/dev/null); rc=$?
 check_rc "a failed read of the PR ref is tooling" 2 "$rc"
 check "the error names the failed read" "cannot read refs/pull/15/head on origin" "$(jq -r .error <<<"$out")"
+shim "$tmp/shim-fetch" '*fetch*refs/pull/*'
+out=$(cd "$repo" && PATH=$tmp/shim-fetch:$PATH bash "$m" --audit 13 fork/branch --report-only 2>/dev/null); rc=$?
+check_rc "a failed fetch of a PR ref origin serves is tooling" 2 "$rc"
+check "the error names the failed fetch" "git fetch refs/pull/13/head failed" "$(jq -r .error <<<"$out")"
 
 for bad in "--audit x contrib/thing" "--audit 12" "--audit 12 contrib/thing --in-place" "none feat x --audit 12" "none feat x --report-only" "7 feat x --rework --report-only"; do
   # shellcheck disable=SC2086 # each case is a word list
