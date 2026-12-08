@@ -104,7 +104,7 @@ check "the refusal names the ref" "no PR head on origin: refs/pull/14/head" "$(j
 git_path=$(printf '%q' "$(command -v git)")
 shim() { # <dir> <case pattern matched against "$*">
   mkdir -p "$1"
-  printf '#!/bin/sh\ncase "$*" in %s) exit 128 ;; esac\nexec %s "$@"\n' "$2" "$git_path" > "$1/git"
+  printf '#!/usr/bin/env bash\ncase "$*" in %s) exit 128 ;; esac\nexec %s "$@"\n' "$2" "$git_path" > "$1/git"
   chmod +x "$1/git"
 }
 shim "$tmp/shim-ls" '*ls-remote*'
