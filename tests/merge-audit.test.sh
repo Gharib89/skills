@@ -38,6 +38,25 @@ check "and the PR is read back merged after the call" true \
   "$(awk '/^host_pr_merge/ { m = 1 } m && /^host_pr_get/ { r = 1 } END { print (r ? "true" : "false") }' "$SHIP_FAKE/calls")"
 check "merged answers true" true "$(jq -r .merged <<<"$out")"
 
+# A report-only audit (#1604) of a fork's PR from the contributor's own `main`:
+# the head branch shares the base's name, which is no refusal for a fork; the
+# merge deletes nothing on origin and keeps the merged head for cleanup under the
+# checkout's own branch, audit-pr-7, not the fork's branch name.
+g worktree add -q -b audit-pr-7 "$work/audit" "$A"
+reset; push_at "$A"
+for n in 1 2; do
+  jq -n --arg h "$A" --arg s "$([ $n = 1 ] && echo open || echo merged)" '{number: 7, title: "fix: x", head_sha: $h,
+    head_ref: "main", base_ref: "main", state: $s, fork: {repo: "them/repo", maintainer_edits: false}}' > "$SHIP_FAKE/host_pr_get.$n.json"
+done
+out=$( (cd "$work/audit" && bash "$mech" 7 none "$A" --run audit-pr-7 --worktree "$work/audit") 2>/dev/null); rc=$?
+check_rc "a fork's PR from its own main merges" 0 "$rc"
+check "the remote branch reads deleted, nothing on origin being the fork's" true "$(jq -r .remote_branch_deleted <<<"$out")"
+check "origin's main is not deleted" true "$(git -C "$origin" rev-parse -q --verify refs/heads/main >/dev/null && echo true)"
+check "origin's same-named branch is left" "$A" "$(at)"
+check "the merged head is kept under the checkout's branch" "$A" "$(g rev-parse -q --verify refs/ship/merged/audit-pr-7)"
+check "and not under the fork's branch name" "" "$(g rev-parse -q --verify refs/ship/merged/main)"
+g worktree remove --force "$work/audit"; g branch -q -D audit-pr-7
+
 # The base moves mid-audit, after the owner's word on A (#1601): the merge is
 # refused stale-base, and the audit's fresh base merge, admitted at its own
 # head, merges.
