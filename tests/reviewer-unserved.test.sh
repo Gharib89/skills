@@ -93,3 +93,5 @@ touch "$SHIP_FAKE/host_repo_recent_comments.1.fail"
 check "an unreadable host answers as no evidence" '' "$(warn)"
 rm -f "$SHIP_FAKE/host_repo_recent_comments.1.fail"
 
+
+finish
