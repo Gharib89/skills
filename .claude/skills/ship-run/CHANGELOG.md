@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.100.0 (2026-12-08)
+
+### Features
+
+- **ship-run**: An audit run keeps its base fresh and tells a flaky suite from a break
+  ([#1613](https://github.com/Gharib89/skills/pull/1613),
+  [`d0b46a4`](https://github.com/Gharib89/skills/commit/d0b46a419d32bc8d78344cbfd079be7be6e25bcb))
+
+
 ## v0.99.1 (2026-12-08)
 
 ### Bug Fixes
