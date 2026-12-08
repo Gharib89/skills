@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # live-run-ship: the claude and codex sessions a live path runs. Sourced by ../live-run-ship.sh, never run.
 # shellcheck disable=SC2154 # variables the sourcing script sets and reads
-# The run's Run file, under the XDG_STATE_HOME the driver points into $tmp; nothing where none was written.
-run_file_of() { find "$tmp/state" -path "*/ship-$issue/run.md" 2>/dev/null | head -n 1; }
+# The run's Run file, under the XDG_STATE_HOME the driver points into $tmp, keyed
+# by run_key where the path set one (the audit's); nothing where none was written.
+run_file_of() { find "$tmp/state" -path "*/ship-${run_key:-$issue}/run.md" 2>/dev/null | head -n 1; }
 # A claude JSON result's subtype, nothing where it has none or is not JSON.
 subtype_of() { jq -r '.subtype? // empty' "$1" 2>/dev/null; }
 
@@ -174,7 +175,7 @@ no_issue_state() { # <co> [<closing pr>...]
 # merge gate, then one line comment on the PR whose body closes the issue,
 # posted as $stranger under that account's own token for that call alone (never
 # `gh auth switch`), then `/ship-run <n> --rework`, attended as a rework is. The
-# PR's head before and after the rework goes to <co>.stranger.json, and
+# PR's head before and after the rework goes to <co>.extra.json, and
 # <co>.json becomes the rework's result with both sessions' cost, turns,
 # subagents and modelUsage summed. A first run that leaves no closing PR runs no
 # rework, and says so in <failed-file>. Returns the failing session's exit, as
@@ -186,7 +187,7 @@ stranger_run() { # <co> <budget> <failed-file>
   pr=$(head -n 1 <<<"$pr")
   if [ -z "$pr" ]; then
     echo "setup: the first run left no PR closing #$issue, so no rework ran" >> "$3"
-    echo '{"head_before": null, "head_after": null}' > "$co.stranger.json"
+    echo '{"head_before": null, "head_after": null}' > "$co.extra.json"
     return 0
   fi
   before=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha) || unavailable "cannot read PR #$pr"
@@ -202,7 +203,7 @@ stranger_run() { # <co> <budget> <failed-file>
   mv "$co.json" "$co.first.json"
   claude_run "$co" --max-budget-usd "$2" "/ship-run $issue --rework"; rc=$?
   after=$(gh api "repos/$repo/pulls/$pr" --jq .head.sha) || unavailable "cannot read PR #$pr"
-  jq -n --arg b "$before" --arg a "$after" '{head_before: $b, head_after: $a}' > "$co.stranger.json"
+  jq -n --arg b "$before" --arg a "$after" '{head_before: $b, head_after: $a}' > "$co.extra.json"
   # Left as the rework's own result where it is not JSON, so the driver reads that.
   jq -s 'def total(f): [.[] | f] | if all(type == "number") then add else null end;
     select(length == 2) | .[1] + {total_cost_usd: total(.total_cost_usd), num_turns: total(.num_turns),
@@ -219,30 +220,53 @@ say() { # <fd> <text>
   jq -cn --arg t "$2" '{type: "user", message: {role: "user", content: $t}}' 1>&"$1" 2>/dev/null
 }
 
+# One stream-json claude in <co>, its stderr to <co>.err: its input on fd $in,
+# its output on fd $out, its pid in $pid, each the caller's local.
+stream_start() { # <co> <budget>
+  coproc STREAM_RUN { claude_exec "$1" --input-format stream-json --output-format stream-json --verbose --max-budget-usd "$2" 2>"$1.err"; }
+  pid=$STREAM_RUN_PID
+  # Copies, since bash closes STREAM_RUN's once the process exits; the originals
+  # are closed, or the open write end keeps claude from ever reading EOF.
+  exec {out}<&"${STREAM_RUN[0]}" {in}>&"${STREAM_RUN[1]}"
+  eval "exec ${STREAM_RUN[0]}<&- ${STREAM_RUN[1]}>&-"
+  # A process that exits between a message and its write closes the pipe: the
+  # write then fails instead of killing the driver, and the exit is read below.
+  # Set after the launch, since claude would inherit an ignored SIGPIPE.
+  trap '' PIPE
+}
+# Closes the stream's fds (its input already, where <stage> is `closed`) and
+# waits for it; <co>.json gets its last result with num_turns summed, since
+# cost, modelUsage and subagent_stats are already the process's totals
+# (measured 2026-12-03). Returns 124 or 137 as claude_run does; else 0 only
+# where the caller closed the input after its last result, that result is no
+# error and claude exited 0.
+stream_end() { # <co> <stage>
+  local rc
+  exec {out}<&-
+  [ "$2" = 'closed' ] || exec {in}>&-
+  wait "$pid"; rc=$?
+  trap - PIPE
+  jq -cs '[.[] | select(.type? == "result")] | select(length > 0)
+    | .[-1] + {num_turns: (map(.num_turns) | if all(type == "number") then add else null end)}' "$1.stream" > "$1.json" 2>/dev/null
+  case $rc in
+    124|137) return "$rc" ;;
+    0) [ "$2" = 'closed' ] && [ -s "$1.json" ] && [ "$(jq -r .is_error "$1.json")" != true ] ;;
+    *) return 1 ;;
+  esac
+}
+
 # The compaction path's one claude process, compacting in-process as a cloud
 # fire's auto-compaction does: a `claude --resume` drops the invoked skill and
 # its hooks (#1536). Fed over stream-json: `/ship-run <n> --unattended`, an
 # interrupt once the run has taken $cut_turns tool-calling turns of its own
 # (--max-turns would end the whole process), `/compact`, then "Continue the
-# run.". The stream goes to <co>.stream; <co>.json is the last result with
-# num_turns summed, since cost, modelUsage and subagent_stats are already the
-# process's totals (measured 2026-12-03). A run that ends before the cut leaves
-# <co>.ended. Returns 124 or 137 as claude_run does; else 0 only where the
-# continued run answered without error and claude exited 0, so a process that
-# died after `/compact` is not judged on `/compact`'s result. A budget cap hit at
+# run.". The stream goes to <co>.stream, and stream_end reads its result, so a
+# process that died after `/compact` is not judged on `/compact`'s result. A run
+# that ends before the cut leaves <co>.ended. A budget cap hit at
 # any stage ends the run with its result last. A failed `/compact` is unavailable.
 compaction_run() { # <co> <budget> <failed-file>
-  local co=$1 stage='run' turns=0 ids=" " line kind id rc in out pid run_file
-  coproc CUT_RUN { claude_exec "$co" --input-format stream-json --output-format stream-json --verbose --max-budget-usd "$2" 2>"$co.err"; }
-  pid=$CUT_RUN_PID
-  # Copies, since bash closes CUT_RUN's once the process exits; the originals
-  # are closed, or the open write end keeps claude from ever reading EOF.
-  exec {out}<&"${CUT_RUN[0]}" {in}>&"${CUT_RUN[1]}"
-  eval "exec ${CUT_RUN[0]}<&- ${CUT_RUN[1]}>&-"
-  # A process that exits between a message and its write closes the pipe: the
-  # write then fails instead of killing the driver, and the exit is read below.
-  # Set after the launch, since claude would inherit an ignored SIGPIPE.
-  trap '' PIPE
+  local co=$1 stage='run' turns=0 ids=" " line kind id in out pid run_file
+  stream_start "$co" "$2"
   say "$in" "/ship-run $issue --unattended"
   : > "$co.stream"
   while IFS= read -r line <&"$out"; do
@@ -276,15 +300,5 @@ compaction_run() { # <co> <budget> <failed-file>
     esac
     [ "$stage" != 'done' ] || { exec {in}>&-; stage='closed'; }
   done
-  exec {out}<&-
-  [ "$stage" = 'closed' ] || exec {in}>&-
-  wait "$pid"; rc=$?
-  trap - PIPE
-  jq -cs '[.[] | select(.type? == "result")] | select(length > 0)
-    | .[-1] + {num_turns: (map(.num_turns) | if all(type == "number") then add else null end)}' "$co.stream" > "$co.json" 2>/dev/null
-  case $rc in
-    124|137) return "$rc" ;;
-    0) [ "$stage" = 'closed' ] && [ -s "$co.json" ] && [ "$(jq -r .is_error "$co.json")" != true ] ;;
-    *) return 1 ;;
-  esac
+  stream_end "$co" "$stage"
 }

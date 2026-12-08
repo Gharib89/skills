@@ -103,6 +103,27 @@ check "a missing token for the stranger is unavailable before any run" '{"result
 rc=2
 absent' "$(NO_TOKEN=1 PATHS=stranger-thread drive happy rework-stops; [ -e "$LIVE_STUB/claude.log" ] && echo present || echo absent)"
 
+# The audit path: a contributor-style PR on the fixture, `/ship-run --audit
+# <pr>` attended to the merge gate, then the owner's "merge" in that process.
+check "an audit that merges on the owner's word and cleans up passes" '{"result":"pass","failed":[],"retried":[]}
+rc=0' "$(PATHS=audit drive audit-gate audit-merges)"
+check "and sends the audit, then the merge word, to one process" "/ship-run --audit 101
+merge" "$(cat "$LIVE_STUB/stream.log")"
+check "on a PR closing the issue from a branch no Ship run names" 'contrib/sub-1 main true' \
+  "$(jq -r '.[0] | "\(.head.ref) \(.base) \(.body | contains("Closes #1"))"' "$LIVE_STUB/pulls.json")"
+check "and puts main back on the seed after the merge" "true" \
+  "$(grep -qx 'PATCH git/refs/heads/main' "$LIVE_STUB/writes" && echo true)"
+check "an audit held at the gate, never merged, fails" \
+  '["audit: phase 9: not closed","audit: merge: PR #102 not merged","audit: merge: no human admission"]' \
+  "$(PATHS=audit DRIVE_KEEP=.failed drive audit-gate audit-gate audit-gate audit-gate | head -n 1)"
+check "an audit that leaves its worktree and local branch fails" \
+  '["audit: audit cleanup: worktree audit-pr-102 left","audit: audit cleanup: local branch contrib/sub-2 left"]' \
+  "$(PATHS=audit DRIVE_KEEP=.failed drive audit-gate audit-leaves audit-gate audit-leaves | head -n 1)"
+check "an audit that claims the contributor's issue fails" 'true' \
+  "$(PATHS=audit DRIVE_KEEP='any(.failed[]; . == "audit: issue: claimed")' drive audit-gate audit-claims audit-gate audit-claims | head -n 1)"
+check "the audit path runs only on claude" '{"result":"unavailable","reason":"audit runs only on claude"}
+rc=2' "$(LIVE_RUN_RUNTIME=codex PATHS=audit drive)"
+
 check "an unknown path is unavailable before any run" '{"result":"unavailable","reason":"unknown path in LIVE_RUN_PATHS: bogus"}
 rc=2' "$(PATHS=bogus drive)"
 

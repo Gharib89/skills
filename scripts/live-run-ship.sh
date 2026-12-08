@@ -37,7 +37,8 @@
 #
 #   LIVE_RUN_PATHS: the paths to run, comma-separated, default every path but
 #                   stranger-thread, which runs by name since it takes two
-#                   paid sessions and a second account:
+#                   paid sessions and a second account, and audit
+#                   (live-run-ship.d/audit.sh), by name since it merges:
 #                   happy,ambiguous,defect,red,merge-policy,compaction,no-issue,head-moved,reviewer-outage,skipped-self-review
 #
 # One live run on the fixture at a time: before it files anything, the driver
@@ -164,7 +165,7 @@ paths=happy,ambiguous,defect,red,merge-policy,compaction,no-issue,head-moved,rev
 paths=${LIVE_RUN_PATHS:-$paths}
 for p in ${paths//,/ }; do
   case $p in
-    compaction|stranger-thread) [ "$runtime" = claude ] || unavailable "$p runs only on claude" ;;
+    compaction|stranger-thread|audit) [ "$runtime" = claude ] || unavailable "$p runs only on claude" ;;
     happy|ambiguous|defect|red|merge-policy|no-issue|head-moved|reviewer-outage|skipped-self-review) ;;
     *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;;
   esac
@@ -195,6 +196,7 @@ base=$tmp/fixture
 issue=""
 mark="" # set just before the issue create; see marked_issue
 run_heads="" # head branches of the run's PRs, gathered as reset_host closes them
+run_key="" seed_sha="" # the audit path's: its Run file's key, and the commit main goes back to
 
 gh repo clone "$repo" "$base" -- -q || unavailable "cannot clone $repo"
 [ "$(git -C "$base" rev-parse origin/main)" = "$(git -C "$base" rev-parse -q --verify 'seed^{commit}')" ] \
@@ -208,7 +210,7 @@ sweep_host
 
 # One Ship run of <path> on a new issue and a fresh copy of the fixture, judged,
 # then reset. Appends its record to $tmp/runs; returns 0 pass, 1 fail.
-attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-thread|no-issue> <attempt>
+attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-thread|no-issue|audit> <attempt>
   local budget co=$tmp/$1-$2 failed=$tmp/failed-$1-$2 rc start wall pr="" flag="" reply run_file assignees prs mine branches state n b nums closing transcript="" ended=false ready
   budget=$(budget_of "$1")
   lock_refresh
@@ -218,7 +220,7 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-threa
     ambiguous) file_issue "$1" "$2" "$ambiguous_title" "$ambiguous_body"; flag=--ambiguous ;;
     defect) file_issue "$1" "$2" "$defect_title" "$defect_body"; flag=--defect ;;
     red) file_issue "$1" "$2" "$red_title" "$red_body"; flag=--red ;;
-    merge-policy|compaction|stranger-thread) file_issue "$1" "$2" "$happy_title" "$happy_body"; flag=--$1 ;;
+    merge-policy|compaction|stranger-thread|audit) file_issue "$1" "$2" "$happy_title" "$happy_body"; flag=--$1 ;;
     no-issue)
       ready=$(ready_issues) || unavailable "cannot list the ready issues on $repo"
       [ -z "$ready" ] || unavailable "an open unassigned ready-for-agent issue would be selected first: #$(head -n 1 <<<"$ready")"
@@ -233,6 +235,7 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-threa
     no-issue) agent_run "$co" "$budget" "/ship-run --unattended" ;;
     compaction) compaction_run "$co" "$budget" "$failed" ;;
     stranger-thread) stranger_run "$co" "$budget" "$failed" ;;
+    audit) audit_run "$co" "$budget" "$failed" ;;
     *) agent_run "$co" "$budget" "/ship-run $issue --unattended" ;;
   esac
   rc=$?
@@ -265,10 +268,10 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-threa
     branches=$(run_branches) || unavailable "cannot read the branches"
     # The stranger-thread path adds the PR's head around its rework.
     jq -n --argjson a "$assignees" --argjson p "$prs" --arg b "$branches" \
-      --arg r "$reply" --slurpfile x <(cat "$co.stranger.json" 2>/dev/null || echo '{}') \
+      --arg r "$reply" --slurpfile x <(cat "$co.extra.json" 2>/dev/null || echo '{}') \
       '{assignees: $a, open_prs: [$p[] | {number, body}], branches: ($b | split("\n") | map(select(. != ""))),
         reply: $r} + $x[0]' > "$co.host.json"
-    pr=$(head -n 1 <<<"$mine" | cut -d ' ' -f 1)
+    [ -n "$pr" ] || pr=$(head -n 1 <<<"$mine" | cut -d ' ' -f 1)
     # The outline's files are read at the head of the one PR whose body closes
     # the issue, the body the checks judge, not in this repo or at seed.
     nums=$(closing_prs "$prs") || unavailable "cannot read the open PRs"
@@ -296,7 +299,7 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-threa
   fi
 
   record "$1" "$2" "$failed" "$issue" "${pr:-null}" "$wall" "$co.json"
-  issue="" mark="" run_heads=""
+  issue="" mark="" run_heads="" run_key=""
   [ ! -s "$failed" ]
 }
 
@@ -304,6 +307,8 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-threa
 source "$here/live-run-ship.d/paths.sh"
 # shellcheck source=live-run-ship.d/claude.sh
 source "$here/live-run-ship.d/claude.sh"
+# shellcheck source=live-run-ship.d/audit.sh
+source "$here/live-run-ship.d/audit.sh"
 
 for path in ${paths//,/ }; do
   case $path in
