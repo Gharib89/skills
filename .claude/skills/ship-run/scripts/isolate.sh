@@ -49,7 +49,9 @@
 # every PR's head there, a fork's too) onto the local branch `audit-pr-<pr>`,
 # in place of `<branch>`, a fork's name that may clash with a local one,
 # tracking nothing, so no push lands on any branch: `no PR head on origin:
-# <ref>` where origin serves none, as Azure DevOps does.
+# <ref>` where origin serves none, as Azure DevOps does. A clean worktree there
+# whose HEAD the fetched head contains (the contributor merged the base in) is
+# fast-forwarded to it and reused.
 #
 # stdout: {worktree, branch, base, in_place, reused, carried[], missing[]}
 # exit: 0 created or reused · 1 branch or worktree exists, no PR branch on origin for --rework, no PR head on origin for --report-only, dirty tree for --in-place, or a launched worktree dirty or ahead of origin/HEAD · 2 git or usage failure
@@ -164,6 +166,13 @@ for existing in "${cands[@]}"; do
   [ "$n" != none ] || [ "$existing" = "$wt/" ] || continue
   [ -d "$existing" ] || continue
   existing=${existing%/}
+  # A report-only head the contributor moved on (a base merge) fast-forwards a
+  # clean worktree whose HEAD it contains; one with a commit the PR lacks stays refused.
+  if $report_only && h=$(git -C "$existing" rev-parse -q --verify HEAD) \
+    && ship_worktree_at "$existing" "$branch" "$h" \
+    && git -C "$existing" merge-base --is-ancestor "$h" "$base"; then
+    git -C "$existing" merge -q --ff-only "$base" >"$log" 2>&1 || { ship_tail40 "$log"; ship_tooling "git merge --ff-only failed"; }
+  fi
   if $rework && ship_worktree_at "$existing" "$branch" "$base"; then
     jq -cn --arg w "$existing" --arg b "$branch" --arg base "$base" \
       '{worktree: $w, branch: $b, base: $base, in_place: false, reused: true, carried: [], missing: []}'

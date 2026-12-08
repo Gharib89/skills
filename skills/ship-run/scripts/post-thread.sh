@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Audit run, report-only: post one finding as a review thread on a line of the
-# PR's head, for a head the audit cannot push a fix to (a fork's).
+# PR's diff, for a head the audit cannot push a fix to (a fork's).
 #
 #   post-thread <pr> <path> <line> --body-file <path>
 #
 # One call per finding, so each is a thread of its own that the contributor
 # answers and resolves, and that poll-pr, reply-thread and resolve-thread reach
 # by its id. <path> is repo-relative and <line> a line of the head's version of
-# it. The PR's head is read first: the thread sits on the commit the audit read.
+# it that the PR's diff shows: GitHub refuses any other line (status 422). The
+# PR's head is read first: the thread sits on the commit the audit read.
 #
 # stdout: {pr, path, line, id, url}; a failure {error, status}, the host's
 #         status for the failed post

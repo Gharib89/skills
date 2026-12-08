@@ -137,18 +137,22 @@ the push and the `ci-wait` re-run, and the summary names no pushed commit.
   from the host's PR ref (`refs/pull/<pr>/head`) onto the local branch
   `audit-pr-<pr>`, tracking nothing. A host that serves no such ref (Azure
   DevOps) stops `no PR head on origin`.
-- Behind its base, the catch-up merge is local only, so the proof runs on the
-  head as it would land. `merge` refuses a head behind its base `stale-base`,
-  and only the contributor can merge the base in, so record `Blocker: behind
-  <base> by <n>: the contributor merges the base in, then the audit reads the
-  new head`.
+- Behind its base, the catch-up merge is made on a detached HEAD (`git switch
+  --detach`, then the merge), so the proof runs on the head as it would land
+  while `audit-pr-<pr>` stays at the PR's head; `git switch audit-pr-<pr>`
+  after the proof. `merge` refuses a head behind its base `stale-base`, and
+  only the contributor can merge the base in, so record `Blocker: behind <base>
+  by <n>: the contributor merges the base in, then the audit reads the new
+  head`. To read that new head, re-run the same `isolate`: it fast-forwards the
+  clean worktree to it.
 - Each finding that holds, the audit's own and a reviewer's, is not fixed: post
   it with `post-thread <pr> <path> <line> --body-file <file>`, one call per
-  finding on a line of the PR's head, and record `Blocker: <finding> (<url>)`.
-  A finding with no line on the PR's head (one the local base merge causes)
-  gets no thread: record it as `Blocker: <finding>` alone. A reviewer's finding
-  already in a thread takes a `reply-thread` saying the finding holds, and the
-  thread is left unresolved.
+  finding on a line the PR's diff shows, and record `Blocker: <finding>
+  (<url>)`. A finding on no such line (an unchanged line, a file the PR leaves
+  alone, or one the local base merge causes), or one `post-thread` answers
+  `status` 422, gets no thread: record it as `Blocker: <finding>` alone. A
+  reviewer's finding already in a thread takes a `reply-thread` saying the
+  finding holds, and the thread is left unresolved.
 - `run-file skip 6 "report-only: nothing to push"`; `open-pr` is never run.
 - The verdict is posted and the run stops at the gate as above. On the owner's
   "merge", the same four steps, `<head>` being `read-pr`'s `head_sha`, never

@@ -74,6 +74,25 @@ out=$(cd "$repo" && bash "$m" --audit 13 fork/branch --report-only 2>/dev/null);
 check_rc "a clean report-only worktree at the head is reused" 0 "$rc"
 check "reused names it" "$fwt true" "$(jq -r '"\(.worktree) \(.reused)"' <<<"$out")"
 
+# The contributor pushes a new head on top (a base merge): the clean worktree
+# fast-forwards to it, so the audit re-reads the PR without a second checkout.
+{
+  g -C "$seed" checkout -q -b fork-next refs/pull/13/head
+  g -C "$seed" commit -q --allow-empty -m base-merged
+  g -C "$seed" push -q -f "$tmp/origin.git" HEAD:refs/pull/13/head
+} >/dev/null 2>&1 || { echo "fixture push failed" >&2; exit 2; }
+next_tip=$(git -C "$tmp/origin.git" rev-parse refs/pull/13/head)
+out=$(cd "$repo" && bash "$m" --audit 13 fork/branch --report-only 2>/dev/null); rc=$?
+check_rc "a new head on top of the worktree's is taken" 0 "$rc"
+check "the worktree fast-forwards to it, reused" "$fwt $next_tip true" \
+  "$(jq -r '"\(.worktree) \(.base) \(.reused)"' <<<"$out")"
+check "the worktree's HEAD is the new head" "$next_tip" "$(git -C "$fwt" rev-parse HEAD)"
+
+g -C "$fwt" commit -q --allow-empty -m local-only
+out=$(cd "$repo" && bash "$m" --audit 13 fork/branch --report-only 2>/dev/null); rc=$?
+check_rc "a worktree carrying a commit the PR lacks is refused" 1 "$rc"
+check "the refusal names it" "worktree exists: $fwt" "$(jq -r .error <<<"$out")"
+
 out=$(cd "$repo" && bash "$m" --audit 14 fork/other --report-only 2>/dev/null); rc=$?
 check_rc "a PR whose head origin does not serve is refused" 1 "$rc"
 check "the refusal names the ref" "no PR head on origin: refs/pull/14/head" "$(jq -r .error <<<"$out")"
