@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.96.1 (2026-12-08)
+
+### Bug Fixes
+
+- **ship-run**: Base-fresh always advises merging the base in
+  ([#1592](https://github.com/Gharib89/skills/pull/1592),
+  [`a8839d7`](https://github.com/Gharib89/skills/commit/a8839d790425c575fd977cf89055a6401313b955))
+
+
 ## v0.96.0 (2026-12-08)
 
 ### Features
