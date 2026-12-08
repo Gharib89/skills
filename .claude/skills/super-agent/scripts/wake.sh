@@ -23,7 +23,8 @@
 #    `t3 thread show` from an earlier local entry of the same repo), then `launch.sh
 #    record`, for a worktree launch once `t3 thread show` lists the worktree T3 creates
 #    after start returns (polled each second up to `SA_WORKTREE_WAIT`, default 10 s;
-#    still missing, record refuses: `record-failed`). A `waiting` answer is silent; any other refusal is an `escalate` row, its
+#    still missing, record refuses: `record-failed`). A `waiting` answer is silent;
+#    any other refusal is an `escalate` row, its
 #    reason the need word for launch's reason (`no-owner-skill`, `no-instance`,
 #    `stale-ship`, else `launch`), its `detail.launch` launch's reason and
 #    `detail.detail` launch's detail. A launch that names no reason (no JSON line, or
@@ -36,7 +37,9 @@
 # 4. The watcher, when one is owed (`watch.sh --owed`) and none runs: `watch.sh` started
 #    as a transient `systemd-run --user` unit with `--wake <own thread>`, so its exit
 #    sends the wake line to this thread. A unit, since T3 stops the thread's scope
-#    when it parks the session, killing a `setsid` child with it; its stdout and stderr
+#    when it parks the session, killing a `setsid` child with it (measured 2026-12-08).
+#    The unit gets the user manager's environment, plus the variables the watcher
+#    reads forwarded with `-E`; its stdout and stderr
 #    are appended to `<ledger>.watch.log`. The command waits up to 5 s for it to hold
 #    the lock.
 # 5. The answer: one JSON line, then the text to post. After a launch the ledger's
@@ -92,11 +95,9 @@ start_watcher() {
   owed=$(bash "$here/watch.sh" --ledger "$ledger" --owed 2>/dev/null | jq -r '.owed // empty' 2>/dev/null)
   pid=$(cat "$ledger.watch" 2>/dev/null)
   if [ "$owed" = watcher ]; then
-    # A user unit, not a child: T3 stops the thread's systemd scope when it parks the
-    # session, which kills every process in it, setsid or not (measured 2026-12-08).
     local log=$ledger.watch.log envs=() v
     [ "${log#/}" != "$log" ] || log=$PWD/$log
-    for v in PATH XDG_CONFIG_HOME XDG_STATE_HOME CLAUDE_CONFIG_DIR T3CODE_HOME; do [ -z "${!v:-}" ] || envs+=(-E "$v"); done
+    for v in PATH XDG_CONFIG_HOME XDG_STATE_HOME CLAUDE_CONFIG_DIR T3CODE_HOME T3CODE_THREAD_ID; do [ -z "${!v:-}" ] || envs+=(-E "$v"); done
     systemd-run --user -q --collect --same-dir -p "StandardOutput=append:$log" -p "StandardError=append:$log" ${envs[@]+"${envs[@]}"} \
       bash "$here/watch.sh" --ledger "$ledger" ${wpass[@]+"${wpass[@]}"} ${own:+--wake "$own"} </dev/null >>"$log" 2>&1
     while [ "$n" -lt 50 ]; do
@@ -224,7 +225,8 @@ if [ -n "$fleet" ] && [ -n "$quota" ] && [ -n "$machine" ] && [ -n "$own" ]; the
     if [ "$(jq -r '.args.workspaceStrategy.type // empty' <<<"$ans")" = worktree ]; then
       while :; do
         wtp=$(sa_thread_json "$tid" 2>/dev/null | jq -r '.worktreePath // empty' 2>/dev/null)
-        if [ -n "$wtp" ] || [ "$n" -ge "${SA_WORKTREE_WAIT:-10}" ]; then break; fi
+        # `! -lt`, not `-ge`: a non-numeric SA_WORKTREE_WAIT errors to a stop, never a hang
+        if [ -n "$wtp" ] || ! [ "$n" -lt "${SA_WORKTREE_WAIT:-10}" ] 2>/dev/null; then break; fi
         sleep 1; n=$((n + 1))
       done
     fi

@@ -22,11 +22,12 @@ lists the fields; this file holds the rules behind them.
 - The wake command starts the watcher only when `watch.sh --ledger <ledger>
   --owed` answers `watcher`: as a transient `systemd-run --user` unit, with no
   timeout and `--wake <own thread>`, so its exit sends this thread `Watcher:
-  <event> on <key>. Run the wake command.` `setsid` is not enough: T3 stops
-  the thread's systemd scope when it parks the session between turns, which
-  kills every process in it (measured 2026-12-08), and a unit runs outside
-  that scope. Its stdout and stderr are appended to `<ledger>.watch.log`, the
-  first place to look when a watcher is gone with no `Watcher:` line.
+  <event> on <key>. Run the wake command.` A unit, because T3 stops the
+  thread's systemd scope when it parks the session between turns, which kills
+  every process in it, a `setsid` child too (measured 2026-12-08); a unit runs
+  outside that scope. Its stdout and stderr are appended to
+  `<ledger>.watch.log`, the first place to look when a watcher is gone with no
+  `Watcher:` line.
 - It exits only on a changed row or an owed action. On `checks-finished`,
   `pr-opened`, `stall-window` or `owner-run-due` it runs reconcile itself and
   exits only when that answer changed something (a stall below the cap moves no

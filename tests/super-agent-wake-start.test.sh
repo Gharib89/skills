@@ -22,11 +22,13 @@ open_entry() {
 # --- the watcher: a user unit, its output logged ------------------------------------
 fresh
 cp -R "$s" "$tmp/noisy"
-printf '#!/usr/bin/env bash\necho "watch: noisy start" >&2\nexec bash %q/watch.sh "$@"\n' "$s" > "$tmp/noisy/watch.sh"
-out=$(s=$tmp/noisy W)
+printf '#!/usr/bin/env bash\necho "watch: noisy start" >&2\necho "env: ${T3CODE_THREAD_ID:-} ${SA_UNFORWARDED:-}" >&2\nexec bash %q/watch.sh "$@"\n' "$s" > "$tmp/noisy/watch.sh"
+out=$(s=$tmp/noisy T3CODE_THREAD_ID=th-own SA_UNFORWARDED=leak W)
 check "the watcher starts as a systemd-run --user unit" 1 "$(grep -c '^systemd-run --user .*watch\.sh --ledger ' "$SA_FAKE/calls")"
 check "and runs" yes "$(watcher_runs)"
 check "what the watcher writes to stderr lands in the log beside the ledger" 1 "$(grep -c '^watch: noisy start$' "$led.watch.log" 2>/dev/null)"
+check "the unit gets the thread id the watcher's need threads read, and no other caller variable" "env: th-own " \
+  "$(grep '^env: ' "$led.watch.log" 2>/dev/null)"
 
 # --- record waits for the worktree T3 creates after start ----------------------------
 fresh
