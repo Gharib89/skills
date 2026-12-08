@@ -168,6 +168,11 @@
 #                                           (fails with {status}; on Azure DevOps a read-back
 #                                           that itself failed adds detail: "unavailable")
 #                                           A reply inside the thread, leaving its status alone.
+#   host_pr_thread_create <pr> <head_sha> <path> <line> <body-file> -> {id,url}
+#                                           (fails with {status}) opens one review thread on
+#                                           <line> of <path> as <head_sha> has it; id is the
+#                                           thread id host_pr_threads answers, so a reply and a
+#                                           resolve reach it
 #   host_pr_resolve_thread <pr> <thread> -> {resolved}
 #                                           A failure may print {resolved,detail}, resolved false,
 #                                           which resolve-thread reports as its error ("no such thread").

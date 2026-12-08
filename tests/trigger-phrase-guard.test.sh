@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # #1483: a comment-transport reviewer's trigger phrase in a PR body, PR comment
 # or thread reply starts a review round no poll waits for, so the writers that
-# post those (open-pr, update-pr-body, comment-pr, reply-thread) refuse a text
+# post those (open-pr, update-pr-body, comment-pr, reply-thread, post-thread) refuse a text
 # carrying one, read from the profile's `## Reviewers`, before any host write.
 # The match is a case-insensitive substring, as the review workflow's own
 # `contains()` matches, so a code span does not shield it. `request-review`
@@ -59,7 +59,7 @@ EOF
 
 reset() { rm -f "$SHIP_FAKE"/*; printf 'null\n' > "$SHIP_FAKE/host_pr_for_branch.1.json"
   printf '{"number":7,"body":"## Summary\\n\\nx\\n","head_sha":"x","url":"u"}\n' > "$SHIP_FAKE/host_pr_get.1.json"; }
-writes() { cat "$SHIP_FAKE/calls" 2>/dev/null | grep -cE '^host_pr_(comment|reply_thread|set_body|create)'; }
+writes() { cat "$SHIP_FAKE/calls" 2>/dev/null | grep -cE '^host_pr_(comment|reply_thread|thread_create|set_body|create)'; }
 body() { printf '%s\n' "$1" > "$work/body.md"; }
 run() { out=$(cd "$repo" && bash "$scripts/$1" "${@:2}" 2>/dev/null); rc=$?; }
 refused() { # <case> <phrase>
@@ -69,7 +69,7 @@ refused() { # <case> <phrase>
   check "$1: makes no host write" 0 "$(writes)"
 }
 
-for w in 'comment-pr.sh 7 --body-file' 'reply-thread.sh 7 T1 --body-file' 'update-pr-body.sh 7 --section Review --body-file'; do
+for w in 'comment-pr.sh 7 --body-file' 'reply-thread.sh 7 T1 --body-file' 'post-thread.sh 7 src/app.ts 3 --body-file' 'update-pr-body.sh 7 --section Review --body-file'; do
   read -ra a <<<"$w"
   reset; body 'Fixed in abc; thanks @claude.'; run "${a[@]}" "$work/body.md"
   refused "${a[0]} with @claude" '@claude'

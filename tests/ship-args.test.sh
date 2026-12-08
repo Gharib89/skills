@@ -37,6 +37,7 @@ refused() {
 
 refused "resolve-thread, a non-numeric PR"              resolve-thread abc 1
 refused "reply-thread, a non-numeric PR"                reply-thread abc 1 --body-file "$readable"
+refused "post-thread, a non-numeric PR"                 post-thread abc a.ts 1 --body-file "$readable"
 refused "reply-thread, a body file that is a directory" reply-thread 1 t1 --body-file "$work"
 refused "comment-pr, a non-numeric PR"                  comment-pr abc --body-file "$readable"
 refused "read-issue, a non-numeric issue"               read-issue abc
