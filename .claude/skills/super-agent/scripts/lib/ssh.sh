@@ -28,3 +28,10 @@ sa_ssh_probe() {
   sa_ssh_target_ok "$1" || return 1
   ssh "${sa_ssh_opts[@]}" "$1" bash -s -- --json < "$(dirname "${BASH_SOURCE[0]}")/../probe.sh"
 }
+
+# sa_linked_machines <fleet file>: "<machine>\t<ssh string>" per linked machine, one per line: a
+# fleet machine with an environment id and an `ssh` string. A check-only machine is never one.
+# Read by posture.sh (the publishing switch) and the scorecard (the machine's service log).
+sa_linked_machines() {
+  jq -r '(.machines // {}) | to_entries[] | select((.value | type) == "object" and (.value.environment_id // "") != "" and (.value.ssh | type) == "string" and .value.ssh != "" and .value.check_only != true) | [.key, .value.ssh] | @tsv' "$1" 2>/dev/null
+}

@@ -38,6 +38,10 @@ sa_week_hours() {
 # shellcheck disable=SC2034  # read by posture.sh and setup.d/publish.sh
 sa_default_ledger=${XDG_STATE_HOME:-$HOME/.local/state}/super-agent/ledger.json
 
+# sa_publish_done <wanted on|off> <status line>: true when T3's own word for what it publishes is
+# the wanted one (`enabled` for on, `disabled` for off).
+sa_publish_done() { case "$1:${2##*: }" in on:enabled|off:disabled) return 0 ;; *) return 1 ;; esac; }
+
 # sa_publish_line <t3 connect status output>: its `Publish agent activity:` line with
 # the indent the real status puts before it cut, or nothing when it has none.
 sa_publish_line() { sed -n '/^[[:space:]]*Publish agent activity:/{s/^[[:space:]]*//;p;q;}' <<<"$1"; }
@@ -103,7 +107,7 @@ sa_posture_file() { printf '%s/posture.json\n' "$(dirname "$1")"; }
 # that is no JSON object, or a field of the wrong shape, prints a refusal naming the
 # file and the field and returns 2. The shapes: `away` {since, until} and `back`
 # {at, since} (since null when typed while present) in epoch seconds, `present_until`
-# a number, `published` `on` or `off`; each may be absent.
+# a number, `published` `on` or `off`, `remote_published` {<machine>: `on` or `off`}; each may be absent.
 sa_posture_read() {
   local bad
   [ -e "$1" ] || { printf '{}\n'; return 0; }
@@ -115,7 +119,9 @@ sa_posture_read() {
      (select(has("back") and ((.back | type == "object" and (.at | num) and (.since | num or . == null)) | not))
         | "back is not {at, since} in epoch seconds, since a number or null"),
      (select(has("present_until") and (.present_until | num | not)) | "present_until is not epoch seconds"),
-     (select(has("published") and (.published | IN("on", "off") | not)) | "published is not on or off")]
+     (select(has("published") and (.published | IN("on", "off") | not)) | "published is not on or off"),
+     (select(has("remote_published") and ((.remote_published | type == "object" and all(.[]; IN("on", "off"))) | not))
+        | "remote_published is not an object of on or off")]
     | first // empty end' "$1" 2>/dev/null) || bad='not a posture file (a JSON object)'
   [ -z "$bad" ] || (sa_tooling "$1: $bad") || return 2
   jq -c . "$1"

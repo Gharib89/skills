@@ -2,11 +2,15 @@
 # numbers): `messages.per_hour_not_typing`, from the transcripts' slim records, and `pushes`, from the
 # T3 service log. Off hours and away come from the fleet file's work week and hours and from the
 # posture file, as `lib/posture.sh` judges them; `pushes` counts those inside the away window too. It reads the caller's $fleet, $ledger, $doc, $thread
-# and $slim, and `card_quiet <day>` adds both numbers, and `needs.away` (need-threads.sh), to the caller's $row.
+# and $slim, and `card_quiet <day>` adds both numbers, `pushes_linked` and `needs.away` (need-threads.sh), to the caller's $row.
+# `pushes_linked` is the same count read from each linked machine's own service log over its fleet-file
+# `ssh` string (ADR 0023): one fixed read, any thread, since a linked machine's turn end reaches the
+# owner's phone on its own publishing switch (posture.sh mirrors it).
 
 # shellcheck disable=SC2154  # fleet, ledger, doc, thread and slim come from scorecard.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/posture.sh" || sa_tooling "cannot source lib/posture.sh"
 qwh=$(sa_week_hours "$fleet") || { printf '%s\n' "$qwh"; exit 2; }
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/ssh.sh" || sa_tooling "cannot source lib/ssh.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/need-threads.sh" || sa_tooling "cannot source scorecard.d/need-threads.sh"
 qweek=$(jq -c .week <<<"$qwh") qhours=$(jq -c .hours <<<"$qwh")
 # The away window as {since, until}: the away, ended where a later `back` was typed, or,
@@ -17,7 +21,8 @@ qaway=$(jq -c '(.away // null) as $a | (.back // null) as $b
     elif $b != null and $b.since != null then {since: $b.since, until: $b.at} else null end' <<<"$qpost")
 qsvc=${SA_T3_SERVICE_LOG:-${HOME:-}/.t3/userdata/logs/boot-service.log}
 
-# The pinned thread's turn-end pushes in the service log: an entry opened by a `publishing agent
+# A thread's turn-end pushes in the service log (the pinned thread's for a non-empty $1, any thread's
+# for an empty one, as a linked machine's are): an entry opened by a `publishing agent
 # activity for thread` line, its `completed` or `failed` phase. The entries carry a time and no date,
 # so the date is counted back from the log's last write, one day for each time that runs backwards.
 # stdout: "<days back> <seconds after midnight>" per push, none for a log with none.
@@ -30,8 +35,33 @@ quiet_pushes() {
       prev = s; seen = 1; open = index($0, "publishing agent activity for thread") > 0; id = ""; ph = ""; cs = s; cd = day; next }
     open && /threadId: / { id = $0; sub(/^[^'\'']*'\''/, "", id); sub(/'\''.*/, "", id) }
     open && /statePhase: / { ph = $0; sub(/^[^'\'']*'\''/, "", ph); sub(/'\''.*/, "", ph) }
-    open && /^  }/ { if (id == ENVIRON["T"] && (ph == "completed" || ph == "failed")) { n++; D[n] = cd; S[n] = cs } open = 0 }
+    open && /^  }/ { if ((id == ENVIRON["T"] || ENVIRON["T"] == "") && (ph == "completed" || ph == "failed")) { n++; D[n] = cd; S[n] = cs } open = 0 }
     END { for (i = 1; i <= n; i++) print day - D[i], S[i] }' "$2"
+}
+
+# push_counts <day> <log mtime, epoch s> <quiet_pushes lines>: {turn_end, off_hours, away} for that day.
+push_counts() {
+  jq -Rsc --arg day "$1" --argjson m "$2" --argjson week "$qweek" --argjson h "$qhours" --argjson away "$qaway" "$sa_jq_posture"'
+    [split("\n")[] | select(length > 0) | split(" ") | map(tonumber) as [$back, $sec] | ($m | p_day(0 - $back)) + $sec
+      | select(strftime("%Y-%m-%d") == $day)] as $e
+    | {turn_end: ($e | length), off_hours: ([$e[] | select(p_in_work($week; $h) | not)] | length),
+       away: ([$e[] | select($away != null and . >= $away.since and . < $away.until)] | length)}' <<<"$3"
+}
+
+# linked_logs: $qlinked, {<machine>: {mtime, pushes} | null} for each linked fleet machine (an
+# environment id and an `ssh` string; a check-only machine is never read), read once per run with
+# one fixed command: the log's mtime, then the log. null for a machine that did not answer.
+linked_logs() {
+  local m target raw mt
+  qlinked='{}'
+  [ -f "$fleet" ] || return 0
+  while IFS=$'\t' read -r m target; do
+    if sa_ssh_target_ok "$target" && raw=$(ssh "${sa_ssh_opts[@]}" "$target" \
+        'f=$HOME/.t3/userdata/logs/boot-service.log; stat -c %Y "$f" 2>/dev/null || stat -f %m "$f"; cat "$f"' 2>/dev/null </dev/null) \
+        && mt=$(head -n1 <<<"$raw") && [[ $mt =~ ^[0-9]+$ ]]; then
+      qlinked=$(jq -c --arg m "$m" --argjson t "$mt" --arg p "$(quiet_pushes '' <(tail -n +2 <<<"$raw"))" '.[$m] = {mtime: $t, pushes: $p}' <<<"$qlinked")
+    else qlinked=$(jq -c --arg m "$m" '.[$m] = null' <<<"$qlinked"); fi
+  done < <(sa_linked_machines "$fleet")
 }
 
 card_quiet() {
@@ -41,14 +71,24 @@ card_quiet() {
     last=$(find "$qsvc" -printf '%T@') || sa_tooling "$qsvc: cannot read"
     # one read of the log, which runs to megabytes, for every day of a backfill
     [ -n "${qpushes+x}" ] || qpushes=$(quiet_pushes "$pinned" "$qsvc")
-    out=$(jq -Rsc --arg day "$day" --argjson m "${last%.*}" --argjson week "$qweek" --argjson h "$qhours" --argjson away "$qaway" "$sa_jq_posture"'
-      [split("\n")[] | select(length > 0) | split(" ") | map(tonumber) as [$back, $sec] | ($m | p_day(0 - $back)) + $sec
-        | select(strftime("%Y-%m-%d") == $day)] as $e
-      | {turn_end: ($e | length), off_hours: ([$e[] | select(p_in_work($week; $h) | not)] | length),
-         away: ([$e[] | select($away != null and . >= $away.since and . < $away.until)] | length)}' <<<"$qpushes") \
-      || sa_tooling "cannot read the pushes in $qsvc"
+    out=$(push_counts "$day" "${last%.*}" "$qpushes") || sa_tooling "cannot read the pushes in $qsvc"
   fi
-  row=$(jq -c --arg day "$day" --argjson row "$row" --argjson push "$out" --argjson week "$qweek" --argjson h "$qhours" --argjson away "$qaway" \
+  [ -n "${qlinked+x}" ] || linked_logs
+  linked=null
+  if [ "$qlinked" != '{}' ]; then
+    linked='{}'
+    local lm lj
+    while IFS= read -r lm; do
+      lj=null
+      if [ "$(jq -r --arg m "$lm" '.[$m] != null' <<<"$qlinked")" = true ]; then
+        lj=$(push_counts "$day" "$(jq -r --arg m "$lm" '.[$m].mtime' <<<"$qlinked")" "$(jq -r --arg m "$lm" '.[$m].pushes' <<<"$qlinked")") \
+          || sa_tooling "cannot read the pushes of $lm"
+      fi
+      linked=$(jq -c --arg m "$lm" --argjson c "$lj" '.[$m] = (if $c == null then null else {turn_end: $c.turn_end, off_hours: $c.off_hours} end)' <<<"$linked")
+    done < <(jq -r 'keys[]' <<<"$qlinked")
+    linked=$(jq -c '{off_hours: ([.[] | select(. != null) | .off_hours] | if length == 0 then null else add end), machines: .}' <<<"$linked")
+  fi
+  row=$(jq -c --arg day "$day" --argjson row "$row" --argjson push "$out" --argjson linked "$linked" --argjson week "$qweek" --argjson h "$qhours" --argjson away "$qaway" \
     --argjson thr 60 "$sa_jq_iso$sa_jq_posture$sa_jq_wakes"'
     def r2: if . == null then null else (. * 100 | round) / 100 end;
     def quiet: (p_in_work($week; $h) | not) or ($away != null and . >= $away.since and . < $away.until);
@@ -67,6 +107,6 @@ card_quiet() {
     | rate([$in[] | select(quiet)] | length; [$mins[] | select(quiet)] | length) as $q
     | $row | .messages.per_hour_not_typing = {threshold_minutes: $thr, all: $all, quiet: $q,
         quiet_share: (if $all.messages > 0 then $q.messages / $all.messages | r2 else null end)}
-      | .pushes = $push' <<<"$slim") || sa_tooling "cannot add the absence numbers for $day"
+      | .pushes = $push | .pushes_linked = $linked' <<<"$slim") || sa_tooling "cannot add the absence numbers for $day"
   card_need_threads "$day"
 }
