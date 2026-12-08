@@ -66,7 +66,7 @@
 # on stderr and left, and `remote_branch_deleted` reads true, since no ref on
 # origin still points at the PR's head. A fork's head (`fork` set) deletes
 # nothing, its branch being the fork's, and reads true; the merged head is kept
-# for cleanup under the checkout's own branch, not the fork's branch name.
+# for cleanup under `audit-pr-<pr>`, the report-only audit's branch.
 #
 # stdout: {merged, issue_closed, remote_branch_deleted, base_updated,
 #          claim_released, ready_for_agent_removed}
@@ -206,14 +206,13 @@ fi
 [ "$merged" = true ] || { echo "PR $pr did not reach merged; stopping before any cleanup" >&2; finish 1; }
 # Remote deletion removes its tracking ref too. Keep the host-confirmed head so
 # cleanup can still distinguish merged commits from later local-only work.
-# A fork's head is kept under the checkout's own branch (a report-only audit's
-# `audit-pr-<pr>`), the name cleanup is given, since the fork's branch name is
-# not one this machine holds.
+# A fork's head is kept under the report-only audit's own branch, `audit-pr-<pr>`
+# (isolate --report-only), the name cleanup is given, since the fork's branch
+# name is not one this machine holds.
 merged_ref=$branch
-[ "$fork" = null ] || merged_ref=$(git -C "${wt:-.}" symbolic-ref -q --short HEAD) \
-  || { echo "a fork's head merged, but no local branch holds it to record for cleanup" >&2; finish 1; }
+[ "$fork" = null ] || merged_ref=audit-pr-$pr
 git -C "$main" update-ref "refs/ship/merged/$merged_ref" "$head" \
-  || { echo "cannot retain merged head for cleanup; remote branch kept" >&2; finish 1; }
+  || { echo "cannot retain merged head for cleanup; stopping before any branch delete" >&2; finish 1; }
 
 # 2. The linked issue: give the host's automation a beat, then close explicitly.
 if [ "$issue" != none ]; then

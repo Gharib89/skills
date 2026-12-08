@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The reviewer grammar: how a Run file's `Round:` and `Stop:` lines and a
-# profile's `## Reviewers` rows read, as jq defs. Sourced by _lib.sh, never run.
+# profile's `## Reviewers` rows read, as jq defs, and how a `Suite:` line reads
+# (SHIP_SUITES, at the end). Sourced by _lib.sh, never run.
 #
 # `close 7` (gate_phase7) and `gate clean` (gate_clean) both splice
 # SHIP_REVIEW_GRAMMAR into their jq program, so the two cannot read one line two
@@ -53,3 +54,12 @@ SHIP_REVIEW_GRAMMAR='
       # reviewed, did not land, or spent its Cap: with findings.
       def owes_fallback($name): (stop($name) | IN("not reviewed", "not landed")) or cap_spent($name);
 '
+
+# A `Suite: <name>: <pass|flaky|break> at <sha>[: <note>]` rest, read the one way
+# both `gate clean` and `gate summary`'s audit section read it: an array of rests
+# in, each suite's last line out as {n, w, s, t}, t the rest as written. No
+# single quote may appear below: the string is spliced into a quoted program.
+# shellcheck disable=SC2034 # read by run-file-clean-gate.sh and run-file-gate-summary.sh
+SHIP_SUITES='
+      def suites_last: [.[] | capture("^(?<n>.+?): (?<w>pass|flaky|break) at (?<s>[0-9a-f]{7,64})(: |$)") as $c
+        | $c + {t: .}] | group_by(.n) | map(last);'

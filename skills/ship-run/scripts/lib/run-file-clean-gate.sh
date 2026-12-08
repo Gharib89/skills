@@ -2,14 +2,6 @@
 # Run-file mechanic: the clean merge gate. Sourced by ../run-file.sh, never run.
 # shellcheck disable=SC2154,SC2034 # shares the globals of run-file.sh (file, head, verb, usage)
 
-# A `Suite: <name>: <pass|flaky|break> at <sha>[: <note>]` rest, read the one way
-# both `gate clean` and `gate summary`'s audit section read it: an array of rests
-# in, each suite's last line out as {n, w, s, t}, t the rest as written. No
-# single quote may appear below: the string is spliced into a quoted program.
-SHIP_SUITES='
-      def suites_last: [.[] | capture("^(?<n>.+?): (?<w>pass|flaky|break) at (?<s>[0-9a-f]{7,64})(: |$)") as $c
-        | $c + {t: .}] | group_by(.n) | map(last);'
-
 gate_clean() { # gate_clean <ci-file|->, with file and head already parsed
   local ci first profile_path profile reviewers verifications lines record_dir rhead='' rverdict='' rgates=null drafts='[]' p answer
   local stamps s cover='{}' scope='{}' vname vpaths sr_stamp sr c descends='{}'
