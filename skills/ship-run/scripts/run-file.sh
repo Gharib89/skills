@@ -172,6 +172,7 @@
 #     on a refusal revert-red's own answer. <test> must be one of the words of
 #     <command>, character for character, or a node ID under it (<test>::<name>)
 #   probe: {run_file, ref, command, exit, head, last}
+#   suite: {run_file, name, result, exits[], head, last}, per its lib header
 #   call: {run_file, command, why}
 #   note: {run_file, section, line}; a `Criterion` line is refused unless in
 #     the form close 5 and `gate clean` read, a `Past-cap` or `Docs-only` line
@@ -220,7 +221,8 @@
 #     a reviewer whose last stop is stamped at <S> or a descendant. So does
 #     each `## Criteria` entry that is not met or has no `Criterion <n>:`
 #     line, a numbered issue's criteria where the Run file has no `## Criteria`
-#     (an issue it cannot read exits 2), each `Cut: <label>: did not complete`
+#     (an issue it cannot read exits 2), each suite whose last `Suite:` line
+#     is a break or not stamped at <sha>, each `Cut: <label>: did not complete`
 #     line under `## Subagents` (`review did not complete: <label>, stopped
 #     twice at the subagent time limit`), and a reviewer with a Round whose text opens `re-raised declined: `
 #     stopping on tree unchanged: it stops on cap, which that round also keeps
@@ -242,7 +244,8 @@
 #     stamp, or one not covering <sha>, holds, named with <sha> and its stamp
 #     where it has one; the Local gate record still needs <sha> itself.
 # exit: 0 ok · 1 the mechanic's own refusal (a gate's missing evidence among
-#   them, a held clean gate, or a test that stayed green under `prove`) · 2
+#   them, a held clean gate, a test that stayed green under `prove`, or a
+#   suite's break) · 2
 #   malformed invocation, a read a gate needs that failed, or revert-red's own
 #   tooling refusal under `prove`
 set -uo pipefail

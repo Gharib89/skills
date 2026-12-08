@@ -16,36 +16,25 @@
 # stdout: {run_file, name, result, exits[], head, last}; result pass, flaky or
 #   break, exits each run's status, last the quoted run's last line
 # exit: 0 pass or flaky · 1 break · 2 malformed invocation (a name holding ': '
-#   or opening on `-`, no command), writing nothing
-name=${1:-}
-case $name in '' | -*) ship_tooling "$usage" ;; esac
-case $name in *": "* | *$'\n'*) ship_tooling "a suite's name ends at its line's first ': ', so it cannot hold ': ' or a newline" ;; esac
-shift
-where=()
-while [ $# -gt 0 ] && [ "$1" != -- ]; do where+=("$1"); shift; done
-[ "${1:-}" = -- ] && [ $# -ge 2 ] || ship_tooling "$usage"
-shift
-[ -n "$1" ] || ship_tooling "suite needs a command: its first word is empty"
-parse_file ${where[@]+"${where[@]}"}
-no_extra
-top=$(git rev-parse --show-toplevel 2>/dev/null) || ship_tooling "suite runs its command at the checkout top: not inside a git checkout"
-head=$(git -C "$top" rev-parse HEAD 2>/dev/null) || ship_tooling "suite records the head it ran on: $top has no commit"
-exits=() lasts=()
-while [ "${#exits[@]}" -lt 2 ]; do
-  output=$(cd "$top" && "$@" </dev/null 2>&1)
-  exits+=($?)
-  # The last nonblank line, trimmed, as `probe` records it.
-  l=$(printf '%s\n' "$output" | awk '{ sub(/\r$/, "") } NF { l = $0 } END { sub(/^[ \t]+/, "", l); sub(/[ \t]+$/, "", l); print l }')
-  lasts+=("${l:-(no output)}")
-  [ "${exits[-1]}" -ne 0 ] || break
-done
-# A flaky line quotes the failed run, a break line the re-run.
-case ${#exits[@]}:${exits[-1]} in
-  1:0) result=pass last=${lasts[0]} line="Suite: $name: pass at $head" ;;
-  2:0) result=flaky last=${lasts[0]} line="Suite: $name: flaky at $head: exit ${exits[0]} then 0: ${lasts[0]}" ;;
-  *) result=break last=${lasts[1]} line="Suite: $name: break at $head: exit ${exits[0]} then ${exits[1]}: ${lasts[1]}" ;;
-esac
+#   or opening on `-`, no command) or no git checkout or commit to run at,
+#   writing nothing. `note` refuses a `Suite:` line: only this verb writes one.
+command_args suite name "$@"
+name=$ref
+run_command suite
+first=$rc first_last=$last
+if [ "$first" -eq 0 ]; then
+  result=pass exits=0 line="Suite: $name: pass at $head"
+else
+  run_command suite
+  exits="$first,$rc"
+  # A flaky line quotes the failed run, a break line the re-run.
+  if [ "$rc" -eq 0 ]; then
+    result=flaky last=$first_last line="Suite: $name: flaky at $head: exit $first then 0: $first_last"
+  else
+    result=break line="Suite: $name: break at $head: exit $first then $rc: $last"
+  fi
+fi
 append_to_section "## Verification" "$line"
-jq -cn --arg f "$file" --arg n "$name" --arg r "$result" --arg x "${exits[*]}" --arg h "$head" --arg l "$last" \
-  '{run_file: $f, name: $n, result: $r, exits: ($x | split(" ") | map(tonumber)), head: $h, last: $l}'
+jq -cn --arg f "$file" --arg n "$name" --arg r "$result" --argjson x "[$exits]" --arg h "$head" --arg l "$last" \
+  '{run_file: $f, name: $n, result: $r, exits: $x, head: $h, last: $l}'
 [ "$result" != break ]

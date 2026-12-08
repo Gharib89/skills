@@ -69,7 +69,7 @@ What an audit run records as it starts or creates anything on the machine: proce
 _Avoid_: cleanup list, teardown list
 
 **Flaky suite**:
-A local suite an audit run proves the head with (the full rung, an e2e leg CI skips on a PR) that failed and then passed on its one re-run, the failed run having warmed what it needed. It is recorded and named in the verdict, and does not hold the gate; a suite that fails its re-run too is a break.
+A local suite (the full rung, an e2e leg CI skips on a PR) that an audit run ran on the head, which failed and then passed on its one re-run, the failed run having warmed what it needed. It is recorded with `run-file suite`, named in the merge-gate summary, and does not hold the clean gate at the head. A suite that fails its re-run too is a **break**, which holds the gate until a later run of that suite passes.
 _Avoid_: retry pass, intermittent failure
 
 **Resumed run**:
@@ -85,11 +85,11 @@ The end of a Ship run where its full summary records the merge decision. By defa
 _Avoid_: approval, sign-off, review
 
 **Clean gate**:
-The recorded conditions permitting an attended run to merge without a reply: the main checkout's profile opts in (`Merge: on-clean-gate`) or the run's last `Lane:` is inline, phase 4 closed with its self-review recorded, every CI leg green, every local gate passed or deferred to CI on the PR head (a deferral holds the gate while a CI check outside the legs is not green), every reviewer's loop stopped on an unchanged tree at a covered head (a fallback answers for its primary) or on the inline lane, every applicable Verification passed at a covered head or deferred to a green CI leg, no unmet criterion, and no override or Tracker draft. Deviations and Ship defects alone do not hold it. `merge` re-reads it over the checks at the merge call, so a clean admission whose gate no longer holds lands nothing; under a default policy the human's "merge" is a `human` admission, not a clean one.
+The recorded conditions permitting an attended run to merge without a reply: the main checkout's profile opts in (`Merge: on-clean-gate`) or the run's last `Lane:` is inline, phase 4 closed with its self-review recorded, every CI leg green, every local gate passed or deferred to CI on the PR head (a deferral holds the gate while a CI check outside the legs is not green), every reviewer's loop stopped on an unchanged tree at a covered head (a fallback answers for its primary) or on the inline lane, every applicable Verification passed at a covered head or deferred to a green CI leg, every suite an audit run recorded last passed or ran flaky at the PR head itself, no unmet criterion, and no override or Tracker draft. Deviations and Ship defects alone do not hold it. `merge` re-reads it over the checks at the merge call, so a clean admission whose gate no longer holds lands nothing; under a default policy the human's "merge" is a `human` admission, not a clean one.
 _Avoid_: auto-merge (a host flag that can merge before Ship finishes its reviews)
 
 **Covered head**:
-The PR head a piece of clean-gate evidence still answers for. A reviewer's unchanged-tree stop or a Verification's pass covers the head it was recorded on, and a later head reached from it only by clean merges of the base, each one's tree what merging the two parents gives with no conflict to resolve. A Verification whose profile entry names `Paths:` also covers a later head when none of the files those paths match has changed since; a path matching no file at either head proves nothing. The Local gate record, and an audit run's suite, covers its own head alone. Evidence that does not cover the PR head holds the clean gate.
+The PR head a piece of clean-gate evidence still answers for. A reviewer's unchanged-tree stop or a Verification's pass covers the head it was recorded on, and a later head reached from it only by clean merges of the base, each one's tree what merging the two parents gives with no conflict to resolve. A Verification whose profile entry names `Paths:` also covers a later head when none of the files those paths match has changed since; a path matching no file at either head proves nothing. The Local gate record covers its own head alone, as does an audit run's suite. Evidence that does not cover the PR head holds the clean gate.
 _Avoid_: current, fresh, up to date
 
 **Small lane**:

@@ -75,6 +75,8 @@ suite "$repo" e2e --file "$rf"
 check_rc "no command is refused" 2 "$status"
 suite "$repo" --issue --file "$rf" -- true
 check_rc "a flag as the name is refused" 2 "$status"
+(cd "$repo" && bash "$bin/run-file.sh" note Verification "Suite: e2e: pass at $head" --file "$rf" >/dev/null 2>&1)
+check_rc "note refuses a Suite line, which only suite writes" 1 "$?"
 check "no refusal wrote to the Run file" "$before" "$(cat "$rf")"
 
 finish

@@ -68,16 +68,16 @@ on the head the PR shows.
 The PR's change is the audit's subject, so every phase reads the three-dot diff
 `origin/<base_ref>...HEAD`, not the audit's own commits alone. Phase 2 fixes
 each finding test-first on the PR's branch. Phase 3 runs every Verification
-whose `Applies when:` or `Paths:` matches that diff, the suites CI skips on a
+whose `Applies when:` or `Paths:` matches that diff, the checks CI skips on a
 PR among them. Phase 5 runs the full local gate on the head: where the gate
 reports a check `deferred-to-ci`, run the profile's full rung locally too. Run
 each CI leg the gate read found skipped under `No-checks legal:` (an e2e suite
 CI runs only off a PR) locally on the head as well, whatever the diff touches.
 Run the full rung and each such leg as a **suite**, `run-file suite <name>
---issue audit-pr-<pr> -- <command>`: a failure runs once more, the failed run
-being its warm-up, and a pass then records `flaky`, a second failure `break`,
-a red the stop table governs. Record each other result with `run-file note
-Verification`.
+--issue audit-pr-<pr> -- <command>`: a first pass records `pass`; a failure
+re-runs once, the failed run its warm-up: a re-run pass records `flaky`, a
+second failure `break`, which the stop table governs. Record each other result
+with `run-file note Verification`.
 
 ## Phase 6: the same PR
 
@@ -95,11 +95,12 @@ reviewer exits `not reviewed: auto-once round spent by the contributor's run`.
 
 `ci-wait <pr> --save audit-pr-<pr>`. Then `base-fresh`: a base that moved
 during the audit (a sibling PR merged) is caught up as phase 1 does, the local
-gate and every suite re-run on the new head, and `ci-wait` re-run. Read `gate
-summary <pr>`: each `verification` line naming a pass that does not cover the
-head is a live check to re-run and record with `close 3 --result`, its `Paths:`
-having matched a file the base changed or, without `Paths:`, its merge having
-resolved a conflict; each `suite` line is one to re-run. Post the summary with
+gate and every suite re-run on the new head in the `run-file suite` form above,
+and `ci-wait` re-run, until `base-fresh` answers `fresh`. Read `gate summary
+<pr>`: each `held_by` entry opening `verification <name>: pass at` is a live
+check to re-run and record with `close 3 --result <name>=<word> --issue
+audit-pr-<pr>`, and each opening `suite <name>` is a suite to re-run in that
+form. Post the summary with
 `comment-pr <pr> --body-file`, naming the gate read, each commit the audit
 pushed and each `flaky` suite, and stop at the gate. A `stale-base` refusal
 from `merge` below takes the same catch-up before the owner is asked again. On
