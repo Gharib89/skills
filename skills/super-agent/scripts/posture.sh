@@ -19,7 +19,7 @@
 # $XDG_STATE_HOME, the fleet file `super-agent/fleet.json` under $XDG_CONFIG_HOME.
 #
 # `away` also starts a need thread for each open blocking need, and `back` closes
-# them (need-thread.sh).
+# them (need-thread.sh), last, once the posture file's lock is let go.
 #
 # stdout: {posture, publish, need_threads}: `posture` the object `sa_posture`
 #         (lib/posture.sh) answers after the command, `publish` the switch result

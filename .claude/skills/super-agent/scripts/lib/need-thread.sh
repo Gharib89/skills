@@ -116,7 +116,8 @@ nt_set() {
 # result is written under it again, and only while the claim is still this start's (the mark goes
 # last, shell-state.md). A claim younger than 120 seconds is a start in flight: nothing starts
 # (with `timeout`, a start is at most 90 seconds: the project read, the ask and the fallback).
-# A claim an answer, `unneed`, a new action or `back` took over closes the thread made.
+# A claim an answer, `unneed`, a new action or `back` took over closes the thread made. A ledger
+# it cannot read after the start exits 2 naming the thread, whose claim frees after 120 seconds.
 # Leaves $nt_result {key, started, thread, via}.
 nt_launch() {
   local need=$1 title=$2 key action id='' via='' ev rc=1 claim at

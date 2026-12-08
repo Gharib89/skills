@@ -118,7 +118,7 @@ check "an answer typed during the start is written, and the thread it made only 
 mid_start() {
   printf '#!/usr/bin/env bash\nif [ "$1 $2" = "thread start" ] && [ ! -e "%s/mid-ran" ]; then touch "%s/mid-ran"; %s >/dev/null 2>&1; fi\nexec "%s/bin/t3" "$@"\n' \
     "$tmp" "$tmp" "$1" "$tmp" > "$tmp/wrap/t3"
-  rm -f "$tmp/mid-ran"
+  chmod +x "$tmp/wrap/t3"; rm -f "$tmp/mid-ran"
 }
 for c in "unneed|bash $PWD/$s/ledger.sh --ledger $led unneed $repo#88|cleared_needs|cleared" \
     "need|bash $PWD/$s/ledger.sh --ledger $led need $repo#88 --action 'Close widgets#88 instead' --reason merge-gate --why 'asked again' --option 'Close it: done' --option 'Keep it: open'|needs|replaced" \
@@ -136,13 +136,14 @@ for c in '13:58:01:0' '13:58:00:1'; do
   fresh; need88
   SA_NOW=$(at '2026-11-23 14:00'); away 13:50 17:00
   jq -c --arg at "2026-11-23T$h:$m:${sec}Z" '.needs[0].need_thread = {starting: {at: $at, pid: 1}}' "$led" > "$tmp/t" && mv "$tmp/t" "$led"
-  NT away >/dev/null
-  check "a claim $((120 - 10#$sec)) seconds old starts $want (the bound is 120)" "$want" "$(starts)"
+  P away >/dev/null
+  check "posture away with a claim $((120 - 10#$sec)) seconds old starts $want threads (the bound is 120)" "$want" "$(starts)"
 done
 fresh; need88
 SA_NOW=$(at '2026-11-23 14:00'); away 13:50 17:00
 printf '#!/usr/bin/env bash\n[ "$1 $2" != "thread start" ] || [ ! -e "%s.lock" ] || echo locked >> "%s/plocked"\nexec "%s/bin/t3" "$@"\n' \
   "$post" "$tmp" "$tmp" > "$tmp/wrap/t3"
+chmod +x "$tmp/wrap/t3"
 PATH="$tmp/wrap:$PATH" P away >/dev/null
 check "posture away starts its threads with the posture file unlocked" 'none 1' "$([ -e "$tmp/plocked" ] && echo locked || echo none) $(starts)"
 
