@@ -47,8 +47,6 @@ usage='usage: isolate <issue|none> <type> <slug> [--carry <file>...] [--in-place
 ship_help "$usage" "$@"
 ship_args "$usage" "issue|none arg arg" "$@"
 n=$1; type=$2; slug=$3; shift 3
-# A type outside the set would make a branch cleanup, resume and adoption never find.
-[[ $type =~ ^($ship_branch_types)$ ]] || ship_tooling "type must be one of $ship_branch_types: $type"
 carry=(); in_place=false rework=false
 while [ $# -gt 0 ]; do
   case $1 in
@@ -59,6 +57,9 @@ while [ $# -gt 0 ]; do
   esac
 done
 { $rework && { $in_place || [ "$n" = none ]; }; } && ship_tooling "$usage"
+# A new branch of another type is one cleanup, resume and adoption never find;
+# --rework names no branch, it reaches the PR's existing one whatever its type.
+$rework || [[ $type =~ ^($ship_branch_types)$ ]] || ship_tooling "type must be one of $ship_branch_types: $type"
 { $in_place && [ "${#carry[@]}" -gt 0 ]; } && ship_tooling "--carry has no meaning with --in-place: the clone already holds its files"
 
 # carry_into <dir>: copy each --carry file from the main checkout into <dir>,
