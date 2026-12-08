@@ -27,8 +27,8 @@ The block's `Trigger:` fixes how a round starts; the brand fixes nothing.
   `Request:` picks the transport (the host's own request call, or a PR comment
   of the phrase for a reviewer a comment triggers), and `request-review`
   confirms the request queued; one it cannot confirm exits 1 (`never-queued`),
-  a `Quota-check:` decline exits 3 (`quota`, nothing posted): `not reviewed`
-  each, with no poll.
+  a `Quota-check:` or `Unserved-reply:` decline exits 3 (`quota`, `unserved`;
+  nothing posted): `not reviewed`, no poll.
   Under the host's own request call, round 1 first polls `--since` `open-pr
   --verify`'s `created_at` at `--timeout 0`: a round the host opened unbidden
   with the PR (a Copilot ruleset, `review_on_push: false`) that has landed is
@@ -195,7 +195,7 @@ line: `reviewed` once a round landed and was dispositioned, `not reviewed:
 <cause>` when none was, or `not invoked: <primary> reviewed`. `<cause>` is
 `not_reviewed` off the last poll (`scripts/poll-pr.sh` lists each;
 `still-running` and `stale-head` carry their URL to the merge gate),
-`never-queued` or `quota` off `request-review`, or `inline
+`never-queued`, `quota` or `unserved` off `request-review`, or `inline
 lane`, never one you infer. Then what the rounds found and became of, from the
 Run file, plus a local review's finds, a fallback's reason, a later round that
 did not land, and the summed `reviewer_run.denied` with each non-zero round's

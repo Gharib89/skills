@@ -33,6 +33,11 @@
 #   host_issue_comments <n>              -> [{author,body,created_at,writer}]
 #                                           writer: true/false, null where the host cannot
 #                                           answer (always, on Azure DevOps)
+#   host_repo_recent_comments            -> [{author,body,created_at,issue}] the repository's
+#                                           newest issue and PR comments, newest first, one
+#                                           read of at most 100; issue is the number it sits
+#                                           on. [] on Azure DevOps, which has no repo-wide
+#                                           comment listing
 #   host_issue_blockers_open <n>         -> [n, ...] open blockers; non-zero exit = query unavailable
 #   host_issue_subissues_open <n>        -> [n, ...] open sub-issues; non-zero exit = unavailable
 #   host_issue_linked_prs <n>            -> {closing:[{number,state}],

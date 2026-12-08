@@ -90,7 +90,7 @@ ship_head_stale() { # <pr-json> [<sha>]
 # ship_reviewers <profile-body>: the `## Reviewers` section as one JSON row per
 # reviewer, in profile order, each
 # {name, login, trigger, request, workflow, cap, resolve, gating, fallback_for,
-# instructions, quota_check}.
+# instructions, quota_check, unserved_reply}.
 # `None.` reads as null, `Cap:` as a number, `Gating:` as a boolean. A `Cap:` that
 # is neither a number nor `None.`, and a `Gating:` that is neither `yes` nor `no`,
 # come back as the raw string, so `ship_reviewer_reasons` can refuse it rather
@@ -100,7 +100,7 @@ ship_head_stale() { # <pr-json> [<sha>]
 # dropped the rest would force whoever needs `Login:` or `Request:` to parse the
 # block a second time, which is the drift this function exists to prevent.
 #
-# Only the ten field names are read, and only anchored at the start of a line
+# Only the eleven field names are read, and only anchored at the start of a line
 # inside a `### ` block: the prose paragraph under a block explains the reviewer
 # and quotes its own field names ("what makes the trigger `on-push`"), which a
 # looser match would read as fields. First occurrence wins within a block for the
@@ -117,7 +117,7 @@ ship_reviewers() {
       blk++; print "n\t" name; next
     }
     !blk { next }
-    /^(Login|Trigger|Request|Workflow|Cap|Resolve|Gating|Fallback-for|Instructions|Quota-check): / {
+    /^(Login|Trigger|Request|Workflow|Cap|Resolve|Gating|Fallback-for|Instructions|Quota-check|Unserved-reply): / {
       k = substr($0, 1, index($0, ":") - 1)
       if (seen[blk "\034" k]++) next
       v = substr($0, index($0, ":") + 2)
@@ -132,7 +132,8 @@ ship_reviewers() {
       if $p[0] == "n"
       then . + [{name: $p[1], login: null, trigger: null, request: null,
                  workflow: null, cap: null, resolve: null, gating: false,
-                 fallback_for: null, instructions: null, quota_check: null}]
+                 fallback_for: null, instructions: null, quota_check: null,
+                 unserved_reply: null}]
       else (($p[1] | ascii_downcase | sub("-"; "_")) as $k
             | .[length - 1] += {($k): (if $k == "gating"
                                        then ($p[2] | if . == "yes" then true elif . == "no" then false else . end)
