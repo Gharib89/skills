@@ -9,7 +9,9 @@
 # clause, so a run can tell "nothing is blocked" from "nobody looked". A
 # `Route:` pinned by `{version}` carries a `Done test:` with no `|` or `'`, the
 # cloud setup row's separator and quote, so a re-run moves an old install to the
-# pin; a `docker pull` route's test is the cloud setup's dockerd step's. A file
+# pin; a `docker pull` route's test is the cloud setup's dockerd step's. A
+# `Release:` sits only beside a `go install` route and holds the repository and
+# two backticked names, the row install-release.sh's `RELEASES` takes. A file
 # kind takes no turn rung (it has no project to typecheck or test), and only a
 # file kind is claimed by Names: or Paths:, and only a stack carries Library:.
 # A tool's Files: is a subset of the entry's Extensions:, since it narrows the
@@ -32,6 +34,7 @@ if [ -d "$harness/catalog" ]; then
       for (i = 1; i <= nt; i++) if (!(tl[i] in got)) bad("### " tool ": missing " tl[i] ":")
       if (role == "language server" && !("Local-only" in got)) bad("### " tool ": a language server is Local-only:")
       if (route ~ /\{version\}/ && route !~ /^`docker pull / && !("Done test" in got)) bad("### " tool ": a Route: carrying {version} wants a Done test:")
+      if (("Release" in got) && route !~ /^`[^`]*go install /) bad("### " tool ": Release: is for a go install route")
       tool = ""; route = ""; delete got
     }
     function close_signals(  i, n, want) {
@@ -67,6 +70,7 @@ if [ -d "$harness/catalog" ]; then
       got[label] = 1
       if (label == "Route" && v != "None." && v !~ /^`[^`]+`; Blocked: /) bad("### " tool ": Route: want `<install>`; Blocked: <routes> | None., or None.")
       if (label == "Route") route = v
+      if (label == "Release" && v !~ /^[^ `\/]+\/[^ `\/]+ `[^`| ]+` `[^`| ]+`$/) bad("### " tool ": Release: want <owner/repo> `<asset>` `<checksums>`")
       if (label == "Done test" && v !~ /^`[^`|\047]+`$/) bad("### " tool ": Done test: want one backticked command with no | or \047")
       if (label == "Hook" && role == "language server" && v != "None.") bad("### " tool ": a language server takes Hook: None.")
       if (label == "Hook" && role != "language server" && v == "None.") bad("### " tool ": Hook: None. is for a language server only")

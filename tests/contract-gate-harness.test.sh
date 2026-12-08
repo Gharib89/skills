@@ -109,6 +109,19 @@ sed -i.bak 's/^Route: `npm install -g t@{version}`/Route: `docker pull t:{versio
 run "$inert" "$d"
 check_rc "a docker pull Route needs no Done test:, the cloud setup's dockerd step owns it" 0 "$rc"
 
+# A Release: line becomes install-release.sh's RELEASES row, so it is the
+# repository and two backticked names, and only a go install route has one.
+d=$(harness_tree catalog-release)
+sed -i.bak '/^Route: /a Release: o/t `t_{version}_{os}_{arch}.{archive}` `sums.txt`' "$d/setup-harness/catalog/py.md"
+run "$inert" "$d"
+check "a Release: beside a route that is not a go install is named" 0 "$(named "catalog $d/setup-harness/catalog/py.md: ### ruff: Release: is for a go install route")"
+sed -i.bak 's/^Route: `apt-get install t`/Route: `go install x\/t@{version}`/; /^Route: /a Done test: `[[ " $(t --version 2>\&1) " == *[!0-9.]{version}[!0-9.]* ]]`' "$d/setup-harness/catalog/py.md"
+run "$inert" "$d"
+check_rc "a well-formed Release: beside a go install route passes" 0 "$rc"
+sed -i.bak 's/^Release: .*/Release: o\/t t_{version}.tar.gz sums.txt/' "$d/setup-harness/catalog/py.md"
+run "$inert" "$d"
+check "a Release: without its backticked names is named" 0 "$(named "catalog $d/setup-harness/catalog/py.md: ### ruff: Release: want <owner/repo> \`<asset>\` \`<checksums>\`")"
+
 d=$(harness_tree catalog-role)
 { printf '## typecheck\n'; tool_block shx edit; } >> "$d/setup-harness/catalog/sh.md"
 run "$inert" "$d"
