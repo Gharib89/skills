@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.98.0 (2026-12-08)
+
+### Features
+
+- **ship-run**: A mutating Reverted-fix line names the recorded mutant patch
+  ([#1605](https://github.com/Gharib89/skills/pull/1605),
+  [`bdb0540`](https://github.com/Gharib89/skills/commit/bdb0540d6cf3056155271a808d97e367d44e3e0f))
+
+
 ## v0.97.0 (2026-12-08)
 
 ### Features
