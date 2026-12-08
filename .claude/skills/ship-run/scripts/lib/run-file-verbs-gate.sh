@@ -164,14 +164,14 @@ prove)
   [ ${#args[@]} -ge 2 ] || ship_tooling "$usage"
   # <where> ends at `--`; the command tail, `--` included, goes to revert-red as
   # typed.
-  where=() proofarg=() how=reverting
+  where=() proofarg=() how=reverting mutant=""
   while [ $# -gt 0 ] && [ "$1" != -- ]; do
     if [ "$1" = --fix ]; then
       ship_flag_value "$usage" "${2:-}"
       proofarg+=(--fix "$2"); shift 2
     elif [ "$1" = --mutant ]; then
       ship_flag_value "$usage" "${2:-}"
-      proofarg+=(--mutant "$2"); how=mutating; shift 2
+      proofarg+=(--mutant "$2"); how=mutating mutant=$2; shift 2
     else
       where+=("$1"); shift
     fi
@@ -196,7 +196,22 @@ prove)
   [ "$rc" -eq 0 ] || { printf '%s\n' "$answer"; exit "$rc"; }
   out=$(jq -c --arg f "$file" --arg h "$head" '. + {run_file: $f, head: $h}' <<<"$answer" 2>/dev/null) \
     || ship_tooling "revert-red did not print a JSON verdict"
-  append_to_section "## Evidence" "Reverted-fix: ${recorded[0]}: red at $head $how ${recorded[*]:1}"
+  line="Reverted-fix: ${recorded[0]}: red at $head $how ${recorded[*]:1}"
+  if [ -n "$mutant" ]; then
+    # The patch a red was proved with is usually a temp file; a copy beside the
+    # Run file, named by its content digest, lets the self-review read whether
+    # it broke behaviour or only the subject's loading.
+    rel=mutants/$(git hash-object -- "$mutant").patch || ship_tooling "cannot digest the mutant patch $mutant"
+    # Content-addressed, so an existing copy is this patch: an earlier line may
+    # name it, and a fresh one lands whole through a rename.
+    dst=$(dirname "$file")/$rel
+    [ -e "$dst" ] || { mkdir -p "${dst%/*}" && cp -- "$mutant" "$dst.tmp.$$" && mv -f -- "$dst.tmp.$$" "$dst"; } \
+      || ship_tooling "cannot keep a copy of the mutant patch beside $file"
+    line+=" with patch $rel"
+    out=$(jq -c --arg c "$(dirname "$file")/$rel" '. + {mutant_copy: $c}' <<<"$out") \
+      || ship_tooling "cannot add the mutant copy to prove's answer"
+  fi
+  append_to_section "## Evidence" "$line"
   jq -c . <<<"$out"
   ;;
 ran)

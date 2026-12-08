@@ -57,6 +57,19 @@ run4; add "Reverted-fix: tests/new.test.sh: red at $at reverting src/x.txt"; clo
 admitted "a produced red line for the added test file"
 run4; add "Reverted-fix: tests/new.test.sh: red at $at mutating src/x.txt"; close 4
 admitted "a produced red line from a mutant, #1584"
+# The line prove writes names the recorded patch after the paths (#1595); that
+# reference is no mutated path, so a file named like one of its words changes nothing.
+mutline="Reverted-fix: tests/new.test.sh: red at $at mutating src/x.txt with patch mutants/0123456789abcdef0123456789abcdef01234567.patch"
+run4; add "$mutline"; close 4
+admitted "a produced red line naming its recorded mutant patch"
+put with 'untracked'; put patch 'untracked'
+run4; add "$mutline"; close 4
+admitted "the patch reference is not read as mutated paths"
+run4; add "Reverted-fix: tests/new.test.sh: red at $at reverting src/x.txt with patch mutants/0123456789abcdef0123456789abcdef01234567.patch"; held=$(cat "$rf"); close 4
+refused "a reverting line keeps every word as a path, so untracked ones make it stale" 'Reverted-fix line for tests/new.test.sh is stale'
+run4; add "Reverted-fix: tests/new.test.sh: red at $at mutating src/x.txt with patch mutants/nothex.patch"; held=$(cat "$rf"); close 4
+refused "a patch reference with no digest is read as paths" 'Reverted-fix line for tests/new.test.sh is stale'
+rm "$work/with" "$work/patch"
 run4; add "Reverted-fix: tests/new.test.sh: red at $at mutating"; held=$(cat "$rf"); close 4
 refused "a mutating line naming no path" 'is hand-written'
 run4; add "- Reverted-fix: tests/new.test.sh: red at ${at:0:12} reverting src/x.txt keep.txt"; close 4
@@ -71,10 +84,14 @@ put tests/new.test.sh 'echo edited'
 run4; add "Reverted-fix: tests/new.test.sh: red at $at reverting src/x.txt"; held=$(cat "$rf"); close 4
 refused "a red line whose test changed in the working tree since its head" \
   "Reverted-fix line for tests/new.test.sh is stale: the test or a path it reverted changed since $at: $stale_hint"
+run4; add "$mutline"; held=$(cat "$rf"); close 4
+refused "a mutating line whose test changed since its head" 'Reverted-fix line for tests/new.test.sh is stale'
 g checkout -q -- tests/new.test.sh
 put src/x.txt 'fixed again'; g add -A; g commit -q -m 'fix again'
 run4; add "Reverted-fix: tests/new.test.sh: red at $at reverting src/x.txt"; held=$(cat "$rf"); close 4
 refused "a red line whose reverted path changed in a later commit" 'Reverted-fix line for tests/new.test.sh is stale'
+run4; add "$mutline"; held=$(cat "$rf"); close 4
+refused "a mutating line whose mutated path changed in a later commit" 'Reverted-fix line for tests/new.test.sh is stale'
 run4; add "Reverted-fix: tests/new.test.sh: red at $at reverting keep.txt"; close 4
 admitted "a line reverting another path that is unchanged since its head"
 put src/new.txt 'untracked'

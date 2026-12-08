@@ -4,7 +4,9 @@
 
 # `close 4` reads the checkout's own diff (the working tree, untracked files
 # included, against the merge base of HEAD and origin/HEAD); it needs:
-#   `Reverted-fix: <test path>: red at <sha> reverting|mutating <path>...` (produced) or
+#   `Reverted-fix: <test path>: red at <sha> reverting|mutating <path>...` (produced;
+#     a `mutating` line may end ` with patch mutants/<digest>.patch`, read as
+#     no path) or
 #     `Reverted-fix: <test path>: n/a: <reason>` (attested) for each test file
 #     the diff adds or changes, deletions aside. A red line stands while neither
 #     the test nor a path it lists has changed since <sha> in the working tree,
@@ -45,6 +47,8 @@ is_test_path() {
 # A produced red line, by the shape `prove` writes: the head revert-red ran on
 # and the paths it reverted or, with a mutant patch, mutated.
 red_re='^red at ([0-9a-f]{7,64}) (reverting|mutating) ([^[:space:]].*)$'
+# A `mutating` line ends on the patch prove recorded, which is no mutated path.
+mutant_re='^(.*[^[:space:]]) with patch mutants/[0-9a-f]{40,64}\.patch$'
 # A red line stands while neither its test nor a path it reverted or mutated has changed
 # since its head, read against the working tree, untracked files included: a
 # later commit that touches neither keeps it.
@@ -72,7 +76,7 @@ fresh_red() { # fresh_red <top> <test> <sha> <paths>: 0 fresh, 1 not, with why s
 # Phase 4: every test file changed has its Reverted-fix line, and the self-review
 # loop its rounds and its stop.
 gate_phase4() {
-  local base mb top tracked untracked paths p r ok why
+  local base mb top tracked untracked paths p r ok why sha rpaths
   base=$(ship_base_ref --local) || ship_tooling "close 4 reads the diff against origin/HEAD, which cannot be resolved here"
   top=$(git rev-parse --show-toplevel 2>/dev/null) || ship_tooling "close 4 reads the checkout's diff: not inside a git checkout"
   mb=$(git -C "$top" merge-base "$base" HEAD 2>/dev/null) || ship_tooling "close 4 reads the diff against $base: no merge base with HEAD"
@@ -95,7 +99,9 @@ gate_phase4() {
         "n/a: "?*) is_blank "${r#n/a: }" || ok=true ;;
         red*)
           if [[ $r =~ $red_re ]]; then
-            fresh_red "$top" "$p" "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}" && ok=true
+            sha=${BASH_REMATCH[1]} rpaths=${BASH_REMATCH[3]}
+            [ "${BASH_REMATCH[2]}" = mutating ] && [[ $rpaths =~ $mutant_re ]] && rpaths=${BASH_REMATCH[1]}
+            fresh_red "$top" "$p" "$sha" "$rpaths" && ok=true
           else
             [ -n "$why" ] || why="Reverted-fix line for $p is hand-written: run \`run-file prove $p <path>...\`, which writes \`red at <sha> reverting <path>...\`"
           fi ;;

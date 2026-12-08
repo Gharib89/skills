@@ -127,7 +127,8 @@
 # taken out, not the merge base's copy) and any
 # `-- <command>...` tail to it as typed (`revert-red --help` says what the
 # command must be). `--mutant <patch>` passes on too and the line reads `mutating`
-# for `reverting`. On its exit 0
+# for `reverting` plus ` with patch mutants/<digest>.patch`.
+# On its exit 0
 # it appends `Reverted-fix: <test>: red at <sha> reverting <path>...` under
 # `## Evidence`, <sha> the HEAD revert-red ran on; on its exit 1 or 2 it writes
 # nothing and exits with that code, passing revert-red's answer through. It
@@ -177,7 +178,7 @@
 #     closed is null where no phase was open
 #   timing: {run_file, start_to_pr, pr_to_gate, phases{}, row}; a skipped phase
 #     reads `skipped` and a phase with no range `unverified`
-#   prove: {test, paths, red, command[, fix], run_file, head}, revert-red's verdict plus the
+#   prove: {test, paths, red, command[, fix | mutant, mutant_copy], run_file, head}, revert-red's verdict plus the
 #     record and the head, its paths as typed where the line normalises them;
 #     on a refusal revert-red's own answer. <test> must be one of the words of
 #     <command>, character for character, or a node ID under it (<test>::<name>)
