@@ -55,6 +55,9 @@ refusal='To use Codex here, [create a Codex account and connect to github](https
 req='@codex review  🤖 Posted by a ship run.'
 c() { jq -cn --arg a "$1" --arg b "$2" --arg t "$3" --argjson i "$4" '{author: $a, body: $b, created_at: $t, issue: $i}'; }
 comments() { printf '%s\n' "$@" | jq -s .; }   # newest first, as the host answers
+# Fixture times sit inside the refusal's 24h window, relative to now.
+ts() { date -u -d "-$1 seconds" +%Y-%m-%dT%H:%M:%SZ; }
+T0=$(ts 10800) T1=$(ts 10795) TB=$(ts 13200) N0=$(ts 3600) N1=$(ts 3580) N2=$(ts 3570)
 
 ship_unserved() { # <comments-json> [<reviewer login> [<account>]]: the library function over the block
   ( source "$scripts/_lib.sh"
@@ -66,7 +69,7 @@ ask()  { ( cd "$repo" && bash "$scripts/request-review.sh" 7 --reviewer codex 2>
 
 # Case 1: my latest request on PR 5 drew the refusal.
 bot='chatgpt-codex-connector[bot]'
-comments "$(c "$bot" "$refusal" 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)" \
+comments "$(c "$bot" "$refusal" $T1 5)" "$(c me "$req" $T0 5)" \
   > "$SHIP_FAKE/host_repo_recent_comments.1.json"
 check "preflight warns, naming the reviewer and the account" \
   'codex: unserved for me, the reply to its latest request was the refusal "create a Codex account"; the round is skipped' "$(warn)"
@@ -77,8 +80,8 @@ check "not reviewed: unserved, nothing requested" 'false unserved' "$(jq -r '"\(
 check "no comment was posted" '' "$(grep -c '^host_pr_comment	' "$SHIP_FAKE/calls" | sed 's/^0$//')"
 
 # Case 2: the same account, later served (a real review answered its newest request).
-comments "$(c "$bot" 'Codex Review: Didn'"'"'t find any major issues.' 2026-12-08T09:00:30Z 9)" "$(c me "$req" 2026-12-08T09:00:20Z 9)" \
-  "$(c "$bot" "$refusal" 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)" \
+comments "$(c "$bot" 'Codex Review: Didn'"'"'t find any major issues.' $N2 9)" "$(c me "$req" $N1 9)" \
+  "$(c "$bot" "$refusal" $T1 5)" "$(c me "$req" $T0 5)" \
   > "$SHIP_FAKE/host_repo_recent_comments.1.json"
 check "a later served request clears the warning" '' "$(warn)"
 : > "$SHIP_FAKE/calls"
@@ -87,7 +90,7 @@ check_rc "request-review requests as before" 0 "$rc"
 check "the request posted" 'true' "$(jq -r .requested <<<"$out")"
 
 # Case 3: someone else was refused; I never asked.
-comments "$(c "$bot" "$refusal" 2026-12-07T13:39:21Z 5)" "$(c teammate "$req" 2026-12-07T13:39:16Z 5)" \
+comments "$(c "$bot" "$refusal" $T1 5)" "$(c teammate "$req" $T0 5)" \
   > "$SHIP_FAKE/host_repo_recent_comments.1.json"
 check "another account's refusal is no evidence about mine" '' "$(warn)"
 
@@ -101,17 +104,25 @@ rm -f "$SHIP_FAKE/host_repo_recent_comments.1.fail"
 
 # Near misses, each read as no refusal for me: the bot's reply sits on another PR
 # or before my request; or the refusal is not the reply's text.
-check "a refusal on another PR is not the reply to my request" '' "$(ship_unserved "$(comments "$(c "$bot" "$refusal" 2026-12-07T13:39:21Z 6)" "$(c me "$req" 2026-12-07T13:39:16Z 5)")")"
-check "a refusal posted before my request is not its reply" '' "$(ship_unserved "$(comments "$(c me "$req" 2026-12-07T13:39:16Z 5)" "$(c "$bot" "$refusal" 2026-12-07T13:00:00Z 5)")")"
-check "a reply that is not the refusal clears me" '' "$(ship_unserved "$(comments "$(c "$bot" 'Codex Review: Didn'"'"'t find any major issues.' 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)")")"
+check "a refusal on another PR is not the reply to my request" '' "$(ship_unserved "$(comments "$(c "$bot" "$refusal" $T1 6)" "$(c me "$req" $T0 5)")")"
+check "a refusal posted before my request is not its reply" '' "$(ship_unserved "$(comments "$(c me "$req" $T0 5)" "$(c "$bot" "$refusal" $TB 5)")")"
+check "a reply that is not the refusal clears me" '' "$(ship_unserved "$(comments "$(c "$bot" 'Codex Review: Didn'"'"'t find any major issues.' $T1 5)" "$(c me "$req" $T0 5)")")"
 check "my newer request still unanswered leaves the older refusal deciding" 'create a Codex account' \
-  "$(ship_unserved "$(comments "$(c me "$req" 2026-12-08T09:00:00Z 9)" "$(c "$bot" "$refusal" 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)")")"
+  "$(ship_unserved "$(comments "$(c me "$req" $N0 9)" "$(c "$bot" "$refusal" $T1 5)" "$(c me "$req" $T0 5)")")"
 check "the text matches in any case" 'create a Codex account' \
-  "$(ship_unserved "$(comments "$(c "$bot" 'TO USE CODEX HERE, CREATE A CODEX ACCOUNT' 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)")")"
+  "$(ship_unserved "$(comments "$(c "$bot" 'TO USE CODEX HERE, CREATE A CODEX ACCOUNT' $T1 5)" "$(c me "$req" $T0 5)")")"
 check "a Login: without [bot] still matches" 'create a Codex account' \
-  "$(ship_unserved "$(comments "$(c "$bot" "$refusal" 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)")" chatgpt-codex-connector)"
+  "$(ship_unserved "$(comments "$(c "$bot" "$refusal" $T1 5)" "$(c me "$req" $T0 5)")" chatgpt-codex-connector)"
 check "the account matches in any case" 'create a Codex account' \
-  "$(ship_unserved "$(comments "$(c "$bot" "$refusal" 2026-12-07T13:39:21Z 5)" "$(c Me "$req" 2026-12-07T13:39:16Z 5)")" "$bot" ME)"
+  "$(ship_unserved "$(comments "$(c "$bot" "$refusal" $T1 5)" "$(c Me "$req" $T0 5)")" "$bot" ME)"
+old=$(ts 200000) oldr=$(ts 199995)
+check "a refusal older than 24h is stale, so the account is asked again" '' \
+  "$(ship_unserved "$(comments "$(c "$bot" "$refusal" "$oldr" 5)" "$(c me "$req" "$old" 5)")")"
+comments "$(c "$bot" "$refusal" "$oldr" 5)" "$(c me "$req" "$old" 5)" > "$SHIP_FAKE/host_repo_recent_comments.1.json"
+check "a stale refusal draws no warning" '' "$(warn)"
+out=$(ask); rc=$?
+check_rc "request-review posts again past the window" 0 "$rc"
+check "the re-request posted" 'true' "$(jq -r .requested <<<"$out")"
 check "malformed comments are no evidence" '' "$(ship_unserved 'not json')"
 
 # request-review over a failed read requests as usual.
