@@ -60,6 +60,14 @@ _Avoid_: cloud run, headless, autopilot
 An attended Ship run a human starts on an issue whose earlier run left its PR open at the merge gate, attended or unattended. It takes the PR's unresolved review threads, opened by a writer or a profile reviewer (on Azure DevOps, which grades no writer, a profile reviewer only), whose latest comment is not Ship's own, the authoritative comments left on its PR since the head push (less Ship's own), and any feedback the human gives at the start as the change to make, and works it on the same claim, branch and PR, ending at a fresh merge gate. It needs the claim to be the human's own and one open PR on the issue's branch; with no feedback it stops before any change.
 _Avoid_: iteration, follow-up run
 
+**Audit run**:
+An attended Ship run the owner starts on a **contributor PR**, one opened by someone else, by hand or by a Ship run on another machine, to take it to the merge gate. It reads the PR's gate, merges the current base in and repairs what the merge breaks, proves the head locally and with the live checks the profile's Verification entries select, runs a review round, fixes each finding on the PR's own branch, records the owner's merge in a Run file of its own, and ends with the machine as it found it, apart from what the owner chose to keep.
+_Avoid_: PR audit skill, owner review, rework (a rework run reworks a PR an earlier run of the same issue left open)
+
+**Audit ledger**:
+What an audit run records as it starts or creates anything on the machine: processes and servers, containers, an emulator it booted, files left in the worktree, accounts and rows in a local database, and migrations applied to a shared one. Its cleanup removes every entry the owner did not choose to keep, never a secret the owner asked to keep, and reports what it could not undo.
+_Avoid_: cleanup list, teardown list
+
 **Resumed run**:
 An attended Ship run continued through `/ship-run <issue> --resume` in a session that did not start it or lost it (a `claude --resume`, a T3 thread after a restart). Preflight admits it only when the claim is the caller's alone, the issue's Run file exists and one worktree is on the issue's branch; it enters that worktree, takes the claim bare, skips `isolate` and `run-file init`, and continues from the Run file's open phase. The fresh invocation is what reloads ship's text and frontmatter hooks, so a run is never continued by "continue".
 _Avoid_: continued run, restarted run
