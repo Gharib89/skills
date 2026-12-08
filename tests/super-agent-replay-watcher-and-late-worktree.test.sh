@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# What the wake command starts and leaves behind: the watcher as a `systemd-run --user`
-# unit (outside the thread's scope, which T3 stops when it parks the session), its
-# output in a log beside the ledger; and a worktree launch recorded once T3 has created
-# the thread's worktree, waiting a bounded time for its path.
+# Replay: on 2026-12-08 (issue #1596) the wake command's watcher died twice at the
+# end of the super agent's turn, leaving no lock, no `Watcher:` line and no log, and
+# two triage launches (#1588, #1595) answered `record-failed` because `launch.sh
+# record` ran before T3 had created the thread's worktree. The incident version is
+# super-agent 0.68.0 (21d84bbe): `setsid` inside the thread's systemd scope, which T3
+# stops when it parks the session, output to /dev/null, and record called at once.
+# The fixture is hand-built through tests/super-agent-fake.sh. Fixed: the watcher is a
+# `systemd-run --user` unit with its output in a log beside the ledger, and record
+# waits a bounded time for the worktree path.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -45,11 +50,22 @@ check "a worktree that never shows is record-failed after the bound" '[{"reason"
 check "without hanging" yes "$([ $((SECONDS - start)) -lt 30 ] && echo yes)"
 
 fresh
-for v in ten 99999999999999999999; do
+for v in ten 10000 99999999999999999999; do
   out=$(SA_WORKTREE_WAIT=$v W); rc=$?
   check "a wait of $v is refused by name" "2 SA_WORKTREE_WAIT must be a whole number of seconds below 10000" \
     "$rc $(J | jq -r .error)"
 done
+
+fresh
+start=$SECONDS
+out=$(SA_T3_WORKTREE_AFTER=never SA_WORKTREE_WAIT=0 W)
+check "a wait of 0 is accepted and reads once" '[{"reason":"launch","launch":"record-failed"}]' "$(E acme/widgets#9)"
+check "without sleeping" yes "$([ $((SECONDS - start)) -lt 30 ] && echo yes)"
+
+fresh
+out=$(SA_T3_WORKTREE_AFTER=1 SA_WORKTREE_WAIT=9999 W); rc=$?
+check "a wait of 9999 is accepted" 0 "$rc"
+check "and a path on the first read is recorded" "$SA_FAKE/wt/feat/add-a-gadget-9" "$(jq -r '.entries["acme/widgets#9"].worktree' "$led")"
 
 sa_stop_watcher "$led"
 finish
