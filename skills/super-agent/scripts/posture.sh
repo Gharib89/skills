@@ -89,11 +89,6 @@ esac
 case $cmd in away|back) sa_write "$file" "$doc" ;; esac
 
 post=$(sa_posture "$ledger" "$fleet") || { printf '%s\n' "$post"; exit 2; }
-# `away` starts a need thread for each open blocking need, `back` closes them (need-thread.sh)
-nt=null
-case $cmd in away|back) nt=$(bash "$(dirname "${BASH_SOURCE[0]}")/need-thread.sh" --ledger "$ledger" --fleet "$fleet" "$cmd") \
-  || { printf 'posture: need-thread %s failed\n' "$cmd" >&2
-       nt=$(jq -cn --arg c "$cmd" --arg e "$(jq -r '.error? // empty' <<<"$nt" 2>/dev/null)" '{error: ("need-thread \($c) failed" + (if $e == "" then "" else ": \($e)" end))}'); } ;; esac
 publish=null rc=0
 want=$(jq -r '.publish // empty' <<<"$post")
 case $cmd in back|show) want='' ;; esac
@@ -117,5 +112,12 @@ if [ -n "$want" ] && [ "$want" != "$(jq -r '.published // empty' <<<"$doc")" ]; 
     rc=1
   fi
 fi
+# `away` starts a need thread for each open blocking need, `back` closes them (need-thread.sh),
+# after the posture file's lock is let go: a start's T3 calls outlast the 30 seconds a `tick` waits
+sa_unlock
+nt=null
+case $cmd in away|back) nt=$(bash "$(dirname "${BASH_SOURCE[0]}")/need-thread.sh" --ledger "$ledger" --fleet "$fleet" "$cmd") \
+  || { printf 'posture: need-thread %s failed\n' "$cmd" >&2
+       nt=$(jq -cn --arg c "$cmd" --arg e "$(jq -r '.error? // empty' <<<"$nt" 2>/dev/null)" '{error: ("need-thread \($c) failed" + (if $e == "" then "" else ": \($e)" end))}'); } ;; esac
 jq -cn --argjson p "$post" --argjson s "$publish" --argjson n "$nt" '{posture: $p, publish: $s, need_threads: $n}'
 exit "$rc"

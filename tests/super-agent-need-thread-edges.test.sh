@@ -114,13 +114,37 @@ printf '#!/usr/bin/env bash\nif [ "$1 $2" = "thread start" ]; then SA_LOCK_TRIES
 PATH="$tmp/wrap:$PATH" S >/dev/null
 check "an answer typed during the start is written, and the thread it made only closes" '0 null [{"id":"th-new-1","why":"elsewhere","dropped":false}]' \
   "$(cat "$tmp/answer-rc") $(nthread 88 | jq -c .id) $(nthread 88 | jq -c .closing)"
+# mid_start <command>: the wrapper t3 runs <command> once, as the first thread start begins
+mid_start() {
+  printf '#!/usr/bin/env bash\nif [ "$1 $2" = "thread start" ] && [ ! -e "%s/mid-ran" ]; then touch "%s/mid-ran"; %s >/dev/null 2>&1; fi\nexec "%s/bin/t3" "$@"\n' \
+    "$tmp" "$tmp" "$1" "$tmp" > "$tmp/wrap/t3"
+  rm -f "$tmp/mid-ran"
+}
+for c in "unneed|bash $PWD/$s/ledger.sh --ledger $led unneed $repo#88|cleared_needs|cleared" \
+    "need|bash $PWD/$s/ledger.sh --ledger $led need $repo#88 --action 'Close widgets#88 instead' --reason merge-gate --why 'asked again' --option 'Close it: done' --option 'Keep it: open'|needs|replaced" \
+    "back|bash $PWD/$s/need-thread.sh --ledger $led --fleet $fleet back|needs|back"; do
+  IFS='|' read -r name cmd list why <<<"$c"
+  fresh; need88
+  SA_NOW=$(at '2026-11-23 14:00'); away 13:50 17:00
+  mid_start "$cmd"
+  PATH="$tmp/wrap:$PATH" S >/dev/null
+  check "$name during the start: the thread it made only closes, why $why" "null [{\"id\":\"th-new-1\",\"why\":\"$why\",\"dropped\":false}] null" \
+    "$(jq -c --arg l "$list" --arg k "$repo#88" '[.[$l][] | select(.key == $k)] | last | .need_thread | "\(.id // null | tojson) \(.closing | tojson) \(.starting // null | tojson)"' -r "$led")"
+done
+for c in '13:58:01:0' '13:58:00:1'; do
+  IFS=: read -r h m sec want <<<"$c"
+  fresh; need88
+  SA_NOW=$(at '2026-11-23 14:00'); away 13:50 17:00
+  jq -c --arg at "2026-11-23T$h:$m:${sec}Z" '.needs[0].need_thread = {starting: {at: $at, pid: 1}}' "$led" > "$tmp/t" && mv "$tmp/t" "$led"
+  NT away >/dev/null
+  check "a claim $((120 - 10#$sec)) seconds old starts $want (the bound is 120)" "$want" "$(starts)"
+done
 fresh; need88
-SA_NOW=$(at '2026-11-23 14:00')
-jq -c '.needs[0].need_thread = {starting: {at: "2026-11-23T13:59:30Z", pid: 1}}' "$led" > "$tmp/t" && mv "$tmp/t" "$led"
-away 13:50 17:00; P away >/dev/null
-check "a need claimed by a start in flight is not started twice" 0 "$(starts)"
-SA_NOW=$(at '2026-11-23 14:05'); NT away >/dev/null
-check "a claim older than the bound reads as free" 1 "$(starts)"
+SA_NOW=$(at '2026-11-23 14:00'); away 13:50 17:00
+printf '#!/usr/bin/env bash\n[ "$1 $2" != "thread start" ] || [ ! -e "%s.lock" ] || echo locked >> "%s/plocked"\nexec "%s/bin/t3" "$@"\n' \
+  "$post" "$tmp" "$tmp" > "$tmp/wrap/t3"
+PATH="$tmp/wrap:$PATH" P away >/dev/null
+check "posture away starts its threads with the posture file unlocked" 'none 1' "$([ -e "$tmp/plocked" ] && echo locked || echo none) $(starts)"
 
 # --- posture reports the need threads it started, or why it could not ------------------------
 fresh; need88

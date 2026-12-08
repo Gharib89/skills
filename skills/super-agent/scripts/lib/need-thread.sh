@@ -114,7 +114,8 @@ nt_set() {
 # seconds (unbounded where `timeout` is missing), past the 30 seconds a waiting ledger writer
 # gives up after, so the lock only claims the need (`starting`) and is let go for the start; the
 # result is written under it again, and only while the claim is still this start's (the mark goes
-# last, shell-state.md). A claim younger than 120 seconds is a start in flight: nothing starts.
+# last, shell-state.md). A claim younger than 120 seconds is a start in flight: nothing starts
+# (with `timeout`, a start is at most 90 seconds: the project read, the ask and the fallback).
 # A claim an answer, `unneed`, a new action or `back` took over closes the thread made.
 # Leaves $nt_result {key, started, thread, via}.
 nt_launch() {
@@ -122,7 +123,8 @@ nt_launch() {
   key=$(jq -r .key <<<"$need") action=$(jq -r .action <<<"$need")
   nt_config
   jq -e --arg k "$key" --argjson now "$(sa_now_s)" "$sa_jq_norm$sa_jq_iso"'any((.needs // [])[]; (.key | norm_repo) == ($k | norm_repo)
-      and (.need_thread.starting.at // null) != null and $now - (.need_thread.starting.at | iso_s) < 120)' <<<"$doc" >/dev/null && return 0
+      and (.need_thread.starting.at // null) != null and $now - (.need_thread.starting.at | iso_s) < 120)' <<<"$doc" >/dev/null
+  case $? in 0) return 0 ;; 1) ;; *) sa_tooling "$ledger: cannot read the start claim of $key" ;; esac
   claim=$(jq -cn --arg at "$(nt_now)" --argjson p "$$" '{at: $at, pid: $p}')
   sa_update "$ledger" "$sa_jq_norm"'.needs |= map(if (.key | norm_repo) == ($k | norm_repo) then .need_thread.starting = $c else . end)' --arg k "$key" --argjson c "$claim"
   sa_unlock
@@ -138,7 +140,8 @@ nt_launch() {
   at=$(jq -c --arg k "$key" --argjson c "$claim" "$sa_jq_norm"'first(((.needs // []) | to_entries[] | ["needs", .key, .value]),
       ((.cleared_needs // []) | to_entries | reverse[] | ["cleared_needs", .key, .value])
     | select((.[2].key | norm_repo) == ($k | norm_repo))
-    | .[2].need_thread.starting as $s | [.[0], .[1], if $s == $c then "mine" else ($s.why // (if .[0] == "needs" then "replaced" else "cleared" end)) end]) // null' <<<"$doc")
+    | .[2].need_thread.starting as $s | [.[0], .[1], if $s == $c then "mine" else ($s.why // (if .[0] == "needs" then "replaced" else "cleared" end)) end]) // null' <<<"$doc") \
+    || sa_tooling "$ledger: cannot find $key after its start (thread ${id:-none})"
   if [ "$(jq -r '.[2]? // ""' <<<"$at")" = mine ]; then
     nt_set "$key" "$4" "$id" "$via" "$title" "$(case $rc in 1) echo true ;; 2) [ -n "$3" ] && echo unknown || echo false ;; *) echo false ;; esac)"
   elif [ "$at" != null ]; then
