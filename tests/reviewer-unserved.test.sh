@@ -56,10 +56,10 @@ req='@codex review  🤖 Posted by a ship run.'
 c() { jq -cn --arg a "$1" --arg b "$2" --arg t "$3" --argjson i "$4" '{author: $a, body: $b, created_at: $t, issue: $i}'; }
 comments() { printf '%s\n' "$@" | jq -s .; }   # newest first, as the host answers
 
-ship_unserved() { # <comments-json> [<login>]: the library function over the block, as me
+ship_unserved() { # <comments-json> [<reviewer login> [<account>]]: the library function over the block
   ( source "$scripts/_lib.sh"
-    row=$(ship_reviewers "$(cat "$repo/docs/agents/ship.md")" | jq -c ".[] | select(.name == \"codex\") | .login = \"${2:-$bot}\"")
-    ship_reviewer_unserved "$1" "$row" me )
+    row=$(ship_reviewers "$(cat "$repo/docs/agents/ship.md")" | jq -c --arg l "${2:-$bot}" '.[] | select(.name == "codex") | .login = $l')
+    ship_reviewer_unserved "$1" "$row" "${3:-me}" )
 }
 warn() { ( cd "$repo" && bash "$scripts/preflight.sh" none 2>/dev/null ) | jq -r '[.warnings[] | select(test("codex"))] | join("; ")'; }
 ask()  { ( cd "$repo" && bash "$scripts/request-review.sh" 7 --reviewer codex 2>/dev/null ); }
@@ -106,8 +106,12 @@ check "a refusal posted before my request is not its reply" '' "$(ship_unserved 
 check "a reply that is not the refusal clears me" '' "$(ship_unserved "$(comments "$(c "$bot" 'Codex Review: Didn'"'"'t find any major issues.' 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)")")"
 check "my newer request still unanswered leaves the older refusal deciding" 'create a Codex account' \
   "$(ship_unserved "$(comments "$(c me "$req" 2026-12-08T09:00:00Z 9)" "$(c "$bot" "$refusal" 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)")")"
-check "the text matches in any case, and a Login: without [bot] still matches" 'create a Codex account' \
-  "$(ship_unserved "$(comments "$(c "$bot" 'TO USE CODEX HERE, CREATE A CODEX ACCOUNT' 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)")" chatgpt-codex-connector)"
+check "the text matches in any case" 'create a Codex account' \
+  "$(ship_unserved "$(comments "$(c "$bot" 'TO USE CODEX HERE, CREATE A CODEX ACCOUNT' 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)")")"
+check "a Login: without [bot] still matches" 'create a Codex account' \
+  "$(ship_unserved "$(comments "$(c "$bot" "$refusal" 2026-12-07T13:39:21Z 5)" "$(c me "$req" 2026-12-07T13:39:16Z 5)")" chatgpt-codex-connector)"
+check "the account matches in any case" 'create a Codex account' \
+  "$(ship_unserved "$(comments "$(c "$bot" "$refusal" 2026-12-07T13:39:21Z 5)" "$(c Me "$req" 2026-12-07T13:39:16Z 5)")" "$bot" ME)"
 check "malformed comments are no evidence" '' "$(ship_unserved 'not json')"
 
 # request-review over a failed read requests as usual.
