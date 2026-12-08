@@ -71,3 +71,5 @@ check "and prints the usage line" yes "$(grep -q 'usage: revert-red' "$T/err" &&
 check_rc "--mutant beside --fix is tooling" 2 "$(rc tests/moved.test.sh moved.sh --fix HEAD --mutant "$good")"
 check "and says to give one" yes "$(grep -q 'give one' "$T/err" && echo yes || echo no)"
 check "the working tree is untouched" "$(cat "$repo/moved.sh")" "moved() { echo n; }"
+
+finish
