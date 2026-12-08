@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.101.0 (2026-12-08)
+
+### Features
+
+- **ship-run**: A report-only audit for a fork's PR, and an audit section in the verdict
+  ([#1615](https://github.com/Gharib89/skills/pull/1615),
+  [`f1d02a9`](https://github.com/Gharib89/skills/commit/f1d02a9242664f47994b24d365d75d9eeddd2057))
+
+
 ## v0.100.0 (2026-12-08)
 
 ### Features
