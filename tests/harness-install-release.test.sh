@@ -72,6 +72,21 @@ install UNAME_S=Darwin UNAME_M=arm64 -- rawtool v1.2.3
 check_rc "a raw binary asset, named by tag, OS and architecture, installs" 0 "$rc"
 check "under the tool's own name" "rawtool" "$(installed)"
 
+# Git Bash on Windows: the .zip asset, the binary named <tool>.exe inside it,
+# and a checksums line in binary mode (`*<asset>`).
+if command -v zip >/dev/null && command -v unzip >/dev/null; then
+  cp "$fixture/pkg/faketool" "$fixture/pkg/faketool.exe"
+  (cd "$fixture/pkg" && zip -q "$d/faketool_1.2.3_windows_amd64.zip" faketool.exe)
+  cp "$d/sums.txt" "$fixture/sums.unix"
+  echo "$(sha "$d/faketool_1.2.3_windows_amd64.zip") *faketool_1.2.3_windows_amd64.zip" >> "$d/sums.txt"
+  install UNAME_S=MINGW64_NT-10.0 -- faketool v1.2.3
+  check_rc "on Git Bash the .zip asset installs" 0 "$rc"
+  check "as <tool>.exe" "faketool.exe" "$(installed)"
+  cp "$fixture/sums.unix" "$d/sums.txt"
+else
+  skipped "the Windows .zip asset: no zip or unzip on this host"
+fi
+
 cp "$d/faketool_1.2.3_linux_amd64.tar.gz" "$fixture/good.tgz"
 printf 'corrupt' >> "$d/faketool_1.2.3_linux_amd64.tar.gz"
 install -- faketool v1.2.3

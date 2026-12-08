@@ -20,6 +20,8 @@ set -uo pipefail
 # >>> setup-harness configuration
 # One row per catalog entry carrying `Release:`, wired here or not, from that line:
 #   <tool>|<owner/repo>|<asset>|<checksums>
+# <tool> is the entry's `###` heading and the binary's name inside the asset:
+#   actionlint|rhysd/actionlint|actionlint_{version}_{os}_{arch}.{archive}|actionlint_{version}_checksums.txt
 # In <asset> and <checksums>: {tag} is <version> as given, {version} the same
 # without its leading v, {os} linux, darwin or windows, {arch} amd64 or arm64,
 # {x64} the same with amd64 spelled x64, {archive} tar.gz, or zip on Windows.
@@ -31,8 +33,8 @@ die() { echo "install-release: $*" >&2; exit 1; }
 tool=$1 tag=$2 version=${2#v}
 [ "${CLAUDE_CODE_REMOTE:-}" = true ] && die "$tool: release downloads are blocked in a cloud session; install Go"
 
-row=$(printf '%s\n' "$RELEASES" | grep -m1 "^$tool|") \
-  || die "$tool: no release row in .claude/hooks/install-release.sh"
+row=$(printf '%s\n' "$RELEASES" | awk -F'|' -v t="$tool" '$1 == t { print; exit }')
+[ -n "$row" ] || die "$tool: no release row in .claude/hooks/install-release.sh"
 IFS='|' read -r _ repo asset sums <<<"$row"
 
 exe=
@@ -72,6 +74,6 @@ case $asset in
   *.zip) unzip -q "$tmp/$asset" "$tool$exe" -d "$tmp/x" ;;
   *) cp "$tmp/$asset" "$tmp/x/$tool$exe" ;;
 esac || die "$asset: no $tool$exe inside"
-chmod +x "$tmp/x/$tool$exe"
+chmod +x "$tmp/x/$tool$exe" || die "$tool: cannot make it executable"
 mkdir -p "$HOME/.local/bin" || die "$tool: cannot create $HOME/.local/bin"
 mv "$tmp/x/$tool$exe" "$HOME/.local/bin/$tool$exe" || die "$tool: cannot write $HOME/.local/bin"
