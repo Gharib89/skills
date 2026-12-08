@@ -55,8 +55,10 @@ refusal='To use Codex here, [create a Codex account and connect to github](https
 req='@codex review  🤖 Posted by a ship run.'
 c() { jq -cn --arg a "$1" --arg b "$2" --arg t "$3" --argjson i "$4" '{author: $a, body: $b, created_at: $t, issue: $i}'; }
 comments() { printf '%s\n' "$@" | jq -s .; }   # newest first, as the host answers
-# Fixture times sit inside the refusal's 24h window, relative to now.
-ts() { date -u -d "-$1 seconds" +%Y-%m-%dT%H:%M:%SZ; }
+# The run's clock is pinned (SHIP_NOW, 2026-12-08T00:00:00Z); a fixture time is
+# that many seconds before it, inside the refusal's 24h window unless stated.
+export SHIP_NOW=1796688000
+ts() { date -u -d "@$((SHIP_NOW - $1))" +%Y-%m-%dT%H:%M:%SZ; }
 T0=$(ts 10800) T1=$(ts 10795) TB=$(ts 13200) N0=$(ts 3600) N1=$(ts 3580) N2=$(ts 3570)
 
 ship_unserved() { # <comments-json> [<reviewer login> [<account>]]: the library function over the block
@@ -123,6 +125,12 @@ check "a stale refusal draws no warning" '' "$(warn)"
 out=$(ask); rc=$?
 check_rc "request-review posts again past the window" 0 "$rc"
 check "the re-request posted" 'true' "$(jq -r .requested <<<"$out")"
+check "a refusal 86399s old is inside the window" 'create a Codex account' \
+  "$(ship_unserved "$(comments "$(c "$bot" "$refusal" "$(ts 86399)" 5)" "$(c me "$req" "$(ts 90000)" 5)")")"
+check "a refusal exactly 86400s old is at the edge, so stale" '' \
+  "$(ship_unserved "$(comments "$(c "$bot" "$refusal" "$(ts 86400)" 5)" "$(c me "$req" "$(ts 90000)" 5)")")"
+check "SHIP_UNSERVED_WINDOW moves the edge" '' \
+  "$(SHIP_UNSERVED_WINDOW=60 ship_unserved "$(comments "$(c "$bot" "$refusal" "$T1" 5)" "$(c me "$req" "$T0" 5)")")"
 check "malformed comments are no evidence" '' "$(ship_unserved 'not json')"
 
 # request-review over a failed read requests as usual.

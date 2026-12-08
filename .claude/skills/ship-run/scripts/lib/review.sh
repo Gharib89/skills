@@ -63,12 +63,13 @@ ship_reviewer_derive() {
 # comment by <account> opening with the block's `Request: comment <phrase>`; its
 # answer is the reviewer's first comment on that PR at or after it. The latest
 # answered request decides, but only while its reply is under 24h old
-# (SHIP_UNSERVED_WINDOW seconds): a refused account posts no further request, so
-# only age lets one that has since been connected through, by one new request.
+# (SHIP_UNSERVED_WINDOW seconds; SHIP_NOW, an epoch, pins the clock for tests):
+# a refused account posts no further request, so only age lets one that has
+# since been connected through, by one new request.
 # No answered request, a block with no `Unserved-reply:` or comment transport:
 # nothing, because no evidence must not cost a round.
 ship_reviewer_unserved() {
-  jq -r --argjson row "$2" --arg me "$3" --argjson win "${SHIP_UNSERVED_WINDOW:-86400}" "$SHIP_LOGIN_NORM"'
+  jq -r --argjson row "$2" --arg me "$3" --argjson win "${SHIP_UNSERVED_WINDOW:-86400}" --argjson now "${SHIP_NOW:-null}" "$SHIP_LOGIN_NORM"'
     ($row.unserved_reply // "") as $needle
     | (($row.request // "") | select(startswith("comment ")) | ltrimstr("comment ")) as $phrase
     | if $needle == "" or ($row.login // "") == "" then empty else
@@ -80,7 +81,7 @@ ship_reviewer_unserved() {
                                and (.author | norm) == ($row.login | norm))]
             | sort_by(.created_at) | first // empty]
         | first // empty
-        | select(now - (.created_at | fromdateiso8601) < $win)
+        | select(($now // now) - (.created_at | fromdateiso8601) < $win)
         | select((.body | ascii_downcase) | contains($needle | ascii_downcase))
         | $needle
       end' <<<"$1" 2>/dev/null
