@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.70.0 (2026-12-08)
+
+### Features
+
+- **super-agent**: The posture script mirrors the publish switch to every linked machine
+  ([#1599](https://github.com/Gharib89/skills/pull/1599),
+  [`5c23ef7`](https://github.com/Gharib89/skills/commit/5c23ef7161d15ca4dcebb805693d84488bd66fb2))
+
+
 ## v0.69.0 (2026-12-08)
 
 ### Features
