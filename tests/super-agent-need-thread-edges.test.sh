@@ -98,4 +98,37 @@ PATH="$tmp/wrap:$PATH" NT poll >/dev/null
 check "a poll that marked one need asked reads the next thread with the ledger unlocked" 'true true none' \
   "$(nthread 88 | jq -r .asked) $(nthread 55 | jq -r .asked) $([ -e "$tmp/locked" ] && echo locked || echo none)"
 
+# --- a start runs with the ledger unlocked, its need claimed ------------------------------------
+fresh; need88
+SA_NOW=$(at '2026-11-23 14:00'); away 13:50 17:00
+rm -f "$tmp/locked"
+printf '#!/usr/bin/env bash\n[ "$1 $2" != "thread start" ] || [ ! -e "%s.lock" ] || echo locked >> "%s/locked"\nexec "%s/bin/t3" "$@"\n' \
+  "$led" "$tmp" "$tmp" > "$tmp/wrap/t3"
+PATH="$tmp/wrap:$PATH" S >/dev/null
+check "a raise starts its thread with the ledger unlocked, and the claim is gone after" 'th-new-1 none null' \
+  "$(nthread 88 | jq -r .id) $([ -e "$tmp/locked" ] && echo locked || echo none) $(nthread 88 | jq -c .starting)"
+fresh; need88
+SA_NOW=$(at '2026-11-23 14:00'); away 13:50 17:00
+printf '#!/usr/bin/env bash\nif [ "$1 $2" = "thread start" ]; then SA_LOCK_TRIES=20 bash "%s/ledger.sh" --ledger "%s" answer "88 1" >/dev/null 2>&1; echo $? > "%s/answer-rc"; fi\nexec "%s/bin/t3" "$@"\n' \
+  "$PWD/$s" "$led" "$tmp" "$tmp" > "$tmp/wrap/t3"
+PATH="$tmp/wrap:$PATH" S >/dev/null
+check "an answer typed during the start is written, and the thread it made only closes" '0 null [{"id":"th-new-1","why":"elsewhere","dropped":false}]' \
+  "$(cat "$tmp/answer-rc") $(nthread 88 | jq -c .id) $(nthread 88 | jq -c .closing)"
+fresh; need88
+SA_NOW=$(at '2026-11-23 14:00')
+jq -c '.needs[0].need_thread = {starting: {at: "2026-11-23T13:59:30Z", pid: 1}}' "$led" > "$tmp/t" && mv "$tmp/t" "$led"
+away 13:50 17:00; P away >/dev/null
+check "a need claimed by a start in flight is not started twice" 0 "$(starts)"
+SA_NOW=$(at '2026-11-23 14:05'); NT away >/dev/null
+check "a claim older than the bound reads as free" 1 "$(starts)"
+
+# --- posture reports the need threads it started, or why it could not ------------------------
+fresh; need88
+SA_NOW=$(at '2026-11-23 14:00')
+check "away carries the threads it started" '["th-new-1"]' "$(P away | jq -c '[.need_threads.started[].thread]')"
+fresh; need88
+SA_NOW=$(at '2026-11-23 14:00')
+printf '{"need_thread": 5}\n' > "$fleet"
+check "a failed need-thread away is in the answer, not on stderr only" true "$(P away 2>/dev/null | jq -c '.need_threads | has("error")')"
+
 finish

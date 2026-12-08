@@ -219,7 +219,10 @@ duration to the clock time it ends.
   Typed in off hours, it lasts until work hours next end.
 
 `posture.sh` exit 1 means the posture is set but publishing did not switch:
-tell the owner, quoting `publish.status`; the next tick retries.
+tell the owner, quoting `publish.status`; the next tick retries. A
+`need_threads.error` in its answer means no need thread started for the open
+needs and nothing retries: tell the owner, quoting it, and run `away` again once
+it is fixed.
 
 **Off hours** is the clock: a day outside the fleet file's `work_week` or a time
 outside its `work_hours`. It means "do not reach me": a blocking need raised

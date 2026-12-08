@@ -144,9 +144,11 @@ ledger_needs() {
         // {error: "\($t): not a reply to an open need, <ticket> <option>"}) catch {error: .}' <<<"$doc")
     [ -n "$text" ] || sa_tooling "answer: jq failed reading $ledger"
     jq -e 'has("error")' <<<"$text" >/dev/null && sa_fail "$(jq -r .error <<<"$text")"
-    # the first answer wins: the need's current need thread is closed, for its cleanup row
+    # the first answer wins: the need's current need thread is closed, for its cleanup row, and
+    # one a start in flight makes closes too
     key=$(jq -r .key <<<"$text")
-    [ "$(jq -r --arg k "$key" "$sa_jq_norm"'[(.needs // [])[] | select((.key | norm_repo) == ($k | norm_repo) and (.need_thread.id // null) != null)] | length' <<<"$doc")" = 0 ] \
+    [ "$(jq -r --arg k "$key" "$sa_jq_norm"'[(.needs // [])[] | select((.key | norm_repo) == ($k | norm_repo)
+        and ((.need_thread.id // null) != null or (.need_thread.starting // null) != null))] | length' <<<"$doc")" = 0 ] \
       || sa_update "$ledger" "$sa_jq_norm$sa_jq_needs"'.needs |= map(if (.key | norm_repo) == ($k | norm_repo) then need_thread_close("elsewhere") else . end)' --arg k "$key"
     printf '%s\n' "$text" ;;
   esac

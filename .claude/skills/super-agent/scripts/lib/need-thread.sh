@@ -6,7 +6,8 @@
 # question shows as `Input`. The thread ends on `Answer: <n>` (or `Answer: other` with the
 # owner's words above it), which `nt_poll` reads. The thread is a field on the need
 # (`need_thread`, never an entry), {id, title, via: ask|notify, started, asked, answer, retry,
-# [unknown,] closing: [{id, why, dropped}]}: `id` the one current thread (null once closed), `retry`
+# [unknown,] [starting,] closing: [{id, why, dropped}]}: `starting` {at, pid[, why]} a start in
+# flight (nt_launch), `id` the one current thread (null once closed), `retry`
 # true when no start made a thread, so each poll starts it again, `unknown` true when an ask may
 # have made a thread it did not name, so a poll runs the fallback after the wait, `closing` the
 # threads the pinned thread's super agent still has to answer as "answered elsewhere" and settle,
@@ -109,11 +110,22 @@ nt_set() {
 # command failed. Both failing leaves no current thread, a `failed` log line and `retry`; an ask
 # that may have made a thread it did not name leaves an `unknown` line and `unknown`, for the
 # poll's fallback after the wait; a fallback alone that did so starts nothing more.
+# The caller holds the ledger lock, $doc read under it. A start is up to three T3 calls of 30
+# seconds (unbounded where `timeout` is missing), past the 30 seconds a waiting ledger writer
+# gives up after, so the lock only claims the need (`starting`) and is let go for the start; the
+# result is written under it again, and only while the claim is still this start's (the mark goes
+# last, shell-state.md). A claim younger than 120 seconds is a start in flight: nothing starts.
+# A claim an answer, `unneed`, a new action or `back` took over closes the thread made.
 # Leaves $nt_result {key, started, thread, via}.
 nt_launch() {
-  local need=$1 title=$2 key action id='' via='' ev rc=1
+  local need=$1 title=$2 key action id='' via='' ev rc=1 claim at
   key=$(jq -r .key <<<"$need") action=$(jq -r .action <<<"$need")
   nt_config
+  jq -e --arg k "$key" --argjson now "$(sa_now_s)" "$sa_jq_norm$sa_jq_iso"'any((.needs // [])[]; (.key | norm_repo) == ($k | norm_repo)
+      and (.need_thread.starting.at // null) != null and $now - (.need_thread.starting.at | iso_s) < 120)' <<<"$doc" >/dev/null && return 0
+  claim=$(jq -cn --arg at "$(nt_now)" --argjson p "$$" '{at: $at, pid: $p}')
+  sa_update "$ledger" "$sa_jq_norm"'.needs |= map(if (.key | norm_repo) == ($k | norm_repo) then .need_thread.starting = $c else . end)' --arg k "$key" --argjson c "$claim"
+  sa_unlock
   nt_project_id=$(nt_project)
   if [ -n "$3" ]; then id=$(nt_run "$need_cmd" "$title" "$3"); rc=$?; [ "$rc" -ne 0 ] || via=ask; fi
   if [ "$rc" -eq 1 ]; then
@@ -121,7 +133,18 @@ nt_launch() {
     [ "$rc" -ne 0 ] || via=notify
   fi
   [ "$rc" -eq 0 ] || id=''
-  nt_set "$key" "$4" "$id" "$via" "$title" "$(case $rc in 1) echo true ;; 2) [ -n "$3" ] && echo unknown || echo false ;; *) echo false ;; esac)"
+  sa_lock "$ledger"; sa_read "$ledger"
+  # where the need is now: [list, index, the claim's why] (why "mine" while the claim is this one's)
+  at=$(jq -c --arg k "$key" --argjson c "$claim" "$sa_jq_norm"'first(((.needs // []) | to_entries[] | ["needs", .key, .value]),
+      ((.cleared_needs // []) | to_entries | reverse[] | ["cleared_needs", .key, .value])
+    | select((.[2].key | norm_repo) == ($k | norm_repo))
+    | .[2].need_thread.starting as $s | [.[0], .[1], if $s == $c then "mine" else ($s.why // (if .[0] == "needs" then "replaced" else "cleared" end)) end]) // null' <<<"$doc")
+  if [ "$(jq -r '.[2]? // ""' <<<"$at")" = mine ]; then
+    nt_set "$key" "$4" "$id" "$via" "$title" "$(case $rc in 1) echo true ;; 2) [ -n "$3" ] && echo unknown || echo false ;; *) echo false ;; esac)"
+  elif [ "$at" != null ]; then
+    sa_update "$ledger" '.[$a[0]][$a[1]].need_thread |= ((if .starting.pid == $c.pid and .starting.at == $c.at then del(.starting) else . end)
+      | if $i == "" then . else .closing = ((.closing // []) + [{id: $i, why: $a[2], dropped: false}]) end)' --argjson a "$at" --argjson c "$claim" --arg i "$id"
+  fi
   case $via:$rc in ask:*) ev=started ;; notify:*) ev=fallback ;; *:1) ev=failed ;; *) ev=unknown ;; esac
   nt_log "$ev" "$key" "$action" "$id" "$via"
   nt_result=$(jq -cn --arg k "$key" --arg t "$id" --arg v "$via" '{key: $k, started: ($t != ""), thread: (if $t == "" then null else $t end), via: (if $v == "" then null else $v end)}')
@@ -131,8 +154,8 @@ nt_launch() {
 # not carried into off hours) and the need is open, blocking, has options (an `--answer-in` need
 # is answered in its own thread), has no answer, and its own entry's thread has no pending
 # request (it already shows as `Input`). A first alert starts only a need with no current
-# thread; a reminder moves the current thread to closing first. It reads and starts under the
-# ledger lock, so a raise from `status` and one from `away` never both start. Leaves $nt_result.
+# thread; a reminder moves the current thread to closing first. It reads and claims under the
+# ledger lock (nt_launch), so a raise from `status` and one from `away` never both start. Leaves $nt_result.
 nt_raise() {
   local key=$1 rem=$2 need post
   nt_result=$(jq -cn --arg k "$key" '{key: $k, started: false, thread: null, via: null}')
@@ -159,9 +182,11 @@ nt_away() {
   done < <(jq -r "$sa_jq_norm$sa_jq_needs"'(.needs // [])[] | select(need_blocking and (.need_thread.id // null) == null) | .key' <<<"$doc")
 }
 
-# nt_back: every open need's current thread to closing (why back). Leaves $nt_closed, their keys.
+# nt_back: every open need's current thread to closing (why back), and any start in flight
+# marked so its thread closes too. Leaves $nt_closed, the keys of the current threads closed.
 nt_back() {
   sa_read "$ledger"
   nt_closed=$(jq -c '[(.needs // [])[] | select((.need_thread.id // null) != null) | .key]' <<<"$doc")
-  [ "$nt_closed" = '[]' ] || sa_update "$ledger" "$sa_jq_norm$sa_jq_needs"'.needs |= map(need_thread_close("back"))'
+  [ "$nt_closed" != '[]' ] || jq -e 'any((.needs // [])[]; (.need_thread.starting // null) != null)' <<<"$doc" >/dev/null || return 0
+  sa_update "$ledger" "$sa_jq_norm$sa_jq_needs"'.needs |= map(need_thread_close("back"))'
 }

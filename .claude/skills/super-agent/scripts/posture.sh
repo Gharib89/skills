@@ -21,10 +21,12 @@
 # `away` also starts a need thread for each open blocking need, and `back` closes
 # them (need-thread.sh).
 #
-# stdout: {posture, publish}: `posture` the object `sa_posture` (lib/posture.sh)
-#         answers after the command, `publish` the switch result {wanted, ok,
-#         status} (a failure adds `exit`; `status` is the status line or null) or
-#         null when no switch ran
+# stdout: {posture, publish, need_threads}: `posture` the object `sa_posture`
+#         (lib/posture.sh) answers after the command, `publish` the switch result
+#         {wanted, ok, status} (a failure adds `exit`; `status` is the status line or
+#         null) or null when no switch ran, `need_threads` need-thread.sh's answer to
+#         `away` or `back`, {error} when it failed (nothing retries it: run `away`
+#         again), or null for `show` and `tick`
 # stderr: on exit 1, one line naming the switch, the t3 exit and the status line
 #         it read (or none)
 # exit: 0 done · 1 the publishing switch failed (the posture file is still written)
@@ -88,8 +90,10 @@ case $cmd in away|back) sa_write "$file" "$doc" ;; esac
 
 post=$(sa_posture "$ledger" "$fleet") || { printf '%s\n' "$post"; exit 2; }
 # `away` starts a need thread for each open blocking need, `back` closes them (need-thread.sh)
-case $cmd in away|back) bash "$(dirname "${BASH_SOURCE[0]}")/need-thread.sh" --ledger "$ledger" --fleet "$fleet" "$cmd" >/dev/null \
-  || printf 'posture: need-thread %s failed\n' "$cmd" >&2 ;; esac
+nt=null
+case $cmd in away|back) nt=$(bash "$(dirname "${BASH_SOURCE[0]}")/need-thread.sh" --ledger "$ledger" --fleet "$fleet" "$cmd") \
+  || { printf 'posture: need-thread %s failed\n' "$cmd" >&2
+       nt=$(jq -cn --arg c "$cmd" --arg e "$(jq -r '.error? // empty' <<<"$nt" 2>/dev/null)" '{error: ("need-thread \($c) failed" + (if $e == "" then "" else ": \($e)" end))}'); } ;; esac
 publish=null rc=0
 want=$(jq -r '.publish // empty' <<<"$post")
 case $cmd in back|show) want='' ;; esac
@@ -113,5 +117,5 @@ if [ -n "$want" ] && [ "$want" != "$(jq -r '.published // empty' <<<"$doc")" ]; 
     rc=1
   fi
 fi
-jq -cn --argjson p "$post" --argjson s "$publish" '{posture: $p, publish: $s}'
+jq -cn --argjson p "$post" --argjson s "$publish" --argjson n "$nt" '{posture: $p, publish: $s, need_threads: $n}'
 exit "$rc"
