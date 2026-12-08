@@ -196,14 +196,47 @@ head=$(g rev-parse HEAD)
 printf '%s\n' '--- a/added.sh' '+++ b/added.sh' '@@ -1 +1 @@' '-added() { echo 1; }' '+added() { echo 2; }' > "$T/mut.patch"
 prove tests/added.test.sh added.sh --mutant "$T/mut.patch"
 check_rc "a mutant that turns the test red exits 0" 0 "$status"
-check "the line says mutating, not reverting" \
-  "Reverted-fix: tests/added.test.sh: red at $head mutating added.sh" "$(tail -n 1 "$rf")"
+# The line names a copy of the patch beside the Run file, by its content digest,
+# so the self-review can read which mutant proved the red (#1595).
+mut=mutants/$(git hash-object "$T/mut.patch").patch
+check "the line says mutating, not reverting, and names the recorded patch" \
+  "Reverted-fix: tests/added.test.sh: red at $head mutating added.sh with patch $mut" "$(tail -n 1 "$rf")"
 check "and the answer names the mutant" "$T/mut.patch" "$(jq -r .mutant <<<"$out")"
+check "and the copy it recorded" "$(dirname "$rf")/$mut" "$(jq -r .mutant_copy <<<"$out")"
+
+# A load-breaking mutant (`exit 1` prepended) turns the test red as well; only the
+# recorded patch tells it from the behavioural one.
+printf '%s\n' '--- a/added.sh' '+++ b/added.sh' '@@ -1 +1,2 @@' '+exit 1' ' added() { echo 1; }' > "$T/load.patch"
+cp "$T/mut.patch" "$T/mut.keep"; cp "$T/load.patch" "$T/load.keep"
+load=mutants/$(git hash-object "$T/load.patch").patch
+prove tests/added.test.sh added.sh --mutant "$T/load.patch"
+check_rc "a load-breaking mutant also exits 0" 0 "$status"
+check "its line names its own recorded patch" \
+  "Reverted-fix: tests/added.test.sh: red at $head mutating added.sh with patch $load" "$(tail -n 1 "$rf")"
+rm "$T/mut.patch" "$T/load.patch"
+check "the behavioural line's patch reads back after the original is gone" \
+  "$(cat "$T/mut.keep")" "$(cat "$(dirname "$rf")/$mut")"
+check "and so does the load-breaking one, so the two are told apart from the record" \
+  "$(cat "$T/load.keep")" "$(cat "$(dirname "$rf")/$load")"
+cp "$T/mut.keep" "$T/mut.patch"
+# A re-prove with the same patch keeps the copy an earlier line names, untouched.
+echo 'not the patch' > "$(dirname "$rf")/$load"
+cp "$T/load.keep" "$T/load.patch"
+prove tests/added.test.sh added.sh --mutant "$T/load.patch"
+check "a re-prove with the same patch leaves the existing copy alone" 'not the patch' "$(cat "$(dirname "$rf")/$load")"
+check "and leaves no temp file beside it" "" "$(find "$(dirname "$rf")/mutants" -type f ! -name '*.patch')"
+cp "$T/load.keep" "$(dirname "$rf")/$load"
 
 prove tests/added.test.sh added.sh --mutant "$T/mut.patch" --fix "$head"
 check_rc "--mutant beside --fix is refused, whichever comes first" 2 "$status"
 check "and says to give one" yes "$(case $out in *"give one"*) echo yes ;; *) echo no ;; esac)"
 check "and the refused call left the last line alone" \
-  "Reverted-fix: tests/added.test.sh: red at $head mutating added.sh" "$(tail -n 1 "$rf")"
+  "Reverted-fix: tests/added.test.sh: red at $head mutating added.sh with patch $load" "$(tail -n 1 "$rf")"
+
+# A mutant that leaves the test green writes no line and keeps no copy.
+printf '%s\n' '--- a/added.sh' '+++ b/added.sh' '@@ -1 +1,2 @@' ' added() { echo 1; }' '+# inert' > "$T/inert.patch"
+prove tests/added.test.sh added.sh --mutant "$T/inert.patch"
+check_rc "a mutant the test stays green under exits 1" 1 "$status"
+check "and keeps no copy of it" no "$([ -e "$(dirname "$rf")/mutants/$(git hash-object "$T/inert.patch").patch" ] && echo yes || echo no)"
 
 finish

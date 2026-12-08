@@ -100,9 +100,10 @@ self-review judges what it says.
     route out).
   - A fix commit from a self-review round or a phase-7 round is proven alone
     with `--fix <fix commit>`: only that commit's own change to each path is
-    taken out, so each of two fix commits is judged on its own change.
-  - A subject new at its path cannot be reverted: use
-    `--mutant <patch>`, a diff breaking its behaviour, not its loading.
+    taken out, so each fix commit is judged on its own change.
+  - A subject new at its path cannot be reverted: use `--mutant <patch>`;
+    confirm its recorded patch breaks behaviour, not loading (`exit`,
+    syntax error).
   - A non-`.sh` test's command, after `--`, runs at the top of a fresh
     temporary worktree with nothing installed:
     `run-file prove tests/test_x.py src/x.py --issue 12 -- uv run pytest
