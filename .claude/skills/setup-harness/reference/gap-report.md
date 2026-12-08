@@ -32,7 +32,7 @@ Each gap kind takes exactly one disposition:
 | A hook `timeout` off deadline plus max(10 s, deadline / 4) | Write |
 | prek's git shim, `$(git rev-parse --git-path hooks)/pre-commit`, lacking `--skip-on-missing-config`, the mark `prek install --allow-missing-config` writes ([runner.md](runner.md)) | Offer: reinstall it with that flag, a change to this machine that commits nothing |
 | A root whose `Workspace:` config names members under it, with no `WORKSPACE_FILES` entry for the manifest and workspace config files at that root | Write: its `WORKSPACE_FILES` names |
-| A hand-added `TURN_ROWS` row with empty typecheck, tests and affected fields whose globs only keep a workspace root's manifest from reporting `new-root`, once `WORKSPACE_FILES` names that manifest | Offer: its removal |
+| A hand-added `TURN_ROWS` row with empty typecheck, tests and affected tests fields whose globs only keep a workspace root's manifest from reporting `new-root`, once `WORKSPACE_FILES` names that manifest | Offer: its removal |
 | A new root whose stack has a catalog entry | Write: its `TURN_ROWS` row and runner additions |
 | A secrets signal ([catalog/secrets.md](../catalog/secrets.md)) at `Scanner: None.`, with no `Declined: <scanner> pre-commit hook` line | Offer: the scanner's commit hook, its cloud setup install row and `Scanner: <scanner>` (recommended); a decline with a reason is recorded `Declined: <scanner> pre-commit hook: <reason>`. A runner config already carrying that scanner's hook is the repo's own evidence: no Offer, the hook kept as written, a missing install row and `Scanner:` written |
 | `Scanner: <scanner>` and the runner config still carries its hook | Not a gap: the hook is kept and nothing is proposed for it |
@@ -55,7 +55,7 @@ Each gap kind takes exactly one disposition:
 | Unclaimed extensions and stacks, unwired tools, Found-not-installed units, `public API` defaults with no baseline, roots a language server does not serve | Report only |
 | Standing choices | Report only |
 
-Not gaps: a line the repo added to a file the skill wrote (kept); a red or unavailable check during timing (`not judged: fail (<check>)`, `not judged: unavailable (<check>)`); a skill pin in `skills-lock.json` (tier 3, never proposed: that bump is `update-skills`'); a profile `Schema:` ahead of the skill, which stops the run at step 2.
+Not gaps: a line the repo added to a file the skill wrote (kept, bar the empty workspace row the table above offers to remove); a red or unavailable check during timing (`not judged: fail (<check>)`, `not judged: unavailable (<check>)`); a skill pin in `skills-lock.json` (tier 3, never proposed: that bump is `update-skills`'); a profile `Schema:` ahead of the skill, which stops the run at step 2.
 
 ## Files the skill wrote
 
