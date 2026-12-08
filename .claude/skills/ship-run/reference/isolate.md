@@ -46,11 +46,8 @@ and `<slug>` come from the `read-issue` result. Attended,
 worktree container ([runtime-map.md](runtime-map.md)), lists the container
 once in the repo's shared exclude file (`<git common dir>/info/exclude`),
 copies each `--carry <file>` (the profile's `Carry:` files) in one way, and
-prints the path. For a `<slug>` already ending in `-<issue>`, `isolate` drops
-that suffix so the number appears once; `--rework` keeps slug and type as
-given, since it names the PR's own branch. Unattended, `isolate ... --in-place`
-does the same fetch and branch in the sandbox clone, which is already
-isolation: no worktree, no carry.
+prints the path. Unattended, `isolate ... --in-place` does the same fetch and
+branch in the sandbox clone, which is already isolation: no worktree, no carry.
 
 Creating the worktree is `isolate`'s call alone, rather than a runtime's
 worktree tool or a bare `git worktree add`: it is what lands the worktree at the

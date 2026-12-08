@@ -1,7 +1,7 @@
 ---
 name: ship-run
 description: Drive one tracker issue to a merge-ready PR in a single run, reaching the merge gate or merging when the repo opts in and the gate is clean. Use when the user wants to ship an issue, or to run the unattended lane.
-argument-hint: "[issue-number] [--unattended | --resume | [--rework [\"<feedback>\"]] [--inline [--review]]]"
+argument-hint: "[issue-number] [--unattended | --resume | [--rework [\"<feedback>\"]] [--inline [--review]]] | --audit <pr>"
 hooks:
   PreToolUse:
     - matcher: Bash
@@ -9,7 +9,7 @@ hooks:
         - type: command
           command: 'g="$CLAUDE_PROJECT_DIR/.claude/skills/ship-run/hooks/merge-form-guard.sh"; [ -f "$g" ] || g="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/ship-run/hooks/merge-form-guard.sh"; [ -f "$g" ] || exit 0; exec bash "$g"'
 metadata:
-  version: 0.98.0
+  version: 0.99.0
   profile-schema: "5"
   composes: mattpocock/skills#f3fc5632f401156837ee3872f14fe33ccf1024ea:tdd mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa:codebase-design mattpocock/skills#c55ee46073ed923f86ce59a5eb3b6d895095d1b7:writing-for-agents mattpocock/skills#58af1d77d729302e277e034758973e42561a63f8:code-review upstash/context7#9169e8b29fd744758e1fe2d3a2e826177b61b7a9:find-docs humanlayer/skills#ca7c8088db69e315a8b2deea43820270457f8f3c:show-me
 ---
@@ -47,6 +47,8 @@ which ship produced it.
   [rework.md](reference/rework.md). Attended only; `--inline` composes.
 - `--resume`: the one way back in, never "continue", which reloads neither
   skill nor hooks; read [resume.md](reference/resume.md).
+- `--audit <pr>`: the **audit run** of a contributor's PR, attended only;
+  before `run-file init`, read [audit.md](reference/audit.md).
 
 Without `--unattended` the run is **attended**: any needed human action stops
 and asks, and the claim holds while it waits. **Preparation**, before `run-file
@@ -186,7 +188,7 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 | `preflight` refused: its `reasons` (the canary's `guard not live` among them; [runtime-map.md](reference/runtime-map.md) for `runtime unknown`), or `read-issue` failed | each reason, verbatim (`host-unreachable` for a failed read) | no claim |
 | Issue too vague to plan | `ambiguous` | no claim |
 | Another run claimed it after preflight | `contested: <others>`, `held: another run of this identity holds it` | `contested`: no claim; `held`: the other run's |
-| A `--rework` or `--resume` run not admitted | `not reworkable: <detail>`, `not resumable: <detail>`, `no feedback` | unchanged |
+| A `--rework`, `--resume` or `--audit` run not admitted | `not reworkable: <detail>`, `not resumable: <detail>`, `no feedback`, `audit refused: <why>`, `not auditable: <detail>` | unchanged |
 | Change outgrows one PR, or needs a redesign the issue did not scope | `needs-split` | attended: ask; unattended: hand back |
 | A find shows the issue is mis-specified | `mis-specified` | attended: ask; unattended: hand back |
 | Verification prerequisite missing | `hand-off` (attended waits, claim holds) / `blocked-verification` | attended: hold; unattended: hand back |

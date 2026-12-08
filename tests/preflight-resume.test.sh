@@ -131,7 +131,7 @@ check "a plain run still stops on the claim, the branch and the worktree" \
   "[\"already claimed: me\",\"existing branch: feat/y-5\",\"worktree exists: $wt\"]" "$(rs "$(preflight 5)")"
 
 # --resume is attended, issue-only, and not a rework.
-usage_line='usage: preflight <issue|none> [--unattended] | preflight <issue> --rework [--feedback] | preflight <issue> --resume | preflight canary'
+usage_line='usage: preflight <issue|none> [--unattended] | preflight <issue> --rework [--feedback] | preflight <issue> --resume | preflight --audit <pr> | preflight canary'
 check_rc "--resume --unattended is a usage error" 2 "$(preflight 5 --resume --unattended >/dev/null; echo $?)"
 check "--resume --unattended names the usage line" "$usage_line" "$(preflight 5 --resume --unattended | jq -r .error)"
 check_rc "--resume on a free-text run is a usage error" 2 "$(preflight none --resume >/dev/null; echo $?)"

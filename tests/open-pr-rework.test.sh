@@ -2,7 +2,8 @@
 # `open-pr <n> --rework` pushes a Rework run's commits to the PR's branch and
 # answers with the PR already open on it, never creating one: the Rework run's
 # phase 6 rewrites that PR's title and body through update-pr-title and
-# update-pr-body. Driven over the Host fake (tests/host-fake.sh) in a throwaway
+# update-pr-body. `none --rework` is the Audit run's push to a contributor's
+# PR. Driven over the Host fake (tests/host-fake.sh) in a throwaway
 # repo whose origin names GitHub and whose pushes land in a local bare repo.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
@@ -85,6 +86,15 @@ for fn in host_pr_for_branch host_pr_get; do
 done
 
 check_rc "--rework takes no title" 2 "$( cd "$repo" && bash "$open" 7 --rework --title x >/dev/null 2>&1; echo $? )"
-check_rc "--rework has no free-text form" 2 "$( cd "$repo" && bash "$open" none --rework >/dev/null 2>&1; echo $? )"
+# `none --rework` is the Audit run's push (ADR 0025): the contributor's PR on
+# whatever branch it heads, so no `-<n>` suffix is checked.
+reset
+jq -n '{number: 9, state: "open", head_sha: "x"}' > "$SHIP_FAKE/host_pr_for_branch.1.json"
+jq -n '{number: 9, url: "https://example.invalid/pull/9", head_ref: "feat/thing-7"}' > "$SHIP_FAKE/host_pr_get.1.json"
+g -C "$repo" checkout -q -b contrib/thing >/dev/null 2>&1
+out=$( cd "$repo" && bash "$open" none --rework 2>/dev/null ); rc=$?
+check_rc "open-pr none --rework exits ok on a branch of any name" 0 "$rc"
+check "it answers with the open PR" '9 contrib/thing' "$(jq -r '"\(.number) \(.branch)"' <<<"$out")"
+check "it pushes that branch" "$(git -C "$repo" rev-parse HEAD)" "$(git -C "$bare" rev-parse -q --verify refs/heads/contrib/thing || echo none)"
 
 finish

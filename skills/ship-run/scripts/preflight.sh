@@ -20,7 +20,11 @@
 #   preflight <issue|none> [--unattended]
 #   preflight <issue> --rework [--feedback]
 #   preflight <issue> --resume
+#   preflight --audit <pr>
 #   preflight canary
+#
+# `--rework`, `--resume` and `--audit` are the Rework, Resume and Audit
+# runs' admissions, each documented in preflight.d/admit.sh beside its code.
 #
 # `canary` is the guard's proof, run as its own shell call before the run's
 # first preflight: the merge-form guard refuses it in every form, so a refusal
@@ -30,35 +34,6 @@
 # (lib/runtime.sh), or `runtime unknown: <detail>` where the runtime cannot be
 # told. It reads nothing and calls no host.
 #
-# `--rework` is the Rework run's admission, attended only and never on `none`
-# (both a usage error). In place of the plain run's `already claimed`,
-# `existing PR` and `existing branch` it admits the run only when the claim is
-# the signed-in identity's and exactly one open PR closes the issue, its head the
-# one `*-<n>` branch on origin; every other shape is one `not reworkable:
-# <detail>` reason. A `*-<n>` worktree on that branch, clean and at the PR's
-# head, is the one an ended attended run left: reused, not `worktree exists`.
-# Admitted with no feedback thread and no feedback comment is `no feedback`,
-# unless `--feedback` says the human gave the run text of its own. A feedback
-# thread is an unresolved review thread opened by a writer (`writer: true`) or
-# a login the profile's `## Reviewers` names (compared through
-# `SHIP_LOGIN_NORM`; a reviewer bot holds no push grade), whose latest comment
-# is not Ship's own (`ship_last` false), so a decline left open for the human
-# is not one. Azure DevOps grades no writer (`writer: null`), so there only a
-# `## Reviewers` login's thread is feedback. A
-# feedback comment is an authoritative one (`writer: true`) with no Ship marker,
-# posted after the head push: the push that put the PR's head at its sha.
-#
-# `--resume` re-admits the caller's own in-flight run, so a resumed or restarted
-# session re-enters through a fresh skill invocation, the one way it gets the
-# skill text and its frontmatter hooks back (#1536). Attended only, never on
-# `none`, and not with `--rework` or `--feedback` (each a usage error). In place
-# of `already claimed`, `existing PR`, `existing branch` and `worktree exists`
-# it admits the run only when the claim is the signed-in identity's alone, the
-# issue's Run file exists, and exactly one worktree but the main checkout is on
-# a `<type>/<slug>-<n>` branch, in ship's container or a host's it adopted,
-# clean or not: its uncommitted work is the run's own. Every other shape is one
-# `not resumable: <detail>` reason. Origin is not read for the branch, since a
-# run resumed before its first push has none there.
 # `none` as the issue argument is the task-spec run: there is no issue to read,
 # so the issue block is skipped and `none` is the literal branch and worktree
 # suffix. Every other check runs unchanged, bar the existing-branch one (two
@@ -68,14 +43,14 @@
 #
 # stdout: {host, repo, identity, profile, ok, reasons[], mentions[], mentioned_by[],
 #          reviewers[], self_review_cap, subagent_limit, merge_gate_ruler, rework, resume,
-#          warnings[], version}
+#          audit, warnings[], version}
 #   reasons use the stop names verbatim, detail after a colon:
 #   issue #<n> not found or unreadable · closed · is a pull request · already claimed · existing PR · existing branch
 #   · worktree exists · not triaged: run /triage first · ready-for-human:
 #   attended only · profile missing · profile invalid: <detail> · skill missing:
 #   <detail> · skill off pin: <detail> · skills lock unreadable: <detail> ·
 #   composes pin invalid: <detail> · not reworkable: <detail> · no feedback
-#   · not resumable: <detail> · runtime unknown: <detail> (lib/runtime.sh)
+#   · not resumable: <detail> · not auditable: <detail> · runtime unknown: <detail> (lib/runtime.sh)
 #   · guard not live: <detail>
 #   (the canary only) · sandbox mode: cannot write <git dir>; <mode> (only on a
 #   runtime that names a sandbox mode in lib/runtime.sh, when a probe write into
@@ -126,12 +101,15 @@
 #   comments or its head push unreadable. resume is null on every other run,
 #   and on an admitted resume {run_file, worktree, branch, pr}: the Run file's
 #   path, the worktree's path and branch, and the one open PR closing the issue,
-#   null when there is none.
+#   null when there is none. audit is null on every other run, and on an
+#   admitted audit {pr, slug, branch, head_sha, base_ref}: the PR, the
+#   `audit-pr-<pr>` slug its Run file is keyed by, and its head branch, head
+#   sha and base branch.
 # exit: 0 actionable · 1 not actionable · 2 tooling, or host-unreachable
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: preflight <issue|none> [--unattended] | preflight <issue> --rework [--feedback] | preflight <issue> --resume | preflight canary'
+usage='usage: preflight <issue|none> [--unattended] | preflight <issue> --rework [--feedback] | preflight <issue> --resume | preflight --audit <pr> | preflight canary'
 ship_help "$usage" "$@"
 if [ "${1:-}" = canary ]; then
   [ $# = 1 ] || ship_tooling "$usage"
@@ -140,22 +118,35 @@ if [ "${1:-}" = canary ]; then
   printf '%s\n' "$r" >&2
   exit 1
 fi
-ship_args "$usage" "issue|none" "$@"
-n=$1; shift
-unattended=false rework=false feedback=false resume=false
+n=''
+if [ "${1:-}" != --audit ]; then
+  ship_args "$usage" "issue|none" "$@"
+  n=$1; shift
+fi
+unattended=false rework=false feedback=false resume=false audit=''
 while [ $# -gt 0 ]; do
   case $1 in
     --unattended) unattended=true; shift ;;
     --rework) rework=true; shift ;;
     --feedback) feedback=true; shift ;;
     --resume) resume=true; shift ;;
+    # A leading zero would key the Run file by another number than the PR's.
+    --audit) [ -z "$audit" ] && [[ ${2:-} =~ ^[1-9][0-9]*$ ]] || ship_tooling "$usage"; audit=$2; shift 2 ;;
     *) ship_tooling "unknown flag: $1" ;;
   esac
 done
 # The admission a run asked for names its own reasons in place of a plain run's
 # claim, PR and branch reasons: empty on a plain run.
 adm=''
-if $resume; then
+if [ -n "$audit" ]; then
+  [ "$n" != none ] || ship_tooling "audit refused: an audit run takes a PR, not a task spec"
+  [ -z "$n" ] || ship_tooling "audit refused: an audit run takes a PR, not an issue"
+  ! $unattended || ship_tooling "audit refused: an audit run is attended only"
+  ! { $rework || $feedback || $resume; } || ship_tooling "$usage"
+  # From here the audit is the no-issue run: no issue, branch or worktree
+  # reason; its PR is admitted in preflight.d/admit.sh.
+  n=none
+elif $resume; then
   { [ "$n" = none ] || $unattended || $rework || $feedback; } && ship_tooling "$usage"
   adm='not resumable'
 elif $rework; then
@@ -346,9 +337,9 @@ printf '%s\n' "${reasons[@]+"${reasons[@]}"}" | jq -cRs --arg h "$SHIP_HOST" --a
   --argjson id "$identity" --arg p "$profile" --argjson ok "$ok" --argjson m "$mentions" \
   --argjson mb "$mentioned_by" --argjson rv "$reviewers" \
   --argjson sc "$self_review_cap" --argjson sl "$subagent_limit" --argjson mg "$merge_gate_ruler" --argjson rw "$rework_json" --arg v "$shipv" \
-  --argjson rs "$resume_json" --arg w "$(printf '%s\n' "${warnings[@]+"${warnings[@]}"}")" \
+  --argjson rs "$resume_json" --argjson au "$audit_json" --arg w "$(printf '%s\n' "${warnings[@]+"${warnings[@]}"}")" \
   '{host: $h, repo: $r, identity: $id, profile: $p, ok: $ok,
     reasons: (split("\n") | map(select(. != ""))), mentions: $m, mentioned_by: $mb,
     reviewers: $rv, self_review_cap: $sc, subagent_limit: $sl, merge_gate_ruler: $mg, rework: $rw, resume: $rs,
-    warnings: ($w | split("\n") | map(select(. != ""))), version: $v}'
+    audit: $au, warnings: ($w | split("\n") | map(select(. != ""))), version: $v}'
 $ok

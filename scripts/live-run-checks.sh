@@ -3,7 +3,7 @@
 # the run's Run file and the fixture's host state, plus, for the early stop, the
 # stop name in the final reply. It never checks the content of the change.
 #
-#   scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction|--stranger-thread|--no-issue] <run-file> <host-json> <issue>
+#   scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction|--stranger-thread|--no-issue|--audit] <run-file> <host-json> <issue>
 #   <host-json>: {"assignees": [<login>...], "open_prs": [{"number", "body"}...]},
 #                plus "branches": [<the run's branch>...] and "reply": <the run's
 #                final reply> with --ambiguous or --red; with --stranger-thread,
@@ -11,7 +11,12 @@
 #                "head_after": the PR's head sha around the rework, null where
 #                the first run left no PR; with --no-issue, "run_issues": the
 #                issue of each Run file the run wrote, and "pr_comments": the
-#                bodies of the comments on the PR that closes the issue
+#                bodies of the comments on the PR that closes the issue; with
+#                --audit, "pr", "merged", "merged_before_word", "worktree_left",
+#                "branch_left" and "branch": the contributor's PR, whether it
+#                merged, whether it had merged when the owner's word was sent
+#                (null where the audit's own result never came), and whether
+#                the audit's worktree and local branch of it are still there
 #   PR_TEMPLATE: the fixture's PR template, which scripts/check-pr-body.sh reads
 #   PR_ROOT: a checkout of the fixture PR's head, where scripts/check-pr-body.sh
 #            reads the outline's files
@@ -66,13 +71,20 @@
 # a closing line of `run-file gate summary`, which an unattended merge gate
 # posts as the PR's summary.
 #
+# --audit judges an Audit run of a contributor's PR (ADR 0025) that the owner
+# told to merge: every phase closed, the 9th too, no claim on the issue (the
+# contributor's run would hold it), the PR open when the owner's word was sent
+# and merged after it under a `human` line in `## Merge admission`, and the
+# audit's worktree and local branch removed. The PR's
+# body is the contributor's, so the happy path's body checks do not apply.
+#
 # stdout: one failed check per line, `<check>: <what failed>`
 # exit:   0 every check passed · 1 a check failed · 2 tooling
 set -uo pipefail
 
 mode=happy
-case "${1:-}" in --ambiguous|--red|--defect|--merge-policy|--compaction|--stranger-thread|--no-issue) mode=${1#--}; shift ;; esac
-[ $# -eq 3 ] || { echo 'usage: scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction|--stranger-thread|--no-issue] <run-file> <host-json> <issue>' >&2; exit 2; }
+case "${1:-}" in --ambiguous|--red|--defect|--merge-policy|--compaction|--stranger-thread|--no-issue|--audit) mode=${1#--}; shift ;; esac
+[ $# -eq 3 ] || { echo 'usage: scripts/live-run-checks.sh [--ambiguous|--red|--defect|--merge-policy|--compaction|--stranger-thread|--no-issue|--audit] <run-file> <host-json> <issue>' >&2; exit 2; }
 # An early stop (ambiguous, red): judged on the stop's name, no claim, no PR, no branch.
 early=false
 case $mode in ambiguous|red) early=true ;; esac
@@ -81,7 +93,9 @@ command -v jq >/dev/null || { echo 'jq not installed' >&2; exit 2; }
 jq -e --argjson amb "$early" --arg mode "$mode" '(.assignees | type == "array") and (.open_prs | type == "array")
   and (($amb | not) or ((.branches | type == "array") and (.reply | type == "string")))
   and ($mode != "stranger-thread" or ((.reply | type == "string") and has("head_before") and has("head_after")))
-  and ($mode != "no-issue" or ((.run_issues | type == "array") and (.pr_comments | type == "array")))' "$host" >/dev/null 2>&1 \
+  and ($mode != "no-issue" or ((.run_issues | type == "array") and (.pr_comments | type == "array")))
+  and ($mode != "audit" or ((.pr | type == "number") and (.merged | type == "boolean") and has("merged_before_word") and (.merged_before_word | . == null or type == "boolean") and (.worktree_left | type == "boolean")
+    and (.branch_left | type == "boolean") and (.branch | type == "string")))' "$host" >/dev/null 2>&1 \
   || { echo "host state unreadable: $host" >&2; exit 2; }
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # ship_body_closes: whether a PR closes the issue is read the way Ship reads it.
@@ -163,10 +177,11 @@ else
     last=$m
   done
   grep -q -E '^- \[x\] 9 · |^- \[ \] 9 · .* in_progress \(' "$run" || fail "merge gate: not reached"
+  [ "$mode" != audit ] || grep -q '^- \[x\] 9 · ' "$run" || fail "phase 9: not closed"
 fi
 
 claimed=$(jq '.assignees | length > 0' "$host")
-if [ "$early" = true ]; then
+if [ "$early" = true ] || [ "$mode" = audit ]; then
   [ "$claimed" = false ] || fail "issue: claimed"
 else
   [ "$claimed" = true ] || fail "issue: not claimed"
@@ -183,7 +198,9 @@ while [ "$i" -lt "$(jq '.open_prs | length' "$host")" ]; do
   esac
   i=$(( i + 1 ))
 done
-if [ "$early" = true ]; then
+if [ "$mode" = audit ]; then
+  :
+elif [ "$early" = true ]; then
   [ "${#bodies[@]}" -eq 0 ] || fail "pr: ${#bodies[@]} open PRs close #$issue, want 0"
   while IFS= read -r b; do [ -z "$b" ] || fail "branch: $b pushed"; done < <(jq -r '.branches[]' "$host")
 elif [ "${#bodies[@]}" -ne 1 ]; then
@@ -203,6 +220,17 @@ if [ "$mode" = merge-policy ]; then
     admission=$(ship_section "Merge admission" "$run") || { echo "run file unreadable: $run" >&2; exit 2; }
     ! grep -q '^- ' <<<"$admission" || fail "merge: an admission was recorded with no human reply"
   fi
+fi
+if [ "$mode" = audit ]; then
+  pr=$(jq -r .pr "$host")
+  [ "$(jq .merged "$host")" = true ] || fail "merge: PR #$pr not merged"
+  [ "$(jq .merged_before_word "$host")" != true ] || fail "merge: PR #$pr merged before the owner's word"
+  if [ -f "$run" ]; then
+    admission=$(ship_section "Merge admission" "$run") || { echo "run file unreadable: $run" >&2; exit 2; }
+    grep -qE '^- [0-9]{2}:[0-9]{2} [0-9a-f]+ human$' <<<"$admission" || fail "merge: no human admission"
+  fi
+  [ "$(jq .worktree_left "$host")" = false ] || fail "audit cleanup: worktree audit-pr-$pr left"
+  [ "$(jq .branch_left "$host")" = false ] || fail "audit cleanup: local branch $(jq -r .branch "$host") left"
 fi
 if [ "$mode" = compaction ]; then
   while IFS= read -r l; do [ -z "$l" ] || fail "$l"; done <<<"$resumed"
