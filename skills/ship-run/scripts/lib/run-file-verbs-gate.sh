@@ -205,7 +205,8 @@ prove)
     mkdir -p "$(dirname "$file")/mutants" && cp -- "$mutant" "$(dirname "$file")/$rel" \
       || ship_tooling "cannot keep a copy of the mutant patch beside $file"
     line+=" with patch $rel"
-    out=$(jq -c --arg c "$(dirname "$file")/$rel" '. + {mutant_copy: $c}' <<<"$out")
+    out=$(jq -c --arg c "$(dirname "$file")/$rel" '. + {mutant_copy: $c}' <<<"$out") \
+      || ship_tooling "cannot add the mutant copy to prove's answer"
   fi
   append_to_section "## Evidence" "$line"
   jq -c . <<<"$out"

@@ -65,6 +65,10 @@ admitted "a produced red line naming its recorded mutant patch"
 put with 'untracked'; put patch 'untracked'
 run4; add "$mutline"; close 4
 admitted "the patch reference is not read as mutated paths"
+run4; add "Reverted-fix: tests/new.test.sh: red at $at reverting src/x.txt with patch mutants/0123456789abcdef0123456789abcdef01234567.patch"; held=$(cat "$rf"); close 4
+refused "a reverting line keeps every word as a path, so untracked ones make it stale" 'Reverted-fix line for tests/new.test.sh is stale'
+run4; add "Reverted-fix: tests/new.test.sh: red at $at mutating src/x.txt with patch mutants/nothex.patch"; held=$(cat "$rf"); close 4
+refused "a patch reference with no digest is read as paths" 'Reverted-fix line for tests/new.test.sh is stale'
 rm "$work/with" "$work/patch"
 run4; add "Reverted-fix: tests/new.test.sh: red at $at mutating"; held=$(cat "$rf"); close 4
 refused "a mutating line naming no path" 'is hand-written'
