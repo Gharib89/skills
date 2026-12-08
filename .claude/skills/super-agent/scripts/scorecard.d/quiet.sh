@@ -21,7 +21,8 @@ qaway=$(jq -c '(.away // null) as $a | (.back // null) as $b
     elif $b != null and $b.since != null then {since: $b.since, until: $b.at} else null end' <<<"$qpost")
 qsvc=${SA_T3_SERVICE_LOG:-${HOME:-}/.t3/userdata/logs/boot-service.log}
 
-# The pinned thread's turn-end pushes in the service log: an entry opened by a `publishing agent
+# A thread's turn-end pushes in the service log (the pinned thread's for a non-empty $1, any thread's
+# for an empty one, as a linked machine's are): an entry opened by a `publishing agent
 # activity for thread` line, its `completed` or `failed` phase. The entries carry a time and no date,
 # so the date is counted back from the log's last write, one day for each time that runs backwards.
 # stdout: "<days back> <seconds after midnight>" per push, none for a log with none.
@@ -60,7 +61,7 @@ linked_logs() {
         && mt=$(head -n1 <<<"$raw") && [[ $mt =~ ^[0-9]+$ ]]; then
       qlinked=$(jq -c --arg m "$m" --argjson t "$mt" --arg p "$(quiet_pushes '' <(tail -n +2 <<<"$raw"))" '.[$m] = {mtime: $t, pushes: $p}' <<<"$qlinked")
     else qlinked=$(jq -c --arg m "$m" '.[$m] = null' <<<"$qlinked"); fi
-  done < <(jq -r '(.machines // {}) | to_entries[] | select((.value | type) == "object" and (.value.environment_id // "") != "" and (.value.ssh | type) == "string" and .value.ssh != "" and .value.check_only != true) | [.key, .value.ssh] | @tsv' "$fleet" 2>/dev/null)
+  done < <(sa_linked_machines "$fleet")
 }
 
 card_quiet() {

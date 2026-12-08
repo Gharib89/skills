@@ -38,6 +38,10 @@ sa_week_hours() {
 # shellcheck disable=SC2034  # read by posture.sh and setup.d/publish.sh
 sa_default_ledger=${XDG_STATE_HOME:-$HOME/.local/state}/super-agent/ledger.json
 
+# sa_publish_done <wanted on|off> <status line>: true when T3's own word for what it publishes is
+# the wanted one (`enabled` for on, `disabled` for off).
+sa_publish_done() { case "$1:${2##*: }" in on:enabled|off:disabled) return 0 ;; *) return 1 ;; esac; }
+
 # sa_publish_line <t3 connect status output>: its `Publish agent activity:` line with
 # the indent the real status puts before it cut, or nothing when it has none.
 sa_publish_line() { sed -n '/^[[:space:]]*Publish agent activity:/{s/^[[:space:]]*//;p;q;}' <<<"$1"; }

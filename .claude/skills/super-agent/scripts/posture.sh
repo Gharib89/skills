@@ -23,12 +23,16 @@
 # `t3 connect publish [--disable] && t3 connect status` over that string, the one write the super
 # agent sends over SSH (ADR 0023), and the only command it sends. A machine whose recorded state
 # (`remote_published`) is already the wanted one is skipped; one that fails keeps its last state,
-# so the next tick retries it, and it raises no need and leaves the exit code alone.
+# so the next tick retries it, and it raises no need and leaves the exit code alone. A posture file
+# written before this change has no `remote_published`, so the first tick after it switches every
+# linked machine once, which is idempotent.
 #
 # `away` also starts a need thread for each open blocking need, and `back` closes
 # them (need-thread.sh), last, once the posture file's lock is let go.
 #
-# stdout: {posture, publish, remote, need_threads}: `posture` the object `sa_posture`
+# stdout: {posture, publish, remote, need_threads}: `remote` an array of {machine, wanted, ok,
+#         status} (a failure adds `exit`, the ssh exit) for each linked machine switched this call,
+#         null when none was; `posture` the object `sa_posture`
 #         (lib/posture.sh) answers after the command, `publish` the switch result
 #         {wanted, ok, status} (a failure adds `exit`; `status` is the status line or
 #         null) or null when no switch ran, `need_threads` need-thread.sh's answer to
@@ -109,7 +113,7 @@ if [ -n "$want" ] && [ "$want" != "$(jq -r '.published // empty' <<<"$doc")" ]; 
     status=$(t3 connect status 2>/dev/null </dev/null) || status=''
     found=$(sa_publish_line "$status")
     [ -z "$found" ] || line=$(jq -Rn --arg l "$found" '$l')
-    case "$want:${found##*: }" in on:enabled|off:disabled) ok=true ;; esac
+    ! sa_publish_done "$want" "$found" || ok=true
   fi
   if $ok; then
     doc=$(jq -c --arg w "$want" '.published = $w' <<<"$doc"); sa_write "$file" "$doc"
@@ -126,7 +130,7 @@ fi
 # A machine whose recorded state already is the wanted one is skipped; one that fails keeps its last
 # state, so the next tick retries it, and it raises no need and does not change the exit code.
 remote=[]
-if [ -n "$want" ] && [ -f "$fleet" ]; then
+if [ -n "$want" ]; then
   if [ "$want" = on ]; then rcmd='t3 connect publish && t3 connect status'; else rcmd='t3 connect publish --disable && t3 connect status'; fi
   while IFS=$'\t' read -r m target; do
     [ "$(jq -r --arg m "$m" '.remote_published[$m] // empty' <<<"$doc")" != "$want" ] || continue
@@ -134,13 +138,13 @@ if [ -n "$want" ] && [ -f "$fleet" ]; then
     if sa_ssh_target_ok "$target"; then out=$(ssh "${sa_ssh_opts[@]}" "$target" "$rcmd" 2>/dev/null </dev/null) && rrc=0 || rrc=$?; fi
     found=$(sa_publish_line "$out") line=null
     [ -z "$found" ] || line=$(jq -Rn --arg l "$found" '$l')
-    if [ "$rrc" -eq 0 ] && { [ "$want:${found##*: }" = on:enabled ] || [ "$want:${found##*: }" = off:disabled ]; }; then
+    if [ "$rrc" -eq 0 ] && sa_publish_done "$want" "$found"; then
       doc=$(jq -c --arg m "$m" --arg w "$want" '.remote_published[$m] = $w' <<<"$doc"); sa_write "$file" "$doc"
       remote=$(jq -c --arg m "$m" --arg w "$want" --argjson l "$line" '. + [{machine: $m, wanted: $w, ok: true, status: $l}]' <<<"$remote")
     else
       remote=$(jq -c --arg m "$m" --arg w "$want" --argjson l "$line" --argjson e "$rrc" '. + [{machine: $m, wanted: $w, ok: false, status: $l, exit: $e}]' <<<"$remote")
     fi
-  done < <(jq -r '(.machines // {}) | to_entries[] | select((.value | type) == "object" and (.value.environment_id // "") != "" and (.value.ssh | type) == "string" and .value.ssh != "" and .value.check_only != true) | [.key, .value.ssh] | @tsv' "$fleet" 2>/dev/null)
+  done < <([ ! -f "$fleet" ] || sa_linked_machines "$fleet")
 fi
 [ "$remote" != '[]' ] || remote=null
 # `away` starts a need thread for each open blocking need, `back` closes them (need-thread.sh),

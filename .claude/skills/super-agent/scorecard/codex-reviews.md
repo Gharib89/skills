@@ -31,7 +31,8 @@ line that is not JSON exits 2 naming the file.
   requests the check let through, per PR it checked, and `landed` counts the
   rounds that reached a merged PR, whether or not the check ran.
 - **`weekly_unused`**: for each weekly window of a codex instance that ended in
-  the week (the window rule of Quota balance above), `{instance, unused}`, the
+  the week (the window rule of Quota balance in the
+  [README](README.md#quota-balance)), `{instance, unused}`, the
   points of its weekly quota left, `remaining` times 100, rounded. Target
   under 30 (`max` 29): one row names the window with the most left.
 - **`refused_after_pass`**: how many of the ledger's open `review_limits` rows
