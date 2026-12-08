@@ -44,5 +44,9 @@ out=$(SA_T3_WORKTREE_AFTER=never SA_WORKTREE_WAIT=2 W)
 check "a worktree that never shows is record-failed after the bound" '[{"reason":"launch","launch":"record-failed"}]' "$(E acme/widgets#9)"
 check "without hanging" yes "$([ $((SECONDS - start)) -lt 30 ] && echo yes)"
 
+out=$(SA_WORKTREE_WAIT=ten W); rc=$?
+check "a wait that is no whole number is refused, before anything runs" "2 SA_WORKTREE_WAIT must be a whole number of seconds" \
+  "$rc $(J | jq -r .error)"
+
 sa_stop_watcher "$led"
 finish

@@ -86,6 +86,7 @@ while [ $# -gt 0 ]; do
   pass+=("$1" "$2"); shift 2
 done
 [ -n "$ledger" ] || sa_tooling "$usage"
+case ${SA_WORKTREE_WAIT:-10} in ''|*[!0-9]*) sa_tooling "SA_WORKTREE_WAIT must be a whole number of seconds" ;; esac
 
 own=$(jq -r '.own_thread // empty' "$ledger" 2>/dev/null); own=${own:-${T3CODE_THREAD_ID:-}}
 
@@ -97,7 +98,7 @@ start_watcher() {
   if [ "$owed" = watcher ]; then
     local log=$ledger.watch.log envs=() v
     [ "${log#/}" != "$log" ] || log=$PWD/$log
-    for v in PATH XDG_CONFIG_HOME XDG_STATE_HOME CLAUDE_CONFIG_DIR T3CODE_HOME T3CODE_THREAD_ID; do [ -z "${!v:-}" ] || envs+=(-E "$v"); done
+    for v in PATH XDG_CONFIG_HOME XDG_STATE_HOME CLAUDE_CONFIG_DIR T3CODE_HOME T3CODE_THREAD_ID GH_TOKEN GH_CONFIG_DIR; do [ -z "${!v:-}" ] || envs+=(-E "$v"); done
     systemd-run --user -q --collect --same-dir -p "StandardOutput=append:$log" -p "StandardError=append:$log" ${envs[@]+"${envs[@]}"} \
       bash "$here/watch.sh" --ledger "$ledger" ${wpass[@]+"${wpass[@]}"} ${own:+--wake "$own"} </dev/null >>"$log" 2>&1
     while [ "$n" -lt 50 ]; do
@@ -225,8 +226,7 @@ if [ -n "$fleet" ] && [ -n "$quota" ] && [ -n "$machine" ] && [ -n "$own" ]; the
     if [ "$(jq -r '.args.workspaceStrategy.type // empty' <<<"$ans")" = worktree ]; then
       while :; do
         wtp=$(sa_thread_json "$tid" 2>/dev/null | jq -r '.worktreePath // empty' 2>/dev/null)
-        # `! -lt`, not `-ge`: a non-numeric SA_WORKTREE_WAIT errors to a stop, never a hang
-        if [ -n "$wtp" ] || ! [ "$n" -lt "${SA_WORKTREE_WAIT:-10}" ] 2>/dev/null; then break; fi
+        if [ -n "$wtp" ] || [ "$n" -ge "${SA_WORKTREE_WAIT:-10}" ]; then break; fi
         sleep 1; n=$((n + 1))
       done
     fi

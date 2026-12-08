@@ -26,10 +26,9 @@ this thread settles itself. The old thread, in this order:
    twice); a failed row is printed, never a hold. Exit 1
    (the refresh failed) still hands over; say so in chat.
 2. Stop the watcher, so two super agents never run on one ledger: `kill` the
-   pid held in
-   `<ledger>.watch`, the watcher's lock, once `ps -o args= -p <pid>` shows
-   it is a `watch.sh`. No lock file means no watcher runs, and a lock whose
-   pid is gone or reused is taken over by the successor's start.
+   pid held in `<ledger>.watch`, the watcher's lock, once `ps -o args= -p
+   <pid>` shows it is a `watch.sh`. No lock file means no watcher runs, and
+   a lock whose pid is gone or reused is taken over by the successor's start.
 3. `list_scheduled_tasks`, note the morning report's time, and
    `delete_scheduled_task` each schedule bound to this thread (the morning
    report and the backstop); retro-runs are bound to repo projects and stay.

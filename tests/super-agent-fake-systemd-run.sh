@@ -5,6 +5,7 @@
 # `-p StandardOutput=append:<file>` and `-p StandardError=append:<file>` properties say.
 # Like a real user unit it sees none of the caller's environment but what `-E <name>`
 # forwards, plus HOME (the manager's) and SA_FAKE (the fakes' own state).
+set -uo pipefail
 printf 'systemd-run %s\n' "$*" >> "$SA_FAKE/calls"
 out=/dev/null err=/dev/null envs=("HOME=$HOME" "SA_FAKE=$SA_FAKE")
 while [ $# -gt 0 ]; do
