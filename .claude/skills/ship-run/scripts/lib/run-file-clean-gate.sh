@@ -212,7 +212,7 @@ EOGAPS
        # No merge carries a suite pass: an audit re-runs it after any base move (#1601).
        (rests("Suite: ") | suites_last[] | .s as $s
          | if .w == "break" then "suite " + .n + ": break at " + $s
-           elif ($head | startswith($s)) or ($s | startswith($head)) then empty
+           elif at_head($head) then empty
            else "suite " + .n + ": " + .w + " at " + $s + ", not head " + $head + ": re-run it" end),
        # A review agent stopped twice at the time limit returned no report, so
        # the gate names it as a review that did not complete, never a pass (#1458).

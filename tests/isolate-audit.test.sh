@@ -5,9 +5,10 @@
 # at that tip is reused. Only that exact path is the audit's: an issue's
 # `*-<pr>` worktree is no clash. Driven over a clone of a local bare origin;
 # isolate loads no host adapter. `--report-only` is the audit of a head ship
-# cannot push to (a fork with maintainer edits off): the PR's head is fetched
-# from origin's `refs/pull/<pr>/head` onto the local branch `audit-pr-<pr>`,
-# tracking nothing, so no push of the audit's lands on any branch.
+# cannot push to (a head on a fork, whatever its maintainer-edits setting): the
+# PR's head is fetched from origin's `refs/pull/<pr>/head` onto the local branch
+# `audit-pr-<pr>`, tracking nothing, so no push of the audit's lands on any
+# branch.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -96,6 +97,15 @@ check "the refusal names it" "worktree exists: $fwt" "$(jq -r .error <<<"$out")"
 out=$(cd "$repo" && bash "$m" --audit 14 fork/other --report-only 2>/dev/null); rc=$?
 check_rc "a PR whose head origin does not serve is refused" 1 "$rc"
 check "the refusal names the ref" "no PR head on origin: refs/pull/14/head" "$(jq -r .error <<<"$out")"
+
+# A read of the PR ref that fails (a dropped connection) is tooling, never the
+# refusal above: a git that fails ls-remote with 128 stands in for it.
+shim=$tmp/shim; mkdir -p "$shim"
+printf '#!/bin/sh\nfor a; do [ "$a" = ls-remote ] && exit 128; done\nexec %s "$@"\n' "$(command -v git)" > "$shim/git"
+chmod +x "$shim/git"
+out=$(cd "$repo" && PATH=$shim:$PATH bash "$m" --audit 15 fork/third --report-only 2>/dev/null); rc=$?
+check_rc "a failed read of the PR ref is tooling" 2 "$rc"
+check "the error names the failed read" "cannot read refs/pull/15/head on origin" "$(jq -r .error <<<"$out")"
 
 for bad in "--audit x contrib/thing" "--audit 12" "--audit 12 contrib/thing --in-place" "none feat x --audit 12" "none feat x --report-only" "7 feat x --rework --report-only"; do
   # shellcheck disable=SC2086 # each case is a word list

@@ -27,7 +27,7 @@ gate_summary_audit() { # <unfenced Run file lines>, with head set
       def tagged($t): [$audit[] | select(startswith($t + ": ")) | ltrimstr($t + ": ")];
       def line: if . == [] then "none" else join("; ") end;
       ([$verif[] | select(startswith("Suite: ")) | ltrimstr("Suite: ")] | suites_last
-       | map(select(.w == "flaky" and (.s as $s | $head | startswith($s)))) | map("suite " + .t)) as $flaky
+       | map(select(.w == "flaky" and at_head($head))) | map("suite " + .t)) as $flaky
     | {blockers: tagged("Blocker"), weigh: (tagged("Weigh") + $flaky), stays: tagged("Stays")}
     | . + {blockers_line: (.blockers | line), weigh_line: (.weigh | line), stays_line: (.stays | line)}'
 }

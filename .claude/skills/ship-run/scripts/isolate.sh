@@ -111,7 +111,14 @@ log=$(mktemp); trap 'rm -f "$log"' EXIT
 git -C "$root" fetch origin >"$log" 2>&1 || { ship_tail40 "$log"; ship_tooling "git fetch origin failed"; }
 if $report_only; then
   ref=refs/pull/$audit/head
-  git -C "$root" fetch origin "$ref" >"$log" 2>&1 || { ship_tail40 "$log"; ship_fail "no PR head on origin: $ref"; }
+  # ls-remote exits 2 only for a ref origin does not serve; any other failure is a failed read.
+  git -C "$root" ls-remote --exit-code origin "$ref" >"$log" 2>&1
+  case $? in
+    0) ;;
+    2) ship_fail "no PR head on origin: $ref" ;;
+    *) ship_tail40 "$log"; ship_tooling "cannot read $ref on origin" ;;
+  esac
+  git -C "$root" fetch origin "$ref" >"$log" 2>&1 || { ship_tail40 "$log"; ship_tooling "git fetch $ref failed"; }
   base=$(git -C "$root" rev-parse -q --verify FETCH_HEAD) || ship_tooling "cannot read the fetched $ref"
 elif $rework; then
   base=$(git -C "$root" rev-parse -q --verify "refs/remotes/origin/$branch") || ship_fail "no PR branch on origin: $branch"

@@ -57,9 +57,12 @@ SHIP_REVIEW_GRAMMAR='
 
 # A `Suite: <name>: <pass|flaky|break> at <sha>[: <note>]` rest, read the one way
 # both `gate clean` and `gate summary`'s audit section read it: an array of rests
-# in, each suite's last line out as {n, w, s, t}, t the rest as written. No
-# single quote may appear below: the string is spliced into a quoted program.
+# in, each suite's last line out as {n, w, s, t}, t the rest as written, and
+# at_head($h) on one of them saying whether its stamp is that head (either one a
+# prefix of the other). No single quote may appear below: the string is spliced
+# into a quoted program.
 # shellcheck disable=SC2034 # read by run-file-clean-gate.sh and run-file-gate-summary.sh
 SHIP_SUITES='
       def suites_last: [.[] | capture("^(?<n>.+?): (?<w>pass|flaky|break) at (?<s>[0-9a-f]{7,64})(: |$)") as $c
-        | $c + {t: .}] | group_by(.n) | map(last);'
+        | $c + {t: .}] | group_by(.n) | map(last);
+      def at_head($h): .s as $s | ($h | startswith($s)) or ($s | startswith($h));'
