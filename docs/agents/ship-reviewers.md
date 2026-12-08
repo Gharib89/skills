@@ -10,6 +10,8 @@ Setup, once, on the maintainer's ChatGPT account: install the ChatGPT Codex Conn
 
 Observed on the probe PRs #504 and #505 for #500, where the docs say otherwise: P2 findings are posted, not only P0 and P1; a draft PR is reviewed on request; the footer saying reviews start when a PR opens describes automatic review, which is off here. Codex acknowledged a request within 11 s on both, inside the 60 s a comment-transport poll allows for one. A mention of Codex on an issue drew a reply asking for a Codex environment, which is no review.
 
+Codex answers only an account that has its own Codex account connected to GitHub. Any other account's `@codex review` draws one comment, `To use Codex here, create a Codex account and connect to github`, from `chatgpt-codex-connector[bot]` within seconds, naming no account and starting no review (measured on personal-life-hub PRs 90, 108 and 109, [#1586](https://github.com/Gharib89/skills/issues/1586)). A profile whose `codex` block is a fallback sets `Unserved-reply: create a Codex account`: preflight then warns, and `request-review` posts nothing and exits `not reviewed: unserved`, when the bot's reply to the running account's latest request in the repository's 100 newest comments is that text. An account with no answered request there is requested as usual.
+
 ## claude
 
 `.github/workflows/claude-review.yml` drives it. It is codex's fallback: driven only when `codex` exits `not reviewed`, is capped with findings, or stops `not landed`, requested by comment (`@claude`). The workflow posts its findings as one formal review per round, which is what `poll-pr --reviewer claude --since <iso>` lands, and the action attaches the per-file ones as inline threads on that review.
