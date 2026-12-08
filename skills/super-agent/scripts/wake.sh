@@ -22,7 +22,8 @@
 #    this machine `t3 thread start` in the repo's T3 project (read with
 #    `t3 thread show` from an earlier local entry of the same repo), then `launch.sh
 #    record`, for a worktree launch once `t3 thread show` lists the worktree T3 creates
-#    after start returns (polled each second up to `SA_WORKTREE_WAIT`, default 10 s;
+#    after start returns (polled each second up to `SA_WORKTREE_WAIT`, default 10 s,
+#    a whole number below 10000 or exit 2;
 #    still missing, record refuses: `record-failed`). A `waiting` answer is silent;
 #    any other refusal is an `escalate` row, its
 #    reason the need word for launch's reason (`no-owner-skill`, `no-instance`,
@@ -86,7 +87,8 @@ while [ $# -gt 0 ]; do
   pass+=("$1" "$2"); shift 2
 done
 [ -n "$ledger" ] || sa_tooling "$usage"
-case ${SA_WORKTREE_WAIT:-10} in ''|*[!0-9]*) sa_tooling "SA_WORKTREE_WAIT must be a whole number of seconds" ;; esac
+# at most 4 digits, so `-ge` never meets a number too large for bash and errors into a hang
+case ${SA_WORKTREE_WAIT:-10} in ''|*[!0-9]*|?????*) sa_tooling "SA_WORKTREE_WAIT must be a whole number of seconds below 10000" ;; esac
 
 own=$(jq -r '.own_thread // empty' "$ledger" 2>/dev/null); own=${own:-${T3CODE_THREAD_ID:-}}
 

@@ -22,12 +22,12 @@ open_entry() {
 # --- the watcher: a user unit, its output logged ------------------------------------
 fresh
 cp -R "$s" "$tmp/noisy"
-printf '#!/usr/bin/env bash\necho "watch: noisy start" >&2\necho "env: ${T3CODE_THREAD_ID:-} ${SA_UNFORWARDED:-}" >&2\nexec bash %q/watch.sh "$@"\n' "$s" > "$tmp/noisy/watch.sh"
-out=$(s=$tmp/noisy T3CODE_THREAD_ID=th-own SA_UNFORWARDED=leak W)
+printf '#!/usr/bin/env bash\necho "watch: noisy start" >&2\necho "env: ${T3CODE_THREAD_ID:-} ${GH_TOKEN:-} ${SA_UNFORWARDED:-}" >&2\nexec bash %q/watch.sh "$@"\n' "$s" > "$tmp/noisy/watch.sh"
+out=$(s=$tmp/noisy T3CODE_THREAD_ID=th-own GH_TOKEN=tok SA_UNFORWARDED=leak W)
 check "the watcher starts as a systemd-run --user unit" 1 "$(grep -c '^systemd-run --user .*watch\.sh --ledger ' "$SA_FAKE/calls")"
 check "and runs" yes "$(watcher_runs)"
 check "what the watcher writes to stderr lands in the log beside the ledger" 1 "$(grep -c '^watch: noisy start$' "$led.watch.log" 2>/dev/null)"
-check "the unit gets the thread id the watcher's need threads read, and no other caller variable" "env: th-own " \
+check "the unit gets the thread id and gh token the watcher reads, and no other caller variable" "env: th-own tok " \
   "$(grep '^env: ' "$led.watch.log" 2>/dev/null)"
 
 # --- record waits for the worktree T3 creates after start ----------------------------
@@ -44,9 +44,12 @@ out=$(SA_T3_WORKTREE_AFTER=never SA_WORKTREE_WAIT=2 W)
 check "a worktree that never shows is record-failed after the bound" '[{"reason":"launch","launch":"record-failed"}]' "$(E acme/widgets#9)"
 check "without hanging" yes "$([ $((SECONDS - start)) -lt 30 ] && echo yes)"
 
-out=$(SA_WORKTREE_WAIT=ten W); rc=$?
-check "a wait that is no whole number is refused, before anything runs" "2 SA_WORKTREE_WAIT must be a whole number of seconds" \
-  "$rc $(J | jq -r .error)"
+fresh
+for v in ten 99999999999999999999; do
+  out=$(SA_WORKTREE_WAIT=$v W); rc=$?
+  check "a wait of $v is refused by name" "2 SA_WORKTREE_WAIT must be a whole number of seconds below 10000" \
+    "$rc $(J | jq -r .error)"
+done
 
 sa_stop_watcher "$led"
 finish
