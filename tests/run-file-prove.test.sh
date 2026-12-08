@@ -189,4 +189,21 @@ check_rc "a red whose only failure is the missing file exits 1" 1 "$status"
 check "the answer is red false" false "$(jq -r .red <<<"$out")"
 check "and writes nothing" "$held" "$(cat "$rf")"
 
+# A subject new at its path cannot be proved by reverting it, so a mutant patch
+# breaks it in place and the line says `mutating` where a revert says
+# `reverting` (#1584).
+head=$(g rev-parse HEAD)
+printf '%s\n' '--- a/added.sh' '+++ b/added.sh' '@@ -1 +1 @@' '-added() { echo 1; }' '+added() { echo 2; }' > "$T/mut.patch"
+prove tests/added.test.sh added.sh --mutant "$T/mut.patch"
+check_rc "a mutant that turns the test red exits 0" 0 "$status"
+check "the line says mutating, not reverting" \
+  "Reverted-fix: tests/added.test.sh: red at $head mutating added.sh" "$(tail -n 1 "$rf")"
+check "and the answer names the mutant" "$T/mut.patch" "$(jq -r .mutant <<<"$out")"
+
+prove tests/added.test.sh added.sh --mutant "$T/mut.patch" --fix "$head"
+check_rc "--mutant beside --fix is refused, whichever comes first" 2 "$status"
+check "and says to give one" yes "$(case $out in *"give one"*) echo yes ;; *) echo no ;; esac)"
+check "and the refused call left the last line alone" \
+  "Reverted-fix: tests/added.test.sh: red at $head mutating added.sh" "$(tail -n 1 "$rf")"
+
 finish

@@ -55,6 +55,10 @@ reset; put tests/new.test.sh 'echo new'; put src/x.txt 'fixed'; g add -A; g comm
 at=$(g rev-parse HEAD)
 run4; add "Reverted-fix: tests/new.test.sh: red at $at reverting src/x.txt"; close 4
 admitted "a produced red line for the added test file"
+run4; add "Reverted-fix: tests/new.test.sh: red at $at mutating src/x.txt"; close 4
+admitted "a produced red line from a mutant, #1584"
+run4; add "Reverted-fix: tests/new.test.sh: red at $at mutating"; held=$(cat "$rf"); close 4
+refused "a mutating line naming no path" 'is hand-written'
 run4; add "- Reverted-fix: tests/new.test.sh: red at ${at:0:12} reverting src/x.txt keep.txt"; close 4
 admitted "a bulleted red line at an abbreviated head, reverting two paths"
 

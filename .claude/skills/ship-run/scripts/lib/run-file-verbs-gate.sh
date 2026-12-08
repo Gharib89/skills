@@ -164,11 +164,14 @@ prove)
   [ ${#args[@]} -ge 2 ] || ship_tooling "$usage"
   # <where> ends at `--`; the command tail, `--` included, goes to revert-red as
   # typed.
-  where=() fixarg=()
+  where=() proofarg=() how=reverting
   while [ $# -gt 0 ] && [ "$1" != -- ]; do
     if [ "$1" = --fix ]; then
       ship_flag_value "$usage" "${2:-}"
-      fixarg=(--fix "$2"); shift 2
+      proofarg+=(--fix "$2"); shift 2
+    elif [ "$1" = --mutant ]; then
+      ship_flag_value "$usage" "${2:-}"
+      proofarg+=(--mutant "$2"); how=mutating; shift 2
     else
       where+=("$1"); shift
     fi
@@ -188,12 +191,12 @@ prove)
     case $p in *[[:space:]]*) ship_tooling "prove cannot record '$p': a reverted path holding whitespace cannot be read back from its line" ;; esac
   done
   head=$(git rev-parse HEAD 2>/dev/null) || ship_tooling "prove records the head revert-red runs on: not inside a git checkout with a commit"
-  answer=$(bash "$SHIP_SCRIPTS/revert-red.sh" "${args[@]}" ${fixarg[@]+"${fixarg[@]}"} "$@")
+  answer=$(bash "$SHIP_SCRIPTS/revert-red.sh" "${args[@]}" ${proofarg[@]+"${proofarg[@]}"} "$@")
   rc=$?
   [ "$rc" -eq 0 ] || { printf '%s\n' "$answer"; exit "$rc"; }
   out=$(jq -c --arg f "$file" --arg h "$head" '. + {run_file: $f, head: $h}' <<<"$answer" 2>/dev/null) \
     || ship_tooling "revert-red did not print a JSON verdict"
-  append_to_section "## Evidence" "Reverted-fix: ${recorded[0]}: red at $head reverting ${recorded[*]:1}"
+  append_to_section "## Evidence" "Reverted-fix: ${recorded[0]}: red at $head $how ${recorded[*]:1}"
   jq -c . <<<"$out"
   ;;
 ran)

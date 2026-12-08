@@ -106,7 +106,7 @@ check "its verdict says red false" \
   '{"test":"tests/extra.test.sh","paths":["extra.sh"],"red":false,"command":["bash","tests/extra.test.sh"]}' \
   "$(out_of tests/extra.test.sh extra.sh | jq -c .)"
 check "and the refusal names the missing file" \
-  "revert-red: tests/extra.test.sh goes red with extra.sh reverted, but its error names extra.sh as missing, which says nothing about the fix's behaviour: commit extra.sh with the lines the test reads stubbed, then commit their real body and prove that second commit with --fix <commit>; or revert a path the fix changed and the test reads." \
+  "revert-red: tests/extra.test.sh goes red with extra.sh reverted, but its error names extra.sh as missing, which says nothing about the fix's behaviour: commit extra.sh with the lines the test reads stubbed, then commit their real body and prove that second commit with --fix <commit>; or revert a path the fix changed and the test reads; or, where a refactor moved the subject, break it in place with --mutant <patch>." \
   "$(err_of tests/extra.test.sh extra.sh | tail -n 1)"
 check_rc "a refused red with another path reverted beside the file is refused too" \
   1 "$(rc_of tests/extra.test.sh lib.sh extra.sh)"
@@ -225,7 +225,7 @@ check_rc "a -- with no command is a usage error" \
 check_rc "an empty first word is a usage error even where a later word names the test" \
   2 "$(rc_of tests/answer_check.py lib.sh -- '' tests/answer_check.py)"
 check "and it answers the usage line" \
-  "usage: revert-red <test> <path>... [--fix <commit>] [-- <command>...]" \
+  "usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [-- <command>...]" \
   "$(out_of tests/answer_check.py lib.sh -- '' tests/answer_check.py | jq -r .error)"
 check_rc "a -- with no path before it is a usage error" \
   2 "$(rc_of tests/answer_check.py -- python3 tests/answer_check.py)"
@@ -242,16 +242,16 @@ check "the fixture's own tree is untouched" \
 help=$(cd "$T" && bash "$script" --help 2>"$T/err"); rc=$?
 check_rc "--help exits 0 from a directory that is no repository" 0 "$rc"
 check "--help opens with the usage line" \
-  "usage: revert-red <test> <path>... [--fix <commit>] [-- <command>...]" "$(sed -n 1p <<<"$help")"
+  "usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [-- <command>...]" "$(sed -n 1p <<<"$help")"
 check "--help names its stdout fields next" "stdout:" "$(sed -n 2p <<<"$help" | cut -c1-7)"
 check "--help writes nothing on stderr" "" "$(cat "$T/err")"
 
 # Exit 1 means the test proved nothing, so a malformed call must not share it.
 check_rc "no arguments is a usage error" 2 "$(rc_of)"
 check "a bad call prints one JSON object carrying the usage line" \
-  "usage: revert-red <test> <path>... [--fix <commit>] [-- <command>...]" "$(out_of | jq -r .error)"
+  "usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [-- <command>...]" "$(out_of | jq -r .error)"
 check "a flag where the test belongs is refused with the usage line" \
-  "usage: revert-red <test> <path>... [--fix <commit>] [-- <command>...]" "$(out_of --x lib.sh | jq -r .error)"
+  "usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [-- <command>...]" "$(out_of --x lib.sh | jq -r .error)"
 check_rc "a test with no path is a usage error" 2 "$(rc_of tests/answer.test.sh)"
 # A test file bash cannot open exits non-zero, which would read as red.
 check_rc "a test missing at HEAD is refused, not read as red" \
