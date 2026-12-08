@@ -86,14 +86,13 @@ for origin in https://github.com/owner/repo.git https://dev.azure.com/org/proj/_
   printf 'not json\n' > "$SHIP_FAKE/host_pr_get.1.json"
   check "$h: an unparseable PR is unreadable" '["not auditable: PR #12 unreadable"]' "$(au "$(preflight --audit 12)")"
 
-  for k in head_ref head_sha base_ref; do
-    admitted
-    jq --arg k "$k" 'del(.[$k])' "$SHIP_FAKE/host_pr_get.1.json" > "$work/p" && mv "$work/p" "$SHIP_FAKE/host_pr_get.1.json"
-    check "$h: a PR read without its $k is unreadable" '["not auditable: PR #12 unreadable"]' "$(au "$(preflight --audit 12)")"
+  for k in state head_ref head_sha base_ref; do
+    for edit in 'del(.[$k])' '.[$k] = ""'; do
+      admitted
+      jq --arg k "$k" "$edit" "$SHIP_FAKE/host_pr_get.1.json" > "$work/p" && mv "$work/p" "$SHIP_FAKE/host_pr_get.1.json"
+      check "$h: a PR read with $edit for $k is unreadable" '["not auditable: PR #12 unreadable"]' "$(au "$(preflight --audit 12)")"
+    done
   done
-  admitted
-  jq '.head_ref = ""' "$SHIP_FAKE/host_pr_get.1.json" > "$work/p" && mv "$work/p" "$SHIP_FAKE/host_pr_get.1.json"
-  check "$h: a PR read with an empty head_ref is unreadable" '["not auditable: PR #12 unreadable"]' "$(au "$(preflight --audit 12)")"
 done
 
 finish

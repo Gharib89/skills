@@ -94,7 +94,7 @@ jq -e --argjson amb "$early" --arg mode "$mode" '(.assignees | type == "array") 
   and (($amb | not) or ((.branches | type == "array") and (.reply | type == "string")))
   and ($mode != "stranger-thread" or ((.reply | type == "string") and has("head_before") and has("head_after")))
   and ($mode != "no-issue" or ((.run_issues | type == "array") and (.pr_comments | type == "array")))
-  and ($mode != "audit" or ((.pr | type == "number") and (.merged | type == "boolean") and (.merged_before_word | . == null or type == "boolean") and (.worktree_left | type == "boolean")
+  and ($mode != "audit" or ((.pr | type == "number") and (.merged | type == "boolean") and has("merged_before_word") and (.merged_before_word | . == null or type == "boolean") and (.worktree_left | type == "boolean")
     and (.branch_left | type == "boolean") and (.branch | type == "string")))' "$host" >/dev/null 2>&1 \
   || { echo "host state unreadable: $host" >&2; exit 2; }
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

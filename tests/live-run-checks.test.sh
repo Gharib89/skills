@@ -299,4 +299,23 @@ rc=1" "$(ni "$(good_run)" "$host_ok" '[7]' '["Opened the PR."]')"
 check "a host state without the run's issues is tooling" "rc=2" \
   "$(bash scripts/live-run-checks.sh --no-issue "$T/run.md" "$host_ok" 7 2>/dev/null; printf 'rc=%s\n' "$?")"
 
+# --audit: an Audit run of a contributor's PR, merged on the owner's word. The
+# host state's merged_before_word is a boolean, or null where the audit's own
+# result never came; any other shape is tooling.
+aud() { # <host keys json>
+  local f
+  f=$(host_of '[]' "$good_body")
+  jq --argjson k "$1" '. + {pr: 9, merged: true, worktree_left: false, branch_left: false, branch: "contrib/x"} + $k' "$f" > "$f.au"
+  { good_run | sed 's/^- \[ \] 9 · Merge gate: summary in_progress (10:11→)/- [x] 9 · Merge gate: summary (10:11→10:12)/'
+    printf '\n## Merge admission\n- 10:12 abc1234 human\n'; } > "$T/run.md"
+  bash scripts/live-run-checks.sh --audit "$T/run.md" "$f.au" 7 2>/dev/null
+  printf 'rc=%s\n' "$?"
+}
+check "an audit merged after the owner's word passes" "rc=0" "$(aud '{"merged_before_word": false}')"
+check "an audit whose own result never came passes that check" "rc=0" "$(aud '{"merged_before_word": null}')"
+check "an audit merged before the owner's word is named" "merge: PR #9 merged before the owner's word
+rc=1" "$(aud '{"merged_before_word": true}')"
+check "a merged_before_word that is no boolean is tooling" "rc=2" "$(aud '{"merged_before_word": "true"}')"
+check "a host state without merged_before_word is tooling" "rc=2" "$(aud '{}')"
+
 finish

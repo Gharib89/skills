@@ -114,7 +114,7 @@ fi
 # and issue are the contributor's run's, so nothing of either is read here.
 audit_json=null
 if [ -n "$audit" ]; then
-  # A read missing a field the audit is admitted with is no read at all.
+  # A read missing a field the audit is admitted with, or holding it empty, is no read at all.
   if ! pr=$(host_pr_get "$audit") \
     || ! st=$(jq -er 'if all(.state, .head_ref, .head_sha, .base_ref; type == "string" and . != "") then .state else null end' <<<"$pr" 2>/dev/null); then
     reasons+=("not auditable: PR #$audit unreadable")
