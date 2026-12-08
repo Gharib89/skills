@@ -1,5 +1,15 @@
 # The audit run
 
+## Contents
+
+- [Before phase 0](#before-phase-0)
+- [Phase 0: admission and the worktree](#phase-0-admission-and-the-worktree)
+- [Phase 1: the gate read](#phase-1-the-gate-read)
+- [Phases 2 to 5: the PR's whole diff](#phases-2-to-5-the-prs-whole-diff)
+- [Phase 6: the same PR](#phase-6-the-same-pr)
+- [Phase 7: reviewers](#phase-7-reviewers)
+- [Phases 8 and 9: the gate and the merge](#phases-8-and-9-the-gate-and-the-merge)
+
 `/ship-run --audit <pr>` takes a **contributor PR**, one someone else opened,
 by hand or through a Ship run on another machine, to the merge gate and, on the
 owner's "merge", through it. It is attended only, takes no issue number, and
@@ -48,20 +58,26 @@ gate" "<item>: <value>"`:
   commit the latest review read. Read each such commit's diff before any proof
   runs, and record what it changes.
 
-Behind its base, merge the base in (`git merge origin/<base_ref>`, never a
-rebase), repair conflicts and what the merge breaks, and commit.
+Behind its base, **catch up**: merge the base in (`git merge
+origin/<base_ref>`, never a rebase), repair conflicts and what the merge
+breaks, commit, and push with `open-pr none --rework`, so the local proof runs
+on the head the PR shows.
 
 ## Phases 2 to 5: the PR's whole diff
 
 The PR's change is the audit's subject, so every phase reads the three-dot diff
 `origin/<base_ref>...HEAD`, not the audit's own commits alone. Phase 2 fixes
 each finding test-first on the PR's branch. Phase 3 runs every Verification
-whose `Applies when:` or `Paths:` matches that diff, the suites CI skips on a
+whose `Applies when:` or `Paths:` matches that diff, the checks CI skips on a
 PR among them. Phase 5 runs the full local gate on the head: where the gate
 reports a check `deferred-to-ci`, run the profile's full rung locally too. Run
 each CI leg the gate read found skipped under `No-checks legal:` (an e2e suite
 CI runs only off a PR) locally on the head as well, whatever the diff touches.
-Record each of these results with `run-file note Verification`.
+Run the full rung and each such leg as a **suite**, `run-file suite <name>
+--issue audit-pr-<pr> -- <command>`: a first pass records `pass`; a failure
+re-runs once, the failed run its warm-up: a re-run pass records `flaky`, a
+second failure `break`, which the stop table governs. Record each other result
+with `run-file note Verification`.
 
 ## Phase 6: the same PR
 
@@ -77,9 +93,18 @@ reviewer exits `not reviewed: auto-once round spent by the contributor's run`.
 
 ## Phases 8 and 9: the gate and the merge
 
-`ci-wait <pr> --save audit-pr-<pr>`. Post the summary with `comment-pr <pr>
---body-file`, naming the gate read and each commit the audit pushed, and stop
-at the gate. On the owner's "merge":
+`ci-wait <pr> --save audit-pr-<pr>`. Then `base-fresh`: a base that moved
+during the audit (a sibling PR merged) is caught up as phase 1 does, the local
+gate and every suite re-run on the new head in the `run-file suite` form above,
+and `ci-wait` re-run, until `base-fresh` answers `fresh`. Read `gate summary
+<pr>`: each `held_by` entry opening `verification <name>: pass at` is a live
+check to re-run and record with `close 3 --result <name>=<word> --issue
+audit-pr-<pr>`, and each opening `suite <name>` is a suite to re-run in that
+form. Post the summary with
+`comment-pr <pr> --body-file`, naming the gate read, each commit the audit
+pushed and each `flaky` suite, and stop at the gate. A `stale-base` refusal
+from `merge` below takes the same catch-up before the owner is asked again. On
+the owner's "merge":
 
 1. `run-file gate admit human --head <head> --issue audit-pr-<pr>` at the
    reviewed head.

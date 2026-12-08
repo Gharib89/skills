@@ -186,6 +186,19 @@ passes 'a verification whose tab-separated globs no change matches' "$outside"
 profile
 run "$stamp" "tree unchanged at $stamp" "pass at 1234567890abcdef"
 holds 'a verification stamped at an unknown commit' "$stamp" "$(verif_stale 1234567890abcdef "$stamp")"
+# An audit's suites (`run-file suite`) re-run after any base move: unlike a
+# Verification, a clean base merge does not carry a suite's pass (#1601).
+suite_run() { run "$1" "tree unchanged at $2" "pass at $2"; printf 'Suite: e2e: %s\n' "$3" >> "$f"; }
+suite_run "$clean_merge" "$stamp" "pass at $stamp"
+holds 'a suite passed before the base moved mid-audit' "$clean_merge" "suite e2e: pass at $stamp, not head $clean_merge: re-run it"
+check 'while the live check that clean merge covers does not hold' false \
+  "$(gate "$clean_merge" | jq -r '[.held_by[] | select(startswith("verification"))] != []')"
+suite_run "$clean_merge" "$stamp" "pass at $stamp"; printf 'Suite: e2e: flaky at %s: exit 1 then 0: timeout\n' "$clean_merge" >> "$f"
+passes 'a suite whose last run at the head was flaky' "$clean_merge"
+suite_run "$clean_merge" "$clean_merge" "break at $clean_merge: exit 1 then 1: failed"
+holds 'a suite that broke at the head' "$clean_merge" "suite e2e: break at $clean_merge"
+suite_run "$clean_merge" "$clean_merge" "break at $stamp: exit 1 then 1: failed"; printf 'Suite: e2e: pass at %s\n' "$clean_merge" >> "$f"
+passes 'a suite whose last run at the head passed' "$clean_merge"
 # A self-review stopped `cap at <S>` is read by a host stop stamped at <S> or
 # a head descending from it, whatever its stop word (#1045).
 sr_capped='self-review: stopped at cap, its last fixes read by no reviewer'

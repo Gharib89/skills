@@ -230,36 +230,19 @@ ran)
   printf '%s\n' "${names[@]}" | jq -cRn --arg f "$file" --arg h "$head" '{run_file: $f, ran: [inputs | {name: ., head: $h}]}'
   ;;
 probe)
-  ref=${1:-}
-  case $ref in '' | -*) ship_tooling "$usage" ;; esac
-  shift
-  # A ref holding `: ` or a newline blurs where the ref ends for the line's
-  # readers: the self-review and the merge summary quoting it.
-  case $ref in *": "* | *$'\n'*) ship_tooling "a probe's ref ends at its line's first ': ', so it cannot hold ': ' or a newline" ;; esac
-  where=()
-  while [ $# -gt 0 ] && [ "$1" != -- ]; do where+=("$1"); shift; done
-  [ "${1:-}" = -- ] && [ $# -ge 2 ] || ship_tooling "$usage"
-  shift
-  # An empty first word runs nothing, and its line could never be read back.
-  [ -n "$1" ] || ship_tooling "probe needs a command: its first word is empty"
-  parse_file ${where[@]+"${where[@]}"}
-  no_extra
-  top=$(git rev-parse --show-toplevel 2>/dev/null) || ship_tooling "probe runs its command at the checkout top: not inside a git checkout"
-  head=$(git -C "$top" rev-parse HEAD 2>/dev/null) || ship_tooling "probe records the head it ran on: $top has no commit"
-  # argv, never a shell string, and no terminal to wait on.
-  output=$(cd "$top" && "$@" </dev/null 2>&1)
-  rc=$?
-  # Trimmed both ends, so the line reads the same however the output was padded.
-  last=$(printf '%s\n' "$output" | awk '{ sub(/\r$/, "") } NF { l = $0 } END { sub(/^[ \t]+/, "", l); sub(/[ \t]+$/, "", l); print l }') \
-    || ship_tooling "cannot read the last line of the probe's output"
-  [ -n "$last" ] || last="(no output)"
+  command_args probe ref "$@"
+  run_command probe
   # Shell-quoted, so each argument's boundary survives on the one line and the
   # command can be re-run as recorded.
-  cmd=$(printf '%q ' "$@")
+  cmd=$(printf '%q ' "${cmdv[@]}")
   cmd=${cmd% }
   append_to_section "## Evidence" "Probe: $ref: $cmd => exit $rc at $head: $last"
   jq -cn --arg f "$file" --arg r "$ref" --arg c "$cmd" --argjson x "$rc" --arg h "$head" --arg l "$last" \
     '{run_file: $f, ref: $r, command: $c, exit: $x, head: $h, last: $l}'
+  ;;
+suite)
+  # shellcheck source=run-file-verb-suite.sh
+  source "$SHIP_SCRIPTS/lib/run-file-verb-suite.sh"
   ;;
 call)
   why=${1:-}
@@ -341,6 +324,8 @@ note)
   # The local review a run takes past a reviewer's cap, or after a docs-only end
   # before it: a line of its own, so the reviewer's `Round:` lines still read
   # 1..Cap (#880, #1034), naming the review that ran (#1248).
+  # A Suite line is a measurement: only `suite`, which ran it, writes one (#1601).
+  case $text in Suite:*) ship_fail "a Suite line is written by run-file suite, which runs the suite: $text" ;; esac
   case $text in Past-cap:* | Docs-only:*)
     kind=${text%%:*}
     local_review_ok "$text" || ship_fail "a $kind line is \`$kind: <reviewer>: tree unchanged at <sha>: local review <report file>: <result>\`, its Report file non-empty, the form close 7 and gate clean read: $text" ;;
