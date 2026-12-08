@@ -19,3 +19,5 @@ The audit is an **audit run**, a mode of ship-run invoked on a PR number (`/ship
 - An audit run is attended only, like a rework run: its merge needs the owner's word, and its live checks may need a key or a device only the owner has.
 - Where the audit cannot push to the PR's branch (a fork with maintainer edits off), it falls back to reporting its findings as review threads and stops at the gate.
 - Each audit run starts a fresh review cap per reviewer, since the contributor's rounds reviewed a head the audit has changed.
+- Without an isolation recipe, an audit takes a machine lock on each shared resource it uses (a local database stack, an emulator), so two audits wait on each other instead of clashing.
+- The audit adds no checks of its own for semantic merge breaks such as clashing migration versions: local proof after the base merge catches what tests cover, and the rest belongs in each repo's own CI.
