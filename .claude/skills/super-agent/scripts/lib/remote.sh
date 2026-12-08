@@ -2,16 +2,39 @@
 # 0023): `t3 thread show` has no environment flag, so the CLI that knows the thread
 # is the one on its machine. One call per machine per look covers every open thread
 # there. `watch`, `reconcile` and `wake` (through reconcile) read through it. It also
-# holds `sa_thread_json`, the local read (`wake`, `launch record`), beside the remote one.
+# holds the local reads (`wake`, `launch record`, the need threads) beside the remote one.
 source "$(dirname "${BASH_SOURCE[0]}")/ssh.sh" || { printf '{"error":"cannot source lib/ssh.sh"}\n'; exit 2; }
 
-# sa_thread_json <id>: a local thread's `.thread` object as `t3 thread show --json`
-# answers it, from the one stdout line that opens a JSON object (the CLI's migration
-# warning is on stdout too). Exit 1 when the thread cannot be read.
+# sa_json_line <output>: the last line of a command's output that opens a JSON object, the answer
+# of a T3 CLI call (its migration warning is on stdout too) or of a script such as launch.sh, so
+# `t3 thread start --json`'s thread id is `sa_json_line "$out" | jq -r '.threadId // empty'`.
+sa_json_line() { grep '^{"' <<<"$1" | tail -1; }
+
+# sa_bounded <seconds> <command>...: the command under GNU `timeout` (exit 124 when cut off). Where
+# `timeout` is absent (default macOS, #1441) it runs unbounded, as the T3 reads did before.
+sa_bounded() {
+  if command -v timeout >/dev/null 2>&1; then timeout "$@"; else "${@:2}"; fi
+}
+
+# sa_thread_line <id> [<show flag>...]: a local thread's `t3 thread show --json` line, within 30
+# seconds. Exit 3 when the CLI says the thread is no longer available (deleted), 1 when it
+# cannot be read otherwise.
+sa_thread_line() {
+  local raw line
+  if ! raw=$(sa_bounded 30 t3 thread show "$1" --json "${@:2}" 2>&1 </dev/null); then
+    grep -q 'is no longer available' <<<"$raw" && return 3
+    return 1
+  fi
+  line=$(sa_json_line "$raw")
+  jq -e '(.thread | type) == "object"' <<<"$line" >/dev/null 2>&1 || return 1
+  printf '%s\n' "$line"
+}
+
+# sa_thread_json <id>: a local thread's `.thread` object; exit 1 when it cannot be read.
 sa_thread_json() {
-  local raw
-  raw=$(t3 thread show "$1" --json 2>/dev/null </dev/null) || return 1
-  grep '^{"' <<<"$raw" | tail -1 | jq -ce '.thread' 2>/dev/null
+  local line
+  line=$(sa_thread_line "$1") || return 1
+  jq -c '.thread' <<<"$line"
 }
 
 # sa_remote_read <fleet file> <entries>: one SSH call per machine holding one of the

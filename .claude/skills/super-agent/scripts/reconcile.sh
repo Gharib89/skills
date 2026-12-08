@@ -96,7 +96,7 @@
 # to tell a super agent that answered a wake from one that did not.
 #
 # stdout: {ledger, checked, entries, launching, stalled, settled, closed, at_rest, woke, ready,
-#         dropped, unqueued, parents_done, cleanup, verify, escalate, errors, skill, status}
+#         dropped, unqueued, parents_done, cleanup, verify, escalate, need_threads, errors, skill, status}
 #         on one JSON line, then the text section, plain lines:
 #         `status` is `status`'s answer {block, changed, raised}, or {error}
 #         when status failed after the write (the rest of the answer stands);
@@ -124,7 +124,7 @@
 #         entry at rest at 3 stalls), `pr-closed` or `issue-closed` (until its cleanup is
 #         done), `needs-owner` (a task's question), `owner-steered` (at rest past the
 #         window after the owner's message),
-#         `owner-run` (once, 3 days after the owner took the entry, whatever its needs);
+#         `owner-run` (once, 3 days after the owner took the entry, whatever its needs), `need-answered`, `need-thread-cleanup`;
 #         `at_rest` one {key, thread}; `woke` one {key, thread, kind} per settled
 #         triage entry reopened now; `errors` one {key, kind, detail}, `kind`
 #         `thread-unreadable`, `thread-mismatch`, `pr-unreadable`,

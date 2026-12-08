@@ -40,8 +40,9 @@
 # `super-agent/fleet.json` under $XDG_CONFIG_HOME, Mon to Fri when absent) is raised once more: status sets its `reminded` and the needs print
 # again; never a third time. A need 0.46.0 pushed counts as alerted at its
 # `since`. Each alert and reminder is a line in `needs-alerts.jsonl` beside the
-# ledger, {at, event: alert|reminder, key, action, class}, which the scorecard
-# counts.
+# ledger, {at, event: alert|reminder, key, action, class[, away: true]}, which the scorecard
+# counts. While the owner is away, a blocking need so raised also starts its need thread
+# (`need-thread.sh`), in this run, under the lock it holds.
 #
 # With --quota <file> (`quota`'s answer), a posted block ends with one `Quota <id>`
 # line per provider instance: its weekly and 5 hour remaining as a percentage, or
@@ -88,6 +89,7 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 source "$(dirname "${BASH_SOURCE[0]}")/status.d/away.sh" || sa_tooling "cannot source status.d/away.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/lib/need-thread.sh" || sa_tooling "cannot source lib/need-thread.sh"
 
 usage='usage: status --ledger <file> [--quota <file>] [--instance <id>] [--fleet <file>] [--digest]'
 sa_help "$usage" "$@"
@@ -212,7 +214,9 @@ block=$(jq -r --argjson d "$digest" --argjson p "$printed" --argjson q "$qdoc" -
 # next run raises it again.
 if [ -n "$block" ] || { $hold && [ "$(jq '.raised | length' <<<"$now")" -gt 0 ]; }; then
   at=$(jq -rn --argjson s "$(sa_now_s)" '$s | todate')
-  jq -c --arg at "$at" '.raised[] | {at: $at, event: (if .reminder then "reminder" else "alert" end), key, action, class}' <<<"$now" \
+  # a line written while away carries `away: true`, the denominator of the scorecard's `needs.away`
+  jq -c --arg at "$at" --argjson away "$([ "$(jq -r .kind <<<"$posture")" = away ] && echo true || echo false)" \
+    '.raised[] | {at: $at, event: (if .reminder then "reminder" else "alert" end), key, action, class} + (if $away then {away: true} else {} end)' <<<"$now" \
     >>"$(dirname "$ledger")/needs-alerts.jsonl" || sa_tooling "$(dirname "$ledger")/needs-alerts.jsonl: cannot append"
   # every digest stamps `digest_at`, which the return digest compares with when the owner came back
   sa_update "$ledger" "$sa_jq_norm"'(if $store then .status = {rows: ($n.rows | del(.Merged, .Finished)), merged_ack: ((.status.merged_ack // []) + $n.merged_keys | unique),
@@ -221,6 +225,11 @@ if [ -n "$block" ] || { $hold && [ "$(jq '.raised | length' <<<"$now")" -gt 0 ];
     | if ($n.raised | length) > 0 then .needs = [(.needs // [])[] | . as $x
         | ([$n.raised[] | select((.key | norm_repo) == ($x.key | norm_repo) and .action == $x.action)] | first) as $r
         | if $r == null then . elif $r.reminder then .reminded = $at else .alerted = $at end] else . end' --argjson n "$now" --arg at "$at" --argjson store "$store" --argjson dg "$digest" --argjson ds "$(sa_now_s)"
+  # while away, a blocking need raised also starts its need thread (lib/need-thread.sh decides)
+  if [ "$(jq -r .kind <<<"$posture")" = away ]; then
+    # its write is done: the lock is let go before each start, as nt_poll does
+    while IFS=$'\t' read -r k r; do sa_unlock; nt_raise "$k" "$r"; done < <(jq -r '.raised[] | select(.class == "blocking") | [.key, .reminder] | @tsv' <<<"$now")
+  fi
 fi
 
 # The no-change line: the need count first (the one part the owner can act on), a zero

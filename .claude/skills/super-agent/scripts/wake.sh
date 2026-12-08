@@ -173,7 +173,7 @@ if [ -n "$fleet" ] && [ -n "$quota" ] && [ -n "$machine" ] && [ -n "$own" ]; the
     lf="$(dirname "$ledger")/launch-$(tr '/#' '--' <<<"$key").json"
     ans=$(bash "$here/launch.sh" "$key" --fleet "$fleet" --ledger "$ledger" --quota "$quota" --machine "$machine" \
       --thread "$own" "${scope[@]}" --out "$lf" 2>"$lf.err"); lrc=$?
-    ans=$(grep '^{"' <<<"$ans" | tail -1)
+    ans=$(sa_json_line "$ans")
     lerr=$(tail -3 "$lf.err" 2>/dev/null); rm -f "$lf.err"
     if [ "$lrc" -ne 0 ] || [ "$(jq -r .launch <<<"$ans" 2>/dev/null)" != true ]; then
       # No answer line (launch died) reads as `error`, its stderr's tail the detail.
@@ -203,7 +203,7 @@ if [ -n "$fleet" ] && [ -n "$quota" ] && [ -n "$machine" ] && [ -n "$own" ]; the
             "--branch", $a.workspaceStrategy.branch] else [] end)
       | .[] | tostring' <<<"$ans")
     started=$(jq -r '.args.message' <<<"$ans" | t3 thread start "$project" - "${targs[@]}" --json 2>&1); src=$?
-    tid=$(grep '^{"' <<<"$started" | tail -1 | jq -r '.threadId // empty' 2>/dev/null)
+    tid=$(sa_json_line "$started" | jq -r '.threadId // empty' 2>/dev/null)
     if [ "$src" -ne 0 ] || [ -z "$tid" ]; then
       undo "$key" "$wrow"
       escalate "$key" launch "$(jq -cn --arg e "$(tail -3 <<<"$started")" --argjson c "$src" '{launch: "start-failed", exit: $c, error: $e}')"

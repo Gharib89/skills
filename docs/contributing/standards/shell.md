@@ -81,7 +81,10 @@ exceptions bound these rules.
   same way. Its `watch` and `reconcile` also read a remote entry's PR checks
   (`commits/<sha>/check-runs`), `reconcile --fleet` reads a repo's open issues
   and their comments, and `launch record --task` reads the thread with `t3
-  thread show`; all only read.
+  thread show`; all only read, but for the need-thread poll that `watch` and
+  `reconcile` run: it records an answer it reads and, while away, starts a need
+  thread with the fleet file's `need_thread` command, once per need (a start
+  that made no thread is tried again, one that may have is not).
   Its `setup` reads the machine's GitHub accounts with `gh auth
   status`, the linked environments with `t3 environment list` and the T3
   Connect publishing with `t3 connect status`, the same way. Its `posture`

@@ -246,13 +246,12 @@ sa_thread_file_ok() { case $1 in */*) return 1 ;; esac; }
 # prints the version in its first reply too, so the version alone is no summary). A thread is found by the id and worktree path the entry holds,
 # never by a process name, which once matched the wrong process. On failure it
 # returns 1 with $obs_kind (thread-unreadable, thread-mismatch, pr-unreadable)
-# and $obs_detail, a JSON object. `t3` prints its migration warning on stdout,
-# so the answer is the one line that opens a JSON object.
+# and $obs_detail, a JSON object. A local read is `sa_thread_line`, within 30 seconds.
 # With `sa_thread_only` set it stops after the thread read: $obs is then only
 # {status, run_count, pending}, and the PR is not looked up.
 # shellcheck disable=SC2034  # obs, obs_kind and obs_detail are read by the callers
 sa_observe() {
-  local thread worktree raw line found env reason down=''
+  local thread worktree line found env reason down=''
   thread=$(jq -r .thread <<<"$1") worktree=$(jq -r '.worktree // ""' <<<"$1")
   obs_detail=$(jq -cn --arg t "$thread" '{thread: $t}')
   env=$(jq -r '.environment_id // empty' <<<"$1") reason=''
@@ -265,8 +264,7 @@ sa_observe() {
       line=$(jq -r --arg t "$thread" '.[$t] // empty' <<<"$sa_remote_lines")
     fi
   else
-    raw=$(t3 thread show "$thread" --json --messages 1 2>/dev/null </dev/null) || { obs_kind='thread-unreadable'; return 1; }
-    line=$(grep '^{"' <<<"$raw" | tail -1)
+    line=$(sa_thread_line "$thread" --messages 1) || { obs_kind='thread-unreadable'; return 1; }
   fi
   if [ -z "$reason" ] && ! jq -e "$sa_jq_thread_shape"'thread_shape' <<<"$line" >/dev/null 2>&1; then reason=shape; fi
   if [ -n "$reason" ]; then

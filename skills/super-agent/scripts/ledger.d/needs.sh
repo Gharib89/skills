@@ -23,7 +23,9 @@
 # that reason stays silent with no need, until reconcile sees the entry's stage
 # change, which drops the mark. `answer` reads the owner's reply, `<ticket>
 # <option>` (`88 1`), or a bare `<option>` while exactly one need with options is
-# open, and changes nothing.
+# open, and changes nothing but closing the need's need thread, if it has one (the first
+# answer wins; `lib/need-thread.sh`). A need thread is a field on the need (`need_thread`): a repeat
+# keeps it, a new action carries only its closing threads, and `unneed` moves it to `cleared_needs`.
 
 # shellcheck disable=SC2154  # usage, ledger, sa_jq_norm and sa_jq_needs come from ledger.sh and _lib.sh
 
@@ -88,7 +90,11 @@ ledger_needs() {
       --argjson old "$(jq -c --arg k "$key" "$sa_jq_norm"'(.needs // []) | map(select((.key | norm_repo) == ($k | norm_repo))) | first // null' <<<"$doc")" \
       "$sa_jq_norm$sa_jq_needs"'{key: $k, action: $a, reason: $r, class: $c, why: $why, options: $opts, answer_in: (if $in == "" then null else $in end),
         since: $now, alerted: null, reminded: null}
-       + (if $old != null and ($old.action == $a or $old.why == null) then {since: $old.since, alerted: ($old | need_alerted), reminded: ($old.reminded // null)} else {} end)')
+       + (if $old != null and ($old.action == $a or $old.why == null) then {since: $old.since, alerted: ($old | need_alerted), reminded: ($old.reminded // null)}
+            + (if $old.need_thread != null then {need_thread: $old.need_thread} else {} end)
+          elif $old.need_thread != null then {need_thread: {id: null, title: null, via: null, started: null, asked: false, answer: null,
+            closing: ($old | need_thread_close("replaced") | .need_thread.closing // [])}}
+          else {} end)')
     sa_update "$ledger" "$sa_jq_norm"'.needs = ((.needs // []) | map(select((.key | norm_repo) != ($k | norm_repo))) + [$n])' --arg k "$key" --argjson n "$row"
     jq -cn --argjson n "$row" '{need: $n}' ;;
   unneed)
@@ -97,8 +103,9 @@ ledger_needs() {
     had=$(jq -r --arg k "$1" "$sa_jq_norm"'[(.needs // [])[] | select((.key | norm_repo) == ($k | norm_repo))] | length > 0' <<<"$doc")
     # A cleared need is kept (the last 100) with its time: the observe hook reads it as the
     # owner's word before an ask-first call on that key.
-    [ "$had" != true ] || sa_update "$ledger" "$sa_jq_norm"'
-      [(.needs // [])[] | select((.key | norm_repo) == ($k | norm_repo)) | {key, action, reason, cleared: $now}] as $gone
+    [ "$had" != true ] || sa_update "$ledger" "$sa_jq_norm$sa_jq_needs"'
+      [(.needs // [])[] | select((.key | norm_repo) == ($k | norm_repo))
+        | {key, action, reason, cleared: $now} + (if .need_thread != null then {need_thread: (need_thread_close("cleared") | .need_thread)} else {} end)] as $gone
       | .needs = ((.needs // []) | map(select((.key | norm_repo) != ($k | norm_repo))))
       | .cleared_needs = ((.cleared_needs // []) + $gone | .[-100:])' --arg k "$1" --arg now "$(jq -rn --argjson s "$(sa_now_s)" '$s | todate')"
     jq -cn --arg k "$1" --argjson r "$had" '{key: $k, removed: $r}' ;;
@@ -137,6 +144,12 @@ ledger_needs() {
         // {error: "\($t): not a reply to an open need, <ticket> <option>"}) catch {error: .}' <<<"$doc")
     [ -n "$text" ] || sa_tooling "answer: jq failed reading $ledger"
     jq -e 'has("error")' <<<"$text" >/dev/null && sa_fail "$(jq -r .error <<<"$text")"
+    # the first answer wins: the need's current need thread is closed, for its cleanup row, and
+    # one a start in flight makes closes too
+    key=$(jq -r .key <<<"$text")
+    [ "$(jq -r --arg k "$key" "$sa_jq_norm"'[(.needs // [])[] | select((.key | norm_repo) == ($k | norm_repo)
+        and ((.need_thread.id // null) != null or (.need_thread.starting // null) != null))] | length' <<<"$doc")" = 0 ] \
+      || sa_update "$ledger" "$sa_jq_norm$sa_jq_needs"'.needs |= map(if (.key | norm_repo) == ($k | norm_repo) then need_thread_close("elsewhere") else . end)' --arg k "$key"
     printf '%s\n' "$text" ;;
   esac
 }

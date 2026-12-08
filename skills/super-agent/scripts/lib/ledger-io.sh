@@ -72,7 +72,7 @@ sa_lock() {
   for ((try = 0; try < ${SA_LOCK_TRIES:-600}; try++)); do
     (set -C; printf '%s\n' "$$" > "$1.lock") 2>/dev/null && { sa_locked=$1; break; }
     pid=$(cat "$1.lock" 2>/dev/null)
-    if [ -n "$pid" ] && ! sa_pid_runs "$pid" '*ledger.sh*' '*status.sh*' '*reconcile.sh*' '*checks.sh*' '*wake.sh*' '*posture.sh*' && (set -C; : > "$1.lock.takeover") 2>/dev/null; then
+    if [ -n "$pid" ] && ! sa_pid_runs "$pid" '*ledger.sh*' '*status.sh*' '*reconcile.sh*' '*checks.sh*' '*wake.sh*' '*posture.sh*' '*need-thread.sh*' && (set -C; : > "$1.lock.takeover") 2>/dev/null; then
       [ "$(cat "$1.lock" 2>/dev/null)" != "$pid" ] || rm -f "$1.lock"
       rm -f "$1.lock.takeover"; continue
     fi

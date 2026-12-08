@@ -2,7 +2,8 @@
 # super-agent's `scorecard row` on the owner's absence (#1397): `messages.per_hour_not_typing`,
 # the pinned thread's messages per hour inside gaps of an hour or more between the owner's own
 # typed messages, over all such gaps and over the part of them in off hours or away; and
-# `pushes`, the turn-end pushes of the pinned thread read from the T3 service log.
+# `pushes`, the turn-end pushes of the pinned thread read from the T3 service log, and of those the
+# ones in off hours and the ones inside the away window (#1398).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -68,10 +69,15 @@ slog=$tmp/boot-service.log
 /usr/bin/touch -d "${day} 20:00:00" "$slog"
 P() { SA_T3_SERVICE_LOG=$slog R --transcript "$tmp/t.jsonl" --version 9.9.9 --thread pinned-1 "$@" | jq -c .row.pushes; }
 check "the pinned thread's completed and failed pushes, and those in off hours; the date counted back from the log's last write" \
-  '{"turn_end":4,"off_hours":3}' "$(P --day "$day")"
-check "the day before holds the 23:30 push, in off hours" '{"turn_end":1,"off_hours":1}' "$(P --day 2026-11-18)"
+  '{"turn_end":4,"off_hours":3,"away":0}' "$(P --day "$day")"
+check "the day before holds the 23:30 push, in off hours" '{"turn_end":1,"off_hours":1,"away":0}' "$(P --day 2026-11-18)"
+# an away typed from 09:30 to 10:30 holds the 10:00 push, which is in work hours
+from=$(date -u -d "${day}T09:30:00Z" +%s)
+printf '{"away": {"since": %s, "until": %s}}\n' "$from" "$((from + 3600))" > "$dir/posture.json"
+check "the pushes inside the away window are counted as away" '{"turn_end":4,"off_hours":3,"away":1}' "$(P --day "$day")"
+rm -f "$dir/posture.json"
 printf '{"work_week": [4], "work_hours": "07:00-11:00"}\n' > "$tmp/fleet.json"
-check "off hours follow the fleet file's work_week and work_hours" '{"turn_end":4,"off_hours":1}' "$(P --day "$day" --fleet "$tmp/fleet.json")"
+check "off hours follow the fleet file's work_week and work_hours" '{"turn_end":4,"off_hours":1,"away":0}' "$(P --day "$day" --fleet "$tmp/fleet.json")"
 check "a missing service log is null, never 0" null "$(SA_T3_SERVICE_LOG=$tmp/none.log R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9 --thread pinned-1 | jq -c .row.pushes)"
 check "a row with no thread id to match reads null too" null "$(SA_T3_SERVICE_LOG=$slog R --day "$day" --transcript "$tmp/t.jsonl" --version 9.9.9 | jq -c .row.pushes)"
 

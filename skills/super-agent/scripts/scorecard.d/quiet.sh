@@ -1,12 +1,13 @@
 # The owner's absence in a day's row, sourced by `scorecard row` (scorecard/README.md defines both
 # numbers): `messages.per_hour_not_typing`, from the transcripts' slim records, and `pushes`, from the
 # T3 service log. Off hours and away come from the fleet file's work week and hours and from the
-# posture file, as `lib/posture.sh` judges them. It reads the caller's $fleet, $ledger, $doc, $thread
-# and $slim, and `card_quiet <day>` adds both numbers to the caller's $row.
+# posture file, as `lib/posture.sh` judges them; `pushes` counts those inside the away window too. It reads the caller's $fleet, $ledger, $doc, $thread
+# and $slim, and `card_quiet <day>` adds both numbers, and `needs.away` (need-threads.sh), to the caller's $row.
 
 # shellcheck disable=SC2154  # fleet, ledger, doc, thread and slim come from scorecard.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/posture.sh" || sa_tooling "cannot source lib/posture.sh"
 qwh=$(sa_week_hours "$fleet") || { printf '%s\n' "$qwh"; exit 2; }
+source "$(dirname "${BASH_SOURCE[0]}")/need-threads.sh" || sa_tooling "cannot source scorecard.d/need-threads.sh"
 qweek=$(jq -c .week <<<"$qwh") qhours=$(jq -c .hours <<<"$qwh")
 # The away window as {since, until}: the away, ended where a later `back` was typed, or,
 # once `back` removed the away, the stretch that back ended; null with neither.
@@ -40,10 +41,11 @@ card_quiet() {
     last=$(find "$qsvc" -printf '%T@') || sa_tooling "$qsvc: cannot read"
     # one read of the log, which runs to megabytes, for every day of a backfill
     [ -n "${qpushes+x}" ] || qpushes=$(quiet_pushes "$pinned" "$qsvc")
-    out=$(jq -Rsc --arg day "$day" --argjson m "${last%.*}" --argjson week "$qweek" --argjson h "$qhours" "$sa_jq_posture"'
+    out=$(jq -Rsc --arg day "$day" --argjson m "${last%.*}" --argjson week "$qweek" --argjson h "$qhours" --argjson away "$qaway" "$sa_jq_posture"'
       [split("\n")[] | select(length > 0) | split(" ") | map(tonumber) as [$back, $sec] | ($m | p_day(0 - $back)) + $sec
         | select(strftime("%Y-%m-%d") == $day)] as $e
-      | {turn_end: ($e | length), off_hours: ([$e[] | select(p_in_work($week; $h) | not)] | length)}' <<<"$qpushes") \
+      | {turn_end: ($e | length), off_hours: ([$e[] | select(p_in_work($week; $h) | not)] | length),
+         away: ([$e[] | select($away != null and . >= $away.since and . < $away.until)] | length)}' <<<"$qpushes") \
       || sa_tooling "cannot read the pushes in $qsvc"
   fi
   row=$(jq -c --arg day "$day" --argjson row "$row" --argjson push "$out" --argjson week "$qweek" --argjson h "$qhours" --argjson away "$qaway" \
@@ -66,4 +68,5 @@ card_quiet() {
     | $row | .messages.per_hour_not_typing = {threshold_minutes: $thr, all: $all, quiet: $q,
         quiet_share: (if $all.messages > 0 then $q.messages / $all.messages | r2 else null end)}
       | .pushes = $push' <<<"$slim") || sa_tooling "cannot add the absence numbers for $day"
+  card_need_threads "$day"
 }

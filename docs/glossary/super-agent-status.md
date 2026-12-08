@@ -40,6 +40,10 @@ _Avoid_: night mode, quiet hours, away (the typed posture)
 `posture.json` beside the ledger, written only by `posture.sh` and read by the scripts that judge posture, holding the owner's typed away or back; with the clock it gives the posture (present, away or off hours). The super agent runs `posture.sh` only on the owner's own `away`, `away until HH:MM` or `back`, asks about other words about leaving, and reads the posture with `posture.sh show`.
 _Avoid_: away flag, presence
 
+**Need thread**:
+A small thread a script starts for one blocking need while the owner is away, so the phone shows it as a titled `Input` the owner can answer in place: titled with the need's action as a question, asking with the need's reason as the question's header chip and its options in order, ending on `Answer: <n>` or `Answer: other`. A field on the need in the ledger, never an entry, a row or a slot; the first answer wins, and a closed one is settled by the super agent.
+_Avoid_: notify thread, alert thread, phone thread
+
 **Away line**:
 The one line each wake posts while away or in off hours, in place of the block: `Away since 13:50: 2 need you, 4 merged, 2 launched`, or `Off hours since 18:00: ...`, running totals since the posture began in the order need you, merged, launched, failed, a zero left out, no links.
 _Avoid_: away summary, heartbeat

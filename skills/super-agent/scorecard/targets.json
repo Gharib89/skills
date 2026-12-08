@@ -1,5 +1,6 @@
 {
   "needs.alerted_twice": {"max": 0},
+  "needs.away.unreached": {"max": 0},
   "questions.with_write": {"max": 0},
   "ask_first.untold": {"max": 0},
   "routing.unrouted": {"max": 0},

@@ -18,10 +18,15 @@
 # the next tick. Defaults: the ledger is `super-agent/ledger.json` under
 # $XDG_STATE_HOME, the fleet file `super-agent/fleet.json` under $XDG_CONFIG_HOME.
 #
-# stdout: {posture, publish}: `posture` the object `sa_posture` (lib/posture.sh)
-#         answers after the command, `publish` the switch result {wanted, ok,
-#         status} (a failure adds `exit`; `status` is the status line or null) or
-#         null when no switch ran
+# `away` also starts a need thread for each open blocking need, and `back` closes
+# them (need-thread.sh), last, once the posture file's lock is let go.
+#
+# stdout: {posture, publish, need_threads}: `posture` the object `sa_posture`
+#         (lib/posture.sh) answers after the command, `publish` the switch result
+#         {wanted, ok, status} (a failure adds `exit`; `status` is the status line or
+#         null) or null when no switch ran, `need_threads` need-thread.sh's answer to
+#         `away` or `back`, {error} when it failed (nothing retries it: run `away`
+#         again), or null for `show` and `tick`
 # stderr: on exit 1, one line naming the switch, the t3 exit and the status line
 #         it read (or none)
 # exit: 0 done · 1 the publishing switch failed (the posture file is still written)
@@ -107,5 +112,12 @@ if [ -n "$want" ] && [ "$want" != "$(jq -r '.published // empty' <<<"$doc")" ]; 
     rc=1
   fi
 fi
-jq -cn --argjson p "$post" --argjson s "$publish" '{posture: $p, publish: $s}'
+# `away` starts a need thread for each open blocking need, `back` closes them (need-thread.sh),
+# after the posture file's lock is let go: a start's T3 calls outlast the 30 seconds a `tick` waits
+sa_unlock
+nt=null
+case $cmd in away|back) nt=$(bash "$(dirname "${BASH_SOURCE[0]}")/need-thread.sh" --ledger "$ledger" --fleet "$fleet" "$cmd") \
+  || { printf 'posture: need-thread %s failed\n' "$cmd" >&2
+       nt=$(jq -cn --arg c "$cmd" --arg e "$(jq -r '.error? // empty' <<<"$nt" 2>/dev/null)" '{error: ("need-thread \($c) failed" + (if $e == "" then "" else ": \($e)" end))}'); } ;; esac
+jq -cn --argjson p "$post" --argjson s "$publish" --argjson n "$nt" '{posture: $p, publish: $s, need_threads: $n}'
 exit "$rc"
