@@ -130,7 +130,7 @@ fi
 # A machine whose recorded state already is the wanted one is skipped; one that fails keeps its last
 # state, so the next tick retries it, and it raises no need and does not change the exit code. The
 # posture file's lock is let go for the calls (a hung machine must not hold a `tick` out of it), each
-# bounded by `timeout`, and taken again to record the machines that answered.
+# bounded by `sa_bounded`, and taken again to record the machines that answered.
 remote=[] done_m=()
 if [ -n "$want" ]; then
   sa_unlock
@@ -138,7 +138,7 @@ if [ -n "$want" ]; then
   while IFS=$'\t' read -r m target; do
     [ "$(jq -r --arg m "$m" '.remote_published[$m] // empty' <<<"$doc")" != "$want" ] || continue
     out='' rrc=1
-    if sa_ssh_target_ok "$target"; then out=$(timeout "${SA_REMOTE_TIMEOUT:-60}" ssh "${sa_ssh_opts[@]}" -o ServerAliveInterval=5 -o ServerAliveCountMax=2 "$target" "$rcmd" 2>/dev/null </dev/null) && rrc=0 || rrc=$?; fi
+    if sa_ssh_target_ok "$target"; then out=$(sa_bounded "${SA_REMOTE_TIMEOUT:-60}" ssh "${sa_ssh_opts[@]}" -o ServerAliveInterval=5 -o ServerAliveCountMax=2 "$target" "$rcmd" 2>/dev/null </dev/null) && rrc=0 || rrc=$?; fi
     found=$(sa_publish_line "$out") line=null
     [ -z "$found" ] || line=$(jq -Rn --arg l "$found" '$l')
     if [ "$rrc" -eq 0 ] && sa_publish_done "$want" "$found"; then
