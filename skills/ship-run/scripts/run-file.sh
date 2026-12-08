@@ -127,7 +127,8 @@
 # taken out, not the merge base's copy) and any
 # `-- <command>...` tail to it as typed (`revert-red --help` says what the
 # command must be). `--mutant <patch>` passes on too and the line reads `mutating`
-# for `reverting`. On its exit 0
+# for `reverting`, plus ` with patch mutants/<digest>.patch`, its kept copy.
+# On its exit 0
 # it appends `Reverted-fix: <test>: red at <sha> reverting <path>...` under
 # `## Evidence`, <sha> the HEAD revert-red ran on; on its exit 1 or 2 it writes
 # nothing and exits with that code, passing revert-red's answer through. It
