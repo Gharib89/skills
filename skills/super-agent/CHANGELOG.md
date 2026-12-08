@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.69.0 (2026-12-08)
+
+### Features
+
+- **super-agent**: A blocking need raised while away reaches the phone as a need thread
+  ([#1597](https://github.com/Gharib89/skills/pull/1597),
+  [`c4b1c7e`](https://github.com/Gharib89/skills/commit/c4b1c7e45f893e511316c6f03dd9c83b46dad419))
+
+
 ## v0.68.0 (2026-12-07)
 
 ### Features
