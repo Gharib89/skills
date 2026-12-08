@@ -18,6 +18,9 @@
 # the next tick. Defaults: the ledger is `super-agent/ledger.json` under
 # $XDG_STATE_HOME, the fleet file `super-agent/fleet.json` under $XDG_CONFIG_HOME.
 #
+# `away` also starts a need thread for each open blocking need, and `back` closes
+# them (need-thread.sh).
+#
 # stdout: {posture, publish}: `posture` the object `sa_posture` (lib/posture.sh)
 #         answers after the command, `publish` the switch result {wanted, ok,
 #         status} (a failure adds `exit`; `status` is the status line or null) or
@@ -84,6 +87,9 @@ esac
 case $cmd in away|back) sa_write "$file" "$doc" ;; esac
 
 post=$(sa_posture "$ledger" "$fleet") || { printf '%s\n' "$post"; exit 2; }
+# `away` starts a need thread for each open blocking need, `back` closes them (need-thread.sh)
+case $cmd in away|back) bash "$(dirname "${BASH_SOURCE[0]}")/need-thread.sh" --ledger "$ledger" --fleet "$fleet" "$cmd" >/dev/null \
+  || printf 'posture: need-thread %s failed\n' "$cmd" >&2 ;; esac
 publish=null rc=0
 want=$(jq -r '.publish // empty' <<<"$post")
 case $cmd in back|show) want='' ;; esac

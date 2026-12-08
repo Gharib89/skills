@@ -113,6 +113,15 @@ By `reason`:
   ([handing over](handing-over.md#owner-steered)).
 - `owner-run`: the owner took the thread 3 days ago; ask "watch or drop?". It
   prints once.
+- `need-answered` (`detail` the option the owner picked, or `other: <their
+  words>`): the owner answered a [need thread](status-block.md#need-threads),
+  and the script recorded it as a ruling. Carry out that option as if the owner
+  had typed it, then `ledger.sh unneed <key>`: the row prints until you do. No
+  new need.
+- `need-thread-cleanup` (`thread` the need thread): the need was answered
+  elsewhere, replaced or reminded. Answer its pending question, if any, as
+  "answered elsewhere" (`t3_pending_request`), then settle the thread. The row
+  prints until the thread reads settled with nothing pending. No need.
 - `launch` (`detail.launch` what happened), from the wake command:
   - `remote`: placed on `detail.machine`, which the T3 CLI cannot start.
     Launch it yourself (SKILL.md step 1); no need.

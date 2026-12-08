@@ -84,6 +84,10 @@
 # when `--hold` seconds (default 3600) have passed since the first held change, or at once when
 # the owner is present again; an urgent exit reports everything and ends the hold.
 #
+# Each poll also reads the need threads of the ledger's blocking needs (`need-thread.sh poll`):
+# an answer one ended on (`Answer: <n>`, recorded as the owner's ruling) or a late answer it
+# dropped wakes the super agent at once, in any posture, as `need-answered` with those lines.
+#
 # `--owed` (the other flags unused) is the one read-only answer to whether a
 # watcher is owed, asked by the watch guard (`watch-guard.sh`): `watcher` when an
 # open entry has been observed and no live watch.sh holds the lock, `reconcile`
@@ -107,7 +111,8 @@
 #         a watcher already running is {started: false, running: <pid, or
 #         null when its lock reads empty>}
 #         `--owed`: {owed: watcher|reconcile|none, open: <the open entries counted>}
-#         `event` is one of pr-merged, pr-closed, pending-approval,
+#         {key: null, thread: null, event: "need-answered", lines} for an answer in a need thread
+#         `event` is one of need-answered, pr-merged, pr-closed, pending-approval,
 #         run-finished, stall-window, owner-run-due, pr-opened, checks-finished,
 #         thread-mismatch, thread-unreadable, pr-unreadable, machine-unreadable, held or timeout
 # exit: 0 a change, the timeout, a watcher already running or an `--owed` answer · 1 no open
@@ -220,6 +225,12 @@ while :; do
   load
   held_poll
   remote_poll
+  # an answer a need thread ended on is an owed action: the watcher exits on it (need-thread.sh)
+  nt=$(bash "$(dirname "${BASH_SOURCE[0]}")/need-thread.sh" --ledger "$ledger" --fleet "$fleet" poll) || nt=''
+  if [ -n "$nt" ] && [ "$(jq '.new | length' <<<"$nt")" -gt 0 ]; then
+    jq -c '{key: null, thread: null, event: "need-answered", lines: .new}' <<<"$nt"
+    exit 0
+  fi
   while IFS= read -r entry; do
     key=$(jq -r .key <<<"$entry") thread=$(jq -r .thread <<<"$entry")
     read_ok=false event=''

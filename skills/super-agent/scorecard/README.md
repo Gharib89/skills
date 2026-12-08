@@ -73,7 +73,9 @@ after windows are read this way.
   thread id and a `completed` or `failed` phase, the third of a turn's pushes
   and the only one that notifies the phone (measured by a probe of how the
   phone is kept silent in off hours). `turn_end` is the day's count and
-  `off_hours` those outside work hours, target 0. The entries have a
+  `off_hours` those outside work hours, target 0, and `away` those inside the
+  away window of `posture.json` (the pinned thread's own `Done` pushes while
+  the owner is away; no target yet). The entries have a
   time and no date, so the date is counted back from the log's last write, a
   day for each time that runs backwards: a silent day in the log shifts the
   dates before it. `null` with no readable log or no thread id, never 0.
@@ -129,7 +131,17 @@ after windows are read this way.
   `status` writes beside the ledger as it raises a need, since `unneed` removes
   a need from the ledger. `alerted_twice` counts the day's alerts of a key and
   action already alerted before, plus each reminder past the one a blocking
-  need gets: the target is none beyond that reminder.
+  need gets: the target is none beyond that reminder. `away` counts the
+  blocking needs raised while away (the day's alert and reminder lines of
+  `needs-alerts.jsonl` marked `away: true`) and how many `reached` the phone as
+  a need thread: one whose `asked` line in `need-threads.jsonl` (the log
+  `need-thread.sh` writes beside the ledger) follows that alert and precedes the
+  next of the same need, which is a titled `Input` on the phone. `unreached` is
+  the rest, target 0 on every day. `service_log` cross-checks the reached
+  threads against the T3 service log: how many appear in a `waiting_for_input`
+  entry (`null` with no readable log, never 0). `answer_median_minutes` is the
+  median from a need's alert to its answer in its need thread (`null` with
+  none; no target yet).
 - **Questions**: the day's flagged owner turns, from `question-flag.jsonl`
   (`asked`), and `with_write` those holding a changing call the observe hook
   logged against the prompt's id, `turns` listing each with its calls; `null`

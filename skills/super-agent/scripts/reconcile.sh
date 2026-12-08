@@ -96,7 +96,7 @@
 # to tell a super agent that answered a wake from one that did not.
 #
 # stdout: {ledger, checked, entries, launching, stalled, settled, closed, at_rest, woke, ready,
-#         dropped, unqueued, parents_done, cleanup, verify, escalate, errors, skill, status}
+#         dropped, unqueued, parents_done, cleanup, verify, escalate, need_threads, errors, skill, status}
 #         on one JSON line, then the text section, plain lines:
 #         `status` is `status`'s answer {block, changed, raised}, or {error}
 #         when status failed after the write (the rest of the answer stands);

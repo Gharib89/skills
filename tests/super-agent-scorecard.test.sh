@@ -85,7 +85,7 @@ check "workload: entries open at any point of the day, entries settled that day 
   '{"open":2,"settled":1}' "$(jq -c .workload <<<"$row")"
 check "messages: count, per open entry, nothing changed, no-change lines, over 1,500 characters, median length, wakes ending in one after no action" \
   '{"count":3,"per_open":1.5,"nothing_changed":1,"no_change_lines":1,"over_1500":1,"median_chars":33,"after_no_action":{"count":1,"by_cause":{"watcher":1}}}' "$(jq -c '.messages | del(.per_hour_not_typing)' <<<"$row")"
-check "needs: recorded, the day's alerts, alerts of a need alerted before plus reminders past the one" '{"recorded":1,"alerted":2,"alerted_twice":2}' "$(jq -c .needs <<<"$row")"
+check "needs: recorded, the day's alerts, alerts of a need alerted before plus reminders past the one" '{"recorded":1,"alerted":2,"alerted_twice":2}' "$(jq -c '.needs | del(.away)' <<<"$row")"
 check "guards: the day's blocks and passes, by guard" '{"watch":{"blocks":1,"passes":1}}' "$(jq -c .guards <<<"$row")"
 check "timer: the day's outages, median and worst minutes" '{"outages":2,"median_minutes":12.5,"worst_minutes":20}' "$(jq -c .timer <<<"$row")"
 check "remote: the day's rest-to-wake minutes and unreadable reads by reason" \

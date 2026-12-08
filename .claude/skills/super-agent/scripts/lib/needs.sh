@@ -49,6 +49,10 @@ sa_jq_needs='
     | join("\n");
   # Every open need in full, blocking first, each set apart by a blank line.
   def needs_text: [(map(select(need_blocking)) + map(select(need_blocking | not)))[] | need_text] | join("\n\n");
+  # On a need (or a cleared one), the current id of its need thread moved into `closing` for the
+  # reason $why, which the cleanup row (lib/need-thread.sh) then prints until it is settled.
+  def need_thread_close($why): if (.need_thread.id // null) == null then .
+    else .need_thread.closing = ((.need_thread.closing // []) + [{id: .need_thread.id, why: $why, dropped: false}]) | .need_thread.id = null end;
   # Seconds from epoch $from to epoch $to that fall on a day of $week (weekday numbers,
   # 0 Sunday) in local time, counted a local day at a time: each span ends at the next
   # local midnight (an hour off across a daylight-saving change), so no span straddles

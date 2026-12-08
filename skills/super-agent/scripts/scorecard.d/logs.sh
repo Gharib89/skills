@@ -1,11 +1,11 @@
 # The logs beside the ledger that `scorecard row` counts, read and checked once, sourced by
 # it: the guards' (`<name>-guard.jsonl`), the call guard's, the wake timer's, the question
-# flag's, the needs' alerts (`status`), the watcher's linked-machine log and the recurring
+# flag's, the needs' alerts (`status`) and need threads (`need-thread.sh`), the watcher's linked-machine log and the recurring
 # checks' (`checks.sh`). A log not
 # written yet is null; one with a line that is no JSON is refused by name. They read the
-# caller's $dir and set $logs, $cglog, $timer, $qlog, $nlog, $rlog and $clog.
+# caller's $dir and set $logs, $cglog, $timer, $qlog, $nlog, $ntlog, $rlog and $clog.
 
-# shellcheck disable=SC2154,SC2034  # dir comes from scorecard.sh; logs, cglog, timer, qlog, nlog, rlog and clog are read there
+# shellcheck disable=SC2154,SC2034  # dir comes from scorecard.sh; logs, cglog, timer, qlog, nlog, ntlog, rlog and clog are read there
 # A guard log is `<name>-guard.jsonl`; its name is the row's key under `guards`.
 logs='{}'
 for g in "$dir"/*-guard.jsonl; do
@@ -20,6 +20,8 @@ cglog=null
 if [ -f "$dir/call-guard.jsonl" ]; then cglog=$(jq -sc . "$dir/call-guard.jsonl" 2>/dev/null) || sa_tooling "$dir/call-guard.jsonl: not JSON lines"; fi
 nlog=null
 if [ -f "$dir/needs-alerts.jsonl" ]; then nlog=$(jq -sc . "$dir/needs-alerts.jsonl" 2>/dev/null) || sa_tooling "$dir/needs-alerts.jsonl: not JSON lines"; fi
+ntlog=null
+if [ -f "$dir/need-threads.jsonl" ]; then ntlog=$(jq -sc . "$dir/need-threads.jsonl" 2>/dev/null) || sa_tooling "$dir/need-threads.jsonl: not JSON lines"; fi
 timer=null
 if [ -f "$dir/wake-timer.jsonl" ]; then timer=$(jq -sc . "$dir/wake-timer.jsonl" 2>/dev/null) || sa_tooling "$dir/wake-timer.jsonl: not JSON lines"; fi
 rlog=null
