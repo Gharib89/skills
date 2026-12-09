@@ -197,6 +197,9 @@ clean)
   # The host loads before anything is removed, so a tooling failure touches nothing.
   [ -z "$closes" ] || ship_load_host
   failed=false; cannot='[]'
+  log_tail() { tail -n 5 "$log" | tr '\n' ' '; }
+  # ps, not kill -0: kill -0 also fails (EPERM) on a live process this user cannot signal.
+  alive() { ps -p "$1" >/dev/null 2>&1; }
   done_() { ledger=$(jq -c --arg i "$1" '.entries |= map(if .id == $i then .removed = true else . end)' <<<"$ledger"); save; }
   undone() { cannot=$(jq -c --arg i "$1" --arg w "$2" '. + [{id: $i, why: $w}]' <<<"$cannot"); [ "${3:-}" = bare ] || failed=true; }
   todo() { jq -r --arg k "$1" '.entries[] | select(.kind == $k and (.kept | not) and (.removed | not)) | [.id, .name, (.undo // ""), .detail] | join("\u001f")' <<<"$ledger"; }
@@ -207,26 +210,24 @@ clean)
     case /$undo/ in //*|*/../*) undone "$i" "undo command $undo is not a path inside the worktree"; continue ;; esac
     [ -x "$wt/$undo" ] || { undone "$i" "undo command $undo is not an executable in the worktree (an item names one, with no arguments)"; continue; }
     if ( cd "$wt" && "./$undo" ) >"$log" 2>&1; then done_ "$i"
-    else undone "$i" "$undo failed: $(tail -n 5 "$log" | tr '\n' ' ')"; fi
+    else undone "$i" "$undo failed: $(log_tail)"; fi
   done < <(todo teardown)
   while IFS=$'\x1f' read -r i name _ detail; do
     [ -n "$i" ] || continue
-    # ps, not kill -0: kill -0 also fails (EPERM) on a live process this user cannot signal.
-    alive() { ps -p "$name" >/dev/null 2>&1; }
-    if ! alive; then done_ "$i"; continue; fi
+    if ! alive "$name"; then done_ "$i"; continue; fi
     [ "$(ps -o args= -p "$name" 2>/dev/null)" = "$detail" ] \
       || { undone "$i" "pid $name now runs another command; left running"; continue; }
     # A process that exited between the check and the kill is gone, not unsignalable.
     if ! kill "$name" 2>"$log"; then
-      if alive; then undone "$i" "cannot signal pid $name: $(tail -n 5 "$log" | tr '\n' ' ')"; else done_ "$i"; fi
+      if alive "$name"; then undone "$i" "cannot signal pid $name: $(log_tail)"; else done_ "$i"; fi
       continue
     fi
-    for _ in 1 2 3 4 5 6 7 8 9 10; do alive || break; sleep 0.5; done
-    if alive; then undone "$i" "pid $name did not stop on SIGTERM"; else done_ "$i"; fi
+    for _ in 1 2 3 4 5 6 7 8 9 10; do alive "$name" || break; sleep 0.5; done
+    if alive "$name"; then undone "$i" "pid $name did not stop on SIGTERM"; else done_ "$i"; fi
   done < <(todo process)
   rm_one() { # <kind> <id> <command...>
     local k=$1 i=$2; shift 2
-    if "$@" >"$log" 2>&1; then done_ "$i"; else undone "$i" "$k removal failed: $(tail -n 5 "$log" | tr '\n' ' ')"; fi
+    if "$@" >"$log" 2>&1; then done_ "$i"; else undone "$i" "$k removal failed: $(log_tail)"; fi
   }
   while IFS=$'\x1f' read -r i name _; do [ -z "$i" ] || rm_one emulator "$i" adb -s "$name" emu kill; done < <(todo emulator)
   while IFS=$'\x1f' read -r i name _; do [ -z "$i" ] || rm_one container "$i" docker rm -f "$name"; done < <(todo container)
@@ -235,7 +236,7 @@ clean)
   while IFS=$'\x1f' read -r i name _; do
     [ -n "$i" ] || continue
     rm -rf -- "${wt:?}/$name" 2>"$log"
-    if [ -e "$wt/$name" ] || [ -L "$wt/$name" ]; then undone "$i" "could not remove $name: $(tail -n 5 "$log" | tr '\n' ' ')"; else done_ "$i"; fi
+    if [ -e "$wt/$name" ] || [ -L "$wt/$name" ]; then undone "$i" "could not remove $name: $(log_tail)"; else done_ "$i"; fi
   done < <(todo file)
   if [ -n "$(todo port)" ]; then
     if now=$(listing ports) && [ "$now" != null ]; then
@@ -255,7 +256,7 @@ clean)
     # Each failed read or write joins `error` with the host's answer.
     note_err() { err=$(jq -cn --argjson p "$err" --arg e "$1" 'if $p == null then $e else "\($p); \($e)" end'); }
     # A failed read writes nothing: the report still prints, naming the read.
-    got=$(host_issue_get "$closes" 2>"$log") || { note_err "cannot read issue $closes: $got $(tail -n 5 "$log" | tr '\n' ' ')"; unread=true; got='{"assignees": [], "labels": []}'; }
+    got=$(host_issue_get "$closes" 2>"$log") || { note_err "cannot read issue $closes: $got $(log_tail)"; unread=true; got='{"assignees": [], "labels": []}'; }
     roles=(); for r in ready-for-agent ready-for-human needs-triage needs-info; do roles+=("$(ship_triage_label "$r")"); done
     rolesj=$(printf '%s\n' "${roles[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
     unassigned='[]'; stripped='[]'
@@ -271,7 +272,7 @@ clean)
     done < <(jq -r --argjson r "$rolesj" '.labels[] | select(IN($r[]))' <<<"$got")
     released=false
     if [ "$unread" = false ]; then
-      if ! back=$(host_issue_get "$closes" 2>"$log"); then note_err "cannot read issue $closes back: $back $(tail -n 5 "$log" | tr '\n' ' ')"
+      if ! back=$(host_issue_get "$closes" 2>"$log"); then note_err "cannot read issue $closes back: $back $(log_tail)"
       elif jq -e --argjson r "$rolesj" '(.assignees | length) == 0 and ([.labels[] | select(IN($r[]))] | length) == 0' <<<"$back" >/dev/null; then released=true
       fi
     fi
