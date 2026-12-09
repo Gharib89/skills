@@ -21,9 +21,11 @@
 # stdout: push: {pr, head, commit, images: [{name, url}], not_taken, section_file}
 #           commit null and images [] when nothing was pushed; not_taken null
 #           when it was
-#         prune: {pr, kept, pruned}  kept null when the PR has no set; pruned the
-#           heads dropped, [] when none
-# exit: 0 · 1 origin unreadable or the push failed three times · 2 usage
+#         prune: {pr, kept, pruned}  kept null when the PR has no set, or when
+#           the latest commit under <pr>/ is not Ship's and every set is kept;
+#           pruned the heads dropped, [] when none
+# exit: 0 · 1 origin unreadable, a push refused, or three pushes lost to others
+#   · 2 usage
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 usage='usage: screenshots <pr> push <dir> --head <sha> --lead <text> | screenshots <pr> prune'
@@ -36,7 +38,7 @@ case $verb in
     [ $# -eq 0 ] || ship_tooling "$usage"
     ship_detect_host || ship_tooling "no origin remote a host can be read from"
     ship_screenshots_prune "$pr" || ship_fail "cannot prune ship-screenshots for PR $pr"
-    jq -cn --argjson p "$pr" --arg k "$SHIP_SHOTS_KEPT" --argjson d "$SHIP_SHOTS_PRUNED" \
+    jq -cn --argjson p "$pr" --arg k "$SHIP_SCREENSHOTS_KEPT" --argjson d "$SHIP_SCREENSHOTS_PRUNED" \
       '{pr: $p, kept: (if $k == "" then null else $k end), pruned: $d}'
     exit 0 ;;
   push) ;;
@@ -87,7 +89,7 @@ ship_screenshots_publish "ship-screenshots: $pr $head" _add_pngs \
   || ship_fail "cannot push the screenshots to $SHIP_SCREENSHOTS_BRANCH"
 
 images=$(for f in "${pngs[@]}"; do printf '%s\n' "${f##*/}"; done | jq -Rsc \
-  --arg base "https://github.com/$SHIP_REPO_SLUG/blob/$SHIP_SHOTS_COMMIT/$pr/$head/" \
+  --arg base "https://github.com/$SHIP_REPO_SLUG/blob/$SHIP_SCREENSHOTS_COMMIT/$pr/$head/" \
   'split("\n") | map(select(. != "") | {name: ., url: ($base + @uri "\(.)" + "?raw=true")})')
 {
   printf '%s\n\n' "$lead"
@@ -95,4 +97,4 @@ images=$(for f in "${pngs[@]}"; do printf '%s\n' "${f##*/}"; done | jq -Rsc \
   jq -r '.[] | "**\(.name)**\n\n![\(.name)](\(.url))\n"' <<<"$images" | sed '$d'
   [ ${#pngs[@]} -le 3 ] || printf '\n</details>\n'
 } > "$section" || ship_tooling "cannot write $section"
-answer "$SHIP_SHOTS_COMMIT" "$images" ""
+answer "$SHIP_SCREENSHOTS_COMMIT" "$images" ""

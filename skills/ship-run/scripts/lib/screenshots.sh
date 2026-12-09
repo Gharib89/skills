@@ -47,18 +47,18 @@ ship_screenshots_commit() {
 
 # ship_screenshots_publish <subject> <index-edit> [<arg>...]: commit the edit on
 # the current tip and push it, retrying on a fresh tip when another push won.
-# Sets SHIP_SHOTS_COMMIT. Only a push that lost to another (the tip moved) is
+# Sets SHIP_SCREENSHOTS_COMMIT. Only a push that lost to another (the tip moved) is
 # retried; any other refusal (auth, a protected branch, a hook) returns 1 with
 # git's own words on stderr. Returns 1 after three failed attempts.
 ship_screenshots_publish() {
-  local subject=$1 attempt tip err
+  local subject=$1 attempt tip now err
   shift
   for attempt in 1 2 3; do
     tip=$(ship_screenshots_tip) || continue
-    SHIP_SHOTS_COMMIT=$(ship_screenshots_commit "$tip" "$subject" "$@") || return 1
-    err=$(git push -q origin "$SHIP_SHOTS_COMMIT:refs/heads/$SHIP_SCREENSHOTS_BRANCH" 2>&1) && return 0
+    SHIP_SCREENSHOTS_COMMIT=$(ship_screenshots_commit "$tip" "$subject" "$@") || return 1
+    err=$(git push -q origin "$SHIP_SCREENSHOTS_COMMIT:refs/heads/$SHIP_SCREENSHOTS_BRANCH" 2>&1) && return 0
     # A lost race moves the tip; a refusal leaves it where this attempt read it.
-    [ "$(ship_screenshots_tip)" != "$tip" ] || { printf '%s\n' "$err" >&2; return 1; }
+    now=$(ship_screenshots_tip) && [ "$now" != "$tip" ] || { printf '%s\n' "$err" >&2; return 1; }
     echo "screenshots: push attempt $attempt lost to another push; retrying on the new tip" >&2
   done
   return 1
@@ -72,13 +72,13 @@ _ship_screenshots_drop() { # <path>...: index edit, remove each path's entries
 # the PR's latest commit on the branch names, the newest head's set, the one the
 # merged body shows. That commit must be Ship's own (its subject names a full
 # head whose folder exists); anything else is no answer, so every set is kept.
-# Sets SHIP_SHOTS_KEPT (empty when nothing is kept by name) and SHIP_SHOTS_PRUNED (a JSON array
+# Sets SHIP_SCREENSHOTS_KEPT (empty when nothing is kept by name) and SHIP_SCREENSHOTS_PRUNED (a JSON array
 # of heads). A host other than GitHub has no branch to prune. Returns 1 when
 # origin cannot be read or the push fails.
 ship_screenshots_prune() {
   local pr=$1 tip subject h re
   local -a drop=()
-  SHIP_SHOTS_KEPT=""; SHIP_SHOTS_PRUNED='[]'
+  SHIP_SCREENSHOTS_KEPT=""; SHIP_SCREENSHOTS_PRUNED='[]'
   [ "${SHIP_HOST:-}" = github ] || return 0
   tip=$(ship_screenshots_tip) || return 1
   [ -n "$tip" ] || return 0
@@ -89,13 +89,13 @@ ship_screenshots_prune() {
     echo "screenshots: the latest commit under $pr/ is not Ship's ($subject); keeping every set" >&2
     return 0
   fi
-  SHIP_SHOTS_KEPT=${BASH_REMATCH[1]}
+  SHIP_SCREENSHOTS_KEPT=${BASH_REMATCH[1]}
   while IFS= read -r h; do
     h=${h#"$pr/"}
-    [ -z "$h" ] || [ "$h" = "$SHIP_SHOTS_KEPT" ] || drop+=("$h")
+    [ -z "$h" ] || [ "$h" = "$SHIP_SCREENSHOTS_KEPT" ] || drop+=("$h")
   done < <(git ls-tree --name-only "$tip" "$pr/")
   [ ${#drop[@]} -gt 0 ] || return 0
-  ship_screenshots_publish "ship-screenshots: $pr $SHIP_SHOTS_KEPT prune" _ship_screenshots_drop "${drop[@]/#/$pr/}" || return 1
+  ship_screenshots_publish "ship-screenshots: $pr $SHIP_SCREENSHOTS_KEPT prune" _ship_screenshots_drop "${drop[@]/#/$pr/}" || return 1
   # shellcheck disable=SC2034 # read by the caller, screenshots and merge
-  SHIP_SHOTS_PRUNED=$(printf '%s\n' "${drop[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
+  SHIP_SCREENSHOTS_PRUNED=$(printf '%s\n' "${drop[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
 }

@@ -143,7 +143,7 @@ check "three images stay plain" 0 "$(grep -c '<details>' "$(jq -r .section_file 
 printf '#!/usr/bin/env bash\necho "denied by policy" >&2; exit 1\n' > "$t/w/.git/hooks/pre-push"
 shots "$t/s6" z
 err=$(run 13 push "$t/s6" --head "$H1" --lead x 2>&1 >/dev/null); rc=$?
-check "a refused push fails" true "$([ "$rc" -ne 0 ] && echo true)"
+check_rc "a refused push exits 1" 1 "$rc"
 check "with git's own reason" true "$(grep -qF 'denied by policy' <<<"$err" && echo true)"
 check "and no retry" false "$(grep -qF 'retrying' <<<"$err" && echo true || echo false)"
 
