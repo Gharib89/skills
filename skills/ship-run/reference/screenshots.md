@@ -1,14 +1,14 @@
 # Phases 3, 6 and 9: screenshots of the change
 
-Read this file only when a `## Verification` entry carries `Screenshots:`. A
-profile with no such line gets no `## Screenshots` section in the PR body, and
-nothing here applies. The pictures are reviewer evidence, not proof: none
+A profile with no `Screenshots:` line gets no `## Screenshots` section in the
+PR body. The pictures are reviewer evidence, not proof: none
 landing never changes a Verification's result and never stops the run.
 
 ## Taking them (phase 3)
 
 The entry runs with `SHIP_SCREENSHOTS_DIR` set to a new empty folder,
-`<scratch>/screenshots/<head>/`, `<head>` the commit it runs on; an entry
+`<scratch>/screenshots/<head>/`, `<scratch>` being the directory `run-file
+init` printed and `<head>` the commit it runs on; an entry
 without the line runs without the variable. Ship takes no picture itself: the
 `Run:` writes the PNGs there. Every run of the entry takes them again, a
 re-run after a fix included ([verify.md](verify.md)), so the newest set is the
@@ -34,7 +34,9 @@ name, folded into a `<details>` block past three. Write it with
 
 **None taken.** A `not_taken` answer (no PNG written, or a host with no image
 hosting: Azure DevOps), or an entry that took its `Without it:` and never ran,
-makes the section `Not taken: <why>.`, written by `push` or by hand, and adds
+makes the section `Not taken: <why>.`: `push` writes its own, and for an entry
+that never ran, write that line to a file and publish it with the same
+`update-pr-body` call. Either way, add
 `- Screenshots not taken: <why>` to `## Needs attention`. The run carries on.
 
 ## Pruning them (phase 9)
