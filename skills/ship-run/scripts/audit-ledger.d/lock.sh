@@ -5,28 +5,33 @@
 
 locks=$(ship_state_dir)/locks
 # holder <resource>: the lock's holder.json, or `null` while it is unreadable
-# (being written, or just released).
+# (being written, just released, or never written by a taker that died).
 holder() { jq -ce 'select(type == "object")' "$locks/$1/holder.json" 2>/dev/null || echo null; }
 mine() { jq -e --arg r "$id" --arg w "$wt" '.run == $r and .worktree == $w' <<<"$1" >/dev/null 2>&1; }
 # The session is the first process above this script that is no shell: the
 # agent runtime whose tool call ran it, alive for as long as the audit is.
+# BSD ps names a command by its path and a login shell with a leading `-`.
 session() {
-  local p=$$ c
+  local p=$$ c q
   while [ "$p" -gt 1 ]; do
     c=$(ps -o comm= -p "$p" 2>/dev/null) || break
+    c=${c##*/}; c=${c#-}
     case $c in bash|sh|zsh|dash|ksh|mksh|fish|timeout) ;; *) break ;; esac
-    p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ') && [ -n "$p" ] || break
+    q=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ') && [ -n "$q" ] || break
+    p=$q
   done
   printf '%s' "$p"
 }
-# live <holder>: its session still runs, the same process it recorded.
-live() {
+# stale <holder>: the lock's session is gone (a dead pid, or the pid now another
+# process), or it has had no holder file for a minute, its taker dead between
+# the mkdir and the write.
+stale() {
   local pid start
-  pid=$(jq -r '.session_pid // empty' <<<"$1"); [ -n "$pid" ] || return 1
-  start=$(ps -o lstart= -p "$pid" 2>/dev/null) || return 1
-  [ "$start" = "$(jq -r .session_start <<<"$1")" ]
+  if [ "$1" = null ]; then [ -n "$(find "$dir" -maxdepth 0 -mmin +1 2>/dev/null)" ]; return; fi
+  pid=$(jq -r '.session_pid // empty' <<<"$1"); [ -n "$pid" ] || return 0
+  start=$(ps -o lstart= -p "$pid" 2>/dev/null) || return 0
+  [ "$start" != "$(jq -r .session_start <<<"$1")" ]
 }
-
 
 lock_take() {
   mkdir -p "$locks" || ship_tooling "cannot create $locks"
@@ -41,12 +46,11 @@ lock_take() {
     fi
     h=$(holder "$arg")
     # A stale lock: one breaker at a time, re-reading the holder under its own
-    # mkdir, so a lock a waiter just took is never the one broken.
-    if [ "$h" != null ] && ! live "$h"; then
-      if mkdir "$dir.break" 2>/dev/null; then
-        [ "$(holder "$arg")" != "$h" ] || { rm -rf "$dir"; broke=$h; }
-        rmdir "$dir.break"
-      fi
+    # mkdir, so a lock a waiter just took is never the one broken. A breaker
+    # already at work (or one that died there) leaves this one to the bound.
+    if stale "$h" && mkdir "$dir.break" 2>/dev/null; then
+      [ "$(holder "$arg")" != "$h" ] || { rm -rf "$dir"; broke=$h; }
+      rmdir "$dir.break"
       continue
     fi
     waited=$((SECONDS - t0))
@@ -64,7 +68,7 @@ lock_take() {
 lock_release() {
   mine "$(holder "$arg")" || ship_fail "this audit holds no lock on $arg"
   rm -rf "${locks:?}/$arg" || ship_tooling "cannot remove $locks/$arg"
-  ledger=$(jq -c --arg i "lock:$arg" '.entries |= map(if .id == $i then .removed = true else . end)' <<<"$ledger"); save
+  mark_removed "lock:$arg"
   jq -cn --arg r "$arg" '{resource: $r, released: true}'
 }
 
@@ -74,6 +78,6 @@ lock_clean() {
   while IFS=$'\x1f' read -r i name _; do
     [ -n "$i" ] || continue
     mine "$(holder "$name")" && ! rm -rf "${locks:?}/$name" 2>"$log" && { undone "$i" "could not release lock $name: $(log_tail)"; continue; }
-    done_ "$i"
+    mark_removed "$i"
   done < <(todo lock)
 }

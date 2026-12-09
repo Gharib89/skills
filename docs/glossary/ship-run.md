@@ -73,7 +73,7 @@ The optional `Teardown: <what> = <executable>[, <what>...]` line of a ship profi
 _Avoid_: cleanup line
 
 **Audit isolation recipe**:
-The optional `Audit isolation: <executable>` line under a ship profile's `## Worktree`: run once by an audit run, it starts a database and ports of the audit's own and prints what it created, in the Teardown line's grammar, for the audit ledger. Without one, the audit takes a **resource lock** on each shared resource it uses.
+The optional `Audit isolation: <executable>` line under a ship profile's `## Worktree`: run once by an audit run, it starts a database and ports of the audit's own, points the worktree at them, and prints what it created, in the Teardown line's grammar, for the audit ledger. Without one, the audit takes a **resource lock** on each shared resource it uses.
 _Avoid_: isolation script, sandbox
 
 **Resource lock**:

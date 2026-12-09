@@ -66,6 +66,20 @@ out=$(b lock db --wait 1); rc=$?
 check_rc "a dead session's lock is broken and taken" 0 "$rc"
 check "the answer names the stale holder it broke" audit-pr-9 "$(jq -r .broke.run <<<"$out")"
 
+# A breaker that died inside its break leaves the lock to the bound: no spin.
+mkdir -p "$locks/gone.break"; a lock gone >/dev/null
+jq '.session_pid = "999999"' "$locks/gone/holder.json" > "$work/h" && mv "$work/h" "$locks/gone/holder.json"
+out=$( cd "$repo2" && timeout 10 bash "$mech" lock gone --wait 1 --issue audit-pr-10 --scratchpad "$rec2" 2>/dev/null ); rc=$?
+check_rc "a stale lock with a breaker's leftover refuses at the bound" 1 "$rc"
+# A lock dir its taker never wrote a holder into: fresh, it is being written;
+# a minute old, its taker died.
+mkdir "$locks/orphan"
+out=$(b lock orphan --wait 1); rc=$?
+check_rc "a fresh lock with no holder file holds" 1 "$rc"
+touch -d '2 minutes ago' "$locks/orphan"
+out=$(b lock orphan --wait 1); rc=$?
+check_rc "a lock with no holder file for a minute is broken" 0 "$rc"
+
 out=$(a lock ../etc); rc=$?
 check_rc "a resource name that is not a plain word is a usage error" 2 "$rc"
 finish

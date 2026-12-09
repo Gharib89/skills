@@ -50,20 +50,18 @@ worktree, running emulators and untracked worktree files. A listing it names
 `unavailable` (no `docker`, say) records nothing for that kind, so name it in
 the summary as unwatched.
 
-Then **isolate the audit** from parallel audits on this machine: `audit-ledger
-isolate --issue audit-pr-<pr>` runs the profile's `Audit isolation:` recipe
-under `## Worktree`, which starts a database and ports of the audit's own and
-prints what it created, and records each item in the ledger. Its answer's
-`recipe` null means the profile has none: before a live check or suite uses a
-shared resource (a local database stack, an emulator), take its lock with
-`audit-ledger lock <resource> --issue audit-pr-<pr>`, one plain word per
-resource that every audit on the machine uses alike (`supabase`,
-`emulator-5554`), and run it with a command time limit above its `--wait`
-(default 300 seconds). Release it with `unlock` once the audit is done with
-the resource; `clean` releases any still held. A lock another audit holds
-makes this one wait; a refusal past the bound names the holder: stop and ask
-the owner, naming it, whether to wait longer or end that audit. A lock whose
-session died is broken and taken, and the answer's `broke` names it.
+Then **keep parallel audits apart**: `audit-ledger recipe --issue
+audit-pr-<pr>` runs the profile's **audit isolation recipe** and records what
+it created in the ledger. Its answer's `recipe` null means the profile has
+none: before a live check or suite uses a shared resource (a local database
+stack, an emulator), take its lock with `audit-ledger lock <resource> --issue
+audit-pr-<pr>`, the word being the resource's own name (the stack's compose
+project, the emulator's adb serial) so every audit on the machine names it
+alike, under a command time limit above its `--wait` (default 300 seconds).
+`unlock` releases it once the audit is done with the resource, and `clean`
+releases any still held. A lock another audit holds makes this one wait; a
+refusal past the bound names the holder: stop and ask the owner, naming it,
+whether to wait longer or end that audit.
 
 ## Phase 1: the gate read
 

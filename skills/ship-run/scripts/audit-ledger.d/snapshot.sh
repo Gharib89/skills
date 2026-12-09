@@ -58,4 +58,3 @@ snapshot() {
   for k in $listings; do s=$(jq -c --arg k "$k" --argjson v "$(listing "$k")" '.[$k] = $v' <<<"$s"); done
   printf '%s' "$s"
 }
-# The singular kind an entry id opens with.

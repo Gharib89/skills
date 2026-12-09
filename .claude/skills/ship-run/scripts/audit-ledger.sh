@@ -3,7 +3,7 @@
 # the cleanup that removes it. Run from the audit's worktree, which is the
 # worktree the snapshot reads and the teardown commands run in.
 #
-#   audit-ledger before|after|isolate|list|teardown <verification>|keep <entry>|lock <resource> [--wait <seconds>]|unlock <resource>|clean [--closes <issue>] --issue <slug> [--scratchpad <dir>]
+#   audit-ledger before|after|recipe|list|teardown <verification>|keep <entry>|lock <resource> [--wait <seconds>]|unlock <resource>|clean [--closes <issue>] --issue <slug> [--scratchpad <dir>]
 #
 # before   snapshots the machine before the audit's first start: containers,
 #          volumes and networks (`docker`), TCP listeners and the processes
@@ -21,7 +21,7 @@
 #          executable is a path from the worktree root, taking no arguments,
 #          that undoes what the check created; a bare `<what>` has nothing that
 #          undoes it. A Verification without the line adds nothing.
-# isolate  runs the profile's audit isolation recipe, the `Audit isolation:
+# recipe   runs the profile's audit isolation recipe, the `Audit isolation:
 #          <executable>` line under `## Worktree` (a path from the worktree root,
 #          taking no arguments), once, after `before`: it starts a database and
 #          ports of the audit's own and prints what it created, one item per
@@ -29,7 +29,7 @@
 #          What it started that a snapshot sees (a container, a listener) the
 #          next `after` adds too. No line, or `None.`: nothing runs, and the
 #          audit takes a lock on each shared resource it uses instead. A
-#          second isolate is refused: it would create a second database.
+#          second run is refused: it would create a second database.
 # lock     takes this machine's lock on a shared resource (a local database
 #          stack, an emulator), named by a plain word, before the audit uses
 #          it, and adds it as an entry. The lock is the directory
@@ -69,7 +69,7 @@
 # stdout: before: {unavailable: [listing]}
 #         after: {added: [entry id], unavailable: [listing]}
 #         teardown: {added: [entry id]}
-#         isolate: {recipe: <executable> | null, added: [entry id]}
+#         recipe: {recipe: <executable> | null, added: [entry id]}
 #         lock: {resource, taken: true, waited: <seconds>, broke: null | <holder>}
 #           refused past --wait: {error, holder: null | {resource, run, worktree, session_pid, session_start, taken_at}}
 #         unlock: {resource, released: true}
@@ -88,14 +88,14 @@
 # exit: 0 done (clean: every removal landed and the issue read back released) · 1 refused, or a clean removal or issue step that did not land · 2 usage or tooling
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
-usage='usage: audit-ledger before|after|isolate|list|teardown <verification>|keep <entry>|lock <resource> [--wait <seconds>]|unlock <resource>|clean [--closes <issue>] --issue <slug> [--scratchpad <dir>]'
+usage='usage: audit-ledger before|after|recipe|list|teardown <verification>|keep <entry>|lock <resource> [--wait <seconds>]|unlock <resource>|clean [--closes <issue>] --issue <slug> [--scratchpad <dir>]'
 ship_help "$usage" "$@"
 ship_args "$usage" arg "$@"
 verb=$1; shift
 arg=
 case $verb in
   teardown|keep|lock|unlock) ship_args "$usage" arg "$@"; arg=$1; shift ;;
-  before|after|isolate|list|clean) ;;
+  before|after|recipe|list|clean) ;;
   *) ship_tooling "$usage" ;;
 esac
 id=; scratch=; closes=; wait=300
@@ -132,6 +132,7 @@ save() {
 
 # shellcheck source=audit-ledger.d/snapshot.sh
 source "$(dirname "${BASH_SOURCE[0]}")/audit-ledger.d/snapshot.sh" || ship_tooling "cannot source audit-ledger.d/snapshot.sh"
+# The singular kind an entry id opens with.
 kind_of() { case $1 in processes) echo process ;; *) echo "${1%s}" ;; esac; }
 # items <text> <kind> <id prefix> <source>: the entries of a `<what> =
 # <executable>[, <what>...]` list, an item per comma or line; a bare `<what>`
@@ -141,6 +142,7 @@ items() {
     | (if test(" = ") then (split(" = ") | {what: (.[0] | gsub("\\s+$"; "")), undo: (.[1:] | join(" = ") | gsub("^\\s+"; ""))}) else {what: ., undo: null} end)
     | {id: "\($p):\(.what)", kind: $k, name: .what, detail: "", pid: null, undo, source: $s, kept: false, removed: false}]' <<<"$1"
 }
+mark_removed() { ledger=$(jq -c --arg i "$1" '.entries |= map(if .id == $i then .removed = true else . end)' <<<"$ledger"); save; }
 # add_new <entries>: adds each entry the ledger lacks and saves; `added` holds
 # their ids.
 add_new() {
@@ -156,6 +158,8 @@ bad_exe() {
   [ -x "$wt/$1" ] || { echo "$1 is not an executable in the worktree (an item names one, with no arguments)"; return 0; }
   return 1
 }
+# shellcheck source=audit-ledger.d/recipe.sh
+source "$(dirname "${BASH_SOURCE[0]}")/audit-ledger.d/recipe.sh" || ship_tooling "cannot source audit-ledger.d/recipe.sh"
 # shellcheck source=audit-ledger.d/lock.sh
 source "$(dirname "${BASH_SOURCE[0]}")/audit-ledger.d/lock.sh" || ship_tooling "cannot source audit-ledger.d/lock.sh"
 
@@ -189,20 +193,7 @@ teardown)
   block=$(jq -r --arg v "$arg" 'first(.[] | select(.name == $v)) | .teardown // ""' <<<"$verifs")
   add_new "$(items "$block" teardown "teardown:$arg" "teardown $arg")"
   jq -cn --argjson a "$added" '{added: $a}' ;;
-isolate)
-  [ "$(jq '.before != null' <<<"$ledger")" = true ] || ship_fail "no before snapshot: run \`audit-ledger before\` first, so the next snapshot tells what the recipe started"
-  [ "$(jq '.isolated == true' <<<"$ledger")" = false ] || ship_fail "the isolation recipe already ran for this audit: a second run would create a second database"
-  profile=$wt/$SHIP_PROFILE_REL
-  [ -f "$profile" ] || ship_fail "no profile at $profile"
-  recipe=$(ship_profile_line Worktree "Audit isolation" "$profile") || ship_tooling "cannot read $profile"
-  case $recipe in ''|None.) jq -cn '{recipe: null, added: []}'; exit 0 ;; esac
-  ! why=$(bad_exe "$recipe") || ship_fail "Audit isolation: $why"
-  log=$(mktemp) || ship_tooling "cannot create a temp file"
-  out=$( cd "$wt" && "./$recipe" 2>"$log" ) \
-    || ship_fail "the audit isolation recipe $recipe failed: $(printf '%s\n' "$out" | cat - "$log" | tail -n 5 | tr '\n' ' ')"
-  ledger=$(jq -c '.isolated = true' <<<"$ledger")
-  add_new "$(items "$out" isolation isolation "isolation recipe")"
-  jq -cn --arg r "$recipe" --argjson a "$added" '{recipe: $r, added: $a}' ;;
+recipe) recipe_run ;;
 lock) lock_take ;;
 unlock) lock_release ;;
 keep)
@@ -218,7 +209,6 @@ clean)
   log_tail() { tail -n 5 "$log" | tr '\n' ' '; }
   # ps, not kill -0: kill -0 also fails (EPERM) on a live process this user cannot signal.
   alive() { ps -p "$1" >/dev/null 2>&1; }
-  done_() { ledger=$(jq -c --arg i "$1" '.entries |= map(if .id == $i then .removed = true else . end)' <<<"$ledger"); save; }
   undone() { cannot=$(jq -c --arg i "$1" --arg w "$2" '. + [{id: $i, why: $w}]' <<<"$cannot"); [ "${3:-}" = bare ] || failed=true; }
   todo() { jq -r --arg k "$1" '.entries[] | select(.kind == $k and (.kept | not) and (.removed | not)) | [.id, .name, (.undo // ""), .detail] | join("\u001f")' <<<"$ledger"; }
   log=$(mktemp) || ship_tooling "cannot create a temp file"
@@ -227,29 +217,29 @@ clean)
       [ -n "$i" ] || continue
       if [ -z "$undo" ]; then undone "$i" "no undo command" bare; continue; fi
       if why=$(bad_exe "$undo"); then undone "$i" "undo command $why"; continue; fi
-      if ( cd "$wt" && "./$undo" ) >"$log" 2>&1; then done_ "$i"
+      if ( cd "$wt" && "./$undo" ) >"$log" 2>&1; then mark_removed "$i"
       else undone "$i" "$undo failed: $(log_tail)"; fi
     done < <(todo "$1")
   }
   undo_items teardown
   while IFS=$'\x1f' read -r i name _ detail; do
     [ -n "$i" ] || continue
-    if ! alive "$name"; then done_ "$i"; continue; fi
+    if ! alive "$name"; then mark_removed "$i"; continue; fi
     [ "$(ps -o args= -p "$name" 2>/dev/null)" = "$detail" ] \
       || { undone "$i" "pid $name now runs another command; left running"; continue; }
     # A process that exited between the check and the kill is gone, not unsignalable.
     if ! kill "$name" 2>"$log"; then
-      if alive "$name"; then undone "$i" "cannot signal pid $name: $(log_tail)"; else done_ "$i"; fi
+      if alive "$name"; then undone "$i" "cannot signal pid $name: $(log_tail)"; else mark_removed "$i"; fi
       continue
     fi
     for _ in 1 2 3 4 5 6 7 8 9 10; do alive "$name" || break; sleep 0.5; done
-    if alive "$name"; then undone "$i" "pid $name did not stop on SIGTERM"; else done_ "$i"; fi
+    if alive "$name"; then undone "$i" "pid $name did not stop on SIGTERM"; else mark_removed "$i"; fi
   done < <(todo process)
   # A failed removal of what its listing reads without: an undo took it already.
   rm_one() { # <listing> <id> <name> <command...>
     local l=$1 i=$2 n=$3 now; shift 3
-    if "$@" >"$log" 2>&1; then done_ "$i"
-    elif now=$(listing "$l") && [ "$now" != null ] && ! jq -e --arg n "$n" 'any(.[]; .name == $n)' <<<"$now" >/dev/null; then done_ "$i"
+    if "$@" >"$log" 2>&1; then mark_removed "$i"
+    elif now=$(listing "$l") && [ "$now" != null ] && ! jq -e --arg n "$n" 'any(.[]; .name == $n)' <<<"$now" >/dev/null; then mark_removed "$i"
     else undone "$i" "$(kind_of "$l") removal failed: $(log_tail)"; fi
   }
   while IFS=$'\x1f' read -r i name _; do [ -z "$i" ] || rm_one emulators "$i" "$name" adb -s "$name" emu kill; done < <(todo emulator)
@@ -259,7 +249,7 @@ clean)
   while IFS=$'\x1f' read -r i name _; do
     [ -n "$i" ] || continue
     rm -rf -- "${wt:?}/$name" 2>"$log"
-    if [ -e "$wt/$name" ] || [ -L "$wt/$name" ]; then undone "$i" "could not remove $name: $(log_tail)"; else done_ "$i"; fi
+    if [ -e "$wt/$name" ] || [ -L "$wt/$name" ]; then undone "$i" "could not remove $name: $(log_tail)"; else mark_removed "$i"; fi
   done < <(todo file)
   undo_items isolation
   if [ -n "$(todo port)" ]; then
@@ -267,7 +257,7 @@ clean)
       while IFS=$'\x1f' read -r i name _; do
         [ -n "$i" ] || continue
         held=$(jq -r --arg n "$name" '.[] | select(.name == $n) | .detail' <<<"$now")
-        if [ -n "$held" ]; then undone "$i" "still listening, held by $held"; else done_ "$i"; fi
+        if [ -n "$held" ]; then undone "$i" "still listening, held by $held"; else mark_removed "$i"; fi
       done < <(todo port)
     else
       while IFS=$'\x1f' read -r i _; do [ -z "$i" ] || undone "$i" "cannot read the listeners"; done < <(todo port)
