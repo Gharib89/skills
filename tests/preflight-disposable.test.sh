@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # preflight's check of the optional `Disposable:` line under `## Worktree`
 # (#1624): a pattern `cleanup` cannot apply (empty, a leading `!` or `/`, an
-# inner `/` in a pattern not ending in `/`) is a `profile invalid:` reason, so
+# inner `/` in a pattern not ending in `/`, a nested `dir/name/` with a glob
+# character or an empty, `.` or `..` segment) is a `profile invalid:` reason, so
 # it stops the run before the merge instead of keeping the worktree after it.
 # Driven over the Host fake, as preflight-sandbox-merge.test.sh is.
 set -uo pipefail

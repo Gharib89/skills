@@ -90,9 +90,10 @@ ship_sandbox_merge() { # <profile-body>
 # `## Worktree`, trimmed, one per line; nothing where the line is absent or
 # `None.`. ship_disposable_refused <pattern> succeeds for a pattern `cleanup`
 # cannot apply: empty, a leading `!` or `/`, an inner `/` in a pattern not
-# ending in `/`, or a nested `dir/name/` that no path git lists can start with
-# (an empty, `.` or `..` segment, or a glob character, since cleanup matches it
-# as a literal prefix). Preflight and cleanup both refuse through it (#1624),
+# ending in `/`, or a nested `dir/name/` with an empty, `.` or `..` segment,
+# which no path git lists starts with, or with a glob character, which cleanup
+# would read literally where the author meant a glob. Preflight and cleanup
+# both refuse through it (#1624),
 # so a profile cleanup would refuse after the merge stops the run before it.
 ship_disposable_patterns() { # <profile-body>
   local line p; local -a disp=()
