@@ -232,13 +232,13 @@ for path in "$dir"/*.sh; do
   # reads the --help path; nothing compares them, so a mechanic can answer
   # --help with a usage line its guards have since outgrown. With the flags out
   # of SKILL.md's table, that answer is the only place a run reads them.
-  # `base-fresh` and `select` are the only two with nothing to compare against:
-  # their guards answer a bad call `<name> takes no arguments`, not a usage
-  # line. Every other mechanic has one, reached by a different call: bare for
+  # `select` is the only one with nothing to compare against: its guard answers
+  # a bad call `select takes no arguments`, not a usage line. Every other
+  # mechanic has one, reached by a different call: bare for
   # the two whose bare invocation is itself malformed, one `--x` for `tooling`,
   # whose bare call is a real run, and check 4's three for everything that
   # takes a positional.
-  if [ "$m" != base-fresh ] && [ "$m" != select ]; then
+  if [ "$m" != select ]; then
     case $m in
       file-issue|list-prs) want=$(bash "$path" 2>/dev/null | jq -r '.error // ""') ;;
       tooling)             want=$(bash "$path" --x 2>/dev/null | jq -r '.error // ""') ;;

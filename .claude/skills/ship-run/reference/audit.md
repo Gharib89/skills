@@ -49,7 +49,8 @@ No claim. Read the PR's gate, recording each item with `run-file note "Audit
 gate" "<item>: <value>"`:
 
 - **State**: `read-pr <pr>`'s `state`, `mergeable` and `head_sha`.
-- **Behind the base**: `base-fresh` in the worktree, its `behind`.
+- **Behind the base**: `base-fresh --base origin/<base_ref>` in the worktree,
+  its `behind`.
 - **CI legs**: `poll-pr <pr> --brief`'s checks, each a leg the profile's `## CI`
   `Legs:` names, a skip its `No-checks legal:` admits (an expected skip), or
   neither.
@@ -95,10 +96,11 @@ reviewer exits `not reviewed: auto-once round spent by the contributor's run`.
 
 ## Phases 8 and 9: the gate and the merge
 
-`ci-wait <pr> --save audit-pr-<pr>`. Then `base-fresh`: a base that moved
-during the audit (a sibling PR merged) is caught up as phase 1 does, the local
-gate and every suite re-run on the new head in the `run-file suite` form above,
-and `ci-wait` re-run, until `base-fresh` answers `fresh`. Read `gate summary
+`ci-wait <pr> --save audit-pr-<pr>`. Then `base-fresh --base origin/<base_ref>`:
+a base that moved during the audit (a sibling PR merged) is caught up as phase 1
+does, the local gate and every suite re-run on the new head in the `run-file
+suite` form above, and `ci-wait` re-run, until `base-fresh` answers `fresh`
+(each call passes the same base). Read `gate summary
 <pr>`: each `held_by` entry opening `verification <name>: pass at` is a live
 check to re-run and record with `close 3 --result <name>=<word> --issue
 audit-pr-<pr>`, and each opening `suite <name>` is a suite to re-run in that
