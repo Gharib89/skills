@@ -25,7 +25,7 @@ check "its stderr is the usage line stdout carries as .error" "$(jq -r .error <<
 check "and is not empty" true "$([ -s "$work/err" ] && echo true || echo false)"
 
 out=$(mech base-fresh extra); rc=$?
-check "a tooling error from a guard says it on stderr" "base-fresh takes no arguments" "$(cat "$work/err")"
+check "a tooling error from a guard says it on stderr" "usage: base-fresh [--base <ref>]" "$(cat "$work/err")"
 
 printf 'me\n'    > "$SHIP_FAKE/host_identity.1.json"
 printf 'false\n' > "$SHIP_FAKE/host_can_push.1.json"
