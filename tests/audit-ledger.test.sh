@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# The audit ledger (skills/ship-run/scripts/audit-ledger.sh) driven at its command
+# line. Fakes stand in for the container, process and emulator listings
+# (`docker`, `lsof`, `adb` on PATH, each answering from a fixture file), and
+# the Host fake (tests/host-fake.sh) for the issue the PR closed. One real
+# process, a `sleep` whose cwd is the worktree, proves a process entry is
+# really stopped.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+source tests/lib.sh
+source tests/audit-ledger-lib.sh
+run() { ( cd "$repo" && bash "$mech" "$@" --issue audit-pr-9 --scratchpad "$rec" 2>"$work/err" ); }
+ledger() { cat "$rec/ship-audit-pr-9/ledger.json"; }
+
+# The machine before the audit: one container, volume, network and listener
+# that were already there, an emulator already booted, one file already
+# untracked, and a process outside the worktree.
+printf 'aaa111\told-db\n' > "$fix/docker-ps"
+printf 'oldvol\n' > "$fix/docker-volume"
+printf 'bridge\n' > "$fix/docker-network"
+printf 'p100\ncnode\nf3\nn*:3000\n' > "$fix/lsof-listen"
+printf 'p100\ncnode\nfcwd\nn/elsewhere\n' > "$fix/lsof-cwd"
+printf 'emulator-5554\tdevice\n' > "$fix/adb-devices"
+printf 'carried\n' > "$repo/carried.txt"
+
+out=$(run before); rc=$?
+check_rc "before records the baseline" 0 "$rc"
+check "before names no unavailable listing" '[]' "$(jq -c .unavailable <<<"$out")"
+check "before writes the baseline into the ledger" 1 "$(ledger | jq '.before.containers | length')"
+out=$(run before); rc=$?
+check_rc "a second before is refused, so the baseline is never reset" 1 "$rc"
+
+# What the audit started: a container, a volume, a network, a dev server in
+# the worktree listening on 8081, a listener from outside the worktree on
+# 9000, a second emulator, and two untracked files.
+( cd "$repo" && exec sleep 300 ) & sleeper=$!
+printf 'aaa111\told-db\nbbb222\taudit-db\n' > "$fix/docker-ps"
+printf 'oldvol\npgdata\n' > "$fix/docker-volume"
+printf 'bridge\naudit-net\n' > "$fix/docker-network"
+printf 'p100\ncnode\nf3\nn*:3000\np%s\ncsleep\nf4\nn127.0.0.1:8081\np200\ncpython\nf5\nn[::1]:9000\n' "$sleeper" > "$fix/lsof-listen"
+printf 'p100\ncnode\nfcwd\nn/elsewhere\np%s\ncsleep\nfcwd\nn%s\np200\ncpython\nfcwd\nn/tmp\n' "$sleeper" "$repo" > "$fix/lsof-cwd"
+printf 'emulator-5554\tdevice\nemulator-5556\tdevice\n' > "$fix/adb-devices"
+printf 'KEY=1\n' > "$repo/.env.local"
+mkdir -p "$repo/build" && printf x > "$repo/build/out"
+
+out=$(run after); rc=$?
+check_rc "after records the difference" 0 "$rc"
+check "after adds what the audit started, and nothing that was there before" \
+  "container:bbb222 emulator:emulator-5556 file:.env.local file:build/ network:audit-net port:8081 port:9000 process:$sleeper volume:pgdata" \
+  "$(jq -r '.added | sort | join(" ")' <<<"$out")"
+check "a process outside the worktree is no entry" 0 "$(ledger | jq '[.entries[] | select(.id == "process:200")] | length')"
+check "a process entry carries its command line" "sleep 300" \
+  "$(ledger | jq -r --arg id "process:$sleeper" '.entries[] | select(.id == $id) | .detail')"
+out=$(run after); rc=$?
+check "a second after adds nothing already recorded" '[]' "$(jq -c .added <<<"$out")"
+
+# The ledger's own subshells run in the worktree too, and are alive while it
+# reads them: an lsof that names every process above it, each with the
+# worktree as its cwd, adds no entry.
+cp "$bin/lsof" "$work/lsof.real-fake"
+cat > "$bin/lsof" <<'EOF'
+#!/usr/bin/env bash
+case " $* " in *" -iTCP "*) cat "$LEDGER_FIX/lsof-listen"; exit 0 ;; esac
+cat "$LEDGER_FIX/lsof-cwd"
+p=$PPID
+while [ -n "$p" ] && [ "$p" -gt 1 ]; do printf 'p%s\ncbash\nfcwd\nn%s\n' "$p" "$LEDGER_REPO"; p=$(ps -o ppid= -p "$p" | tr -d ' '); done
+EOF
+out=$(LEDGER_REPO=$repo run after); rc=$?
+check "the ledger's own processes are never entries" '[]' "$(jq -c .added <<<"$out")"
+cp "$work/lsof.real-fake" "$bin/lsof"
+
+# A listing that failed at the baseline is never diffed: everything would
+# read as new.
+mkdir -p "$rec/ship-audit-pr-8"; : > "$rec/ship-audit-pr-8/run.md"
+mv "$fix/docker-ps" "$fix/docker-ps.saved"
+out=$( cd "$repo" && bash "$mech" before --issue audit-pr-8 --scratchpad "$rec" 2>/dev/null )
+check "a listing that fails is named unavailable" true "$(jq '.unavailable | index("containers") != null' <<<"$out")"
+mv "$fix/docker-ps.saved" "$fix/docker-ps"
+out=$( cd "$repo" && bash "$mech" after --issue audit-pr-8 --scratchpad "$rec" 2>/dev/null )
+check "a listing unavailable at the baseline adds no entries" 0 "$(jq '[.added[] | select(startswith("container:"))] | length' <<<"$out")"
+out=$( cd "$repo" && bash "$mech" after --issue audit-pr-7 --scratchpad "$rec" 2>/dev/null ); rc=$?
+check_rc "after with no Run file is a usage error" 2 "$rc"
+
+# The Verification's Teardown line: an item with an undo command, and a bare
+# one that nothing can undo.
+mkdir -p "$repo/docs/agents" "$repo/scripts"
+cat > "$repo/docs/agents/ship.md" <<'EOF'
+# Ship profile
+
+## Verification
+
+### device-run
+
+Proves: p
+Run: r
+Timebox: 10 minutes
+Teardown: test accounts = scripts/drop-accounts.sh, migration on the shared db
+
+### unit-only
+
+Proves: p
+Run: r
+EOF
+printf '#!/bin/sh\necho dropped > teardown-ran\n' > "$repo/scripts/drop-accounts.sh"
+chmod +x "$repo/scripts/drop-accounts.sh"
+out=$(run teardown device-run); rc=$?
+check_rc "teardown adds the entry's items" 0 "$rc"
+check "teardown adds one entry per item" "teardown:device-run:migration on the shared db teardown:device-run:test accounts" \
+  "$(jq -r '.added | sort | join(" ")' <<<"$out")"
+check "an item's undo command is recorded" "scripts/drop-accounts.sh" \
+  "$(ledger | jq -r '.entries[] | select(.id == "teardown:device-run:test accounts") | .undo')"
+out=$(run teardown unit-only); rc=$?
+check_rc "a Verification without a Teardown line is valid" 0 "$rc"
+check "a Verification without a Teardown line adds nothing" '[]' "$(jq -c .added <<<"$out")"
+out=$(run teardown no-such); rc=$?
+check_rc "an unknown Verification is refused" 1 "$rc"
+
+# The owner keeps the env file (a secret) and the outside listener.
+out=$(run keep file:.env.local); rc=$?
+check_rc "keep marks an entry kept" 0 "$rc"
+run keep port:9000 >/dev/null
+out=$(run keep file:nope); rc=$?
+check_rc "keeping an unknown entry is refused" 1 "$rc"
+check "the unknown entry is named" true "$(jq '.error | test("file:nope")' <<<"$out")"
+out=$(run list); rc=$?
+check "list prints the entries with their kept marks" "file:.env.local port:9000" \
+  "$(jq -r '[.entries[] | select(.kept) | .id] | sort | join(" ")' <<<"$out")"
+
+# Cleanup: the dev server's listener is gone once its process stops.
+printf 'p100\ncnode\nf3\nn*:3000\n' > "$fix/lsof-listen.after"
+cat > "$bin/lsof" <<'EOF'
+#!/usr/bin/env bash
+case " $* " in
+  *" -iTCP "*) f=lsof-listen.after ;;
+  *) f=lsof-cwd ;;
+esac
+[ -f "$LEDGER_FIX/$f" ] || exit 1
+cat "$LEDGER_FIX/$f"
+EOF
+# The issue the PR closed, still assigned to the contributor and labelled.
+printf '{"number":5,"state":"closed","assignees":["contrib"],"labels":["ready-for-agent","needs-triage","enhancement"]}\n' > "$SHIP_FAKE/host_issue_get.1.json"
+printf '{"number":5,"state":"closed","assignees":[],"labels":["enhancement"]}\n' > "$SHIP_FAKE/host_issue_get.2.json"
+out=$(run clean --closes 5); rc=$?
+check_rc "clean exits 0 when every step landed" 0 "$rc"
+check "clean removes every unkept entry it can undo" \
+  "container:bbb222 emulator:emulator-5556 file:build/ network:audit-net port:8081 process:$sleeper teardown:device-run:test accounts volume:pgdata" \
+  "$(jq -r '.removed | sort | join(" ")' <<<"$out")"
+check "clean reports the kept entries" "file:.env.local port:9000" "$(jq -r '.kept | sort | join(" ")' <<<"$out")"
+check "clean reports what it cannot undo, with why" "teardown:device-run:migration on the shared db" \
+  "$(jq -r '[.cannot_undo[].id] | join(" ")' <<<"$out")"
+check "the removals reached each tool" \
+  "adb -s emulator-5556 emu kill|docker network rm audit-net|docker rm -f bbb222|docker volume rm pgdata" \
+  "$(sort "$fix/calls" | paste -sd'|')"
+check "the teardown command ran in the worktree" dropped "$(cat "$repo/teardown-ran" 2>/dev/null)"
+check "the kept secret is still on disk" "KEY=1" "$(cat "$repo/.env.local")"
+check "the untracked build output is gone" false "$([ -e "$repo/build" ] && echo true || echo false)"
+check "the process is stopped" false "$(kill -0 "$sleeper" 2>/dev/null && echo true || echo false)"
+check "clean releases the contributor's claim and the triage roles" \
+  'host_issue_get host_issue_unassign host_issue_remove_label host_issue_remove_label host_issue_get ' \
+  "$(cut -f1 "$SHIP_FAKE/calls" | tr '\n' ' ')"
+check "the role labels are the ones removed, the Kind label stays" "needs-triage ready-for-agent" \
+  "$(jq -r '.issue.labels_removed | sort | join(" ")' <<<"$out")"
+check "the issue reads back released" true "$(jq .issue.released <<<"$out")"
+check "the contributor is unassigned" contrib "$(jq -r '.issue.unassigned | join(" ")' <<<"$out")"
+
+# A second clean has nothing left to remove and repeats no removal; its
+# report still names what the first one removed.
+first=$(jq -c '.removed | sort' <<<"$out")
+: > "$fix/calls"
+out=$(run clean); rc=$?
+check_rc "a second clean exits 0" 0 "$rc"
+check "a second clean reports the earlier removals" "$first" "$(jq -c '.removed | sort' <<<"$out")"
+check "a second clean calls no tool" "" "$(cat "$fix/calls")"
+check "without --closes the issue step is skipped" null "$(jq .issue <<<"$out")"
+
+# A listener the audit's process did not hold stays, and is reported.
+mkdir -p "$rec/ship-audit-pr-6"; : > "$rec/ship-audit-pr-6/run.md"
+printf 'p100\ncnode\nf3\nn*:3000\n' > "$fix/lsof-listen.after"
+( cd "$repo" && bash "$mech" before --issue audit-pr-6 --scratchpad "$rec" >/dev/null 2>&1 )
+printf 'p100\ncnode\nf3\nn*:3000\np200\ncpython\nf5\nn[::1]:9000\n' > "$fix/lsof-listen.after"
+( cd "$repo" && bash "$mech" after --issue audit-pr-6 --scratchpad "$rec" >/dev/null 2>&1 )
+out=$( cd "$repo" && bash "$mech" clean --issue audit-pr-6 --scratchpad "$rec" 2>/dev/null ); rc=$?
+check "a listener still held is reported, naming its holder" "still listening, held by pid 200 (python)" \
+  "$(jq -r '.cannot_undo[] | select(.id == "port:9000") | .why' <<<"$out")"
+check_rc "a removal that did not land exits 1" 1 "$rc"
+
+finish

@@ -97,6 +97,8 @@ check_rc "a Verification entry with a Timebox line agrees" 0 \
   "$(rc_of "$(tree timebox "$(tmpl_file 2)$(verif_block $'Timebox: 10 minutes\n')" "$(ship_file 2)" "$(doc_file '## Schema 2')")")"
 check_rc "a Verification entry with a Paths line agrees" 0 \
   "$(rc_of "$(tree paths "$(tmpl_file 2)$(verif_block $'Paths: skills/ship-run/SKILL.md, skills/ship-run/reference/**\n')" "$(ship_file 2)" "$(doc_file '## Schema 2')")")"
+check_rc "a Verification entry with a Teardown line agrees" 0 \
+  "$(rc_of "$(tree teardown "$(tmpl_file 2)$(verif_block $'Teardown: test accounts = scripts/drop-accounts.sh, migration on the shared db\n')" "$(ship_file 2)" "$(doc_file '## Schema 2')")")"
 check_rc "a Verification entry without a Timebox line agrees" 0 \
   "$(rc_of "$(tree no-timebox "$(tmpl_file 2)$(verif_block '')" "$(ship_file 2)" "$(doc_file '## Schema 2')")")"
 
