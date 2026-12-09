@@ -63,7 +63,6 @@ check "past three images the lead stays first" "Four views." "$(head -1 <<<"$s")
 check "and the images fold into one column-0 <details> block" "1 1" \
   "$(grep -c '^<details>' <<<"$s") $(grep -c '^</details>' <<<"$s")"
 check "its summary counts them" true "$(grep -qF '<summary>4 screenshots</summary>' <<<"$s" && echo true)"
-check "three images stay plain" 0 "$(grep -c '<details>' "$section")"
 
 # 4. No PNG written: nothing is pushed, and the section says why.
 before=$(git -C "$origin" rev-parse ship-screenshots)
@@ -107,6 +106,16 @@ out=$(run 99 prune 2>/dev/null); rc=$?
 check_rc "a PR with no set prunes nothing" 0 "$rc"
 check "and keeps nothing" null "$(jq -r .kept <<<"$out")"
 
+# 6b. A commit under <pr>/ that Ship did not write is no answer: every set stays.
+git -C "$racer" fetch -q origin ship-screenshots && git -C "$racer" checkout -q -B r FETCH_HEAD
+mkdir -p "$racer/7/notes" && echo n > "$racer/7/notes/n.png" && git -C "$racer" add 7 \
+  && git -C "$racer" commit -q -m "tidy the notes" && git -C "$racer" push -q origin r:ship-screenshots
+before=$(tree)
+out=$(run 7 prune 2>/dev/null); rc=$?
+check_rc "prune after a foreign commit succeeds" 0 "$rc"
+check "and drops nothing" "[]" "$(jq -c .pruned <<<"$out")"
+check "every set stays" "$before" "$(tree)"
+
 # 7. No branch at all: prune is a no-op.
 git init -q --bare -b main "$t/github.com/acme/none.git"
 git init -q -b main "$t/n" && git -C "$t/n" remote add origin "$t/github.com/acme/none.git"
@@ -124,5 +133,18 @@ check "it names why" "host has no image hosting" "$(jq -r .not_taken <<<"$out")"
 check "the section reads Not taken" "Not taken: host has no image hosting." "$(cat "$(jq -r .section_file <<<"$out")")"
 out=$(cd "$t/a" && bash "$mech" 7 prune 2>/dev/null); rc=$?
 check_rc "an ADO prune is a no-op" 0 "$rc"
+
+# 9. The fold boundary: three images stay plain, a fourth folds (case 3).
+shots "$t/s5" a b c
+out=$(run 12 push "$t/s5" --head "$H1" --lead x 2>/dev/null)
+check "three images stay plain" 0 "$(grep -c '<details>' "$(jq -r .section_file <<<"$out")")"
+
+# 10. A push refused for a reason other than a lost race is not retried.
+printf '#!/usr/bin/env bash\necho "denied by policy" >&2; exit 1\n' > "$t/w/.git/hooks/pre-push"
+shots "$t/s6" z
+err=$(run 13 push "$t/s6" --head "$H1" --lead x 2>&1 >/dev/null); rc=$?
+check "a refused push fails" true "$([ "$rc" -ne 0 ] && echo true)"
+check "with git's own reason" true "$(grep -qF 'denied by policy' <<<"$err" && echo true)"
+check "and no retry" false "$(grep -qF 'retrying' <<<"$err" && echo true || echo false)"
 
 finish

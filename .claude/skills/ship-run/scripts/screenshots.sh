@@ -36,7 +36,7 @@ case $verb in
     [ $# -eq 0 ] || ship_tooling "$usage"
     ship_detect_host || ship_tooling "no origin remote a host can be read from"
     ship_screenshots_prune "$pr" || ship_fail "cannot prune ship-screenshots for PR $pr"
-    jq -cn --argjson p "$pr" --arg k "$SS_KEPT" --argjson d "$SS_PRUNED" \
+    jq -cn --argjson p "$pr" --arg k "$SHIP_SHOTS_KEPT" --argjson d "$SHIP_SHOTS_PRUNED" \
       '{pr: $p, kept: (if $k == "" then null else $k end), pruned: $d}'
     exit 0 ;;
   push) ;;
@@ -87,7 +87,7 @@ ship_screenshots_publish "ship-screenshots: $pr $head" _add_pngs \
   || ship_fail "cannot push the screenshots to $SHIP_SCREENSHOTS_BRANCH"
 
 images=$(for f in "${pngs[@]}"; do printf '%s\n' "${f##*/}"; done | jq -Rsc \
-  --arg base "https://github.com/$SHIP_REPO_SLUG/blob/$SS_COMMIT/$pr/$head/" \
+  --arg base "https://github.com/$SHIP_REPO_SLUG/blob/$SHIP_SHOTS_COMMIT/$pr/$head/" \
   'split("\n") | map(select(. != "") | {name: ., url: ($base + @uri "\(.)" + "?raw=true")})')
 {
   printf '%s\n\n' "$lead"
@@ -95,4 +95,4 @@ images=$(for f in "${pngs[@]}"; do printf '%s\n' "${f##*/}"; done | jq -Rsc \
   jq -r '.[] | "**\(.name)**\n\n![\(.name)](\(.url))\n"' <<<"$images" | sed '$d'
   [ ${#pngs[@]} -le 3 ] || printf '\n</details>\n'
 } > "$section" || ship_tooling "cannot write $section"
-answer "$SS_COMMIT" "$images" ""
+answer "$SHIP_SHOTS_COMMIT" "$images" ""
