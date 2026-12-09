@@ -68,6 +68,10 @@ _Avoid_: PR audit skill, owner review, rework (a rework run reworks a PR an earl
 What an audit run records as it starts or creates anything on the machine: processes and servers, containers, an emulator it booted, files left in the worktree, accounts and rows in a local database, and migrations applied to a shared one. Its cleanup removes every entry the owner did not choose to keep, never a secret the owner asked to keep, and reports what it could not undo.
 _Avoid_: cleanup list, teardown list
 
+**Teardown line**:
+The optional `Teardown: <what> = <executable>[, <what>...]` line of a ship profile's Verification entry: what its live check creates that an audit's snapshot cannot see, each with the executable that undoes it, or bare (no ` = `) where nothing does. An audit run that applies the entry adds each item to its audit ledger.
+_Avoid_: cleanup line
+
 **Report-only audit**:
 An audit run on a head the owner's run cannot push to, a fork's (preflight's `audit.push` false). It checks the PR's head out from the host's PR ref, proves it as any audit does, and pushes nothing, base merge and fixes included: each finding becomes a review thread on the PR, and the run stops at the merge gate with its verdict.
 _Avoid_: read-only audit, dry run

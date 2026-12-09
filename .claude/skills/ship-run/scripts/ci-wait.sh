@@ -109,10 +109,7 @@ else
 fi
 save_to=""
 if [ -n "$save_id" ]; then
-  case $save_id in .*|*[!A-Za-z0-9._-]*) ship_tooling "--save takes the run's issue number or slug, not $save_id" ;; esac
-  ship_run_root "$save_root"
-  [ -f "$root/ship-$save_id/run.md" ] \
-    || ship_tooling "--save: no Run file at $root/ship-$save_id/run.md: run \`run-file init $save_id\` first"
+  ship_run_record --save "$save_id" "$save_root"
   save_to=$root/ship-$save_id/ci-wait.json
 elif [ -n "$save_root" ]; then
   ship_tooling "--scratchpad names the record root of a --save"

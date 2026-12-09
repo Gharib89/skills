@@ -43,6 +43,13 @@ the PR's head. With `audit.push` false, a fork's head, the run is
 [report-only](#report-only-a-head-the-audit-cannot-push-to) and adds
 `--report-only`.
 
+In the worktree, before anything the audit starts, `audit-ledger before --issue
+audit-pr-<pr>` snapshots the machine for the **audit ledger**: containers,
+volumes and networks, TCP listeners, processes whose working directory is the
+worktree, running emulators and untracked worktree files. A listing it names
+`unavailable` (no `docker`, say) records nothing for that kind, so name it in
+the summary as unwatched.
+
 ## Phase 1: the gate read
 
 No claim. Read the PR's gate, recording each item with `run-file note "Audit
@@ -82,6 +89,14 @@ re-runs once, the failed run its warm-up: a re-run pass records `flaky`, a
 second failure `break`, which the stop table governs. Record each other result
 with `run-file note Verification`.
 
+After each live check and each suite, `audit-ledger after --issue
+audit-pr-<pr>` adds what appeared since the baseline to the ledger, and an
+applied Verification adds its `Teardown:` items with `audit-ledger teardown
+<verification> --issue audit-pr-<pr>`: what the check creates that no snapshot
+sees, each with the executable that undoes it. An item with none (a migration on
+a shared database) is a `Weigh:` line now, since nothing undoes it; cleanup
+lists it again under `cannot_undo`.
+
 ## Phase 6: the same PR
 
 `open-pr none --rework` pushes the audit's commits to the PR's branch and
@@ -115,7 +130,10 @@ machine** (`stays_line`). Record each entry as the run meets it, `run-file note
 Audit "<Label>: <text>" --issue audit-pr-<pr>`: `Blocker:` a finding the audit
 could not settle, `Weigh:` what the owner should weigh though nothing holds the
 merge (a migration a revert does not undo), `Stays:` each **audit ledger**
-entry the owner chose to keep or cleanup could not undo.
+entry the owner chose to keep. Before posting, show
+the owner `audit-ledger list --issue audit-pr-<pr>` and mark each entry they
+keep (a secret saved to an env file, say) with `audit-ledger keep <entry>
+--issue audit-pr-<pr>`: their "merge" approves removing the rest.
 
 A `stale-base` refusal from `merge` below takes the same catch-up before the
 owner is asked again. On the owner's "merge":
@@ -124,8 +142,16 @@ owner is asked again. On the owner's "merge":
    reviewed head.
 2. `merge <pr> none <head> --run audit-pr-<pr> --worktree <worktree>`.
 3. `read-pr <pr>` answers `state: merged`, the REST read that the merge landed.
-4. `cleanup none <branch>`, `isolate`'s `branch`, which removes the audit's
-   worktree and its local branch.
+4. `audit-ledger clean --issue audit-pr-<pr>`, with `--closes <issue>` where
+   the PR closes one, run in the worktree: it removes every entry not kept,
+   unassigns the contributor run's claim and strips the triage role labels from
+   that issue. Report its `removed`, `kept` and `cannot_undo` lists and any
+   `issue.error` to the owner
+   as the audit's last word on the machine; on exit 1, which names what did not
+   come off, report it and still run step 5. A kept `file:` entry lives in the
+   worktree step 5 removes: copy it where the owner says first.
+5. `cleanup none <branch>`, `isolate`'s `branch`, which removes the audit's
+   worktree and its local branch, from outside the worktree.
 
 ## Report-only: a head the audit cannot push to
 
@@ -157,6 +183,6 @@ the push and the `ci-wait` re-run, and the summary names no pushed commit.
   finding holds, and the thread is left unresolved.
 - `run-file skip 6 "report-only: nothing to push"`; `open-pr` is never run.
 - The verdict is posted and the run stops at the gate as above. On the owner's
-  "merge", the same four steps, `<head>` being `read-pr`'s `head_sha`, never
+  "merge", the same five steps, `<head>` being `read-pr`'s `head_sha`, never
   the local catch-up merge. `merge` reads the fork off the PR: it deletes no
   branch on origin and keeps the merged head under `audit-pr-<pr>` for cleanup.

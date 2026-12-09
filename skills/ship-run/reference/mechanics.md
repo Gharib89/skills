@@ -18,12 +18,12 @@ answers.
 A **gating call**, which [SKILL.md](../SKILL.md#the-pipeline) defines, goes
 through a mechanic, so create-then-verify, the host status on a failed write and
 the same verdict from the same host state all hold. The gating calls are
-preflight's admission, the claim and its labels (`manage-issue`), `read-issue`,
-`base-fresh`, `poll-pr` and the review round it reads (`request-review`,
-`reply-thread`, `resolve-thread`), `ci-wait`, `open-pr`, the PR's title and body
-(`update-pr-title`, `update-pr-body`, `read-pr`), `merge`, the issue close,
-`file-issue`, and `update-issue-body` with the tracker drafts, and the
-unattended lane's `list-prs` and `select`.
+preflight's admission, the claim and its labels (`manage-issue`,
+`audit-ledger`), `read-issue`, `base-fresh`, `poll-pr` and the review round it
+reads (`request-review`, `reply-thread`, `resolve-thread`), `ci-wait`,
+`open-pr`, the PR's title and body (`update-pr-title`, `update-pr-body`,
+`read-pr`), `merge`, the issue close, `file-issue`, and `update-issue-body`
+with the tracker drafts, and the unattended lane's `list-prs` and `select`.
 
 A non-gating call a mechanic already covers (`reflect`, `comment-issue`,
 `comment-pr`, `post-thread`, `isolate`, `cleanup`) still runs through it. Any
