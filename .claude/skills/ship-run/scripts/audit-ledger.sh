@@ -212,12 +212,17 @@ clean)
   while IFS=$'\x1f' read -r i name _ detail; do
     [ -n "$i" ] || continue
     # ps, not kill -0: kill -0 also fails (EPERM) on a live process this user cannot signal.
-    if ! ps -p "$name" >/dev/null 2>&1; then done_ "$i"; continue; fi
+    alive() { ps -p "$name" >/dev/null 2>&1; }
+    if ! alive; then done_ "$i"; continue; fi
     [ "$(ps -o args= -p "$name" 2>/dev/null)" = "$detail" ] \
       || { undone "$i" "pid $name now runs another command; left running"; continue; }
-    kill "$name" 2>"$log" || { undone "$i" "cannot signal pid $name: $(tr '\n' ' ' <"$log")"; continue; }
-    for _ in 1 2 3 4 5 6 7 8 9 10; do ps -p "$name" >/dev/null 2>&1 || break; sleep 0.5; done
-    if ps -p "$name" >/dev/null 2>&1; then undone "$i" "pid $name did not stop on SIGTERM"; else done_ "$i"; fi
+    # A process that exited between the check and the kill is gone, not unsignalable.
+    if ! kill "$name" 2>"$log"; then
+      if alive; then undone "$i" "cannot signal pid $name: $(tail -n 5 "$log" | tr '\n' ' ')"; else done_ "$i"; fi
+      continue
+    fi
+    for _ in 1 2 3 4 5 6 7 8 9 10; do alive || break; sleep 0.5; done
+    if alive; then undone "$i" "pid $name did not stop on SIGTERM"; else done_ "$i"; fi
   done < <(todo process)
   rm_one() { # <kind> <id> <command...>
     local k=$1 i=$2; shift 2
@@ -250,7 +255,7 @@ clean)
     # Each failed read or write joins `error` with the host's answer.
     note_err() { err=$(jq -cn --argjson p "$err" --arg e "$1" 'if $p == null then $e else "\($p); \($e)" end'); }
     # A failed read writes nothing: the report still prints, naming the read.
-    got=$(host_issue_get "$closes") || { note_err "cannot read issue $closes: $got"; unread=true; got='{"assignees": [], "labels": []}'; }
+    got=$(host_issue_get "$closes" 2>"$log") || { note_err "cannot read issue $closes: $got $(tail -n 5 "$log" | tr '\n' ' ')"; unread=true; got='{"assignees": [], "labels": []}'; }
     roles=(); for r in ready-for-agent ready-for-human needs-triage needs-info; do roles+=("$(ship_triage_label "$r")"); done
     rolesj=$(printf '%s\n' "${roles[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
     unassigned='[]'; stripped='[]'
@@ -266,7 +271,7 @@ clean)
     done < <(jq -r --argjson r "$rolesj" '.labels[] | select(IN($r[]))' <<<"$got")
     released=false
     if [ "$unread" = false ]; then
-      if ! back=$(host_issue_get "$closes"); then note_err "cannot read issue $closes back: $back"
+      if ! back=$(host_issue_get "$closes" 2>"$log"); then note_err "cannot read issue $closes back: $back $(tail -n 5 "$log" | tr '\n' ' ')"
       elif jq -e --argjson r "$rolesj" '(.assignees | length) == 0 and ([.labels[] | select(IN($r[]))] | length) == 0' <<<"$back" >/dev/null; then released=true
       fi
     fi

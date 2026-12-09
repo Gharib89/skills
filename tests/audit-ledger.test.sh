@@ -277,7 +277,7 @@ kill "$other" 2>/dev/null
 # A file that is not a ledger is refused by name, by every verb, and left as
 # it was.
 printf '[1]\n' > "$rec/ship-audit-pr-4/ledger.json"
-for verb in before after list "teardown odd" clean; do
+for verb in before after list "teardown odd" "keep x" clean; do
   # shellcheck disable=SC2086 # the verb and its argument, split on purpose
   out=$( cd "$repo" && bash "$mech" $verb --issue audit-pr-4 --scratchpad "$rec" 2>/dev/null ); rc=$?
   check_rc "$verb on a file that is not a ledger is a tooling error" 2 "$rc"
@@ -286,8 +286,9 @@ done
 check "the file that is not a ledger is left as it was" '[1]' "$(cat "$rec/ship-audit-pr-4/ledger.json")"
 
 # A live process this user cannot signal (pid 1, as a non-root user) is
-# reported, never counted removed. Skipped as root, where the signal would land.
-if [ "$(id -u)" != 0 ]; then
+# reported, never counted removed. Skipped wherever pid 1 would take the
+# signal (as root, or in a container whose init runs as this user).
+if ! kill -0 1 2>/dev/null; then
   printf '{"before": {}, "entries": []}\n' > "$rec/ship-audit-pr-4/ledger.json"
   jq -c --arg a "$(ps -o args= -p 1)" '.entries += [{id: "process:1", kind: "process", name: "1", detail: $a, pid: null, undo: null, source: "after", kept: false, removed: false}]' \
     "$rec/ship-audit-pr-4/ledger.json" > "$work/l4" && mv "$work/l4" "$rec/ship-audit-pr-4/ledger.json"
