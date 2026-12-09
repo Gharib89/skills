@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.48.0 (2026-12-09)
+
+### Features
+
+- **ship-run**: Show a Verification's screenshots in the PR body
+  ([#1623](https://github.com/Gharib89/skills/pull/1623),
+  [`e30d9ac`](https://github.com/Gharib89/skills/commit/e30d9ac46e2af6620ee9b7ce056177f5894621b9))
+
+
 ## v0.47.0 (2026-12-09)
 
 ### Features
