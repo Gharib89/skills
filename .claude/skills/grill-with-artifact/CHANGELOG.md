@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.9.1 (2026-12-09)
+
+### Chores
+
+- **grill-with-artifact**: Move grilling to 1fffdf0
+  ([#1628](https://github.com/Gharib89/skills/pull/1628),
+  [`38d58da`](https://github.com/Gharib89/skills/commit/38d58dadd224bc609b0628eafd5099ca39bab644))
+
+
 ## v0.9.0 (2026-12-06)
 
 ### Features
