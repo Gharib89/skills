@@ -1,8 +1,9 @@
 # Phases 3, 6 and 9: screenshots of the change
 
-A profile with no `Screenshots:` line gets no `## Screenshots` section in the
-PR body. The pictures are reviewer evidence, not proof: none
-landing never changes a Verification's result and never stops the run.
+Read this file only when a `## Verification` entry carries `Screenshots:`; a
+profile with none gets no `## Screenshots` section. The pictures are reviewer
+evidence, not proof: none landing never changes a Verification's result and
+never stops the run.
 
 ## Taking them (phase 3)
 

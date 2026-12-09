@@ -79,7 +79,7 @@ _ship_screenshots_drop() { # <path>...: index edit, remove each path's entries
 # origin cannot be read or the push fails.
 ship_screenshots_prune() {
   local pr=$1 tip subject h re
-  local -a drop=()
+  local -a superseded_heads=()
   SHIP_SCREENSHOTS_KEPT=""; SHIP_SCREENSHOTS_PRUNED='[]'
   [ "${SHIP_HOST:-}" = github ] || return 0
   tip=$(ship_screenshots_tip) || return 1
@@ -94,10 +94,10 @@ ship_screenshots_prune() {
   SHIP_SCREENSHOTS_KEPT=${BASH_REMATCH[1]}
   while IFS= read -r h; do
     h=${h#"$pr/"}
-    [ -z "$h" ] || [ "$h" = "$SHIP_SCREENSHOTS_KEPT" ] || drop+=("$h")
+    [ -z "$h" ] || [ "$h" = "$SHIP_SCREENSHOTS_KEPT" ] || superseded_heads+=("$h")
   done < <(git ls-tree --name-only "$tip" "$pr/")
-  [ ${#drop[@]} -gt 0 ] || return 0
-  ship_screenshots_publish "ship-screenshots: $pr $SHIP_SCREENSHOTS_KEPT prune" _ship_screenshots_drop "${drop[@]/#/$pr/}" || return 1
+  [ ${#superseded_heads[@]} -gt 0 ] || return 0
+  ship_screenshots_publish "ship-screenshots: $pr $SHIP_SCREENSHOTS_KEPT prune" _ship_screenshots_drop "${superseded_heads[@]/#/$pr/}" || return 1
   # shellcheck disable=SC2034 # read by the caller, screenshots and merge
-  SHIP_SCREENSHOTS_PRUNED=$(printf '%s\n' "${drop[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
+  SHIP_SCREENSHOTS_PRUNED=$(printf '%s\n' "${superseded_heads[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
 }

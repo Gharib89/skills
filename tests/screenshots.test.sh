@@ -87,8 +87,9 @@ shots "$t/s3" late
 out=$(run 10 push "$t/s3" --head "$H1" --lead x 2>/dev/null); rc=$?
 check "the race happened" true "$([ -e "$t/fired" ] && echo true)"
 check_rc "a push that lost a race succeeds on retry" 0 "$rc"
-check "the racer's set survives" true "$(tree | grep -qx '9/r.png' && echo true)"
-check "and so does this one" true "$(tree | grep -qx "10/$H1/late.png" && echo true)"
+paths=$(tree)
+check "the racer's set survives" true "$(grep -qx '9/r.png' <<<"$paths" && echo true)"
+check "and so does this one" true "$(grep -qx "10/$H1/late.png" <<<"$paths" && echo true)"
 
 # 6. Prune keeps the newest head's set for the PR and drops the rest.
 out=$(run 7 prune 2>/dev/null); rc=$?
