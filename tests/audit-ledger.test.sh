@@ -274,11 +274,28 @@ check "a pid running another command is reported" "pid $other now runs another c
 check "that process is left running" true "$(kill -0 "$other" 2>/dev/null && echo true || echo false)"
 kill "$other" 2>/dev/null
 
-# A ledger a jq step cannot read is never overwritten with what failed.
+# A file that is not a ledger is refused by name, by every verb, and left as
+# it was.
 printf '[1]\n' > "$rec/ship-audit-pr-4/ledger.json"
-out=$(run4 teardown odd); rc=$?
-check_rc "a failed ledger update is a tooling error" 2 "$rc"
-check "the unreadable ledger is left as it was" '[1]' "$(cat "$rec/ship-audit-pr-4/ledger.json")"
+for verb in before after list "teardown odd" clean; do
+  # shellcheck disable=SC2086 # the verb and its argument, split on purpose
+  out=$( cd "$repo" && bash "$mech" $verb --issue audit-pr-4 --scratchpad "$rec" 2>/dev/null ); rc=$?
+  check_rc "$verb on a file that is not a ledger is a tooling error" 2 "$rc"
+  check "$verb names the file as no ledger" true "$(jq '.error | test("is not an audit ledger")' <<<"$out")"
+done
+check "the file that is not a ledger is left as it was" '[1]' "$(cat "$rec/ship-audit-pr-4/ledger.json")"
+
+# A live process this user cannot signal (pid 1, as a non-root user) is
+# reported, never counted removed. Skipped as root, where the signal would land.
+if [ "$(id -u)" != 0 ]; then
+  printf '{"before": {}, "entries": []}\n' > "$rec/ship-audit-pr-4/ledger.json"
+  jq -c --arg a "$(ps -o args= -p 1)" '.entries += [{id: "process:1", kind: "process", name: "1", detail: $a, pid: null, undo: null, source: "after", kept: false, removed: false}]' \
+    "$rec/ship-audit-pr-4/ledger.json" > "$work/l4" && mv "$work/l4" "$rec/ship-audit-pr-4/ledger.json"
+  out=$(run4 clean); rc=$?
+  check_rc "a process that cannot be signalled exits 1" 1 "$rc"
+  check "it is reported, not removed" "cannot signal pid 1" \
+    "$(jq -r '.cannot_undo[] | select(.id == "process:1") | .why | sub(":.*"; "")' <<<"$out")"
+fi
 
 # A clean killed partway keeps each removal that landed, so a rerun repeats
 # none: the second teardown kills clean after the first one ran.
@@ -324,5 +341,14 @@ check_rc "an issue that cannot be read exits 1" 1 "$rc"
 check "the report still prints" '{"removed":["teardown:cut:first","teardown:cut:second"],"cannot_undo":[]}' "$(jq -c '{removed: (.removed | sort), cannot_undo}' <<<"$out")"
 check "the failed read is named" true "$(jq '.issue.error | test("cannot read issue 5")' <<<"$out")"
 check "a failed read writes nothing" host_issue_get "$(cut -f1 "$SHIP_FAKE/calls" | paste -sd' ')"
+
+# A failed write names the host's answer in issue.error.
+export SHIP_FAKE=$work/fake3; mkdir -p "$SHIP_FAKE"
+printf '{"number":5,"state":"closed","assignees":["contrib"],"labels":["enhancement"]}\n' > "$SHIP_FAKE/host_issue_get.1.json"
+: > "$SHIP_FAKE/host_issue_unassign.1.fail"; printf '403\n' > "$SHIP_FAKE/host_issue_unassign.1.status"
+out=$(run3 clean --closes 5 2>/dev/null); rc=$?
+check_rc "a failed unassign exits 1" 1 "$rc"
+check "the failed unassign is named with the host's answer" true "$(jq '.issue.error | test("cannot unassign contrib: .*403")' <<<"$out")"
+check "the issue is still read back" "host_issue_get host_issue_unassign host_issue_get" "$(cut -f1 "$SHIP_FAKE/calls" | paste -sd' ')"
 
 finish

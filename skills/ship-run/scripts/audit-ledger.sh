@@ -48,7 +48,7 @@
 #         clean: {removed: [entry id, by this clean or an earlier one], kept: [entry id],
 #                 cannot_undo: [{id, why}],
 #                 issue: null | {number, unassigned: [login], labels_removed: [label], released,
-#                                error: null | "<the failed read, with the host's answer>"}}
+#                                error: null | "<each failed read or write, with the host's answer>"}}
 #   an entry id is `<kind>:<name>`: container:<id>, volume:<name>,
 #   network:<name>, port:<port>, process:<pid>, emulator:<serial>,
 #   file:<path from the worktree root>, teardown:<verification>:<what>
@@ -85,6 +85,8 @@ trap 'rm -f ${tmp:+"$tmp"} ${log:+"$log"}' EXIT
 wt=$(git rev-parse --show-toplevel 2>/dev/null) && wt=$(cd "$wt" && pwd -P) || ship_tooling "not inside a git checkout"
 
 [ -f "$file" ] && { ledger=$(cat "$file") || ship_tooling "cannot read $file"; } || ledger='{"before": null, "entries": []}'
+jq -e 'type == "object" and has("before") and (.entries | type == "array")' <<<"$ledger" >/dev/null 2>&1 \
+  || ship_tooling "$file is not an audit ledger: want an object with before and entries"
 # A jq step that failed leaves `ledger` empty or broken: never write that over
 # the file.
 save() {
@@ -209,12 +211,13 @@ clean)
   done < <(todo teardown)
   while IFS=$'\x1f' read -r i name _ detail; do
     [ -n "$i" ] || continue
-    if ! kill -0 "$name" 2>/dev/null; then done_ "$i"; continue; fi
+    # ps, not kill -0: kill -0 also fails (EPERM) on a live process this user cannot signal.
+    if ! ps -p "$name" >/dev/null 2>&1; then done_ "$i"; continue; fi
     [ "$(ps -o args= -p "$name" 2>/dev/null)" = "$detail" ] \
       || { undone "$i" "pid $name now runs another command; left running"; continue; }
-    kill "$name" 2>/dev/null
-    for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$name" 2>/dev/null || break; sleep 0.5; done
-    kill -0 "$name" 2>/dev/null && undone "$i" "pid $name did not stop on SIGTERM" || done_ "$i"
+    kill "$name" 2>"$log" || { undone "$i" "cannot signal pid $name: $(tr '\n' ' ' <"$log")"; continue; }
+    for _ in 1 2 3 4 5 6 7 8 9 10; do ps -p "$name" >/dev/null 2>&1 || break; sleep 0.5; done
+    if ps -p "$name" >/dev/null 2>&1; then undone "$i" "pid $name did not stop on SIGTERM"; else done_ "$i"; fi
   done < <(todo process)
   rm_one() { # <kind> <id> <command...>
     local k=$1 i=$2; shift 2
@@ -243,24 +246,27 @@ clean)
   save
   issue=null
   if [ -n "$closes" ]; then
-    err=null
-    read_failed() { err=$(jq -cn --arg e "cannot read issue $closes$1: $2" '$e'); }
+    err=null; unread=false
+    # Each failed read or write joins `error` with the host's answer.
+    note_err() { err=$(jq -cn --argjson p "$err" --arg e "$1" 'if $p == null then $e else "\($p); \($e)" end'); }
     # A failed read writes nothing: the report still prints, naming the read.
-    got=$(host_issue_get "$closes") || { read_failed "" "$got"; got='{"assignees": [], "labels": []}'; }
+    got=$(host_issue_get "$closes") || { note_err "cannot read issue $closes: $got"; unread=true; got='{"assignees": [], "labels": []}'; }
     roles=(); for r in ready-for-agent ready-for-human needs-triage needs-info; do roles+=("$(ship_triage_label "$r")"); done
     rolesj=$(printf '%s\n' "${roles[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
     unassigned='[]'; stripped='[]'
     while IFS= read -r a; do
       [ -n "$a" ] || continue
-      host_issue_unassign "$closes" "$a" >/dev/null 2>&1 && unassigned=$(jq -c --arg a "$a" '. + [$a]' <<<"$unassigned")
+      if out=$(host_issue_unassign "$closes" "$a" 2>&1); then unassigned=$(jq -c --arg a "$a" '. + [$a]' <<<"$unassigned")
+      else note_err "cannot unassign $a: $out"; fi
     done < <(jq -r '.assignees[]' <<<"$got")
     while IFS= read -r l; do
       [ -n "$l" ] || continue
-      host_issue_remove_label "$closes" "$l" >/dev/null 2>&1 && stripped=$(jq -c --arg l "$l" '. + [$l]' <<<"$stripped")
+      if out=$(host_issue_remove_label "$closes" "$l" 2>&1); then stripped=$(jq -c --arg l "$l" '. + [$l]' <<<"$stripped")
+      else note_err "cannot remove label $l: $out"; fi
     done < <(jq -r --argjson r "$rolesj" '.labels[] | select(IN($r[]))' <<<"$got")
     released=false
-    if [ "$err" = null ]; then
-      if ! back=$(host_issue_get "$closes"); then read_failed " back" "$back"
+    if [ "$unread" = false ]; then
+      if ! back=$(host_issue_get "$closes"); then note_err "cannot read issue $closes back: $back"
       elif jq -e --argjson r "$rolesj" '(.assignees | length) == 0 and ([.labels[] | select(IN($r[]))] | length) == 0' <<<"$back" >/dev/null; then released=true
       fi
     fi
