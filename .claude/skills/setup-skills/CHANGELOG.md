@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.49.0 (2026-12-09)
+
+### Features
+
+- **ship-run**: Accept nested Disposable directories and refuse bad patterns at preflight
+  ([#1627](https://github.com/Gharib89/skills/pull/1627),
+  [`82760c0`](https://github.com/Gharib89/skills/commit/82760c024e9d1a2ebc78c0fb894b665000a3af5d))
+
+
 ## v0.48.0 (2026-12-09)
 
 ### Features
