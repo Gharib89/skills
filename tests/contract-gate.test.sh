@@ -70,6 +70,7 @@ d=$(copy_mechanics excluded)
 cat > "$d/base-fresh.sh" <<'EOF'
 #!/usr/bin/env bash
 [ "${1:-}" = --help ] && { echo "usage: base-fresh"; echo "stdout: {fresh}"; exit 0; }
+[ $# -eq 0 ] || { printf '{"error":"usage: base-fresh"}\n'; exit 2; }
 printf '{"fresh":true}\n'
 exit 0
 EOF
@@ -187,8 +188,8 @@ check "a --help answer that disagrees with the guard is named" \
 check_rc "a --help answer that disagrees with the guard fails the check" 1 "$rc"
 
 # The drift comparison reaches the mechanics that take no positional too: only
-# `base-fresh` and `select` answer a bad call with no usage line at all. The
-# call that reaches the guard differs per mechanic, and `file-issue`, which
+# `select` answers a bad call with no usage line at all. The call that reaches
+# the guard differs per mechanic, and `file-issue`, which
 # carries the longest usage string in the tree, answers the bare call, not
 # check 4's three dashes.
 d=$(copy_mechanics help-drift-no-positional)
