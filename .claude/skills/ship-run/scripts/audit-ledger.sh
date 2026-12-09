@@ -247,8 +247,9 @@ clean)
   if [ -n "$closes" ]; then
     ship_load_host
     err=null
+    read_failed() { err=$(jq -cn --arg e "cannot read issue $closes$1: $2" '$e'); }
     # A failed read writes nothing: the report still prints, naming the read.
-    got=$(host_issue_get "$closes") || { err=$(jq -cn --arg e "cannot read issue $closes: $got" '$e'); got='{"assignees": [], "labels": []}'; }
+    got=$(host_issue_get "$closes") || { read_failed "" "$got"; got='{"assignees": [], "labels": []}'; }
     roles=(); for r in ready-for-agent ready-for-human needs-triage needs-info; do roles+=("$(ship_triage_label "$r")"); done
     rolesj=$(printf '%s\n' "${roles[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
     unassigned='[]'; stripped='[]'
@@ -261,9 +262,10 @@ clean)
       host_issue_remove_label "$closes" "$l" >/dev/null 2>&1 && stripped=$(jq -c --arg l "$l" '. + [$l]' <<<"$stripped")
     done < <(jq -r --argjson r "$rolesj" '.labels[] | select(IN($r[]))' <<<"$got")
     released=false
-    if [ "$err" != null ]; then :
-    elif ! back=$(host_issue_get "$closes"); then err=$(jq -cn --arg e "cannot read issue $closes back: $back" '$e')
-    elif jq -e --argjson r "$rolesj" '(.assignees | length) == 0 and ([.labels[] | select(IN($r[]))] | length) == 0' <<<"$back" >/dev/null; then released=true
+    if [ "$err" = null ]; then
+      if ! back=$(host_issue_get "$closes"); then read_failed " back" "$back"
+      elif jq -e --argjson r "$rolesj" '(.assignees | length) == 0 and ([.labels[] | select(IN($r[]))] | length) == 0' <<<"$back" >/dev/null; then released=true
+      fi
     fi
     [ "$err" = null ] || jq -r . <<<"$err" >&2
     [ "$released" = true ] || failed=true

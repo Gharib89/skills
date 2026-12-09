@@ -145,7 +145,8 @@ owner is asked again. On the owner's "merge":
 4. `audit-ledger clean --issue audit-pr-<pr>`, with `--closes <issue>` where
    the PR closes one, run in the worktree: it removes every entry not kept,
    unassigns the contributor run's claim and strips the triage role labels from
-   that issue. Report its `removed`, `kept` and `cannot_undo` lists to the owner
+   that issue. Report its `removed`, `kept` and `cannot_undo` lists and any
+   `issue.error` to the owner
    as the audit's last word on the machine; on exit 1, which names what did not
    come off, report it and still run step 5. A kept `file:` entry lives in the
    worktree step 5 removes: copy it where the owner says first.

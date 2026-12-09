@@ -290,7 +290,8 @@ Run: r
 Teardown: first = scripts/count.sh, second = scripts/kill-clean.sh
 EOF
 printf '#!/bin/sh\necho x >> count-ran\n' > "$repo/scripts/count.sh"
-printf '#!/bin/sh\npkill -9 -f "audit-ledger.sh clean --issue audit-pr-3"\nexit 1\n' > "$repo/scripts/kill-clean.sh"
+# Scoped to this test's own record root, so no other run's clean matches.
+printf '#!/bin/sh\npkill -9 -f "audit-ledger.sh clean --issue audit-pr-3 --scratchpad %s"\nexit 1\n' "$rec" > "$repo/scripts/kill-clean.sh"
 chmod +x "$repo/scripts/count.sh" "$repo/scripts/kill-clean.sh"
 run3() { ( cd "$repo" && bash "$mech" "$@" --issue audit-pr-3 --scratchpad "$rec" 2>/dev/null ); }
 run3 teardown cut >/dev/null
