@@ -45,7 +45,7 @@
 #         teardown: {added: [entry id]}
 #         keep: {id, kept: true}
 #         list: {entries: [{id, kind, name, detail, undo, source, kept, removed}]}
-#         clean: {removed: [entry id], kept: [entry id],
+#         clean: {removed: [entry id, by this clean or an earlier one], kept: [entry id],
 #                 cannot_undo: [{id, why}],
 #                 issue: null | {number, unassigned: [login], labels_removed: [label], released,
 #                                error: null | "<the failed read, with the host's answer>"}}
@@ -175,12 +175,9 @@ after)
 teardown)
   profile=$wt/$SHIP_PROFILE_REL
   [ -f "$profile" ] || ship_fail "no profile at $profile"
-  block=$(ship_section Verification "$profile" | awk -v v="$arg" '
-    /^### / { h = $0; sub(/^### /, "", h); sub(/[ \t\r]+$/, "", h); on = (h == v); if (on) found = 1; next }
-    on && /^Teardown: / { sub(/^Teardown: /, ""); sub(/[ \t\r]+$/, ""); print }
-    END { if (!found) exit 3 }'); st=$?
-  [ "$st" -ne 3 ] || ship_fail "no Verification named $arg in $SHIP_PROFILE_REL"
-  [ "$st" -eq 0 ] || ship_tooling "cannot read $profile"
+  verifs=$(ship_verifications "$profile") || ship_tooling "cannot read $profile"
+  jq -e --arg v "$arg" 'any(.[]; .name == $v)' <<<"$verifs" >/dev/null || ship_fail "no Verification named $arg in $SHIP_PROFILE_REL"
+  block=$(jq -r --arg v "$arg" 'first(.[] | select(.name == $v)) | .teardown // ""' <<<"$verifs")
   items=$(jq -Rsc --arg v "$arg" '[splits("[,\n]") | gsub("^\\s+|\\s+$"; "") | select(. != "")
     | (if test(" = ") then (split(" = ") | {what: (.[0] | gsub("\\s+$"; "")), undo: (.[1:] | join(" = ") | gsub("^\\s+"; ""))}) else {what: ., undo: null} end)
     | {id: "teardown:\($v):\(.what)", kind: "teardown", name: .what, detail: "", pid: null, undo, source: "teardown \($v)", kept: false, removed: false}]' <<<"$block")
@@ -195,9 +192,10 @@ keep)
 list)
   jq -c '{entries: [.entries[] | del(.pid)]}' <<<"$ledger" ;;
 clean)
-  removed='[]'; failed=false; cannot='[]'
-  done_() { removed=$(jq -c --arg i "$1" '. + [$i]' <<<"$removed")
-    ledger=$(jq -c --arg i "$1" '.entries |= map(if .id == $i then .removed = true else . end)' <<<"$ledger"); save; }
+  # The host loads before anything is removed, so a tooling failure touches nothing.
+  [ -z "$closes" ] || ship_load_host
+  failed=false; cannot='[]'
+  done_() { ledger=$(jq -c --arg i "$1" '.entries |= map(if .id == $i then .removed = true else . end)' <<<"$ledger"); save; }
   undone() { cannot=$(jq -c --arg i "$1" --arg w "$2" '. + [{id: $i, why: $w}]' <<<"$cannot"); [ "${3:-}" = bare ] || failed=true; }
   todo() { jq -r --arg k "$1" '.entries[] | select(.kind == $k and (.kept | not) and (.removed | not)) | [.id, .name, (.undo // ""), .detail] | join("\u001f")' <<<"$ledger"; }
   log=$(mktemp) || ship_tooling "cannot create a temp file"
@@ -245,7 +243,6 @@ clean)
   save
   issue=null
   if [ -n "$closes" ]; then
-    ship_load_host
     err=null
     read_failed() { err=$(jq -cn --arg e "cannot read issue $closes$1: $2" '$e'); }
     # A failed read writes nothing: the report still prints, naming the read.
@@ -272,8 +269,9 @@ clean)
     issue=$(jq -cn --argjson n "$closes" --argjson u "$unassigned" --argjson s "$stripped" --argjson r "$released" --argjson e "$err" \
       '{number: $n, unassigned: $u, labels_removed: $s, released: $r, error: $e}')
   fi
-  jq -cn --argjson r "$removed" --argjson c "$cannot" --argjson i "$issue" \
-    --argjson k "$(jq -c '[.entries[] | select(.kept) | .id]' <<<"$ledger")" \
-    '{removed: $r, kept: $k, cannot_undo: $c, issue: $i}'
+  # removed and kept are read from the ledger, so a rerun after a clean cut
+  # short still reports what the first attempt removed.
+  jq -c --argjson c "$cannot" --argjson i "$issue" \
+    '{removed: [.entries[] | select(.removed) | .id], kept: [.entries[] | select(.kept) | .id], cannot_undo: $c, issue: $i}' <<<"$ledger"
   [ "$failed" = false ] ;;
 esac

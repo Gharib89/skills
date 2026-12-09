@@ -210,11 +210,13 @@ check "the role labels are the ones removed, the Kind label stays" "needs-triage
 check "the issue reads back released" true "$(jq .issue.released <<<"$out")"
 check "the contributor is unassigned" contrib "$(jq -r '.issue.unassigned | join(" ")' <<<"$out")"
 
-# A second clean has nothing left to remove and repeats no removal.
+# A second clean has nothing left to remove and repeats no removal; its
+# report still names what the first one removed.
+first=$(jq -c '.removed | sort' <<<"$out")
 : > "$fix/calls"
 out=$(run clean); rc=$?
 check_rc "a second clean exits 0" 0 "$rc"
-check "a second clean removes nothing" '[]' "$(jq -c .removed <<<"$out")"
+check "a second clean reports the earlier removals" "$first" "$(jq -c '.removed | sort' <<<"$out")"
 check "a second clean calls no tool" "" "$(cat "$fix/calls")"
 check "without --closes the issue step is skipped" null "$(jq .issue <<<"$out")"
 
@@ -299,15 +301,27 @@ run3 teardown cut >/dev/null
 check "the removal before the kill is saved" true \
   "$(jq '.entries[] | select(.id == "teardown:cut:first") | .removed' "$rec/ship-audit-pr-3/ledger.json")"
 printf '#!/bin/sh\nexit 0\n' > "$repo/scripts/kill-clean.sh"
-{ run3 clean; } >/dev/null 2>&1
+out=$(run3 clean)
 check "a rerun does not repeat a removal that landed" 1 "$(wc -l < "$repo/count-ran" | tr -d ' ')"
+check "the rerun's report names what the killed clean removed" "teardown:cut:first teardown:cut:second" \
+  "$(jq -r '.removed | sort | join(" ")' <<<"$out")"
+
+# A host that cannot load stops clean before it removes anything.
+mkdir -p "$rec/ship-audit-pr-2"; : > "$rec/ship-audit-pr-2/run.md"
+run2() { ( cd "$repo" && bash "$mech" "$@" --issue audit-pr-2 --scratchpad "$rec" 2>/dev/null ); }
+run2 teardown cut >/dev/null
+: > "$repo/count-ran"
+out=$(SHIP_HOST_ADAPTER=$work/no-such-adapter.sh run2 clean --closes 5); rc=$?
+check_rc "a host that cannot load is a tooling error" 2 "$rc"
+check "nothing was removed before it" "" "$(cat "$repo/count-ran")"
+check "the ledger marks nothing removed" 0 "$(jq '[.entries[] | select(.removed)] | length' "$rec/ship-audit-pr-2/ledger.json")"
 
 # A failed issue read still prints the removal report, naming the read.
 export SHIP_FAKE=$work/fake2; mkdir -p "$SHIP_FAKE"
 : > "$SHIP_FAKE/host_issue_get.1.fail"; printf '{"status": 404}\n' > "$SHIP_FAKE/host_issue_get.1.json"
 out=$(run3 clean --closes 5); rc=$?
 check_rc "an issue that cannot be read exits 1" 1 "$rc"
-check "the report still prints" '{"removed":[],"cannot_undo":[]}' "$(jq -c '{removed, cannot_undo}' <<<"$out")"
+check "the report still prints" '{"removed":["teardown:cut:first","teardown:cut:second"],"cannot_undo":[]}' "$(jq -c '{removed: (.removed | sort), cannot_undo}' <<<"$out")"
 check "the failed read is named" true "$(jq '.issue.error | test("cannot read issue 5")' <<<"$out")"
 check "a failed read writes nothing" host_issue_get "$(cut -f1 "$SHIP_FAKE/calls" | paste -sd' ')"
 
