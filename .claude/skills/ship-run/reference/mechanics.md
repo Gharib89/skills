@@ -18,24 +18,24 @@ answers.
 A **gating call**, which [SKILL.md](../SKILL.md#the-pipeline) defines, goes
 through a mechanic, so create-then-verify, the host status on a failed write and
 the same verdict from the same host state all hold. The gating calls are
-preflight's admission, the claim and its labels (`manage-issue`), `read-issue`,
-`base-fresh`, `poll-pr` and the review round it reads (`request-review`,
+preflight's admission, the claim and its labels (`manage-issue`,
+`audit-ledger`), `read-issue`, `base-fresh`, `poll-pr` and the review round it
+reads (`request-review`,
 `reply-thread`, `resolve-thread`), `ci-wait`, `open-pr`, the PR's title and body
 (`update-pr-title`, `update-pr-body`, `read-pr`), `merge`, the issue close,
 `file-issue`, and `update-issue-body` with the tracker drafts, and the
 unattended lane's `list-prs` and `select`.
 
 A non-gating call a mechanic already covers (`reflect`, `comment-issue`,
-`comment-pr`, `post-thread`, `isolate`, `cleanup`, `audit-ledger`) still runs
-through it. Any other host call is a **direct call** the run makes itself,
-logged first with `run-file call "<why>" --issue <issue> -- gh api ...`, which
-writes the line under the Run file's `## Direct calls`. A direct call made in
-two runs, where this run can see the other (an earlier unattended summary
-comment on this repo's PRs lists it), is raised as a Ship note: it may earn a
-mechanic. Verification scaffolding sits outside the rule: a scratch issue or
-scratch review thread a `Run:` line sets up by hand, or a throwaway probe PR an
-acceptance criterion asks for, with its pushes and CI cancels, closed unmerged
-before the merge gate.
+`comment-pr`, `post-thread`, `isolate`, `cleanup`) still runs through it. Any
+other host call is a **direct call** the run makes itself, logged first with
+`run-file call "<why>" --issue <issue> -- gh api ...`, which writes the line
+under the Run file's `## Direct calls`. A direct call made in two runs, where
+this run can see the other (an earlier unattended summary comment on this repo's
+PRs lists it), is raised as a Ship note: it may earn a mechanic. Verification
+scaffolding sits outside the rule: a scratch issue or scratch review thread a
+`Run:` line sets up by hand, or a throwaway probe PR an acceptance criterion
+asks for, with its pushes and CI cancels, closed unmerged before the merge gate.
 
 ## Flags, exit codes and failed writes
 

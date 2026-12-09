@@ -10,17 +10,17 @@
 #          whose working directory is inside the worktree (`lsof`), running
 #          emulators (`adb devices`), and the worktree's untracked files
 #          (`git ls-files --others --directory`, so an untracked directory is
-#          one entry). A second `before` is refused: it would reset the baseline.
+#          one entry, and an ignored file such as an env file is one too). A second `before` is refused: it would reset the baseline.
 # after    snapshots again, after each live check, and adds each item the
 #          baseline lacked as an entry. A listing that failed at the baseline,
 #          or fails now (no `docker`, a daemon that is down), adds nothing and is
 #          named in `unavailable`, since everything would read as new. The
 #          ledger script and the shells it runs under are never entries.
 # teardown adds the items of a Verification's `Teardown:` line in the
-#          worktree's profile, `<what> = <command>[, <what>...]`: an item's
-#          command is an executable path from the worktree root that undoes
-#          what the check created; a bare `<what>` has nothing that undoes it.
-#          A Verification without the line adds nothing.
+#          worktree's profile, `<what> = <executable>[, <what>...]`: an item's
+#          executable is a path from the worktree root, taking no arguments,
+#          that undoes what the check created; a bare `<what>` has nothing that
+#          undoes it. A Verification without the line adds nothing.
 # keep     marks an entry kept, at the owner's choice (a secret saved to an env
 #          file, a database the owner wants to keep): cleanup leaves it.
 # list     prints the ledger.
@@ -36,7 +36,9 @@
 #          are `cleanup`'s, which runs after this.
 #
 # The ledger is `ledger.json` beside the Run file of `--issue`, under the root
-# `--scratchpad` names as `run-file` takes it; no Run file there is refused.
+# `--scratchpad` names as `run-file` takes it; no Run file there is a usage
+# error. Each change is saved as it lands, so a clean cut short repeats no
+# removal that already landed.
 #
 # stdout: before: {unavailable: [listing]}
 #         after: {added: [entry id], unavailable: [listing]}
@@ -75,14 +77,19 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$id" ] || ship_tooling "$usage"
-case $id in .*|*[!A-Za-z0-9._-]*) ship_tooling "--issue takes the run's issue number or slug, not $id" ;; esac
-ship_run_root "$scratch"
-[ -f "$root/ship-$id/run.md" ] || ship_tooling "no Run file at $root/ship-$id/run.md: run \`run-file init $id\` first"
+ship_run_dir --issue "$id" "$scratch"
 file=$root/ship-$id/ledger.json
+tmp=; log=
+trap 'rm -f ${tmp:+"$tmp"} ${log:+"$log"}' EXIT
 wt=$(git rev-parse --show-toplevel 2>/dev/null) && wt=$(cd "$wt" && pwd -P) || ship_tooling "not inside a git checkout"
 
 [ -f "$file" ] && { ledger=$(cat "$file") || ship_tooling "cannot read $file"; } || ledger='{"before": null, "entries": []}'
-save() { printf '%s\n' "$ledger" > "$file.tmp" && mv "$file.tmp" "$file" || ship_tooling "cannot write $file"; }
+# A jq step that failed leaves `ledger` empty or broken: never write that over
+# the file.
+save() {
+  jq -e 'type == "object"' <<<"$ledger" >/dev/null 2>&1 || ship_tooling "a ledger update failed: $file left as it was"
+  tmp=$(mktemp "$file.XXXXXX") && printf '%s\n' "$ledger" > "$tmp" && mv "$tmp" "$file" || ship_tooling "cannot write $file"
+}
 
 # The pids never to record: this script, every shell above it and every
 # subshell below it, all with the worktree as their cwd. `ours <pid>` is true
@@ -173,7 +180,7 @@ teardown)
     END { if (!found) exit 3 }'); st=$?
   [ "$st" -ne 3 ] || ship_fail "no Verification named $arg in $SHIP_PROFILE_REL"
   [ "$st" -eq 0 ] || ship_tooling "cannot read $profile"
-  items=$(jq -Rc --arg v "$arg" '[split(",")[] | gsub("^\\s+|\\s+$"; "") | select(. != "")
+  items=$(jq -Rsc --arg v "$arg" '[splits("[,\n]") | gsub("^\\s+|\\s+$"; "") | select(. != "")
     | (if test(" = ") then (split(" = ") | {what: (.[0] | gsub("\\s+$"; "")), undo: (.[1:] | join(" = ") | gsub("^\\s+"; ""))}) else {what: ., undo: null} end)
     | {id: "teardown:\($v):\(.what)", kind: "teardown", name: .what, detail: "", pid: null, undo, source: "teardown \($v)", kept: false, removed: false}]' <<<"$block")
   [ -n "$block" ] || items='[]'
@@ -189,16 +196,15 @@ list)
 clean)
   removed='[]'; failed=false; cannot='[]'
   done_() { removed=$(jq -c --arg i "$1" '. + [$i]' <<<"$removed")
-    ledger=$(jq -c --arg i "$1" '.entries |= map(if .id == $i then .removed = true else . end)' <<<"$ledger"); }
+    ledger=$(jq -c --arg i "$1" '.entries |= map(if .id == $i then .removed = true else . end)' <<<"$ledger"); save; }
   undone() { cannot=$(jq -c --arg i "$1" --arg w "$2" '. + [{id: $i, why: $w}]' <<<"$cannot"); [ "${3:-}" = bare ] || failed=true; }
   todo() { jq -r --arg k "$1" '.entries[] | select(.kind == $k and (.kept | not) and (.removed | not)) | [.id, .name, (.undo // ""), .detail] | join("\u001f")' <<<"$ledger"; }
   log=$(mktemp) || ship_tooling "cannot create a temp file"
-  trap 'rm -f "$log"' EXIT
   while IFS=$'\x1f' read -r i name undo _; do
     [ -n "$i" ] || continue
     if [ -z "$undo" ]; then undone "$i" "no undo command" bare; continue; fi
-    case $undo in /*|*..*) undone "$i" "undo command $undo is not a path inside the worktree"; continue ;; esac
-    [ -x "$wt/$undo" ] || { undone "$i" "undo command $undo is not an executable in the worktree"; continue; }
+    case /$undo/ in //*|*/../*) undone "$i" "undo command $undo is not a path inside the worktree"; continue ;; esac
+    [ -x "$wt/$undo" ] || { undone "$i" "undo command $undo is not an executable in the worktree (an item names one, with no arguments)"; continue; }
     if ( cd "$wt" && "./$undo" ) >"$log" 2>&1; then done_ "$i"
     else undone "$i" "$undo failed: $(tail -n 5 "$log" | tr '\n' ' ')"; fi
   done < <(todo teardown)
@@ -239,7 +245,7 @@ clean)
   issue=null
   if [ -n "$closes" ]; then
     ship_load_host
-    got=$(host_issue_get "$closes") || ship_fail "cannot read issue $closes" "$got"
+    got=$(host_issue_get "$closes") || got='{"assignees": [], "labels": []}'
     roles=(); for r in ready-for-agent ready-for-human needs-triage needs-info; do roles+=("$(ship_triage_label "$r")"); done
     rolesj=$(printf '%s\n' "${roles[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
     unassigned='[]'; stripped='[]'

@@ -80,6 +80,15 @@ ship_run_root() {
   esac
 }
 
+# ship_run_dir <flag> <id> [<dir>]: a mechanic's `<flag> <id>` naming a run's
+# record: refuses an <id> that is not an issue number or slug, sets `root` as
+# ship_run_root does, and refuses when `<root>/ship-<id>/run.md` is missing.
+ship_run_dir() {
+  case $2 in .*|*[!A-Za-z0-9._-]*) ship_tooling "$1 takes the run's issue number or slug, not $2" ;; esac
+  ship_run_root "${3:-}"
+  [ -f "$root/ship-$2/run.md" ] || ship_tooling "$1: no Run file at $root/ship-$2/run.md: run \`run-file init $2\` first"
+}
+
 # Container inside the main checkout: <main>/<ship_worktree_dir>, where the
 # runtime's worktree tool enters with no permission prompt; it prompts everywhere
 # else, whatever the allow rules say (lib/runtime.sh).

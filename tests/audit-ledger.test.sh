@@ -229,4 +229,47 @@ check "a listener still held is reported, naming its holder" "still listening, h
   "$(jq -r '.cannot_undo[] | select(.id == "port:9000") | .why' <<<"$out")"
 check_rc "a removal that did not land exits 1" 1 "$rc"
 
+# Teardown items cleanup must refuse or report: an absolute path, a path out of
+# the worktree, an executable given arguments, a file that is not executable,
+# and one that fails; a second Teardown line in the same block still parses.
+mkdir -p "$rec/ship-audit-pr-4"; : > "$rec/ship-audit-pr-4/run.md"
+cat >> "$repo/docs/agents/ship.md" <<'EOF'
+
+### odd
+
+Proves: p
+Run: r
+Teardown: abs = /bin/true, up = ../x.sh, args = scripts/ok.sh --force, plain = scripts/plain.txt, fails = scripts/fail.sh, dotted = scripts/a..b.sh
+Teardown: second = scripts/ok.sh
+EOF
+printf '#!/bin/sh\nexit 0\n' > "$repo/scripts/ok.sh"
+cp "$repo/scripts/ok.sh" "$repo/scripts/a..b.sh"
+printf '#!/bin/sh\necho boom; exit 3\n' > "$repo/scripts/fail.sh"
+printf 'not a script\n' > "$repo/scripts/plain.txt"
+chmod +x "$repo/scripts/ok.sh" "$repo/scripts/a..b.sh" "$repo/scripts/fail.sh"
+run4() { ( cd "$repo" && bash "$mech" "$@" --issue audit-pr-4 --scratchpad "$rec" 2>/dev/null ); }
+out=$(run4 teardown odd); rc=$?
+check_rc "a block with two Teardown lines is read" 0 "$rc"
+check "both lines' items are added" "abs args dotted fails plain second up" \
+  "$(jq -r '[.added[] | sub("teardown:odd:"; "")] | sort | join(" ")' <<<"$out")"
+# A process entry whose pid now runs another command line is left running.
+( cd "$repo" && exec sleep 301 ) & other=$!
+jq -c --arg p "$other" '.entries += [{id: "process:\($p)", kind: "process", name: $p, detail: "node server.js", pid: null, undo: null, source: "after", kept: false, removed: false}]' \
+  "$rec/ship-audit-pr-4/ledger.json" > "$work/l4" && mv "$work/l4" "$rec/ship-audit-pr-4/ledger.json"
+out=$(run4 clean); rc=$?
+check_rc "an undo that did not land exits 1" 1 "$rc"
+check "only the runnable executables count as removed" "teardown:odd:dotted teardown:odd:second" \
+  "$(jq -r '.removed | sort | join(" ")' <<<"$out")"
+why() { jq -r --arg i "$1" '.cannot_undo[] | select(.id == $i) | .why' <<<"$out"; }
+check "an absolute path is refused" "undo command /bin/true is not a path inside the worktree" "$(why teardown:odd:abs)"
+check "a path out of the worktree is refused" "undo command ../x.sh is not a path inside the worktree" "$(why teardown:odd:up)"
+check "an item with arguments names the rule" \
+  "undo command scripts/ok.sh --force is not an executable in the worktree (an item names one, with no arguments)" "$(why teardown:odd:args)"
+check "a file that is not executable is reported" \
+  "undo command scripts/plain.txt is not an executable in the worktree (an item names one, with no arguments)" "$(why teardown:odd:plain)"
+check "a failing undo is reported with its output" "scripts/fail.sh failed: boom " "$(why teardown:odd:fails)"
+check "a pid running another command is reported" "pid $other now runs another command; left running" "$(why "process:$other")"
+check "that process is left running" true "$(kill -0 "$other" 2>/dev/null && echo true || echo false)"
+kill "$other" 2>/dev/null
+
 finish
