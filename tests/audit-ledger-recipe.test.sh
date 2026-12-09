@@ -55,6 +55,25 @@ check "clean runs the recipe's undo" dropped "$(cat "$fix/dropped" 2>/dev/null)"
 check "a network already gone is counted removed" true "$(jq '.removed | index("network:audit-net") != null' <<<"$out")"
 check "a bare item is reported as not undone" '["isolation:env file","isolation:migration on the shared stack"]' "$(jq -c '[.cannot_undo[].id]' <<<"$out")"
 
+# A failed removal stays undone while the listing still shows the name, or
+# when the listing cannot be read: only a name seen gone counts removed.
+for pr in 6 7; do
+  mkdir -p "$rec/ship-audit-pr-$pr"; : > "$rec/ship-audit-pr-$pr/run.md"
+  printf 'bridge\n' > "$fix/docker-network"
+  ( cd "$repo" && bash "$mech" before --issue audit-pr-$pr --scratchpad "$rec" >/dev/null 2>&1 )
+  printf 'bridge\nstuck-net\n' > "$fix/docker-network"
+  ( cd "$repo" && bash "$mech" after --issue audit-pr-$pr --scratchpad "$rec" >/dev/null 2>&1 )
+done
+printf 'stuck-net\n' > "$fix/gone"
+out=$( cd "$repo" && bash "$mech" clean --issue audit-pr-6 --scratchpad "$rec" 2>/dev/null ); rc=$?
+check_rc "a failed removal of a name still listed fails clean" 1 "$rc"
+check "the name still listed stays undone" true "$(jq '[.cannot_undo[].id] | index("network:stuck-net") != null' <<<"$out")"
+rm "$fix/docker-network"
+out=$( cd "$repo" && bash "$mech" clean --issue audit-pr-7 --scratchpad "$rec" 2>/dev/null ); rc=$?
+check_rc "a failed removal with no listing fails clean" 1 "$rc"
+check "an unreadable listing leaves the name undone" true "$(jq '[.cannot_undo[].id] | index("network:stuck-net") != null' <<<"$out")"
+rm "$fix/gone"
+
 # A recipe that fails adds nothing and names its output.
 mkdir -p "$rec/ship-audit-pr-5"; : > "$rec/ship-audit-pr-5/run.md"
 printf '#!/bin/sh\necho port 54322 taken; exit 4\n' > "$repo/scripts/isolate.sh"

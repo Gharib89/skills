@@ -88,6 +88,16 @@ touch -d '90 seconds ago' "$locks/orphan"
 out=$(b lock orphan --wait 1); rc=$?
 check_rc "a lock with no holder file for a minute is broken" 0 "$rc"
 
+# A session whose start time cannot be read takes no lock: an empty start
+# would read as stale to every waiter.
+mkdir -p "$work/nops"
+printf '#!/usr/bin/env bash\ncase " $* " in *" lstart= "*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v ps)" > "$work/nops/ps"
+chmod +x "$work/nops/ps"
+out=$( cd "$repo" && PATH=$work/nops:$PATH bash "$mech" lock nostart --issue audit-pr-9 --scratchpad "$rec" 2>/dev/null ); rc=$?
+check_rc "an unreadable session start is a tooling error" 2 "$rc"
+check "the refusal names the start time" true "$(jq '.error | startswith("cannot read the start time")' <<<"$out")"
+check "the lock it made is removed" false "$([ -d "$locks/nostart" ] && echo true || echo false)"
+
 out=$(a lock ../etc); rc=$?
 check_rc "a resource name that is not a plain word is a usage error" 2 "$rc"
 finish

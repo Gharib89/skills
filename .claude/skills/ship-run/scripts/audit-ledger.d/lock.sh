@@ -39,9 +39,12 @@ lock_take() {
   mkdir -p "$locks" || ship_tooling "cannot create $locks"
   dir=$locks/$arg; t0=$SECONDS; broke=null
   while :; do
-    if mkdir "$dir" 2>/dev/null || mine "$(holder "$arg")"; then
-      s=$(session)
-      jq -cn --arg r "$arg" --arg run "$id" --arg w "$wt" --arg p "$s" --arg st "$(ps -o lstart= -p "$s" 2>/dev/null)" \
+    made=
+    if { mkdir "$dir" 2>/dev/null && made=1; } || mine "$(holder "$arg")"; then
+      # An empty start would make every waiter judge a live session stale.
+      s=$(session); st=$(ps -o lstart= -p "$s" 2>/dev/null) && [ -n "$st" ] \
+        || { [ -z "$made" ] || rmdir "$dir"; ship_tooling "cannot read the start time of session $s"; }
+      jq -cn --arg r "$arg" --arg run "$id" --arg w "$wt" --arg p "$s" --arg st "$st" \
         '{resource: $r, run: $run, worktree: $w, session_pid: $p, session_start: $st, taken_at: (now | todate)}' > "$dir/holder.json.$$" \
         && mv "$dir/holder.json.$$" "$dir/holder.json" || ship_tooling "cannot write $dir/holder.json"
       break
