@@ -1,10 +1,9 @@
+#!/usr/bin/env bash
 # Shared setup for the audit-ledger tests: a scratch repo, the record root and
 # fakes for `docker`, `lsof` and `adb` on PATH, each answering from a fixture
-# file under $fix, and the Host fake (tests/host-fake.sh). Sourced, never run.
+# file under $fix, and the Host fake (tests/host-fake.sh). Sourced after
+# tests/lib.sh from the repo root, never run.
 # shellcheck disable=SC2034 # variables the sourcing test reads
-set -uo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
-source tests/lib.sh
 
 mech=$PWD/skills/ship-run/scripts/audit-ledger.sh
 work=$(mktemp -d)

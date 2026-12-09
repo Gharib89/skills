@@ -3,7 +3,10 @@
 # items, a pid now running another command, a file that is not a ledger, an
 # unsignalable process, a clean killed partway, and failed host reads and
 # writes. Fakes and setup: tests/audit-ledger-lib.sh.
-source "$(dirname "${BASH_SOURCE[0]}")/audit-ledger-lib.sh"
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+source tests/lib.sh
+source tests/audit-ledger-lib.sh
 mkdir -p "$repo/docs/agents" "$repo/scripts"
 printf '# Ship profile\n\n## Verification\n' > "$repo/docs/agents/ship.md"
 

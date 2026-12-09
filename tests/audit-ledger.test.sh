@@ -5,7 +5,10 @@
 # the Host fake (tests/host-fake.sh) for the issue the PR closed. One real
 # process, a `sleep` whose cwd is the worktree, proves a process entry is
 # really stopped.
-source "$(dirname "${BASH_SOURCE[0]}")/audit-ledger-lib.sh"
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+source tests/lib.sh
+source tests/audit-ledger-lib.sh
 run() { ( cd "$repo" && bash "$mech" "$@" --issue audit-pr-9 --scratchpad "$rec" 2>"$work/err" ); }
 ledger() { cat "$rec/ship-audit-pr-9/ledger.json"; }
 
