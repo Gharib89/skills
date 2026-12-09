@@ -59,6 +59,14 @@ else
     *) reasons+=("profile invalid: Sandbox merge: $line is not yes or no") ;;
   esac
 
+  # The `Disposable:` patterns `cleanup` refuses (#1624): refused here, before
+  # the merge, rather than as a kept worktree after it.
+  while IFS= read -r line; do
+    if ship_disposable_refused "$line"; then
+      reasons+=("profile invalid: Disposable pattern '$line'; write a directory name/ or dir/name/, or a basename glob")
+    fi
+  done < <(ship_disposable_patterns "$(cat "$profile")")
+
   # Who may rule on a merge-gate hold (#1562): the owner alone where the line is
   # absent, or the super agent as well. Any other word is refused rather than
   # read as owner, so a typo cannot silently keep the delegation off.

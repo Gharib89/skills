@@ -86,6 +86,33 @@ ship_sandbox_merge() { # <profile-body>
   ship_profile_line "Cloud lane" "Sandbox merge" <<<"$1"
 }
 
+# ship_disposable_patterns <profile-body>: the `Disposable:` patterns under
+# `## Worktree`, trimmed, one per line; nothing where the line is absent or
+# `None.`. ship_disposable_refused <pattern> succeeds for a pattern `cleanup`
+# cannot apply: empty, a leading `!` or `/`, an inner `/` in a pattern not
+# ending in `/`, or a nested `dir/name/` with an empty, `.` or `..` segment,
+# which no path git lists starts with, or with a glob character, which cleanup
+# would read literally where the author meant a glob. Preflight and cleanup
+# both refuse through it (#1624),
+# so a profile cleanup would refuse after the merge stops the run before it.
+ship_disposable_patterns() { # <profile-body>
+  local line p; local -a disp=()
+  line=$(ship_profile_line Worktree Disposable <<<"$1")
+  [ "$line" = None. ] || IFS=',' read -r -a disp <<<"$line"
+  for p in ${disp[@]+"${disp[@]}"}; do
+    p="${p#"${p%%[![:space:]]*}"}"; printf '%s\n' "${p%"${p##*[![:space:]]}"}"
+  done
+}
+ship_disposable_refused() { # <pattern>
+  case $1 in
+    ''|'!'*|/*) return 0 ;;
+    */*/) case /$1 in *//*|*/./*|*/../*|*[\*\?\[]*) return 0 ;; esac ;;
+    */) ;;
+    */*) return 0 ;;
+  esac
+  return 1
+}
+
 # ship_legs_json <profile-body>: the legs the profile names as a JSON array, or
 # `null` where it names none to read (no profile, or no `Legs:` line), which
 # leaves every check a leg.

@@ -162,7 +162,7 @@ mk 134
 out=$(cd "$repo" && bash "$c" 134 2>"$tmp/err"); rc=$?
 check_rc "an unparseable Disposable pattern keeps the worktree" 1 "$rc"
 check "an unparseable pattern says probe_failed" probe_failed "$(jq -r .kept <<<"$out")"
-for bad in 'node_modules/,,gen/' 'a/b/'; do
+for bad in 'node_modules/,,gen/' 'a/*.log' '/gen/'; do
   printf '## Worktree\n\nCarry: None.\nDisposable: %s\n' "$bad" > "$repo/docs/agents/ship.md"
   g add docs; g commit -qm badpat2; g update-ref refs/remotes/origin/main HEAD
   mk 140; out=$(cd "$repo" && bash "$c" 140 2>"$tmp/err"); rc=$?
@@ -190,4 +190,18 @@ mk 137; mkdir "$wt/pkg"; : > "$wt/pkg/m.pyc"
 out=$(cd "$repo" && bash "$c" 137 2>"$tmp/err"); rc=$?
 check_rc "an ignored file matching a basename glob is removed" 0 "$rc"
 mk 138; mkdir "$wt/pkg"; : > "$wt/pkg/m.pyc"; : > "$wt/draft.local"; kept 138 ignored-outside-glob draft.local
+# A nested `dir/sub/` pattern matches only that directory, counted from the
+# worktree root (#1624).
+printf '.temp/\n.temporary/\n' >> "$repo/.gitignore"
+printf '## Worktree\n\nCarry: None.\nDisposable: supabase/.temp/\n' > "$repo/docs/agents/ship.md"
+g add .gitignore docs; g commit -qm nested; g update-ref refs/remotes/origin/main HEAD
+nested() { mkdir -p "$wt/supabase/.temp"; : > "$wt/supabase/.temp/x"; }
+mk 143; nested
+out=$(cd "$repo" && bash "$c" 143 2>"$tmp/err"); rc=$?
+check_rc "ignored output under a nested Disposable directory is removed" 0 "$rc"
+check "the nested-disposable worktree is gone" no "$([ -e "$wt" ] && echo yes || echo no)"
+mk 144; nested; mkdir -p "$wt/other/supabase/.temp"; : > "$wt/other/supabase/.temp/x"
+kept 144 nested-pattern-elsewhere other/supabase/.temp/x
+mk 145; nested; mkdir -p "$wt/supabase/.temporary"; : > "$wt/supabase/.temporary/x"
+kept 145 nested-pattern-sibling-prefix supabase/.temporary/x
 finish
