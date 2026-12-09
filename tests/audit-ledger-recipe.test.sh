@@ -15,6 +15,7 @@ profile 'Audit isolation: None.'
 printf 'bridge\n' > "$fix/docker-network"
 out=$(run recipe); rc=$?
 check_rc "the recipe before the baseline is refused" 1 "$rc"
+check "the refusal names the missing baseline" true "$(jq '.error | startswith("no before snapshot")' <<<"$out")"
 run before >/dev/null
 out=$(run recipe); rc=$?
 check_rc "a profile without a recipe is no error" 0 "$rc"
@@ -22,6 +23,7 @@ check "no recipe: nothing is added, so the audit takes locks" '{"recipe":null,"a
 profile 'Audit isolation: ../elsewhere.sh'
 out=$(run recipe); rc=$?
 check_rc "a recipe path outside the worktree is refused" 1 "$rc"
+check "the refusal says the path leaves the worktree" true "$(jq '.error | endswith("is not a path inside the worktree")' <<<"$out")"
 
 # The recipe starts the audit's own database and prints what it created.
 profile 'Audit isolation: scripts/isolate.sh'

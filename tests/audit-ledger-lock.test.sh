@@ -71,6 +71,11 @@ mkdir -p "$locks/gone.break"; a lock gone >/dev/null
 jq '.session_pid = "999999"' "$locks/gone/holder.json" > "$work/h" && mv "$work/h" "$locks/gone/holder.json"
 out=$( cd "$repo2" && timeout 10 bash "$mech" lock gone --wait 1 --issue audit-pr-10 --scratchpad "$rec2" 2>/dev/null ); rc=$?
 check_rc "a stale lock with a breaker's leftover refuses at the bound" 1 "$rc"
+check "the refusal names the holder" true "$(jq '.error | startswith("lock gone is held by audit audit-pr-9")' <<<"$out")"
+touch -d '2 minutes ago' "$locks/gone.break"
+out=$( cd "$repo2" && timeout 10 bash "$mech" lock gone --wait 1 --issue audit-pr-10 --scratchpad "$rec2" 2>/dev/null ); rc=$?
+check_rc "a breaker's leftover a minute old is cleared and the stale lock taken" 0 "$rc"
+check "the leftover is gone" false "$([ -d "$locks/gone.break" ] && echo true || echo false)"
 # A lock dir its taker never wrote a holder into: fresh, it is being written;
 # a minute old, its taker died.
 mkdir "$locks/orphan"

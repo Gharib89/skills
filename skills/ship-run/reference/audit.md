@@ -59,7 +59,8 @@ audit-pr-<pr>`, the word being the resource's own name (the stack's compose
 project, the emulator's adb serial) so every audit on the machine names it
 alike, under a command time limit above its `--wait` (default 300 seconds).
 `unlock` releases it once the audit is done with the resource, and `clean`
-releases any still held. A lock another audit holds makes this one wait; a
+releases any still held. An answer's `broke` names a stale lock it broke (its
+session gone): name it in the summary. A lock another audit holds makes this one wait; a
 refusal past the bound names the holder: stop and ask the owner, naming it,
 whether to wait longer or end that audit.
 

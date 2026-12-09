@@ -22,12 +22,14 @@ session() {
   done
   printf '%s' "$p"
 }
-# stale <holder>: the lock's session is gone (a dead pid, or the pid now another
-# process), or it has had no holder file for a minute, its taker dead between
-# the mkdir and the write.
+# aged <path>: the path exists and is more than a minute old.
+aged() { [ -n "$(find "$1" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }
+# stale <holder> <lock dir>: the lock's session is gone (a dead pid, or the pid
+# now another process), or it has had no holder file for a minute, its taker
+# dead between the mkdir and the write.
 stale() {
   local pid start
-  if [ "$1" = null ]; then [ -n "$(find "$dir" -maxdepth 0 -mmin +1 2>/dev/null)" ]; return; fi
+  if [ "$1" = null ]; then aged "$2"; return; fi
   pid=$(jq -r '.session_pid // empty' <<<"$1"); [ -n "$pid" ] || return 0
   start=$(ps -o lstart= -p "$pid" 2>/dev/null) || return 0
   [ "$start" != "$(jq -r .session_start <<<"$1")" ]
@@ -45,11 +47,14 @@ lock_take() {
       break
     fi
     h=$(holder "$arg")
-    # A stale lock: one breaker at a time, re-reading the holder under its own
-    # mkdir, so a lock a waiter just took is never the one broken. A breaker
-    # already at work (or one that died there) leaves this one to the bound.
-    if stale "$h" && mkdir "$dir.break" 2>/dev/null; then
-      [ "$(holder "$arg")" != "$h" ] || { rm -rf "$dir"; broke=$h; }
+    # A stale lock: one breaker at a time, re-judging the holder under its own
+    # mkdir, so a lock a waiter just took (holder file not yet written
+    # included) is never the one broken. A breaker at work leaves this one to
+    # the bound; one that died there leaves a `.break` cleared once a minute old.
+    aged "$dir.break" && rmdir "$dir.break" 2>/dev/null
+    if stale "$h" "$dir" && mkdir "$dir.break" 2>/dev/null; then
+      h2=$(holder "$arg")
+      if [ "$h2" = "$h" ] && stale "$h2" "$dir"; then rm -rf "$dir"; broke=$h; fi
       rmdir "$dir.break"
       continue
     fi

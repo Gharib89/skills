@@ -24,8 +24,9 @@
 # recipe   runs the profile's audit isolation recipe, the `Audit isolation:
 #          <executable>` line under `## Worktree` (a path from the worktree root,
 #          taking no arguments), once, after `before`: it starts a database and
-#          ports of the audit's own and prints what it created, one item per
-#          line or comma in the `Teardown:` grammar, each added as an entry.
+#          ports of the audit's own, points the worktree at them, and prints
+#          what it created, one item per line or comma in the `Teardown:`
+#          grammar, each added as an entry.
 #          What it started that a snapshot sees (a container, a listener) the
 #          next `after` adds too. No line, or `None.`: nothing runs, and the
 #          audit takes a lock on each shared resource it uses instead. A
@@ -42,6 +43,8 @@
 #          naming the holder, for the run to ask the owner. Held by a session
 #          that is gone (a dead pid, or the pid now another process), the lock
 #          is stale: it is broken and taken, and the answer names whom it broke.
+#          A breaker's `<resource>.break` left by a dead breaker is cleared
+#          once a minute old.
 # unlock   releases a lock this audit holds, once it is done with the resource;
 #          a lock it does not hold is refused.
 # keep     marks an entry kept, at the owner's choice (a secret saved to an env
