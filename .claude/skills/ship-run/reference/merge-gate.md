@@ -15,8 +15,7 @@ the repo may be public.
 ## The summary
 
 No layout is fixed: head it with the issue number, its title and `ship
-<version>`. What it carries is fixed; the names below are what other references
-call each item:
+<version>`. What it carries is fixed; other references use the names below:
 
 - **PR and lane**: the PR URL with its branch and base, what was asked in a
   line, and the lane, with any revocation and why.
@@ -37,6 +36,8 @@ call each item:
   declined with the reason, filed), the reason a fallback ran, and any
   `Gating: yes` reviewer's declined finding as an override the human decides
   on, with its evidence.
+- **Screenshots**: pruned first, per
+  [screenshots.md](screenshots.md#pruning-them-phase-9).
 - **Local gate**: each gate's status, at the head the verdict covers
   ([below](#attended-post-then-wait)).
 - **Docs-sync**: the files it changed, or why it was skipped.

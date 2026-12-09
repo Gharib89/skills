@@ -41,7 +41,11 @@ that never ran, write that line to a file and publish it with the same
 
 ## Pruning them (phase 9)
 
-`merge` prunes after the merge: it keeps the PR's newest set, the one the merged
-body links to, drops the older ones, and reports `screenshots_pruned`. A `false`
-there is a step to re-run like any other in `merge`'s answer. The unattended
-lane runs no merge, so it prunes nothing.
+At the merge gate, in either lane and before the summary, run `screenshots
+<pr> prune`. It keeps the PR's newest set, the one the body shows, and drops
+the older ones; their links are pinned to commits, so they still resolve. The
+summary names what it kept and dropped. A failure adds `- Screenshots not
+pruned: <why>` to `## Needs attention`, and the run carries on. `merge` prunes
+again after the merge, for a set pushed after the gate, and reports
+`screenshots_pruned`: a `false` there is a step to re-run like any other in
+`merge`'s answer.
