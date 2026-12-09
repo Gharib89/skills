@@ -84,11 +84,20 @@ wt=$(git rev-parse --show-toplevel 2>/dev/null) && wt=$(cd "$wt" && pwd -P) || s
 [ -f "$file" ] && { ledger=$(cat "$file") || ship_tooling "cannot read $file"; } || ledger='{"before": null, "entries": []}'
 save() { printf '%s\n' "$ledger" > "$file.tmp" && mv "$file.tmp" "$file" || ship_tooling "cannot write $file"; }
 
-# The pids never to record: this script and every shell above it, whose cwd is
-# the worktree too.
+# The pids never to record: this script, every shell above it and every
+# subshell below it, all with the worktree as their cwd. `ours <pid>` is true
+# for one of those: its own chain reaches this script, or this script's reaches it.
 self=" $$ "
 p=$$
 while p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ') && [ -n "$p" ] && [ "$p" -gt 1 ]; do self="$self$p "; done
+ours() {
+  local q=$1
+  case $self in *" $q "*) return 0 ;; esac
+  while q=$(ps -o ppid= -p "$q" 2>/dev/null | tr -d ' ') && [ -n "$q" ] && [ "$q" -gt 1 ]; do
+    [ "$q" != $$ ] || return 0
+  done
+  return 1
+}
 
 # lsof -F p/c/n records as `<pid>\t<command>\t<name>` lines. lsof exits 1 when
 # it matches nothing, so an empty answer with exit 1 is an empty listing.
@@ -112,8 +121,8 @@ listing() {
     processes) out=$(lsof_rows -d cwd) || { echo null; return; }
       while IFS=$'\t' read -r pid _ dir; do
         [ -n "$pid" ] || continue
-        case $self in *" $pid "*) continue ;; esac
         case $dir/ in "$wt"/*) ;; *) continue ;; esac
+        ! ours "$pid" || continue
         args=$(ps -o args= -p "$pid" 2>/dev/null) || continue
         jq -cn --arg p "$pid" --arg a "$args" '{name: $p, detail: $a}'
       done <<<"$out" | jq -sc . ;;
