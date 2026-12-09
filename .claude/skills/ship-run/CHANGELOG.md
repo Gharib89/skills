@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.102.0 (2026-12-09)
+
+### Features
+
+- **ship-run**: Base-fresh --base measures an audit against the PR's own base
+  ([#1616](https://github.com/Gharib89/skills/pull/1616),
+  [`71b61f8`](https://github.com/Gharib89/skills/commit/71b61f8082a738a3a0a0104fc89afd45544e0710))
+
+
 ## v0.101.0 (2026-12-08)
 
 ### Features
