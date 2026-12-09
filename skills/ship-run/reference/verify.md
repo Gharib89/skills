@@ -9,6 +9,8 @@ when none applies, whatever the class.
   green for the touched scope on the named environment; there is no
   per-verification pass rule. Record each run as it ends with `run-file ran
   <name>... --issue <issue>`.
+- **Screenshots.** Before running an entry carrying `Screenshots:`, read
+  [screenshots.md](screenshots.md).
 - **Where.** On the environment the issue was reported against: a different
   environment may auto-heal the bug. Where this machine cannot prove the claim
   (an OS the issue names, a matrix leg), `Also proven by CI:` names the leg that
@@ -38,8 +40,6 @@ when none applies, whatever the class.
     `blocked-verification`.
 - **A scratch issue** a verification created is closed with `manage-issue
   <issue> close` before the phase closes.
-- **Every applicable verification gets a result** here, by running it or by
-  taking its `Without it:` line.
 - **`unexercised`** is the verification whose `Needs:` were satisfied and whose
   every applicable path lacked a **subject** another actor creates (a
   reviewer's thread on this run's PR), as opposed to one ship could have

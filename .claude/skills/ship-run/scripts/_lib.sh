@@ -29,6 +29,7 @@
 #   lib/review.sh   derived reviewer rules, stale-base and PR-state reasons, brief
 #   lib/review-grammar.sh  the jq defs close 7 and the clean gate read Round and Stop lines with,
 #                   and SHIP_SUITES, how the clean gate and gate summary read Suite: lines
+#   lib/screenshots.sh  the `ship-screenshots` branch: push a set, prune old heads
 # Host detection and loading (ship_load_host) and SHIP_AWK_FENCE stay here: the
 # contract gate holds each to this one file.
 #
@@ -71,6 +72,8 @@ source "$SHIP_SCRIPTS/lib/poll.sh"
 source "$SHIP_SCRIPTS/lib/review.sh"
 # shellcheck source=lib/review-grammar.sh
 source "$SHIP_SCRIPTS/lib/review-grammar.sh"
+# shellcheck source=lib/screenshots.sh
+source "$SHIP_SCRIPTS/lib/screenshots.sh"
 
 # Host detection from the origin remote. Sets SHIP_HOST and the host's
 # identifiers; no --host flag and no env var, because every shell call is a fresh

@@ -62,7 +62,7 @@ Instructions: <path of the file this reviewer reads, or None.>
 
 ## Verification
 
-<!-- Zero or more `### <name>` blocks with exactly these seven lines (and optional `Timebox:`, `Paths:` and `Teardown:` lines after `Claims to probe:`), or the single line `None.` -->
+<!-- Zero or more `### <name>` blocks with exactly these seven lines (and optional `Timebox:`, `Paths:`, `Teardown:` and `Screenshots:` lines after `Claims to probe:`), or the single line `None.` -->
 
 ### <verification name>
 

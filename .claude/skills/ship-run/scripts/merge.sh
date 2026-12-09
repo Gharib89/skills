@@ -68,8 +68,12 @@
 # nothing, its branch being the fork's, and reads true; the merged head is kept
 # for cleanup under `audit-pr-<pr>`, the report-only audit's branch.
 #
+# After the branch deletion, the PR's older screenshot sets are pruned from
+# `ship-screenshots`, the newest head's kept (`screenshots`, ADR 0026);
+# `screenshots_pruned` reads true where there was nothing to prune.
+#
 # stdout: {merged, issue_closed, remote_branch_deleted, base_updated,
-#          claim_released, ready_for_agent_removed}
+#          claim_released, ready_for_agent_removed, screenshots_pruned}
 #         `merge none` omits issue_closed, claim_released and ready_for_agent_removed.
 # exit: 0 every step true · 1 a step is false (re-run merge: an already-merged
 #       PR skips straight to the remaining steps), the PR is
@@ -108,13 +112,16 @@ ship_load_host
 main=$(cd "${wt:-.}" && ship_main_checkout) || ship_tooling "not inside a git checkout"
 
 merged=false; issue_closed=false; remote_deleted=false; base_updated=false; released=false; rfa_removed=false
+shots_pruned=false
 # A task-spec run has no issue: its steps are skipped, their flags stand true so
 # the exit test below reads only the steps that ran, and `finish` drops them.
 [ "$issue" != none ] || { issue_closed=true; released=true; rfa_removed=true; }
 finish() {
   jq -cn --argjson m "$merged" --argjson i "$issue_closed" --argjson r "$remote_deleted" \
     --argjson b "$base_updated" --argjson c "$released" --argjson l "$rfa_removed" --arg n "$issue" \
-    '{merged: $m, issue_closed: $i, remote_branch_deleted: $r, base_updated: $b, claim_released: $c, ready_for_agent_removed: $l}
+    --argjson s "$shots_pruned" \
+    '{merged: $m, issue_closed: $i, remote_branch_deleted: $r, base_updated: $b, claim_released: $c, ready_for_agent_removed: $l,
+      screenshots_pruned: $s}
      | if $n == "none" then del(.issue_closed, .claim_released, .ready_for_agent_removed) else . end'
   exit "$1"
 }
@@ -242,6 +249,12 @@ elif [ "$rc" -eq 0 ] && [ "$at" != "$head" ]; then
   echo "origin/$branch is at $at, not the PR's head $head: recreated after the merge, so kept" >&2
 fi
 
+# 3b. Screenshots: keep the newest head's set on `ship-screenshots`, the one the
+# merged body links to, and drop the PR's older sets (lib/screenshots.sh). No
+# branch, no set or a host without image hosting is nothing to prune.
+if (cd "$main" && ship_screenshots_prune "$pr"); then shots_pruned=true
+else echo "screenshots: the PR's older sets on ship-screenshots were not pruned" >&2; fi
+
 # 4. Fast-forward the local base from the checkout that holds it. A plain pull
 # from the feature worktree would pull the base INTO the feature branch. A
 # transient index.lock from a concurrent `git status` is retried and left in
@@ -284,5 +297,5 @@ if [ "$issue" != none ]; then
 fi
 
 [ "$issue_closed" = true ] && [ "$remote_deleted" = true ] && [ "$base_updated" = true ] \
-  && [ "$released" = true ] && [ "$rfa_removed" = true ] && finish 0
+  && [ "$released" = true ] && [ "$rfa_removed" = true ] && [ "$shots_pruned" = true ] && finish 0
 finish 1
