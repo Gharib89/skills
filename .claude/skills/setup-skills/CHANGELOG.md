@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.45.0 (2026-12-09)
+
+### Features
+
+- **ship-run**: The audit ledger, a Teardown line on Verification entries, and cleanup that reads
+  them ([#1618](https://github.com/Gharib89/skills/pull/1618),
+  [`358e98a`](https://github.com/Gharib89/skills/commit/358e98ae852726b637895e31c32082c5fa2a9382))
+
+
 ## v0.44.0 (2026-12-08)
 
 ### Features
