@@ -69,7 +69,7 @@ What an audit run records as it starts or creates anything on the machine: proce
 _Avoid_: cleanup list, teardown list
 
 **Teardown line**:
-The optional `Teardown: <what> = <executable>[, <what>...]` line of a ship profile's Verification entry: what its live check creates that an audit's snapshot cannot see, each with the executable that undoes it, or bare (no `=`) where nothing does. An audit run that applies the entry adds each item to its audit ledger.
+The optional `Teardown: <what> = <executable>[, <what>...]` line of a ship profile's Verification entry: what its live check creates that an audit's snapshot cannot see, each with the executable that undoes it, or bare (no ` = `) where nothing does. An audit run that applies the entry adds each item to its audit ledger.
 _Avoid_: cleanup line
 
 **Report-only audit**:

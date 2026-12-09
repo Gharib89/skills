@@ -272,4 +272,42 @@ check "a pid running another command is reported" "pid $other now runs another c
 check "that process is left running" true "$(kill -0 "$other" 2>/dev/null && echo true || echo false)"
 kill "$other" 2>/dev/null
 
+# A ledger a jq step cannot read is never overwritten with what failed.
+printf '[1]\n' > "$rec/ship-audit-pr-4/ledger.json"
+out=$(run4 teardown odd); rc=$?
+check_rc "a failed ledger update is a tooling error" 2 "$rc"
+check "the unreadable ledger is left as it was" '[1]' "$(cat "$rec/ship-audit-pr-4/ledger.json")"
+
+# A clean killed partway keeps each removal that landed, so a rerun repeats
+# none: the second teardown kills clean after the first one ran.
+mkdir -p "$rec/ship-audit-pr-3"; : > "$rec/ship-audit-pr-3/run.md"
+cat >> "$repo/docs/agents/ship.md" <<'EOF'
+
+### cut
+
+Proves: p
+Run: r
+Teardown: first = scripts/count.sh, second = scripts/kill-clean.sh
+EOF
+printf '#!/bin/sh\necho x >> count-ran\n' > "$repo/scripts/count.sh"
+printf '#!/bin/sh\npkill -9 -f "audit-ledger.sh clean --issue audit-pr-3"\nexit 1\n' > "$repo/scripts/kill-clean.sh"
+chmod +x "$repo/scripts/count.sh" "$repo/scripts/kill-clean.sh"
+run3() { ( cd "$repo" && bash "$mech" "$@" --issue audit-pr-3 --scratchpad "$rec" 2>/dev/null ); }
+run3 teardown cut >/dev/null
+{ run3 clean; } >/dev/null 2>&1
+check "the removal before the kill is saved" true \
+  "$(jq '.entries[] | select(.id == "teardown:cut:first") | .removed' "$rec/ship-audit-pr-3/ledger.json")"
+printf '#!/bin/sh\nexit 0\n' > "$repo/scripts/kill-clean.sh"
+{ run3 clean; } >/dev/null 2>&1
+check "a rerun does not repeat a removal that landed" 1 "$(wc -l < "$repo/count-ran" | tr -d ' ')"
+
+# A failed issue read still prints the removal report, naming the read.
+export SHIP_FAKE=$work/fake2; mkdir -p "$SHIP_FAKE"
+: > "$SHIP_FAKE/host_issue_get.1.fail"; printf '{"status": 404}\n' > "$SHIP_FAKE/host_issue_get.1.json"
+out=$(run3 clean --closes 5); rc=$?
+check_rc "an issue that cannot be read exits 1" 1 "$rc"
+check "the report still prints" '{"removed":[],"cannot_undo":[]}' "$(jq -c '{removed, cannot_undo}' <<<"$out")"
+check "the failed read is named" true "$(jq '.issue.error | test("cannot read issue 5")' <<<"$out")"
+check "a failed read writes nothing" host_issue_get "$(cut -f1 "$SHIP_FAKE/calls" | paste -sd' ')"
+
 finish

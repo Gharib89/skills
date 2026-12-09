@@ -109,7 +109,7 @@ else
 fi
 save_to=""
 if [ -n "$save_id" ]; then
-  ship_run_dir --save "$save_id" "$save_root"
+  ship_run_record --save "$save_id" "$save_root"
   save_to=$root/ship-$save_id/ci-wait.json
 elif [ -n "$save_root" ]; then
   ship_tooling "--scratchpad names the record root of a --save"

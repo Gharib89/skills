@@ -47,7 +47,8 @@
 #         list: {entries: [{id, kind, name, detail, undo, source, kept, removed}]}
 #         clean: {removed: [entry id], kept: [entry id],
 #                 cannot_undo: [{id, why}],
-#                 issue: null | {number, unassigned: [login], labels_removed: [label], released}}
+#                 issue: null | {number, unassigned: [login], labels_removed: [label], released,
+#                                error: null | "<the failed read, with the host's answer>"}}
 #   an entry id is `<kind>:<name>`: container:<id>, volume:<name>,
 #   network:<name>, port:<port>, process:<pid>, emulator:<serial>,
 #   file:<path from the worktree root>, teardown:<verification>:<what>
@@ -77,7 +78,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$id" ] || ship_tooling "$usage"
-ship_run_dir --issue "$id" "$scratch"
+ship_run_record --issue "$id" "$scratch"
 file=$root/ship-$id/ledger.json
 tmp=; log=
 trap 'rm -f ${tmp:+"$tmp"} ${log:+"$log"}' EXIT
@@ -245,7 +246,9 @@ clean)
   issue=null
   if [ -n "$closes" ]; then
     ship_load_host
-    got=$(host_issue_get "$closes") || got='{"assignees": [], "labels": []}'
+    err=null
+    # A failed read writes nothing: the report still prints, naming the read.
+    got=$(host_issue_get "$closes") || { err=$(jq -cn --arg e "cannot read issue $closes: $got" '$e'); got='{"assignees": [], "labels": []}'; }
     roles=(); for r in ready-for-agent ready-for-human needs-triage needs-info; do roles+=("$(ship_triage_label "$r")"); done
     rolesj=$(printf '%s\n' "${roles[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
     unassigned='[]'; stripped='[]'
@@ -258,12 +261,14 @@ clean)
       host_issue_remove_label "$closes" "$l" >/dev/null 2>&1 && stripped=$(jq -c --arg l "$l" '. + [$l]' <<<"$stripped")
     done < <(jq -r --argjson r "$rolesj" '.labels[] | select(IN($r[]))' <<<"$got")
     released=false
-    back=$(host_issue_get "$closes") \
-      && jq -e --argjson r "$rolesj" '(.assignees | length) == 0 and ([.labels[] | select(IN($r[]))] | length) == 0' <<<"$back" >/dev/null \
-      && released=true
+    if [ "$err" != null ]; then :
+    elif ! back=$(host_issue_get "$closes"); then err=$(jq -cn --arg e "cannot read issue $closes back: $back" '$e')
+    elif jq -e --argjson r "$rolesj" '(.assignees | length) == 0 and ([.labels[] | select(IN($r[]))] | length) == 0' <<<"$back" >/dev/null; then released=true
+    fi
+    [ "$err" = null ] || jq -r . <<<"$err" >&2
     [ "$released" = true ] || failed=true
-    issue=$(jq -cn --argjson n "$closes" --argjson u "$unassigned" --argjson s "$stripped" --argjson r "$released" \
-      '{number: $n, unassigned: $u, labels_removed: $s, released: $r}')
+    issue=$(jq -cn --argjson n "$closes" --argjson u "$unassigned" --argjson s "$stripped" --argjson r "$released" --argjson e "$err" \
+      '{number: $n, unassigned: $u, labels_removed: $s, released: $r, error: $e}')
   fi
   jq -cn --argjson r "$removed" --argjson c "$cannot" --argjson i "$issue" \
     --argjson k "$(jq -c '[.entries[] | select(.kept) | .id]' <<<"$ledger")" \
