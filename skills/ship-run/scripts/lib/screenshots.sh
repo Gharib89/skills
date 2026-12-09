@@ -49,16 +49,18 @@ ship_screenshots_commit() {
 # the current tip and push it, retrying on a fresh tip when another push won.
 # Sets SHIP_SCREENSHOTS_COMMIT. Only a push that lost to another (the tip moved) is
 # retried; any other refusal (auth, a protected branch, a hook) returns 1 with
-# git's own words on stderr. Returns 1 after three failed attempts.
+# git's own words on stderr, as is one whose tip cannot then be read, since a
+# race cannot be told from a refusal without it. An unreadable origin returns 1
+# at once. Returns 1 after three attempts lost to others.
 ship_screenshots_publish() {
-  local subject=$1 attempt tip now err
+  local subject=$1 attempt tip moved err
   shift
   for attempt in 1 2 3; do
-    tip=$(ship_screenshots_tip) || continue
+    tip=$(ship_screenshots_tip) || return 1
     SHIP_SCREENSHOTS_COMMIT=$(ship_screenshots_commit "$tip" "$subject" "$@") || return 1
     err=$(git push -q origin "$SHIP_SCREENSHOTS_COMMIT:refs/heads/$SHIP_SCREENSHOTS_BRANCH" 2>&1) && return 0
     # A lost race moves the tip; a refusal leaves it where this attempt read it.
-    now=$(ship_screenshots_tip) && [ "$now" != "$tip" ] || { printf '%s\n' "$err" >&2; return 1; }
+    moved=$(ship_screenshots_tip) && [ "$moved" != "$tip" ] || { printf '%s\n' "$err" >&2; return 1; }
     echo "screenshots: push attempt $attempt lost to another push; retrying on the new tip" >&2
   done
   return 1

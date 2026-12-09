@@ -147,4 +147,13 @@ check_rc "a refused push exits 1" 1 "$rc"
 check "with git's own reason" true "$(grep -qF 'denied by policy' <<<"$err" && echo true)"
 check "and no retry" false "$(grep -qF 'retrying' <<<"$err" && echo true || echo false)"
 
+# 11. A refused push whose tip can no longer be read is a refusal, not a race.
+printf '#!/usr/bin/env bash\nmv %q %q.gone; echo "refused then gone" >&2; exit 1\n' "$origin" "$origin" > "$t/w/.git/hooks/pre-push"
+shots "$t/s7" y
+err=$(run 14 push "$t/s7" --head "$H1" --lead x 2>&1 >/dev/null); rc=$?
+mv "$origin.gone" "$origin"
+check_rc "a refused push with an unreadable tip exits 1" 1 "$rc"
+check "with git's own reason" true "$(grep -qF 'refused then gone' <<<"$err" && echo true)"
+check "and no retry" false "$(grep -qF 'retrying' <<<"$err" && echo true || echo false)"
+
 finish
