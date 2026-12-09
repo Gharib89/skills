@@ -52,7 +52,7 @@
     "grill-with-artifact": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "ee60ce34a7f2e4d83d5497d14f55d682e0e3d4d8c471410a59a50d38c3da99ae"
+      "computedHash": "1fe883b6d6b23d6476e73a1f0e2a798ccf970d954b9afef1dfef541eaffe2918"
     },
     "grill-with-docs": {
       "source": "mattpocock/skills",
@@ -63,10 +63,10 @@
     },
     "grilling": {
       "source": "mattpocock/skills",
-      "ref": "f72828b1963140a33111a18bb3c4c64ebac305bc",
+      "ref": "1fffdf0c54d934d4cde43044cdf7477ec5284dfd",
       "sourceType": "github",
       "skillPath": "skills/productivity/grilling/SKILL.md",
-      "computedHash": "2ec305e94fd9cc7fb73af2d068c70ab9afe7f9a90d5a0dfb982b00a8f8f350a3"
+      "computedHash": "d5a97de4772ce8bd340be2870235fe94a0c97ec19cfb33f1d9459d59a9dbbd40"
     },
     "hyperframes": {
       "source": "heygen-com/hyperframes",
