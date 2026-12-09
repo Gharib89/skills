@@ -72,6 +72,14 @@ _Avoid_: cleanup list, teardown list
 The optional `Teardown: <what> = <executable>[, <what>...]` line of a ship profile's Verification entry: what its live check creates that an audit's snapshot cannot see, each with the executable that undoes it, or bare (no ` = `) where nothing does. An audit run that applies the entry adds each item to its audit ledger.
 _Avoid_: cleanup line
 
+**Audit isolation recipe**:
+The optional `Audit isolation: <executable>` line under a ship profile's `## Worktree`: run once by an audit run, it starts a database and ports of the audit's own and prints what it created, in the Teardown line's grammar, for the audit ledger. Without one, the audit takes a **resource lock** on each shared resource it uses.
+_Avoid_: isolation script, sandbox
+
+**Resource lock**:
+A machine-wide lock an audit run takes through `audit-ledger lock` on a shared resource (a local database stack, an emulator) before using it, recorded in its audit ledger and released by its cleanup. A second audit waits on it, and past a bound asks the owner, naming the holder; a lock whose session died is stale and broken.
+_Avoid_: mutex, claim (a claim is on an issue)
+
 **Report-only audit**:
 An audit run on a head the owner's run cannot push to, a fork's (preflight's `audit.push` false). It checks the PR's head out from the host's PR ref, proves it as any audit does, and pushes nothing, base merge and fixes included: each finding becomes a review thread on the PR, and the run stops at the merge gate with its verdict.
 _Avoid_: read-only audit, dry run

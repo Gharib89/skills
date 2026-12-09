@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# audit-ledger: the lock on a shared machine resource: its take, its release
+# and the release clean makes. Sourced by ../audit-ledger.sh, never run.
+# shellcheck disable=SC2034,SC2154 # variables the sourcing script sets and reads
+
+locks=$(ship_state_dir)/locks
+# holder <resource>: the lock's holder.json, or `null` while it is unreadable
+# (being written, or just released).
+holder() { jq -ce 'select(type == "object")' "$locks/$1/holder.json" 2>/dev/null || echo null; }
+mine() { jq -e --arg r "$id" --arg w "$wt" '.run == $r and .worktree == $w' <<<"$1" >/dev/null 2>&1; }
+# The session is the first process above this script that is no shell: the
+# agent runtime whose tool call ran it, alive for as long as the audit is.
+session() {
+  local p=$$ c
+  while [ "$p" -gt 1 ]; do
+    c=$(ps -o comm= -p "$p" 2>/dev/null) || break
+    case $c in bash|sh|zsh|dash|ksh|mksh|fish|timeout) ;; *) break ;; esac
+    p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ') && [ -n "$p" ] || break
+  done
+  printf '%s' "$p"
+}
+# live <holder>: its session still runs, the same process it recorded.
+live() {
+  local pid start
+  pid=$(jq -r '.session_pid // empty' <<<"$1"); [ -n "$pid" ] || return 1
+  start=$(ps -o lstart= -p "$pid" 2>/dev/null) || return 1
+  [ "$start" = "$(jq -r .session_start <<<"$1")" ]
+}
+
+
+lock_take() {
+  mkdir -p "$locks" || ship_tooling "cannot create $locks"
+  dir=$locks/$arg; t0=$SECONDS; broke=null
+  while :; do
+    if mkdir "$dir" 2>/dev/null || mine "$(holder "$arg")"; then
+      s=$(session)
+      jq -cn --arg r "$arg" --arg run "$id" --arg w "$wt" --arg p "$s" --arg st "$(ps -o lstart= -p "$s" 2>/dev/null)" \
+        '{resource: $r, run: $run, worktree: $w, session_pid: $p, session_start: $st, taken_at: (now | todate)}' > "$dir/holder.json.$$" \
+        && mv "$dir/holder.json.$$" "$dir/holder.json" || ship_tooling "cannot write $dir/holder.json"
+      break
+    fi
+    h=$(holder "$arg")
+    # A stale lock: one breaker at a time, re-reading the holder under its own
+    # mkdir, so a lock a waiter just took is never the one broken.
+    if [ "$h" != null ] && ! live "$h"; then
+      if mkdir "$dir.break" 2>/dev/null; then
+        [ "$(holder "$arg")" != "$h" ] || { rm -rf "$dir"; broke=$h; }
+        rmdir "$dir.break"
+      fi
+      continue
+    fi
+    waited=$((SECONDS - t0))
+    if [ "$waited" -ge "$wait" ]; then
+      msg="lock $arg is held by $(jq -r 'if . == null then "a session whose holder file is unreadable" else "audit \(.run) in \(.worktree) (session pid \(.session_pid), since \(.taken_at))" end' <<<"$h"): waited ${waited}s; ask the owner"
+      jq -cn --arg e "$msg" --argjson h "$h" '{error: $e, holder: $h}'; printf '%s\n' "$msg" >&2; exit 1
+    fi
+    sleep $(( wait - waited < 2 ? wait - waited : 2 ))
+  done
+  ledger=$(jq -c --arg r "$arg" --arg d "$dir" '.entries |= map(select(.id != "lock:\($r)"))
+    + [{id: "lock:\($r)", kind: "lock", name: $r, detail: $d, pid: null, undo: null, source: "lock", kept: false, removed: false}]' <<<"$ledger"); save
+  jq -cn --arg r "$arg" --argjson w "$((SECONDS - t0))" --argjson b "$broke" '{resource: $r, taken: true, waited: $w, broke: $b}'
+}
+
+lock_release() {
+  mine "$(holder "$arg")" || ship_fail "this audit holds no lock on $arg"
+  rm -rf "${locks:?}/$arg" || ship_tooling "cannot remove $locks/$arg"
+  ledger=$(jq -c --arg i "lock:$arg" '.entries |= map(if .id == $i then .removed = true else . end)' <<<"$ledger"); save
+  jq -cn --arg r "$arg" '{resource: $r, released: true}'
+}
+
+# lock_clean: releases each lock entry still this audit's; one no longer its
+# own (released, or broken as stale) is done.
+lock_clean() {
+  while IFS=$'\x1f' read -r i name _; do
+    [ -n "$i" ] || continue
+    mine "$(holder "$name")" && ! rm -rf "${locks:?}/$name" 2>"$log" && { undone "$i" "could not release lock $name: $(log_tail)"; continue; }
+    done_ "$i"
+  done < <(todo lock)
+}
