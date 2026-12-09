@@ -42,6 +42,7 @@ write into. Every variant carries:
   ([below](#needs-attention-what-the-run-left-for-someone)).
 - **`## Verification`**: each applicable verification's phase-3 result and what
   ran, or `None applicable: <reason>`.
+- **`## Screenshots`**, if any: [screenshots.md](screenshots.md).
 - **`## Review`**, one placeholder line per reviewer at open, filled at the
   phase-7 exit with its exit word, what its rounds found and what became of
   the findings ([review-loop.md](review-loop.md#the-exit)). Its long part, and

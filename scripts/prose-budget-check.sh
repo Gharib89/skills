@@ -181,7 +181,7 @@ if [ -f "$root/skills/ship-run/SKILL.md" ]; then
   sum=0
   for f in "$root"/skills/ship-run/SKILL.md "$root"/skills/ship-run/reference/*.md; do
     case ${f##*/} in
-      rework.md|resume.md|audit.md|small-lane.md|unattended.md|review-loop-examples.md|merge-gate-branches.md|review-unconverged.md|spec-gaps.md|tracker-targets.md|pr-body-collapse.md|runtime-map.md) continue ;;
+      rework.md|resume.md|audit.md|small-lane.md|unattended.md|review-loop-examples.md|merge-gate-branches.md|review-unconverged.md|spec-gaps.md|tracker-targets.md|pr-body-collapse.md|runtime-map.md|screenshots.md) continue ;;
     esac
     n=$(words "$f") || { printf 'cannot read %s\n' "$f" >&2; exit 2; }
     sum=$((sum + n))
