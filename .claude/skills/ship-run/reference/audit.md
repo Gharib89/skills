@@ -50,6 +50,21 @@ worktree, running emulators and untracked worktree files. A listing it names
 `unavailable` (no `docker`, say) records nothing for that kind, so name it in
 the summary as unwatched.
 
+Then **keep parallel audits apart**: `audit-ledger recipe --issue
+audit-pr-<pr>` runs the profile's **audit isolation recipe** and records what
+it created in the ledger. Its answer's `recipe` null means the profile has
+none: before a live check or suite uses a shared resource (a local database
+stack, an emulator), take its lock with `audit-ledger lock <resource> --issue
+audit-pr-<pr>`, the word being the resource's own name (the stack's compose
+project, the emulator's adb serial) so every audit on the machine names it
+alike, under a command time limit above its `--wait` (default 300 seconds).
+`unlock` releases it once the audit is done with the resource, and `clean`
+releases any still held. An answer's `broke` holds the old holder of a stale
+lock it broke (its session gone): name that audit in the summary. A lock
+another audit holds makes this one wait; a refusal past the bound names the
+holder: stop and ask the owner, naming it, whether to wait longer or end that
+audit.
+
 ## Phase 1: the gate read
 
 No claim. Read the PR's gate, recording each item with `run-file note "Audit

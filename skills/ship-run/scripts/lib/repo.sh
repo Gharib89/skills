@@ -55,14 +55,21 @@ ship_main_checkout() {
 # outside a git checkout and 2 when cksum fails, whose empty key would put every
 # repo's records under one root.
 ship_record_root() {
-  local common key state=${XDG_STATE_HOME:-}
+  local common key
   common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
   common=$(cd "$common" && pwd -P) || return 1
   key=$(printf '%s' "$common" | cksum 2>/dev/null) || return 2
   key=${key%% *}
   [[ $key =~ ^[0-9]+$ ]] || return 2
+  printf '%s/%s' "$(ship_state_dir)" "$key"
+}
+
+# ship_state_dir: ${XDG_STATE_HOME:-$HOME/.local/state}/ship, ship's state on
+# this machine across every repo: the record roots and audit-ledger's locks.
+ship_state_dir() {
+  local state=${XDG_STATE_HOME:-}
   [[ $state == /* ]] || state=$HOME/.local/state
-  printf '%s/ship/%s' "$state" "$key"
+  printf '%s/ship' "$state"
 }
 
 # ship_run_root [<dir>]: sets `root`, the record root a run's `--scratchpad`
