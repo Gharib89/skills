@@ -15,7 +15,7 @@ Host: <github | ado>
 Carry: <comma-separated gitignored files copied one-way into the worktree, or None.>
 Bootstrap: <command run once after isolate in every lane, or None.>
 Audit isolation: <optional: an executable path from the checkout root that gives an audit run its own database and ports, or None.>
-Disposable: <optional: comma-separated patterns for ignored output cleanup may discard with the worktree (`name/` a directory at any depth, `dir/name/` that directory from the repo root, any other pattern a basename glob; preflight refuses an empty pattern, a leading `!` or `/`, and a glob with an inner `/` such as `a/*.log`), or None.>
+Disposable: <optional: comma-separated patterns for ignored output cleanup may discard with the worktree (`name/` a directory at any depth, `dir/name/` that directory from the repo root, written literally, any other pattern a basename glob; preflight refuses an empty pattern, a leading `!` or `/`, and a glob with an inner `/` such as `a/*.log`), or None.>
 
 <!-- Only small dotfiles belong on Carry (.env, *.local); dependency install belongs to the local gate. Dependency and cache output (node_modules/, __pycache__/) belongs on Disposable, never Carry. -->
 

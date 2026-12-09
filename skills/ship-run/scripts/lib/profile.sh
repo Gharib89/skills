@@ -89,9 +89,11 @@ ship_sandbox_merge() { # <profile-body>
 # ship_disposable_patterns <profile-body>: the `Disposable:` patterns under
 # `## Worktree`, trimmed, one per line; nothing where the line is absent or
 # `None.`. ship_disposable_refused <pattern> succeeds for a pattern `cleanup`
-# cannot apply: empty, a leading `!` or `/`, or an inner `/` in a pattern not
-# ending in `/`. Preflight and cleanup both refuse through it (#1624), so a
-# profile cleanup would refuse after the merge stops the run before it.
+# cannot apply: empty, a leading `!` or `/`, an inner `/` in a pattern not
+# ending in `/`, or a nested `dir/name/` that no path git lists can start with
+# (an empty, `.` or `..` segment, or a glob character, since cleanup matches it
+# as a literal prefix). Preflight and cleanup both refuse through it (#1624),
+# so a profile cleanup would refuse after the merge stops the run before it.
 ship_disposable_patterns() { # <profile-body>
   local line p; local -a disp=()
   line=$(ship_profile_line Worktree Disposable <<<"$1")
@@ -101,7 +103,12 @@ ship_disposable_patterns() { # <profile-body>
   done
 }
 ship_disposable_refused() { # <pattern>
-  case $1 in ''|'!'*|/*) return 0 ;; */) return 1 ;; */*) return 0 ;; esac
+  case $1 in
+    ''|'!'*|/*) return 0 ;;
+    */*/) case /$1 in *//*|*/./*|*/../*|*[\*\?\[]*) return 0 ;; esac ;;
+    */) ;;
+    */*) return 0 ;;
+  esac
   return 1
 }
 

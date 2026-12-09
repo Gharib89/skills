@@ -25,10 +25,9 @@
 # Only exact profile `Carry:` files, and ignored paths matching the optional
 # `Disposable:` patterns (comma-separated; `name/` is a directory of that name at
 # any depth and all under it, `dir/name/` that one directory counted from the
-# worktree root and all under it, any other pattern a basename glob; an empty
-# pattern, a leading `!` or `/`, or an inner `/` in a pattern not ending in `/`
-# keeps the worktree as `probe_failed`, and preflight refuses the same, through
-# `ship_disposable_refused`), may be discarded with the
+# worktree root and all under it, written literally, any other pattern a
+# basename glob; a pattern `ship_disposable_refused` names keeps the worktree as
+# `probe_failed`, and preflight refuses the same), may be discarded with the
 # worktree. Tracked changes, untracked files that are not ignored, other ignored
 # files and unpublished commits keep everything; failed safety probes also keep
 # it. Paths and probe failures go to stderr. A `name/` pattern is literal: glob

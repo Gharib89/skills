@@ -28,7 +28,7 @@ profile 'Disposable: None.'
 check "None. passes" "" "$(reason)"
 profile ''
 check "an absent line passes" "" "$(reason)"
-for bad in '!x' 'a/*.log' '/gen/'; do
+for bad in '!x' 'a/*.log' '/gen/' 'a//b/' './supabase/.temp/' 'a/../b/' 'sup*/.temp/' 'a/b?/'; do
   profile "Disposable: node_modules/, $bad"
   check "'$bad' is refused" "profile invalid: Disposable pattern '$bad'" "$(reason)"
 done
