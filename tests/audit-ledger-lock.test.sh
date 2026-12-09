@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# audit-ledger's lock on a shared machine resource, driven at its command line
+# by two audits in two checkouts: acquire, release, contention (a wait that
+# ends when the holder releases, and one that runs past its bound), a stale
+# lock left by a dead session, and the clean that releases what is still held.
+# A real `perl` process stands in for a session that dies.
+set -uo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+source tests/lib.sh
+source tests/audit-ledger-lib.sh
+export XDG_STATE_HOME=$work/state
+locks=$work/state/ship/locks
+repo2=$work/repo2; rec2=$work/rec2
+mkdir -p "$rec2/ship-audit-pr-10"; : > "$rec2/ship-audit-pr-10/run.md"
+git init -q "$repo2"; repo2=$(cd "$repo2" && pwd -P)
+a() { ( cd "$repo" && bash "$mech" "$@" --issue audit-pr-9 --scratchpad "$rec" 2>"$work/err" ); }
+b() { ( cd "$repo2" && bash "$mech" "$@" --issue audit-pr-10 --scratchpad "$rec2" 2>"$work/err" ); }
+entry() { jq -c --arg i "$2" '[.entries[] | select(.id == $i) | .removed]' "$1/ledger.json"; }
+
+out=$(a lock supabase); rc=$?
+check_rc "a free lock is taken" 0 "$rc"
+check "the holder names the audit and its worktree" "audit-pr-9 $repo" "$(jq -r '"\(.run) \(.worktree)"' "$locks/supabase/holder.json")"
+check "the lock is a ledger entry, not yet removed" '[false]' "$(entry "$rec/ship-audit-pr-9" lock:supabase)"
+out=$(a lock supabase); rc=$?
+check_rc "the audit holding a lock takes it again" 0 "$rc"
+
+out=$(b lock supabase --wait 1); rc=$?
+check_rc "a lock another live audit holds refuses past the bound" 1 "$rc"
+check "the refusal names the holder" "audit-pr-9 $repo" "$(jq -r '.holder | "\(.run) \(.worktree)"' <<<"$out")"
+check "stderr names the holder for the owner" 1 "$(grep -c "audit-pr-9" "$work/err")"
+out=$(b unlock supabase); rc=$?
+check_rc "an audit cannot release a lock it does not hold" 1 "$rc"
+
+out=$(a unlock supabase); rc=$?
+check_rc "the holder releases its lock" 0 "$rc"
+check "the released lock is gone" no "$([ -e "$locks/supabase" ] && echo yes || echo no)"
+check "the release marks the ledger entry removed" '[true]' "$(entry "$rec/ship-audit-pr-9" lock:supabase)"
+
+# A second audit waits while the lock is held, and takes it once released.
+a lock emulator >/dev/null
+( sleep 2; cd "$repo" && bash "$mech" unlock emulator --issue audit-pr-9 --scratchpad "$rec" >/dev/null 2>&1 ) &
+out=$(b lock emulator --wait 30); rc=$?
+check_rc "a waiting audit takes the lock once it is released" 0 "$rc"
+check "it says it waited" true "$(jq '.waited > 0' <<<"$out")"
+check "it is now the holder" audit-pr-10 "$(jq -r .run "$locks/emulator/holder.json")"
+
+# clean releases a lock the audit still holds, and leaves another audit's alone.
+a lock db >/dev/null
+out=$(b clean); rc=$?
+check_rc "clean releases the audit's lock" 0 "$rc"
+check "clean names the lock removed" true "$(jq '.removed | index("lock:emulator") != null' <<<"$out")"
+check "the released lock is gone after clean" no "$([ -e "$locks/emulator" ] && echo yes || echo no)"
+check "another audit's lock stays" audit-pr-9 "$(jq -r .run "$locks/db/holder.json")"
+a unlock db >/dev/null
+
+# A stale lock: its session (perl here, the first ancestor that is no shell)
+# died without releasing it.
+perl -e 'system(@ARGV) == 0 or exit 1; sleep 60' bash -c "cd '$repo' && bash '$mech' lock db --issue audit-pr-9 --scratchpad '$rec'" >/dev/null 2>&1 &
+holder=$!
+for _ in $(seq 50); do [ -f "$locks/db/holder.json" ] && break; sleep 0.1; done
+check "the session recorded is the first ancestor that is no shell" "$holder" "$(jq -r .session_pid "$locks/db/holder.json")"
+out=$(b lock db --wait 1); rc=$?
+check_rc "a live session's lock holds" 1 "$rc"
+kill "$holder"; wait "$holder" 2>/dev/null
+out=$(b lock db --wait 1); rc=$?
+check_rc "a dead session's lock is broken and taken" 0 "$rc"
+check "the answer names the stale holder it broke" audit-pr-9 "$(jq -r .broke.run <<<"$out")"
+
+out=$(a lock ../etc); rc=$?
+check_rc "a resource name that is not a plain word is a usage error" 2 "$rc"
+finish
