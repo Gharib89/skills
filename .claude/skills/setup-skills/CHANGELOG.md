@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.46.0 (2026-12-09)
+
+### Features
+
+- **setup-skills**: Pin zizmor 1.33.1 and suppress its dangerous-triggers finding on the review
+  workflow ([#1621](https://github.com/Gharib89/skills/pull/1621),
+  [`050dc14`](https://github.com/Gharib89/skills/commit/050dc14faa52bb51941bd834387abe059555fab7))
+
+
 ## v0.45.0 (2026-12-09)
 
 ### Features

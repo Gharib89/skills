@@ -32,7 +32,7 @@ set -uo pipefail
 # shellcheck disable=SC2016 # each step's own bash -c expands it
 STEPS='shellcheck|command -v shellcheck|sudo apt-get -o DPkg::Lock::Timeout=120 update && sudo apt-get -o DPkg::Lock::Timeout=120 install -y shellcheck
 actionlint|command -v actionlint|GOBIN="$HOME/.local/bin" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-zizmor|command -v zizmor|uv tool install zizmor==1.30.1
+zizmor|[[ " $(zizmor --version 2>&1) " == *[!0-9.]1.33.1[!0-9.-]* ]]|uv tool install zizmor==1.33.1
 prettier|[ "$(prettier --version 2>/dev/null)" = 3.9.9 ]|npm install -g prettier@3.9.9
 prek-tool|command -v prek|uv tool install prek==0.5.4
 prek||prek install --prepare-hooks --allow-missing-config'

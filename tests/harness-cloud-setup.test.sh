@@ -231,6 +231,26 @@ done
 : > "$log"; out=$(cd "$fixture" && PATH="$bin:$PATH" CLAUDE_CODE_REMOTE=true LOG=$log "$s" 2>/dev/null)
 check "and a second run, the picked version in place, is a no-op" "harness cloud setup: ok" "$out$(cat "$log")"
 
+# This repo's own zizmor row carries the catalog's done test with its pin filled
+# in, so a host whose zizmor is older or newer than the pin gets the pinned one
+# rather than counting as set up: a newer zizmor flags rules the pin does not,
+# and local `check.sh full` then disagrees with CI.
+zrow=$(grep '^zizmor|' .claude/hooks/cloud-setup.sh)
+zpin=$(printf '%s' "$zrow" | sed -n 's/.*zizmor==\([0-9.]*\).*/\1/p')
+check "this repo's zizmor row pins 1.33.1" "1.33.1" "$zpin"
+zdone=$(printf '%s' "$zrow" | cut -d'|' -f2)
+zcat=$(sed -n 's/^Done test: `\(.*zizmor --version.*\)`$/\1/p' skills/setup-harness/catalog/github-actions.md | sed "s/{version}/$zpin/g")
+check "and its done test is the catalog's, filled with that pin" "$zcat" "$zdone"
+printf '#!/bin/sh\necho "zizmor $(cat "$LOG.zv")"\n' > "$bin/zizmor"; chmod +x "$bin/zizmor"
+for old in 1.30.1 1.33.0 1.33.10 2.33.1 1.33.1-rc.1; do
+  echo "$old" > "$log.zv"
+  PATH="$bin:$PATH" LOG=$log bash -c "$zdone" >/dev/null 2>&1; rc=$?
+  check_rc "a host zizmor printing '$old' fails the row's done test" 1 "$rc"
+done
+echo 1.33.1 > "$log.zv"
+PATH="$bin:$PATH" LOG=$log bash -c "$zdone" >/dev/null 2>&1; rc=$?
+check_rc "and one printing the pinned 1.33.1 passes it" 0 "$rc"
+
 # A Go pin carries the module's `v`, which golangci-lint's own version line drops.
 gv=$(sed -n 's/^Done test: `\(.*golangci-lint --version.*\)`$/\1/p' skills/setup-harness/catalog/go.md | sed 's/{version}/v2.1.6/g')
 printf '#!/bin/sh\necho "golangci-lint has version $(cat "$LOG.gv") built with go1.24.2 from (unknown) on (unknown)"\n' > "$bin/golangci-lint"; chmod +x "$bin/golangci-lint"
