@@ -72,6 +72,10 @@ _Avoid_: cleanup list, teardown list
 The optional `Teardown: <what> = <executable>[, <what>...]` line of a ship profile's Verification entry: what its live check creates that an audit's snapshot cannot see, each with the executable that undoes it, or bare (no ` = `) where nothing does. An audit run that applies the entry adds each item to its audit ledger.
 _Avoid_: cleanup line
 
+**Screenshots line**:
+The optional `Screenshots: <what the pictures show>` line of a ship profile's Verification entry: its `Run:` writes PNGs of the change into `SHIP_SCREENSHOTS_DIR`, and ship hosts them on the orphan branch `ship-screenshots` and shows the newest head's set in the PR body's `## Screenshots` section. Reviewer evidence, never proof.
+_Avoid_: screenshot axis, capture step
+
 **Audit isolation recipe**:
 The optional `Audit isolation: <executable>` line under a ship profile's `## Worktree`: run once by an audit run, it starts a database and ports of the audit's own, points the worktree at them, and prints what it created, in the Teardown line's grammar, for the audit ledger. Without one, the audit takes a **resource lock** on each shared resource it uses.
 _Avoid_: isolation script, sandbox
