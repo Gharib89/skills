@@ -101,6 +101,21 @@ check "a process entry carries its command line" "sleep 300" \
 out=$(run after); rc=$?
 check "a second after adds nothing already recorded" '[]' "$(jq -c .added <<<"$out")"
 
+# The ledger's own subshells run in the worktree too, and are alive while it
+# reads them: an lsof that names every process above it, each with the
+# worktree as its cwd, adds no entry.
+cp "$bin/lsof" "$work/lsof.real-fake"
+cat > "$bin/lsof" <<'EOF'
+#!/usr/bin/env bash
+case " $* " in *" -iTCP "*) cat "$LEDGER_FIX/lsof-listen"; exit 0 ;; esac
+cat "$LEDGER_FIX/lsof-cwd"
+p=$PPID
+while [ -n "$p" ] && [ "$p" -gt 1 ]; do printf 'p%s\ncbash\nfcwd\nn%s\n' "$p" "$LEDGER_REPO"; p=$(ps -o ppid= -p "$p" | tr -d ' '); done
+EOF
+out=$(LEDGER_REPO=$repo run after); rc=$?
+check "the ledger's own processes are never entries" '[]' "$(jq -c .added <<<"$out")"
+cp "$work/lsof.real-fake" "$bin/lsof"
+
 # A listing that failed at the baseline is never diffed: everything would
 # read as new.
 mkdir -p "$rec/ship-audit-pr-8"; : > "$rec/ship-audit-pr-8/run.md"
