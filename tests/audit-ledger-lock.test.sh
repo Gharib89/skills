@@ -53,6 +53,11 @@ check "the released lock is gone after clean" no "$([ -e "$locks/emulator" ] && 
 check "another audit's lock stays" audit-pr-9 "$(jq -r .run "$locks/db/holder.json")"
 a unlock db >/dev/null
 
+# ps that cannot read a start time, for the cases below.
+mkdir -p "$work/nops"
+printf '#!/usr/bin/env bash\ncase " $* " in *" lstart= "*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v ps)" > "$work/nops/ps"
+chmod +x "$work/nops/ps"
+
 # A stale lock: its session (perl here, the first ancestor that is no shell)
 # died without releasing it.
 perl -e 'system(@ARGV) == 0 or exit 1; sleep 60' bash -c "cd '$repo' && bash '$mech' lock db --issue audit-pr-9 --scratchpad '$rec'" >/dev/null 2>&1 &
@@ -61,6 +66,11 @@ for _ in $(seq 50); do [ -f "$locks/db/holder.json" ] && break; sleep 0.1; done
 check "the session recorded is the first ancestor that is no shell" "$holder" "$(jq -r .session_pid "$locks/db/holder.json")"
 out=$(b lock db --wait 1); rc=$?
 check_rc "a live session's lock holds" 1 "$rc"
+out=$(TZ=Pacific/Kiritimati b lock db --wait 1); rc=$?
+check_rc "a waiter in another time zone still sees the session live" 1 "$rc"
+out=$( cd "$repo2" && PATH=$work/nops:$PATH bash "$mech" lock db --wait 1 --issue audit-pr-10 --scratchpad "$rec2" 2>/dev/null ); rc=$?
+check_rc "a waiter whose ps cannot read start times is a tooling error" 2 "$rc"
+check "a broken ps never breaks a live lock" audit-pr-9 "$(jq -r .run "$locks/db/holder.json")"
 kill "$holder"; wait "$holder" 2>/dev/null
 out=$(b lock db --wait 1); rc=$?
 check_rc "a dead session's lock is broken and taken" 0 "$rc"
@@ -90,13 +100,10 @@ check_rc "a lock with no holder file for a minute is broken" 0 "$rc"
 
 # A session whose start time cannot be read takes no lock: an empty start
 # would read as stale to every waiter.
-mkdir -p "$work/nops"
-printf '#!/usr/bin/env bash\ncase " $* " in *" lstart= "*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v ps)" > "$work/nops/ps"
-chmod +x "$work/nops/ps"
 out=$( cd "$repo" && PATH=$work/nops:$PATH bash "$mech" lock nostart --issue audit-pr-9 --scratchpad "$rec" 2>/dev/null ); rc=$?
 check_rc "an unreadable session start is a tooling error" 2 "$rc"
-check "the refusal names the start time" true "$(jq '.error | startswith("cannot read the start time")' <<<"$out")"
-check "the lock it made is removed" false "$([ -d "$locks/nostart" ] && echo true || echo false)"
+check "the refusal says ps cannot read a start time" true "$(jq '.error | startswith("ps cannot read a process start time")' <<<"$out")"
+check "no lock is left behind" false "$([ -d "$locks/nostart" ] && echo true || echo false)"
 
 out=$(a lock ../etc); rc=$?
 check_rc "a resource name that is not a plain word is a usage error" 2 "$rc"

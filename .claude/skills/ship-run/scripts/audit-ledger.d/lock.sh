@@ -22,6 +22,9 @@ session() {
   done
   printf '%s' "$p"
 }
+# started <pid>: the process's start time, in one locale and zone for every
+# reader, since lstart prints local time and two sessions may differ in TZ.
+started() { LC_ALL=C TZ=UTC ps -o lstart= -p "$1" 2>/dev/null; }
 # aged <path>: the path exists and is more than a minute old.
 aged() { [ -n "$(find "$1" -maxdepth 0 -mmin +1 2>/dev/null)" ]; }
 # stale <holder> <lock dir>: the lock's session is gone (a dead pid, or the pid
@@ -31,18 +34,21 @@ stale() {
   local pid start
   if [ "$1" = null ]; then aged "$2"; return; fi
   pid=$(jq -r '.session_pid // empty' <<<"$1"); [ -n "$pid" ] || return 0
-  start=$(ps -o lstart= -p "$pid" 2>/dev/null) || return 0
+  start=$(started "$pid") || return 0
   [ "$start" != "$(jq -r .session_start <<<"$1")" ]
 }
 
 lock_take() {
   mkdir -p "$locks" || ship_tooling "cannot create $locks"
   dir=$locks/$arg; t0=$SECONDS; broke=null
+  # stale() reads a failed start-time read as a dead holder: prove the read
+  # works here first, so a broken ps never breaks a live lock.
+  [ -n "$(started $$)" ] || ship_tooling "ps cannot read a process start time"
   while :; do
     made=
     if { mkdir "$dir" 2>/dev/null && made=1; } || mine "$(holder "$arg")"; then
       # An empty start would make every waiter judge a live session stale.
-      s=$(session); st=$(ps -o lstart= -p "$s" 2>/dev/null) && [ -n "$st" ] \
+      s=$(session); st=$(started "$s") && [ -n "$st" ] \
         || { [ -z "$made" ] || rmdir "$dir"; ship_tooling "cannot read the start time of session $s"; }
       jq -cn --arg r "$arg" --arg run "$id" --arg w "$wt" --arg p "$s" --arg st "$st" \
         '{resource: $r, run: $run, worktree: $w, session_pid: $p, session_start: $st, taken_at: (now | todate)}' > "$dir/holder.json.$$" \
