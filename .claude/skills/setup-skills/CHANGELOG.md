@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.47.0 (2026-12-09)
+
+### Features
+
+- **ship-run**: Parallel audits use an isolation recipe or a lock per shared resource
+  ([#1622](https://github.com/Gharib89/skills/pull/1622),
+  [`a1cc5ae`](https://github.com/Gharib89/skills/commit/a1cc5ae5206edce2b72d483d9bdfc06288c02d0d))
+
+
 ## v0.46.0 (2026-12-09)
 
 ### Features
