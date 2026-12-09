@@ -104,6 +104,15 @@ out=$( cd "$repo" && PATH=$work/nops:$PATH bash "$mech" lock nostart --issue aud
 check_rc "an unreadable session start is a tooling error" 2 "$rc"
 check "the refusal says ps cannot read a start time" true "$(jq '.error | startswith("ps cannot read a process start time")' <<<"$out")"
 check "no lock is left behind" false "$([ -d "$locks/nostart" ] && echo true || echo false)"
+# ps that reads a start time for this script (bash) but not for its session:
+# the lock it made is removed, not left with an empty start.
+mkdir -p "$work/nosession"
+printf '#!/usr/bin/env bash\nr=%s\ncase " $* " in *" lstart= "*) [ "$("$r" -o comm= -p "${@: -1}")" = bash ] || exit 1 ;; esac\nexec "$r" "$@"\n' "$(command -v ps)" > "$work/nosession/ps"
+chmod +x "$work/nosession/ps"
+out=$( cd "$repo" && PATH=$work/nosession:$PATH bash "$mech" lock nostart --issue audit-pr-9 --scratchpad "$rec" 2>/dev/null ); rc=$?
+check_rc "an unreadable session start is a tooling error" 2 "$rc"
+check "the refusal names the session" true "$(jq '.error | startswith("cannot read the start time of session")' <<<"$out")"
+check "the lock it made is removed" false "$([ -d "$locks/nostart" ] && echo true || echo false)"
 
 out=$(a lock ../etc); rc=$?
 check_rc "a resource name that is not a plain word is a usage error" 2 "$rc"

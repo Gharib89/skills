@@ -43,7 +43,7 @@ lock_take() {
   dir=$locks/$arg; t0=$SECONDS; broke=null
   # stale() reads a failed start-time read as a dead holder: prove the read
   # works here first, so a broken ps never breaks a live lock.
-  [ -n "$(started $$)" ] || ship_tooling "ps cannot read a process start time"
+  [ -n "$(started "$$")" ] || ship_tooling "ps cannot read a process start time"
   while :; do
     made=
     if { mkdir "$dir" 2>/dev/null && made=1; } || mine "$(holder "$arg")"; then
