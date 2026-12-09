@@ -72,7 +72,10 @@ jq '.session_pid = "999999"' "$locks/gone/holder.json" > "$work/h" && mv "$work/
 out=$( cd "$repo2" && timeout 10 bash "$mech" lock gone --wait 1 --issue audit-pr-10 --scratchpad "$rec2" 2>/dev/null ); rc=$?
 check_rc "a stale lock with a breaker's leftover refuses at the bound" 1 "$rc"
 check "the refusal names the holder" true "$(jq '.error | startswith("lock gone is held by audit audit-pr-9")' <<<"$out")"
-touch -d '2 minutes ago' "$locks/gone.break"
+touch -d '45 seconds ago' "$locks/gone.break"
+out=$( cd "$repo2" && timeout 10 bash "$mech" lock gone --wait 1 --issue audit-pr-10 --scratchpad "$rec2" 2>/dev/null ); rc=$?
+check_rc "a breaker's leftover under a minute old still holds" 1 "$rc"
+touch -d '90 seconds ago' "$locks/gone.break"
 out=$( cd "$repo2" && timeout 10 bash "$mech" lock gone --wait 1 --issue audit-pr-10 --scratchpad "$rec2" 2>/dev/null ); rc=$?
 check_rc "a breaker's leftover a minute old is cleared and the stale lock taken" 0 "$rc"
 check "the leftover is gone" false "$([ -d "$locks/gone.break" ] && echo true || echo false)"
@@ -81,7 +84,7 @@ check "the leftover is gone" false "$([ -d "$locks/gone.break" ] && echo true ||
 mkdir "$locks/orphan"
 out=$(b lock orphan --wait 1); rc=$?
 check_rc "a fresh lock with no holder file holds" 1 "$rc"
-touch -d '2 minutes ago' "$locks/orphan"
+touch -d '90 seconds ago' "$locks/orphan"
 out=$(b lock orphan --wait 1); rc=$?
 check_rc "a lock with no holder file for a minute is broken" 0 "$rc"
 

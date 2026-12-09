@@ -50,8 +50,13 @@ lock_take() {
     # A stale lock: one breaker at a time, re-judging the holder under its own
     # mkdir, so a lock a waiter just took (holder file not yet written
     # included) is never the one broken. A breaker at work leaves this one to
-    # the bound; one that died there leaves a `.break` cleared once a minute old.
-    aged "$dir.break" && rmdir "$dir.break" 2>/dev/null
+    # the bound; one that died there leaves a `.break` cleared once a minute
+    # old. It is moved aside first and judged again, a rename keeping its
+    # mtime, so a live breaker's fresh `.break` is put back, never removed.
+    if aged "$dir.break" && mv "$dir.break" "$dir.break.$$" 2>/dev/null; then
+      aged "$dir.break.$$" && rmdir "$dir.break.$$" \
+        || { [ -e "$dir.break" ] || mv "$dir.break.$$" "$dir.break"; rmdir "$dir.break.$$" 2>/dev/null; }
+    fi
     if stale "$h" "$dir" && mkdir "$dir.break" 2>/dev/null; then
       h2=$(holder "$arg")
       if [ "$h2" = "$h" ] && stale "$h2" "$dir"; then rm -rf "$dir"; broke=$h; fi

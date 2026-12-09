@@ -44,7 +44,7 @@
 #          that is gone (a dead pid, or the pid now another process), the lock
 #          is stale: it is broken and taken, and the answer names whom it broke.
 #          A breaker's `<resource>.break` left by a dead breaker is cleared
-#          once a minute old.
+#          once a minute old, as is a lock left with no holder file.
 # unlock   releases a lock this audit holds, once it is done with the resource;
 #          a lock it does not hold is refused.
 # keep     marks an entry kept, at the owner's choice (a secret saved to an env
