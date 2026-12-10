@@ -19,8 +19,9 @@
 #   each. A path is mentioned by its full path or its basename, which a derived
 #   copy under a runtime's project skill folder shares with its source; a
 #   vendored skill's files (lock `source` not `.`) are also mentioned by their
-#   folder, `<skill folder>/<name>/`. `skills-lock.json` and `CHANGELOG.md` are not
-#   expected, and a body with no such section misses every path. null where the paths cannot be known: the
+#   folder, `<skill folder>/<name>/`. `skills-lock.json`, `CHANGELOG.md` and a
+#   path any profile `Baselines:` glob matches are not expected, and a body
+#   with no such section misses every path. null where the paths cannot be known: the
 #   checkout is not on the PR's head branch, the base does not resolve, or a
 #   folder mention meets a lock that cannot be read (no answer, not an outline
 #   that misses nothing).

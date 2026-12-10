@@ -225,6 +225,14 @@ check "the changed screens still show, and the run set reads Not taken" \
   "$(cat "$(jq -r .section_file <<<"$out")")"
 check "and nothing was pushed" "$before" "$(git -C "$borigin" rev-parse ship-screenshots)"
 
+git clone -q "$b" "$t/ab" && git -C "$t/ab" remote set-url origin "https://dev.azure.com/org/proj/_git/shots"
+out=$(cd "$t/ab" && bash "$mech" 20 push "$t/b1" --head "$HEAD_B" --lead "Shell screens." --baselines "e2e/a-snapshots/new.png" 2>/dev/null); rc=$?
+check_rc "an ADO push with --baselines is an answer" 0 "$rc"
+check "it names the changed baselines without pictures, and the run set Not taken" \
+  "$(printf '%s\n' 'Shell screens.' '' 'Changed screens: 1 added, 0 modified, 0 deleted.' '' \
+    '`e2e/a-snapshots/new.png`, added' '' 'Not taken: host has no image hosting.')" \
+  "$(cat "$(jq -r .section_file <<<"$out")")"
+
 out=$(brun 20 push "$t/b1" --head "$H1" --lead x --baselines "e2e/**/*.png" 2>&1); rc=$?
 check_rc "a head this clone does not hold is a failure, not an empty change" 1 "$rc"
 

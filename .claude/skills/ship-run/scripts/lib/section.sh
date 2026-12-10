@@ -43,19 +43,20 @@ ship_profile_line() { # <heading> <label> [<file>]
 }
 
 # ship_verifications [<file>]: the `### <name>` blocks under `## Verification`
-# in <file>, or stdin, as a JSON array of {name, leg, paths, teardown}: the
-# `Also proven by CI:`, `Paths:` and `Teardown:` lines, null where absent, tabs
-# flattened to spaces, trailing whitespace dropped. A repeated `Teardown:` line
-# adds to the list (`, `); any other repeated line, the last wins.
+# in <file>, or stdin, as a JSON array of {name, leg, paths, teardown,
+# baselines}: the `Also proven by CI:`, `Paths:`, `Teardown:` and `Baselines:`
+# lines, null where absent, tabs flattened to spaces, trailing whitespace
+# dropped. A repeated `Teardown:` line adds to the list (`, `); any other
+# repeated line, the last wins.
 ship_verifications() {
   ship_section Verification "$@" | awk '
     /^### / { sub(/^### /, ""); sub(/[ \t\r]+$/, ""); print "name\t" $0; next }
-    /^(Also proven by CI|Paths|Teardown): / {
+    /^(Also proven by CI|Paths|Teardown|Baselines): / {
       k = substr($0, 1, index($0, ":") - 1); v = substr($0, index($0, ":") + 2)
       sub(/[ \t\r]+$/, "", v); gsub(/\t/, " ", v)
-      print (k == "Paths" ? "paths" : k == "Teardown" ? "teardown" : "leg") "\t" v
+      print (k == "Paths" ? "paths" : k == "Teardown" ? "teardown" : k == "Baselines" ? "baselines" : "leg") "\t" v
     }' | jq -Rs 'reduce (split("\n")[] | select(. != "") | split("\t") | [.[0], (.[1:] | join("\t"))]) as $r ([];
-      if $r[0] == "name" then . + [{name: $r[1], leg: null, paths: null, teardown: null}]
+      if $r[0] == "name" then . + [{name: $r[1], leg: null, paths: null, teardown: null, baselines: null}]
       elif length == 0 then .
       elif $r[0] == "teardown" and .[-1].teardown != null then .[-1].teardown += ", " + $r[1]
       else .[-1][$r[0]] = $r[1] end)'
