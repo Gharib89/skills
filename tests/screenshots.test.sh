@@ -233,6 +233,19 @@ check "it names the changed baselines without pictures, and the run set Not take
     '`e2e/a-snapshots/new.png`, added' '' 'Not taken: host has no image hosting.')" \
   "$(cat "$(jq -r .section_file <<<"$out")")"
 
+# A baseline path with a space and a non-ASCII letter keeps its name verbatim
+# and is percent-encoded only in its link.
+git -C "$b" checkout -q -b feat/screens-2 main
+mkdir -p "$b/e2e/c-snapshots" && echo odd > "$b/e2e/c-snapshots/sign in é.png"
+git -C "$b" add -A && git -C "$b" commit -q -m odd
+HEAD_C=$(git -C "$b" rev-parse HEAD)
+git -C "$b" checkout -q main
+out=$(brun 20 push "$t/b1" --head "$HEAD_C" --lead "Shell screens." --baselines "e2e/c-snapshots/*.png" 2>/dev/null)
+check "an odd baseline path is named as committed" '["e2e/c-snapshots/sign in é.png"]' "$(jq -c .baselines.added <<<"$out")"
+check "and linked percent-encoded" \
+  "![sign in é.png](https://github.com/acme/shots/blob/$HEAD_C/e2e/c-snapshots/sign%20in%20%C3%A9.png?raw=true)" \
+  "$(sed -n 7p "$(jq -r .section_file <<<"$out")")"
+
 out=$(brun 20 push "$t/b1" --head "$H1" --lead x --baselines "e2e/**/*.png" 2>&1); rc=$?
 check_rc "a head this clone does not hold is a failure, not an empty change" 1 "$rc"
 

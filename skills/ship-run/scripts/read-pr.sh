@@ -47,10 +47,9 @@ missing=$(ship_template_missing "$(jq -r '.body // ""' <<<"$pull")") || missing=
 # `## Screenshots`, so it is left out of the paths the outline owes (#1630).
 outline=null
 specs=(":/")
-while IFS= read -r g; do
-  [ -z "$g" ] || specs+=(":(top,exclude,glob)$g")
-done < <(ship_verifications "$(ship_profile_path)" 2>/dev/null \
-  | jq -r '.[].baselines // empty | split(",")[] | gsub("^\\s+|\\s+$"; "") | select(. != "")' 2>/dev/null)
+while IFS= read -r line; do
+  mapfile -t -O "${#specs[@]}" specs < <(ship_glob_specs top,exclude,glob "$line")
+done < <(ship_verifications "$(ship_profile_path)" 2>/dev/null | jq -r '.[].baselines // empty' 2>/dev/null)
 head_ref=$(jq -r '.head_ref // ""' <<<"$pull")
 if [ -n "$head_ref" ] && [ "$(git symbolic-ref -q --short HEAD 2>/dev/null)" = "$head_ref" ] \
    && base=$(ship_base_ref --local) && paths=$(git -c core.quotepath=off diff --name-only "$base...HEAD" -- "${specs[@]}" 2>/dev/null); then

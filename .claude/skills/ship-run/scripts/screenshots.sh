@@ -8,8 +8,8 @@
 #       `<pr>/<head>/<name>.png`, <head> the commit the Verification ran on and
 #       <text> its `Screenshots:` line, and write the section beside <dir>.
 #       <globs> is the block's `Baselines:` line, comma-separated git `:(glob)`
-#       pathspecs: the files under them that differ between the merge base of
-#       the base branch and <head> lead the section as the changed screens
+#       pathspecs: the files they match that differ between <head> and its
+#       merge base with the base branch lead the section as the changed screens
 #   screenshots <pr> prune
 #       drop every `<pr>/<head>/` set but the newest head's; `merge` runs the
 #       same step after the merge
@@ -79,14 +79,14 @@ ship_detect_host || ship_tooling "no origin remote a host can be read from"
 
 baselines=null
 if [ -n "$globs" ]; then
-  specs=()
-  IFS=, read -r -a parts <<<"$globs"
-  for g in "${parts[@]}"; do
-    g="${g#"${g%%[![:space:]]*}"}"; g="${g%"${g##*[![:space:]]}"}"
-    [ -z "$g" ] || specs+=(":(top,glob)$g")
-  done
+  mapfile -t specs < <(ship_glob_specs top,glob "$globs")
   [ ${#specs[@]} -gt 0 ] || ship_tooling "$usage"
-  base_ref=$(ship_base_ref) && base=$(git merge-base "$base_ref" "$head" 2>/dev/null) \
+  base_ref=$(ship_base_ref) || ship_fail "cannot find the base branch"
+  # Fetched first, so a base that moved since the branch merged it in does not
+  # count the base's own baseline changes as the PR's. Best effort: a host this
+  # clone cannot fetch from still has its last-fetched base to diff against.
+  git fetch -q origin "${base_ref#origin/}" 2>/dev/null || :
+  base=$(git merge-base "$base_ref" "$head" 2>/dev/null) \
     || ship_fail "cannot find the merge base of $head on the base branch"
   # Piped, not captured: a shell variable cannot hold the NUL separators.
   baselines=$(git -c core.quotepath=off diff -z --no-renames --name-status "$base" "$head" -- "${specs[@]}" \
@@ -156,15 +156,17 @@ ship_screenshots_publish "ship-screenshots: $pr $head" _add_pngs \
 images=$(for f in "${pngs[@]}"; do printf '%s\n' "${f##*/}"; done | jq -Rsc \
   --arg base "https://github.com/$SHIP_REPO_SLUG/blob/$SHIP_SCREENSHOTS_COMMIT/$pr/$head/" \
   'split("\n") | map(select(. != "") | {name: ., url: ($base + @uri "\(.)" + "?raw=true")})')
+fold=true
+[ "$baselines" != null ] || [ ${#pngs[@]} -gt 3 ] || fold=false
 {
   printf '%s\n\n' "$lead"
   if [ "$baselines" = null ]; then
-    [ ${#pngs[@]} -le 3 ] || printf '<details>\n<summary>%s screenshots</summary>\n\n' "${#pngs[@]}"
+    ! $fold || printf '<details>\n<summary>%s screenshots</summary>\n\n' "${#pngs[@]}"
   else
     changed_part true
     printf '\n<details>\n<summary>Screenshots from the run: %s</summary>\n\n' "${#pngs[@]}"
   fi
   jq -r '.[] | "**\(.name)**\n\n![\(.name)](\(.url))\n"' <<<"$images" | sed '$d'
-  [ ${#pngs[@]} -le 3 ] && [ "$baselines" = null ] || printf '\n</details>\n'
+  ! $fold || printf '\n</details>\n'
 } > "$section" || ship_tooling "cannot write $section"
 answer "$SHIP_SCREENSHOTS_COMMIT" "$images" ""

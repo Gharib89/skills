@@ -61,3 +61,16 @@ ship_verifications() {
       elif $r[0] == "teardown" and .[-1].teardown != null then .[-1].teardown += ", " + $r[1]
       else .[-1][$r[0]] = $r[1] end)'
 }
+
+# ship_glob_specs <magic> <line>: a Verification's comma-separated globs
+# (`Paths:`, `Baselines:`) as git pathspecs, one `:(<magic>)<glob>` per line,
+# each glob trimmed and empty entries skipped. `glob` magic keeps `*` inside one
+# directory and lets `**` cross them.
+ship_glob_specs() {
+  local g; local -a entries
+  IFS=, read -r -a entries <<<"$2"
+  for g in "${entries[@]}"; do
+    g="${g#"${g%%[![:space:]]*}"}"; g="${g%"${g##*[![:space:]]}"}"
+    [ -z "$g" ] || printf ':(%s)%s\n' "$1" "$g"
+  done
+}

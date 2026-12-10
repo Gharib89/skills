@@ -29,29 +29,31 @@ screenshots <pr> push <scratch>/screenshots/<head> --head <head> --lead "<the Sc
 It pushes every PNG to the orphan branch `ship-screenshots` under
 `<pr>/<head>/` (ADR 0026), never the PR branch, and writes the section file it
 answers with as `section_file`: the line's text, then each image under its file
-name, folded into a `<details>` block past three. Write it with
+name, folded into a `<details>` block past three (always, where `Baselines:`
+is set). Write it with
 `update-pr-body <pr> --section Screenshots --drop-records --body-file
 <section_file>`, since a fold left by the previous set would otherwise stay.
 
 **Changed screens.** Where the block also carries `Baselines:`, pass its text
-as `--baselines`. The section then leads with the committed screenshot
-baselines those globs match that differ between the merge base and `<head>`:
-a count line, then each in path order, an added one as its new picture, a
+as `--baselines`. The section then leads with the committed baselines those
+globs match that differ between `<head>` and its merge base with the base
+branch, and the answer's `baselines` lists them. The part opens with a count
+line, then each baseline in path order: an added one as its head picture, a
 modified one as a before and after table, a deleted one by name. Past three
-they fold into one `<details>` per folder. Each picture links to the file on
-its own commit (the merge base for a before, `<head>` for an after), so
-baselines are never pushed to `ship-screenshots`. With none changed the part is
-the one line `No screenshot baseline changed.`. The run's set follows in its
-own `<details>`, always folded, or as its `Not taken:` line. The answer's
-`baselines` lists what changed; on Azure DevOps the part names them without
-pictures. Every push re-reads them at the `<head>` it is given, and `read-pr`'s
-`outline_missing` expects no mention of a path a `Baselines:` glob matches.
+they fold into one `<details>` per folder; with none changed the part is the
+one line `No screenshot baseline changed.` Each picture links to the file on
+its own commit, so baselines are never pushed to `ship-screenshots` and need no
+prune. Every push re-reads them at the `<head>` it is given. `read-pr`'s
+`outline_missing` does not require the Change outline to mention a path a
+`Baselines:` glob matches, since this section shows it.
 
 **None taken.** A `not_taken` answer (no PNG written, or a host with no image
 hosting: Azure DevOps), or an entry that took its `Without it:` and never ran,
-makes the section `Not taken: <why>.`: `push` writes its own, and for an entry
-that never ran, write that line to a file and publish it with the same
-`update-pr-body` call. Either way, add
+makes the section end in `Not taken: <why>.`: `push` writes its own, after the
+changed screens where `Baselines:` is set. For an entry that never ran, write
+that line to a file and publish it with the same `update-pr-body` call; where
+`Baselines:` is set, run `push` with the empty folder instead, so the changed
+screens still lead, and name the real why below. Either way, add
 `- Screenshots not taken: <why>` to `## Needs attention`. The run carries on.
 
 ## Pruning them (phase 9)
