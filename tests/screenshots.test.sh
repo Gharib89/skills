@@ -226,7 +226,7 @@ check "the changed screens still show, and the run set reads Not taken" \
 check "and nothing was pushed" "$before" "$(git -C "$borigin" rev-parse ship-screenshots)"
 
 git clone -q "$b" "$t/ab" && git -C "$t/ab" remote set-url origin "https://dev.azure.com/org/proj/_git/shots"
-out=$(cd "$t/ab" && bash "$mech" 20 push "$t/b1" --head "$HEAD_B" --lead "Shell screens." --baselines "e2e/a-snapshots/new.png" 2>/dev/null); rc=$?
+out=$(cd "$t/ab" && GIT_TERMINAL_PROMPT=0 bash "$mech" 20 push "$t/b1" --head "$HEAD_B" --lead "Shell screens." --baselines "e2e/a-snapshots/new.png" 2>/dev/null); rc=$?
 check_rc "an ADO push with --baselines is an answer" 0 "$rc"
 check "it names the changed baselines without pictures, and the run set Not taken" \
   "$(printf '%s\n' 'Shell screens.' '' 'Changed screens: 1 added, 0 modified, 0 deleted.' '' \

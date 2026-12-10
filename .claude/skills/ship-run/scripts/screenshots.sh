@@ -79,13 +79,15 @@ ship_detect_host || ship_tooling "no origin remote a host can be read from"
 
 baselines=null
 if [ -n "$globs" ]; then
-  mapfile -t specs < <(ship_glob_specs top,glob "$globs")
+  specs=()
+  while IFS= read -r s; do specs+=("$s"); done < <(ship_glob_specs top,glob "$globs")
   [ ${#specs[@]} -gt 0 ] || ship_tooling "$usage"
   base_ref=$(ship_base_ref) || ship_fail "cannot find the base branch"
   # Fetched first, so a base that moved since the branch merged it in does not
   # count the base's own baseline changes as the PR's. Best effort: a host this
   # clone cannot fetch from still has its last-fetched base to diff against.
-  git fetch -q origin "${base_ref#origin/}" 2>/dev/null || :
+  git fetch -q origin "${base_ref#origin/}" 2>/dev/null \
+    || printf 'screenshots: cannot fetch %s; diffing against its last fetch\n' "$base_ref" >&2
   base=$(git merge-base "$base_ref" "$head" 2>/dev/null) \
     || ship_fail "cannot find the merge base of $head on the base branch"
   # Piped, not captured: a shell variable cannot hold the NUL separators.

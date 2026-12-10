@@ -48,7 +48,7 @@ missing=$(ship_template_missing "$(jq -r '.body // ""' <<<"$pull")") || missing=
 outline=null
 specs=(":/")
 while IFS= read -r line; do
-  mapfile -t -O "${#specs[@]}" specs < <(ship_glob_specs top,exclude,glob "$line")
+  while IFS= read -r s; do specs+=("$s"); done < <(ship_glob_specs top,exclude,glob "$line")
 done < <(ship_verifications "$(ship_profile_path)" 2>/dev/null | jq -r '.[].baselines // empty' 2>/dev/null)
 head_ref=$(jq -r '.head_ref // ""' <<<"$pull")
 if [ -n "$head_ref" ] && [ "$(git symbolic-ref -q --short HEAD 2>/dev/null)" = "$head_ref" ] \
