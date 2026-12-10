@@ -6,3 +6,7 @@ Ship pushes the screenshots of a UI change to an orphan branch, `ship-screenshot
 
 - Commit the PNGs to the PR branch: simplest link, but binaries accumulate in the default branch.
 - Link a CI artifact: not inline, expires, and needs a CI leg that runs the browser.
+
+## Amended by #1630
+
+Screenshot baselines the repo commits itself (a profile's `Baselines:` globs) are the exception: they already sit on the PR branch and its base, so the body links each one in place, pinned to the merge base for a before and the head for an after, and nothing is copied to `ship-screenshots` or pruned.

@@ -73,7 +73,7 @@ The optional `Teardown: <what> = <executable>[, <what>...]` line of a ship profi
 _Avoid_: cleanup line
 
 **Screenshots line**:
-The optional `Screenshots: <what the pictures show>` line of a ship profile's Verification entry: its `Run:` writes PNGs of the change into `SHIP_SCREENSHOTS_DIR`, and ship hosts them on the orphan branch `ship-screenshots` and shows the newest head's set in the PR body's `## Screenshots` section. Reviewer evidence, never proof.
+The optional `Screenshots: <what the pictures show>` line of a ship profile's Verification entry: its `Run:` writes PNGs of the change into `SHIP_SCREENSHOTS_DIR`, and ship hosts them on the orphan branch `ship-screenshots` and shows the newest head's set in the PR body's `## Screenshots` section. With the entry's optional `Baselines: <globs>` line, the committed screenshot baselines the PR changed lead that section, linked in place on their commits. Reviewer evidence, never proof.
 _Avoid_: screenshot axis, capture step
 
 **Audit isolation recipe**:

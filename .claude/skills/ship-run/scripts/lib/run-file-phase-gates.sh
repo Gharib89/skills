@@ -307,22 +307,19 @@ covers() { # covers <stamp> <head>
     c=${p[1]}
   done
 }
-# A Verification's `Paths:` globs, comma-separated, as git `:(glob)` pathspecs,
-# where `*` stays inside one directory and `**` crosses them. True when no file
-# they match changed between the stamp and the head; a failed diff is a change,
-# and a glob matching no file at either head (a typo, `None.`) proves nothing.
+# A Verification's `Paths:` globs as `ship_glob_specs` pathspecs. True when no
+# file they match changed between the stamp and the head; a failed diff is a
+# change, and a glob matching no file at either head (a typo, `None.`) proves
+# nothing.
 untouched() { # untouched <stamp> <head> <paths>
-  local g s h empty globs=() specs=()
+  local g s h empty specs=()
   s=$(commit_of "$1") && h=$(commit_of "$2") || return 1
   [ -n "$3" ] && empty=$(git hash-object -t tree --stdin </dev/null 2>/dev/null) || return 1
-  IFS=, read -r -a globs <<<"$3"
-  for g in "${globs[@]}"; do
-    g=$(trim_end "${g#"${g%%[![:space:]]*}"}")
-    [ -n "$g" ] || continue
-    ! git diff --quiet "$empty" "$s" -- ":(glob)$g" 2>/dev/null \
-      || ! git diff --quiet "$empty" "$h" -- ":(glob)$g" 2>/dev/null || return 1
-    specs+=(":(glob)$g")
-  done
+  while IFS= read -r g; do
+    ! git diff --quiet "$empty" "$s" -- "$g" 2>/dev/null \
+      || ! git diff --quiet "$empty" "$h" -- "$g" 2>/dev/null || return 1
+    specs+=("$g")
+  done < <(ship_glob_specs glob "$3")
   [ "${#specs[@]}" -gt 0 ] && git diff --quiet "$s" "$h" -- "${specs[@]}" 2>/dev/null
 }
 
