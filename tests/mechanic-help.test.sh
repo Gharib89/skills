@@ -57,7 +57,7 @@ help_case reply-thread   'usage: reply-thread <pr> <thread-id> --body-file <path
 help_case request-review 'usage: request-review <pr> --reviewer <name>'
 help_case resolve-thread 'usage: resolve-thread <pr> <thread-id>'
 help_case run-file      'usage: run-file init <issue|slug> [--scratchpad <dir>] [--rebuild] [--state <n>=<spec>] [--tripwires <t>] [--verifications <v>] [--reviewers <r>] [--legs <l>] [--from-profile [<path>]] [--criteria <file|->] | open <n> | next <n> | close <n> [--result <name>=<word>[: <note>]] [--head <sha>] | skip <n> <reason> | grade <patch|minor|breaking> | gate record <file|-> [--head <sha>] | gate read --head <sha> | gate clean <ci-file|-> --head <sha> | gate summary <pr> | gate admit <clean <ci-file|->|human|waiver> [--ruling <text>] --head <sha> | timing | ran <name>... <where> | prove <test> <path>... [--fix <commit> | --mutant <patch>] <where> [-- <command>...] | probe <ref> <where> -- <command>... | suite <name> <where> -- <command>... | call <why> <where> -- <command>... | note <section> <line>, each taking <where>: --file <path> or --issue <n|slug> [--scratchpad <dir>, default ${XDG_STATE_HOME:-~/.local/state}/ship/<repo key>] resolving <root>/ship-<issue>/run.md'
-help_case screenshots    'usage: screenshots <pr> push <dir> --head <sha> --lead <text> | screenshots <pr> prune'
+help_case screenshots    'usage: screenshots <pr> push <dir> --head <sha> --lead <text> [--baselines <globs>] | screenshots <pr> prune'
 help_case select         'usage: select'
 help_case tooling        'usage: tooling [--install]'
 help_case update-issue-body 'usage: update-issue-body <issue> [--repo <owner>/<repo>] --section <name> --body-file <path>'

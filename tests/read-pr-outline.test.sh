@@ -173,6 +173,25 @@ reset; pr_body $'## Change outline\na.sh b.sh docs/n.md\n' fix/codex-copy-1
 check "a basename covers its source and both copies" '[]' "$(missing)"
 g -C "$repo" checkout -q fix/thing-1
 
+# A changed screenshot baseline that a profile `Baselines:` glob matches is
+# shown in `## Screenshots`, so the outline owes it no mention (#1630); a path
+# the globs do not match is still owed.
+g -C "$repo" checkout -q -b fix/baselines-1
+mkdir -p "$repo/e2e/shell.spec.ts-snapshots"
+echo b > "$repo/e2e/shell.spec.ts-snapshots/sign-in.png"
+echo b > "$repo/e2e/x.ts"
+g -C "$repo" add -A && g -C "$repo" commit -q -m baselines >/dev/null 2>&1
+base_body=$'## Change outline\na.sh b.sh docs/n.md\n'
+reset; pr_body "$base_body" fix/baselines-1
+check "with no profile, a changed baseline is owed a mention" \
+  '["e2e/shell.spec.ts-snapshots/sign-in.png","e2e/x.ts"]' "$(missing)"
+mkdir -p "$repo/docs/agents"
+printf '## Verification\n\n### web\n\nScreenshots: the screens.\nBaselines: e2e/**/*-snapshots/**/*.png, nothing/*.png\n' > "$repo/docs/agents/ship.md"
+reset; pr_body "$base_body" fix/baselines-1
+check "a path a Baselines: glob matches is not owed; an unmatched one still is" '["e2e/x.ts"]' "$(missing)"
+rm -r "$repo/docs/agents"
+g -C "$repo" checkout -q fix/thing-1
+
 g -C "$repo" checkout -q main
 reset; pr_body "$all"
 check "a checkout on another branch is null, not a diff against nothing" 'null' "$(missing)"
