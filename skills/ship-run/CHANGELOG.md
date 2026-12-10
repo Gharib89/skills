@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.107.0 (2026-12-10)
+
+### Features
+
+- **ship-run**: Lead ## Screenshots with the screenshot baselines a PR changed
+  ([#1632](https://github.com/Gharib89/skills/pull/1632),
+  [`bee1906`](https://github.com/Gharib89/skills/commit/bee190631889c189432ed268be5a1481db6239ae))
+
+
 ## v0.106.0 (2026-12-09)
 
 ### Features
