@@ -165,6 +165,7 @@ for c in skills .claude/skills; do
 done
 check "a top-level skill script without its exec bit fails, a sourced helper passes" \
   "not executable: skills/ship-run/scripts/entry.sh, which the skill calls directly: chmod +x it in both trees" "$(out_of "$d")"
+check_rc "a top-level skill script without its exec bit exits 1" 1 "$(rc_of "$d")"
 
 d="$fixture/nolock"; mkdir -p "$d"
 check_rc "a tree with no lock is tooling" 2 "$(rc_of "$d")"
