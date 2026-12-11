@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.107.1 (2026-12-11)
+
+### Bug Fixes
+
+- **ship-run**: Ship audit-ledger.sh executable, and check every top-level skill script is
+  ([#1637](https://github.com/Gharib89/skills/pull/1637),
+  [`f1e343a`](https://github.com/Gharib89/skills/commit/f1e343affcaa5928dd5a5f97f4825563abdedaad))
+
+
 ## v0.107.0 (2026-12-10)
 
 ### Features
