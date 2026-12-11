@@ -153,6 +153,19 @@ else
   skipped "an unreadable .gitattributes is tooling"
 fi
 
+# A top-level script under scripts/ is an entry point a skill's prose calls
+# directly; a sourced helper (lib/, a *.d/ folder, _lib.sh) needs no bit (#1635).
+d=$(tree noexec)
+for c in skills .claude/skills; do
+  mkdir -p "$d/$c/ship-run/scripts/lib"
+  printf '#!/usr/bin/env bash\n' > "$d/$c/ship-run/scripts/entry.sh"
+  printf '#!/usr/bin/env bash\n' > "$d/$c/ship-run/scripts/_lib.sh"
+  printf '#!/usr/bin/env bash\n' > "$d/$c/ship-run/scripts/lib/core.sh"
+  chmod 644 "$d/$c/ship-run/scripts/entry.sh"
+done
+check "a top-level skill script without its exec bit fails, a sourced helper passes" \
+  "not executable: skills/ship-run/scripts/entry.sh, which the skill calls directly: chmod +x it in both trees" "$(out_of "$d")"
+
 d="$fixture/nolock"; mkdir -p "$d"
 check_rc "a tree with no lock is tooling" 2 "$(rc_of "$d")"
 
