@@ -41,6 +41,12 @@ for s in $skills; do
   diff <(cd "skills/$s" && find . -type f -perm -u+x | sort) \
        <(cd ".claude/skills/$s" && find . -type f -perm -u+x | sort) \
     || { echo "executable bits differ between skills/$s and .claude/skills/$s"; rc=1; }
+  # A top-level script is an entry point the skill's prose calls directly, so it
+  # ships executable; sourced helpers sit in subfolders or are named _lib.sh (#1635).
+  for f in "skills/$s"/scripts/*.sh; do
+    [ -f "$f" ] && [ "${f##*/}" != _lib.sh ] && [ ! -x "$f" ] || continue
+    echo "not executable: $f, which the skill calls directly: chmod +x it in both trees"; rc=1
+  done
 done
 
 # The workflow keeps its literal list, since a job's `if:` cannot read a file;
