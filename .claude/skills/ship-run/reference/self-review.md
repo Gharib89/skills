@@ -51,7 +51,7 @@ added line; a new pattern matcher is worth cases that must be refused (a
 near-miss token, quoted, indented, unbalanced and unreadable input); and a new
 refusal, validator or recovery path owes its test a refused input, an asserted
 exit status and red under a verdict-flipping mutant, which the fix-reverted run
-misses (#1590, #1622, #1637).
+misses.
 
 ## The self-review loop
 
