@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.110.1 (2026-12-13)
+
+### Bug Fixes
+
+- **ship-run**: Outline check counts a basename mention under BSD awk
+  ([#1649](https://github.com/Gharib89/skills/pull/1649),
+  [`7ce201e`](https://github.com/Gharib89/skills/commit/7ce201e7e552ab0a02d44e7a44301545b8f396d5))
+
+
 ## v0.110.0 (2026-12-13)
 
 ### Features
