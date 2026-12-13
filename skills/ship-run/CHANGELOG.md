@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.107.2 (2026-12-13)
+
+### Bug Fixes
+
+- **ship-run**: Gate record refuses a verdict outside pass, fail, unavailable
+  ([#1644](https://github.com/Gharib89/skills/pull/1644),
+  [`65629d3`](https://github.com/Gharib89/skills/commit/65629d372b8f966307d410bd3220937fac2e9e64))
+
+
 ## v0.107.1 (2026-12-11)
 
 ### Bug Fixes
