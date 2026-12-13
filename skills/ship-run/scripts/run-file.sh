@@ -25,6 +25,7 @@
 #   run-file suite <name> <where> -- <command>...
 #   run-file call <why> <where> -- <command>...
 #   run-file note <section> <line> <where>
+#   run-file retract criterion <n>|ran <name> <reason> <where>
 #   <where>: --file <path> | --issue <n|slug> [--scratchpad <dir>]
 #
 # The record root is `${XDG_STATE_HOME:-~/.local/state}/ship/<repo key>`,
@@ -149,6 +150,7 @@
 # other as unmet (#853: `met at <sha>:`). Under `Criteria`, a <line> not opening
 # on `Criterion <n>: ` is written `- <n>: <line>`, <n> the number after the
 # highest entry, the new criterion a phase-1 rewrite owes (#863).
+# `retract`, its stdout too: lib/run-file-verb-retract.sh's header.
 #
 # Reaches no host and writes only the record root, except through the command
 # `probe` is given, which may do either. `close 4` reads the checkout's git
@@ -256,7 +258,7 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: run-file init <issue|slug> [--scratchpad <dir>] [--rebuild] [--state <n>=<spec>] [--tripwires <t>] [--verifications <v>] [--reviewers <r>] [--legs <l>] [--from-profile [<path>]] [--criteria <file|->] | open <n> | next <n> | close <n> [--result <name>=<word>[: <note>]] [--head <sha>] | skip <n> <reason> | grade <patch|minor|breaking> | gate record <file|-> [--head <sha>] | gate read --head <sha> | gate clean <ci-file|-> --head <sha> | gate summary <pr> | gate admit <clean <ci-file|->|human|waiver> [--ruling <text>] --head <sha> | timing | ran <name>... <where> | prove <test> <path>... [--fix <commit> | --mutant <patch>] <where> [-- <command>...] | probe <ref> <where> -- <command>... | suite <name> <where> -- <command>... | call <why> <where> -- <command>... | note <section> <line>, each taking <where>: --file <path> or --issue <n|slug> [--scratchpad <dir>, default ${XDG_STATE_HOME:-~/.local/state}/ship/<repo key>] resolving <root>/ship-<issue>/run.md'
+usage='usage: run-file init <issue|slug> [--scratchpad <dir>] [--rebuild] [--state <n>=<spec>] [--tripwires <t>] [--verifications <v>] [--reviewers <r>] [--legs <l>] [--from-profile [<path>]] [--criteria <file|->] | open <n> | next <n> | close <n> [--result <name>=<word>[: <note>]] [--head <sha>] | skip <n> <reason> | grade <patch|minor|breaking> | gate record <file|-> [--head <sha>] | gate read --head <sha> | gate clean <ci-file|-> --head <sha> | gate summary <pr> | gate admit <clean <ci-file|->|human|waiver> [--ruling <text>] --head <sha> | timing | ran <name>... <where> | prove <test> <path>... [--fix <commit> | --mutant <patch>] <where> [-- <command>...] | probe <ref> <where> -- <command>... | suite <name> <where> -- <command>... | call <why> <where> -- <command>... | note <section> <line> | retract criterion <n>|ran <name> <reason>, each taking <where>: --file <path> or --issue <n|slug> [--scratchpad <dir>, default ${XDG_STATE_HOME:-~/.local/state}/ship/<repo key>] resolving <root>/ship-<issue>/run.md'
 ship_help "$usage" "$@"
 ship_args "$usage" arg "$@"
 verb=$1; shift

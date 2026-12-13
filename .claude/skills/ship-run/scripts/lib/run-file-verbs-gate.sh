@@ -323,6 +323,7 @@ note)
   if [ "$sect" = Criteria ] && ! [[ $text =~ $attest ]]; then
     n=$(ship_section Criteria "$file" | awk '/^- [1-9][0-9]*: / { v = substr($0, 3) + 0; if (v > m) m = v } END { print m + 1 }')
     text="- $n: $text"
+    added=$n
   fi
   case $text in Criterion*) [[ $text =~ $crit ]] || ship_fail "a Criterion line is \`Criterion <n>: met: <proof>\` or \`Criterion <n>: not met: <reason>\`, the form gate clean reads: $text" ;; esac
   # The local review a run takes past a reviewer's cap, or after a docs-only end
@@ -335,7 +336,13 @@ note)
     local_review_ok "$text" || ship_fail "a $kind line is \`$kind: <reviewer>: tree unchanged at <sha>: local review <report file>: <result>\`, its Report file non-empty, the form close 7 and gate clean read: $text" ;;
   esac
   append_to_section "## $sect" "$text"
+  # Marks the entry as one a run added, the only kind `retract` withdraws.
+  [ -z "${added:-}" ] || append_to_section "## Criteria" "Added: $added"
   jq -cn --arg f "$file" --arg s "$sect" --arg l "$text" '{run_file: $f, section: $s, line: $l}'
+  ;;
+retract)
+  # shellcheck source=run-file-verb-retract.sh
+  source "$SHIP_SCRIPTS/lib/run-file-verb-retract.sh"
   ;;
 *)
   ship_tooling "$usage"

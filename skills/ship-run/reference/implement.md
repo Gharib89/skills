@@ -46,9 +46,8 @@ nothing, and settles the
 effective spec by [spec precedence](#phase-1-spec-precedence): the body's
 criteria, less each a later `writer: true` brief or comment drops or revises,
 plus the criteria it adds. `run-file init <issue> --from-profile --criteria -`
-takes that text as a quoted heredoc, so the shell expands none of the issue's
-words, a form that works only before isolation: an isolated session passes
-`--criteria <file>`
+takes that text as a quoted heredoc, a form that works only before isolation: an
+isolated session passes `--criteria <file>`
 ([context-discipline.md](context-discipline.md#once-isolated)). Init records
 each checkbox line, or a criteria heading's top-level list lines where it holds
 no checkbox, as a `## Criteria` entry, so pass the text with its headings and
@@ -56,9 +55,9 @@ write each criterion a brief or comment adds under the issue's criteria heading,
 in that list's form. Phase 0 reuses this read. A free-text run has no issue,
 passes none, and notes criteria a later phase can check, each with `run-file
 note Criteria <text>`. A phase-1 anchor rewrite that changes a criterion adds
-each replacement criterion with `run-file note Criteria <text>`, which writes
-it under the next number, owing its own line, and the original's `Criterion`
-line names them.
+each replacement likewise, under the next number, owing its own line, and
+the original's `Criterion` line names them. A mistaken `note Criteria` or `ran`
+is withdrawn with `run-file retract`, never recorded as met or hand-edited.
 
 Every entry is owed one line, anywhere in the file, written as the run settles
 it: `Criterion <n>: met: <proof>`, the proof a test, a command or a grep, never
