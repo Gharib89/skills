@@ -80,7 +80,8 @@
 # been skipped, `close 3 --result` still records, without re-opening phase 3,
 # and leaves phase 3's row as it was. `gate record`
 # appends the local gate's verdict (`unavailable` where its `gates` hold no
-# `secrets` result), the head it ran on and the verdict JSON's
+# `secrets` result; exit 1, nothing appended, for a one-word verdict outside
+# `pass`, `fail`, `unavailable`, exit 2 for one that is not one word), the head it ran on and the verdict JSON's
 # `gates` object (compact, one line, absent when the JSON has none) to a
 # `Local gate` section; `gate read` answers whether the head the run is at is
 # still the one that verdict covers, and returns the gates the merge gate cites

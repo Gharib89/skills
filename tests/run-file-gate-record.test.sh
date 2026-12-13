@@ -62,8 +62,9 @@ check_rc "a verdict with a space in it is malformed" 2 "$(printf '{"verdict":"no
 # Run file as it was.
 held=$(cat "$fg")
 for w in deferred-to-ci banana; do
-  err=$(printf '{"verdict":"%s","gates":{"secrets":"pass"}}' "$w" | inerr "$repo" gate record - --file "$fg")
-  check_rc "a verdict of $w is refused" 1 "$(printf '{"verdict":"%s","gates":{"secrets":"pass"}}' "$w" | inrc "$repo" gate record - --file "$fg")"
+  body=$(printf '{"verdict":"%s","gates":{"secrets":"pass"}}' "$w")
+  err=$(inerr "$repo" gate record - --file "$fg" <<<"$body")
+  check_rc "a verdict of $w is refused" 1 "$(inrc "$repo" gate record - --file "$fg" <<<"$body")"
   check "the refusal names $w and the allowed words" 1 "$(grep -cE "$w.*pass.*fail.*unavailable" <<<"$err")"
   check "a refused $w leaves the Run file unchanged" "$held" "$(cat "$fg")"
 done
