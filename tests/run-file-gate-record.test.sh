@@ -57,6 +57,22 @@ check_rc "gate JSON with no verdict is malformed" 2 "$(printf '{"base":"x"}' | i
 check_rc "a gate file that is not there is malformed" 2 "$(inrc "$repo" gate record "$tmp/nope.json" --file "$fg")"
 check_rc "a verdict with a space in it is malformed" 2 "$(printf '{"verdict":"not ok"}' | inrc "$repo" gate record - --file "$fg")"
 
+# #1636: the verdict is the gate's own word, one of pass | fail | unavailable. A
+# per-check status such as deferred-to-ci is no verdict, and a refusal leaves the
+# Run file as it was.
+held=$(cat "$fg")
+for w in deferred-to-ci banana; do
+  err=$(printf '{"verdict":"%s","gates":{"secrets":"pass"}}' "$w" | inerr "$repo" gate record - --file "$fg")
+  check_rc "a verdict of $w is refused" 1 "$(printf '{"verdict":"%s","gates":{"secrets":"pass"}}' "$w" | inrc "$repo" gate record - --file "$fg")"
+  check "the refusal names $w and the allowed words" 1 "$(grep -cE "$w.*pass.*fail.*unavailable" <<<"$err")"
+  check "a refused $w leaves the Run file unchanged" "$held" "$(cat "$fg")"
+done
+for w in pass fail unavailable; do
+  check_rc "a verdict of $w still records" 0 "$(printf '{"verdict":"%s","gates":{"secrets":"pass"}}' "$w" | inrc "$repo" gate record - --file "$fg")"
+done
+check "deferred-to-ci checks under a pass verdict record as pass" pass \
+  "$(printf '{"verdict":"pass","gates":{"secrets":"pass","e2e":"deferred-to-ci"}}' | at "$repo" gate record - --file "$fg" | jq -r .verdict)"
+
 # gate read: the last record, and where the head stands against it.
 fr=$(at "$repo" init 41 | jq -r .run_file)
 check_rc "gate read with nothing recorded exits 1" 1 "$(inrc "$repo" gate read --head "$first" --file "$fr")"

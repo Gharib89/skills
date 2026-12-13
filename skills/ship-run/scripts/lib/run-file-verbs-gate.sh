@@ -95,6 +95,10 @@ gate)
     # re-running the gate; only an object counts, and `jq -c` keeps it one line.
     gates=$(jq -rsc 'map(select(type == "object" and (.verdict | type) == "string")) | last | (.gates | select(type == "object")) // empty' <<<"$body" 2>/dev/null)
     [[ $verdict =~ ^[A-Za-z0-9_-]+$ ]] || ship_tooling "the gate's verdict '$verdict' is not one word"
+    # The gate's own contract is pass | fail | unavailable (#1636); a per-check
+    # status such as deferred-to-ci is no verdict, and refusing it here keeps a
+    # hand-written word from surfacing only later, at close 5 and gate clean.
+    case $verdict in pass | fail | unavailable) ;; *) ship_fail "the gate verdict '$verdict' is not one of pass, fail, unavailable (a check reported deferred-to-ci leaves the verdict pass)" ;; esac
     # A run with no secrets result scanned nothing for a credential before the
     # push, so its verdict is no pass, whatever the gate said.
     jq -e 'has("secrets")' >/dev/null 2>&1 <<<"${gates:-null}" || verdict=unavailable
