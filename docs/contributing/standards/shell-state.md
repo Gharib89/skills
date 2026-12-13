@@ -20,12 +20,15 @@ floor.
   every repeat, so one point counted twice. The rule's test fails the middle
   step, or interrupts it, and re-runs. A host write follows "A host create posts
   once" in [shell.md](shell.md).
-- **A state lock is held only around reading and writing local state.** A
-  network call, a call to another agent or tool, SSH, or any call with no bound
-  or a bound longer than the lock's wait timeout runs after the lock is
-  released: release, make the call, take the lock again to record the result,
-  and re-read the state under it before writing, since another writer may have
-  changed it meanwhile. Where two processes could start the same external
+- **A state lock is held only around reading and writing local state.** A call
+  that leaves the machine or waits on another process (a network call, SSH, a
+  call to another agent or tool such as T3 or `gh`), with no bound or whose
+  total time under the lock can exceed the lock's wait timeout (three calls of
+  30 seconds each, though none outlasts a 30-second wait alone), runs after the
+  lock is released: release, make the call, take the lock again to record the
+  result, and re-read the state under it before writing, since another writer
+  may have changed it meanwhile. A local filter such as `jq` stays under the
+  lock. Where two processes could start the same external
   action, claim it under the lock first, with a marker a second starter
   respects, so only the claimant makes the call, and write the result only
   while the claim is still its own. Otherwise every other writer waits on the
