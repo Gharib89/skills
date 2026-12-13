@@ -98,6 +98,30 @@ reset; pr_body "$all"
 check "a grep that fails while matching leaves the paths unknown" 'null' "$(PATH=$shim:$PATH missing)"
 rm "$shim/grep"
 
+# BSD awk refuses a newline in a `-v` value (#1638): the basename matcher must
+# pass the skill folders another way, so a basename mention still counts.
+real_awk=$(command -v awk)
+cat > "$shim/awk" <<STUB
+#!/bin/sh
+prev=
+for a in "\$@"; do
+  case \$prev in -v) case \$a in *'
+'*) echo "awk: newline in string \$a" >&2; exit 2 ;; esac ;; esac
+  prev=\$a
+done
+exec $real_awk "\$@"
+STUB
+chmod +x "$shim/awk"
+reset; pr_body "$all"
+check "an awk that refuses a newline in a -v value still counts a basename mention" '[]' "$(PATH=$shim:$PATH missing)"
+
+# An awk that fails while counting a basename is no verdict that the path is
+# unmentioned: the paths are not known, null.
+printf '#!/bin/sh\ncase "$*" in *"nd = split"*) exit 2 ;; esac\nexec %s "$@"\n' "$real_awk" > "$shim/awk"
+reset; pr_body "$all"
+check "an awk that fails while counting a basename leaves the paths unknown" 'null' "$(PATH=$shim:$PATH missing)"
+rm "$shim/awk"
+
 # A mention is the whole path or a basename that names one changed file, bounded
 # the way ship_paths_cited bounds a path, so a longer token or a shared name does
 # not cover a file it is not.

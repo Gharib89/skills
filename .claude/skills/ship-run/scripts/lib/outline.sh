@@ -75,8 +75,10 @@ _ship_outline_names() { # <text> <path> <paths>
   c=$(ship_paths_cited "$1" "$p") || return 2
   [ -n "$c" ] && return 0
   base=${p##*/}
-  n=$(awk -v b="$base" -v dirs="$(ship_skill_dirs)" '
-    BEGIN { nd = split(dirs, dir, "\n") }
+  # The folder list is multi-line, and BSD awk refuses a newline in a `-v`
+  # value, so it rides in the environment.
+  n=$(SHIP_DIRS=$(ship_skill_dirs) awk -v b="$base" '
+    BEGIN { nd = split(ENVIRON["SHIP_DIRS"], dir, "\n") }
     { all[NR] = $0; has[$0] = 1 }
     END {
       for (i = 1; i <= NR; i++) {
@@ -86,7 +88,7 @@ _ship_outline_names() { # <text> <path> <paths>
           if (index(all[i], dir[j] "/") == 1 && ("skills/" substr(all[i], length(dir[j]) + 2)) in has) mirror = 1
         if (f == b && !mirror) n++
       }
-      print n + 0 }' <<<"$3")
+      print n + 0 }' <<<"$3") || return 2
   [ "$n" -eq 1 ] || return 1
   c=$(ship_paths_cited "$1" "$base") || return 2
   [ -n "$c" ]
