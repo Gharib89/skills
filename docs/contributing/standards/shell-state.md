@@ -31,9 +31,9 @@ floor.
   meanwhile. A local command such as `jq` or `mv` stays under the lock. Where
   two processes could start the same external action, claim it under the lock
   first, with a marker a second starter respects, so only the claimant makes
-  the call, and write the result only while the claim is still its own.
-  Otherwise every other writer waits on the call, and gives up if it outlasts
-  the wait. On #1597 a need-thread start ran
+  the call, and write the result only while the claim is still its own. A call
+  made under the lock makes every other writer wait on it, and each gives up if
+  it outlasts the wait. On #1597 a need-thread start ran
   its T3 calls under the ledger lock, longer than the 30 seconds other writers
   wait; the fix claims the need under the lock, starts the thread unlocked, and
   writes the result under the lock again while the claim is still its own. On
