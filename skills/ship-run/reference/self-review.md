@@ -9,7 +9,7 @@
 
 ## Docs-sync and the writing pass
 
-Docs first, so the review reads their edits in the diff. **Docs-sync fires only
+Docs first. **Docs-sync fires only
 when the public surface or observable behavior changed**: bring the profile's
 `Targets:` in line, folding the edits into this change, a tracker issue's as a
 [drafted section](tracker-targets.md). Skip it for internal refactors, a bugfix
@@ -46,16 +46,17 @@ pattern-matching code, a new test run with its fix reverted, a new refusal,
 validator or recovery path, removed lines with no new home, a fix landed after
 review, a diff that lowers the bar, a contract the change alters, a dependency
 the change adds, and any the repo adds. How deep each goes is
-judgment. Three aids: `dropped-lines` lists removed blocks with no matching
+judgment. Aids: `dropped-lines` lists removed blocks with no matching
 added line; a new pattern matcher is worth cases that must be refused (a
 near-miss token, quoted, indented, unbalanced and unreadable input); and a new
-refusal, validator or recovery path owes its test a refused input, an asserted
-exit status and red under a verdict-flipping mutant, which the fix-reverted run
-misses (#1590, #1622, #1637).
+refusal, validator or recovery path is read against **A validator gets a
+negative control** and **A test asserts exactly what its name claims**, and its
+test goes red under a verdict-flipping mutant, which the fix-reverted run
+misses.
 
 ## The self-review loop
 
-Refactoring belongs to review, so the self-review
+Refactoring belongs to review, so it
 repeats while it finds work. The bound is preflight's `self_review_cap`; after a
 compaction, `preflight none` answers it again.
 
@@ -69,8 +70,8 @@ compaction, `preflight none` answers it again.
   the previous round's **fix-only diff**: write the head into the Run file
   before triaging round `<n>`, where a compaction cannot lose it, commit its
   fixes, and hand the next round `git diff <head>..HEAD`. It
-  is dispatched and triaged as round 1 is, only its diff and
-  [Report file](context-discipline.md#the-run-file) changing.
+  is dispatched with round 1's Standards prompt and triaged as round 1 is, only
+  its diff and [Report file](context-discipline.md#the-run-file) changing.
 - **The loop stops** at the first round whose fix-only diff is empty (no
   finding fixed: each declined, filed or linked, or none raised), or at the
   round the cap allows, its findings dispositioned in full.
