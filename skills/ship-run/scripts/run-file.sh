@@ -25,7 +25,8 @@
 #   run-file suite <name> <where> -- <command>...
 #   run-file call <why> <where> -- <command>...
 #   run-file note <section> <line> <where>
-#   run-file retract criterion <n>|ran <name> <reason> <where>
+#   run-file retract criterion <n> <reason> <where>
+#   run-file retract ran <name> <reason> <where>
 #   <where>: --file <path> | --issue <n|slug> [--scratchpad <dir>]
 #
 # The record root is `${XDG_STATE_HOME:-~/.local/state}/ship/<repo key>`,
