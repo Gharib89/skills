@@ -49,10 +49,9 @@ the change adds, and any the repo adds. How deep each goes is
 judgment. Aids: `dropped-lines` lists removed blocks with no matching
 added line; a new pattern matcher is worth cases that must be refused (a
 near-miss token, quoted, indented, unbalanced and unreadable input); and a new
-refusal, validator or recovery path is read against **A validator gets a
-negative control** and **A test asserts exactly what its name claims**, and its
-test goes red under a verdict-flipping mutant, which the fix-reverted run
-misses.
+refusal, validator or recovery path owes its test a refused input, an asserted
+exit status and red under a verdict-flipping mutant, which the fix-reverted run
+misses (#1590, #1622, #1637).
 
 ## The self-review loop
 
