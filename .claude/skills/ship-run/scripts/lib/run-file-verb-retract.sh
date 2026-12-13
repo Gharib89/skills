@@ -24,7 +24,7 @@
 [ $# -ge 3 ] || ship_tooling "$usage"
 kind=$1 target=$2 reason=$3
 case $kind in criterion | ran) ;; *) ship_tooling "$usage" ;; esac
-case $target in '' | -*) ship_tooling "$usage" ;; esac
+case $target in '') ship_tooling "$usage" ;; esac
 case $reason in '' | -* | '#'* | *$'\n'*) ship_tooling "$usage" ;; esac
 shift 3
 parse_file "$@"

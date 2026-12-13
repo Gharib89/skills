@@ -133,6 +133,11 @@ fresh; printf '%s\n' "- Ran: X at $head" >> "$rf"
 call retract ran X 'prefixed' --file "$rf"
 check_rc "a dash-prefixed Ran line is retracted" 0 "$status"
 check "and keeps its prefix" "- Ran-retracted: X at $head: prefixed" "$(grep 'Ran-retracted' "$rf")"
+# A verification name may begin with `--` (run-file-record.test.sh): retract takes it too.
+fresh; printf '%s\n' "Ran: --dashed at $head" >> "$rf"
+call retract ran --dashed 'wrong run' --file "$rf"
+check_rc "a name that begins with -- is retracted" 0 "$status"
+check "and its line is renamed" "Ran-retracted: --dashed at $head: wrong run" "$(grep 'Ran-retracted' "$rf")"
 # A line whose tail is no sha, and another verification's line, are no target.
 fresh; printf '%s\n' 'Ran: X at not-a-sha' >> "$rf"; held=$(cat "$rf")
 call retract ran X 'near miss' --file "$rf"
