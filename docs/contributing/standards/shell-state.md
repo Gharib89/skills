@@ -20,19 +20,20 @@ floor.
   every repeat, so one point counted twice. The rule's test fails the middle
   step, or interrupts it, and re-runs. A host write follows "A host create posts
   once" in [shell.md](shell.md).
-- **A state lock is held only around reading and writing local state.** A call
-  that leaves the machine or waits on another process (a network call, SSH, a
-  call to another agent or tool such as T3 or `gh`), with no bound or whose
-  total time under the lock can exceed the lock's wait timeout (three calls of
-  30 seconds each, though none outlasts a 30-second wait alone), runs after the
-  lock is released: release, make the call, take the lock again to record the
-  result, and re-read the state under it before writing, since another writer
-  may have changed it meanwhile. A local filter such as `jq` stays under the
-  lock. Where two processes could start the same external
-  action, claim it under the lock first, with a marker a second starter
-  respects, so only the claimant makes the call, and write the result only
-  while the claim is still its own. Otherwise every other writer waits on the
-  call, and gives up if it outlasts the wait. On #1597 a need-thread start ran
+- **A state lock is held only around reading and writing local state.** A call,
+  or a run of calls, that leaves the machine or waits on another process (a
+  network call, SSH, a call to another agent or tool such as T3 or `gh`) runs
+  after the lock is released when it has no bound, or when its total time under
+  the lock can exceed the lock's wait timeout. Three calls of 30 seconds each
+  qualify, though none outlasts a 30-second wait alone. The order is release,
+  make the call, take the lock again to record the result, and re-read the
+  state under it before writing, since another writer may have changed it
+  meanwhile. A local command such as `jq` or `mv` stays under the lock. Where
+  two processes could start the same external action, claim it under the lock
+  first, with a marker a second starter respects, so only the claimant makes
+  the call, and write the result only while the claim is still its own.
+  Otherwise every other writer waits on the call, and gives up if it outlasts
+  the wait. On #1597 a need-thread start ran
   its T3 calls under the ledger lock, longer than the 30 seconds other writers
   wait; the fix claims the need under the lock, starts the thread unlocked, and
   writes the result under the lock again while the claim is still its own. On
