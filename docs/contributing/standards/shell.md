@@ -241,8 +241,8 @@ exceptions bound these rules.
 
 ## State and environment
 
-State writes, caller-set roots, tool probes and the Git floor are in
-[shell-state.md](shell-state.md).
+State writes, state locks, caller-set roots, tool probes and the Git floor are
+in [shell-state.md](shell-state.md).
 
 ## Matching and comparing
 
