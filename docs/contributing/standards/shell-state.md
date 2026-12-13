@@ -1,7 +1,8 @@
 # Standards: shell state and environment
 
 Split from [shell.md](shell.md) for its size limit, and bound by the same
-scope: state writes, caller-set roots, tool probes and the Git floor.
+scope: state writes, state locks, caller-set roots, tool probes and the Git
+floor.
 
 - **A state write made in more than one step commits its mark last.** A ledger,
   cache or log written in steps persists the mark that says a step is done only
@@ -19,6 +20,24 @@ scope: state writes, caller-set roots, tool probes and the Git floor.
   every repeat, so one point counted twice. The rule's test fails the middle
   step, or interrupts it, and re-runs. A host write follows "A host create posts
   once" in [shell.md](shell.md).
+- **A state lock is held only around reading and writing local state.** A
+  network call, a call to another agent or tool, SSH, or any call with no bound
+  or a bound longer than the lock's wait timeout runs after the lock is
+  released: release, make the call, take the lock again to record the result,
+  and re-read the state under it before writing, since another writer may have
+  changed it meanwhile. Where two processes could start the same external
+  action, claim it under the lock first, with a marker a second starter
+  respects, so only the claimant makes the call, and write the result only
+  while the claim is still its own. Otherwise every other writer waits on the
+  call, and gives up if it outlasts the wait. On #1597 a need-thread start ran
+  its T3 calls under the ledger lock, longer than the 30 seconds other writers
+  wait; the fix claims the need under the lock, starts the thread unlocked, and
+  writes the result under the lock again while the claim is still its own. On
+  #1599 the SSH loop over remote machines ran under the posture file's lock
+  with no time limit; the fix runs the loop after unlocking, bounds each call
+  with `sa_bounded`, and takes the lock again to record the machines that
+  answered. The rule's test makes the external call slower than the lock's wait
+  and shows a second writer still gets the lock.
 - **A root the caller can set reaches every call and every generated unit that
   reads under it.** A `--fleet`-style flag, an `XDG_*` variable or
   `CLAUDE_CONFIG_DIR` is passed to each call and written into each unit (a
