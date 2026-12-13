@@ -150,7 +150,7 @@
 # other as unmet (#853: `met at <sha>:`). Under `Criteria`, a <line> not opening
 # on `Criterion <n>: ` is written `- <n>: <line>`, <n> the number after the
 # highest entry, the new criterion a phase-1 rewrite owes (#863).
-# `retract`, its stdout too: lib/run-file-verb-retract.sh's header.
+# `note Criteria` marks its entry `Added: <n>`; see lib/run-file-verb-retract.sh
 #
 # Reaches no host and writes only the record root, except through the command
 # `probe` is given, which may do either. `close 4` reads the checkout's git

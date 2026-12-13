@@ -122,4 +122,24 @@ fresh; call ran X --file "$rf"; call retract ran X 'once' --file "$rf"
 call close 3 --file "$rf" --result X=pass
 check "with every ran retracted, close 3 stamps the checkout's HEAD" "- X: pass at $(g rev-parse HEAD)" "$(grep '^- X: ' "$rf")"
 
+# --- near-miss input ---------------------------------------------------------------
+
+# A fenced `Ran:` line is an example, not a line: it is no target.
+fresh; printf '%s\n' '```' "Ran: X at $head" '```' >> "$rf"; held=$(cat "$rf")
+call retract ran X 'fenced' --file "$rf"
+refused "a Ran line inside a fence" 'no Ran line'
+# A `- ` prefixed line is read as the gates read it, and keeps its prefix.
+fresh; printf '%s\n' "- Ran: X at $head" >> "$rf"
+call retract ran X 'prefixed' --file "$rf"
+check_rc "a dash-prefixed Ran line is retracted" 0 "$status"
+check "and keeps its prefix" "- Ran-retracted: X at $head: prefixed" "$(grep 'Ran-retracted' "$rf")"
+# A line whose tail is no sha, and another verification's line, are no target.
+fresh; printf '%s\n' 'Ran: X at not-a-sha' "Ran: XY at $head" >> "$rf"; held=$(cat "$rf")
+call retract ran X 'near miss' --file "$rf"
+refused "a Ran line with no sha, and a name that only begins with X" 'no Ran line'
+# A fenced Retracted line retracts nothing.
+fresh; call note Criteria 'a mistaken line' --file "$rf"; printf '%s\n' '```' '## Criteria' 'Retracted: 2: decoy' '```' >> "$rf"
+call retract criterion 2 'real' --file "$rf"
+check_rc "a fenced Retracted decoy does not make it already retracted" 0 "$status"
+
 finish

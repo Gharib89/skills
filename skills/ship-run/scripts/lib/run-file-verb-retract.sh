@@ -35,7 +35,7 @@ if [ "$kind" = criterion ]; then
   grep -Eq "^- $target: " <<<"$crit" || ship_fail "no criterion $target in ## Criteria to retract"
   grep -Eq "^Retracted: $target: " <<<"$crit" && ship_fail "criterion $target is already retracted"
   grep -Fxq "Added: $target" <<<"$crit" \
-    || ship_fail "criterion $target came from the issue (init --criteria), which bounds the diff: only a criterion run-file note added can be retracted"
+    || ship_fail "criterion $target has no Added: marker: it came from the issue (init --criteria), which bounds the diff, or from a record written before retract. Only a criterion run-file note added can be retracted"
   append_to_section "## Criteria" "Retracted: $target: $reason"
   jq -cn --arg f "$file" --argjson n "$target" --arg r "$reason" '{run_file: $f, retracted: "criterion", criterion: $n, reason: $r}'
 else
@@ -47,8 +47,7 @@ else
     END { print last + 0 }' "$file") || ship_tooling "cannot read $file"
   [ "$ln" -gt 0 ] || ship_fail "no Ran line for $target to retract"
   at=$(sed -n "${ln}p" "$file")
+  write_line "$ln" "${at/Ran: /Ran-retracted: }: $reason"
   at=${at##* at }
-  rr=$reason awk -v ln="$ln" 'NR == ln { sub(/Ran: /, "Ran-retracted: "); $0 = $0 ": " ENVIRON["rr"] } { print }' "$file" > "$file.t.$$" \
-    && mv "$file.t.$$" "$file" || { rm -f "$file.t.$$"; ship_tooling "cannot write $file"; }
   jq -cn --arg f "$file" --arg nm "$target" --arg h "$at" --arg r "$reason" '{run_file: $f, retracted: "ran", name: $nm, head: $h, reason: $r}'
 fi
