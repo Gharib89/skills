@@ -71,7 +71,7 @@ check "the line is the next numbered entry" '- 3: the replacement criterion' "$(
 note Criteria 'Criterion 3: met: tests/run-file-note.test.sh green' --file "$crf"
 note Criteria 'another' --file "$crf"
 check "a Criterion line stays unchanged and the next entry is 4" \
-  $'- 1: a\n- 2: b\n- 3: the replacement criterion\nCriterion 3: met: tests/run-file-note.test.sh green\n- 4: another' \
+  $'- 1: a\n- 2: b\n- 3: the replacement criterion\nAdded: 3\nCriterion 3: met: tests/run-file-note.test.sh green\n- 4: another\nAdded: 4' \
   "$(section Criteria | grep -v -e '^$' -e '^## ')"
 # Only `Criterion <n>: ` opens an attestation there: other text on that word is
 # criterion text, and an attestation out of the gate's form is still refused.
@@ -81,7 +81,7 @@ note Criteria 'Criterion 3: met at 907b1bf: test green' --file "$crf"
 check_rc "an off-form attestation under Criteria is refused" 1 "$status"
 rf=$(bash "$m" init 11 --scratchpad "$T/sp" | jq -r .run_file)
 note Criteria 'first of its kind' --file "$rf"
-check "a record with no Criteria section starts at 1" '- 1: first of its kind' "$(section Criteria | grep -v -e '^$' -e '^## ')"
+check "a record with no Criteria section starts at 1" $'- 1: first of its kind\nAdded: 1' "$(section Criteria | grep -v -e '^$' -e '^## ')"
 
 check "--help documents the verb and its answer" "2" "$(bash "$m" --help | grep -c -e 'note <section> <line>' -e 'note: {run_file, section, line}')"
 finish

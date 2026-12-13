@@ -251,7 +251,7 @@ gate_phase5() {
       *) gap "criterion $n has a line gate clean cannot read: $r" ;;
     esac
   done <<EOCRIT
-$(ship_section Criteria <<<"$lines" | awk '/^- [1-9][0-9]*: / { v = substr($0, 3); sub(/:.*/, "", v); print v }')
+$(ship_section Criteria <<<"$lines" | awk '/^Retracted: [1-9][0-9]*: / { v = substr($0, 12); sub(/:.*/, "", v); gone[v] = 1 } /^- [1-9][0-9]*: / { v = substr($0, 3); sub(/:.*/, "", v); all[++k] = v } END { for (i = 1; i <= k; i++) if (!(all[i] in gone)) print all[i] }')
 EOCRIT
   cur=$(git rev-parse HEAD 2>/dev/null) || ship_tooling "close 5 reads the head the gate ran on: not inside a git checkout with a commit"
   gate_record_last "$lines"

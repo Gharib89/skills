@@ -46,9 +46,8 @@ nothing, and settles the
 effective spec by [spec precedence](#phase-1-spec-precedence): the body's
 criteria, less each a later `writer: true` brief or comment drops or revises,
 plus the criteria it adds. `run-file init <issue> --from-profile --criteria -`
-takes that text as a quoted heredoc, so the shell expands none of the issue's
-words, a form that works only before isolation: an isolated session passes
-`--criteria <file>`
+takes that text as a quoted heredoc, a form that works only before isolation: an
+isolated session passes `--criteria <file>`
 ([context-discipline.md](context-discipline.md#once-isolated)). Init records
 each checkbox line, or a criteria heading's top-level list lines where it holds
 no checkbox, as a `## Criteria` entry, so pass the text with its headings and
@@ -56,15 +55,16 @@ write each criterion a brief or comment adds under the issue's criteria heading,
 in that list's form. Phase 0 reuses this read. A free-text run has no issue,
 passes none, and notes criteria a later phase can check, each with `run-file
 note Criteria <text>`. A phase-1 anchor rewrite that changes a criterion adds
-each replacement criterion with `run-file note Criteria <text>`, which writes
-it under the next number, owing its own line, and the original's `Criterion`
-line names them.
+each replacement likewise, under the next number, owing its own line, and
+the original's `Criterion` line names them. A mistaken `note Criteria` or `ran`
+is withdrawn with `run-file retract`, never recorded as met or hand-edited.
 
-Every entry is owed one line, anywhere in the file, written as the run settles
-it: `Criterion <n>: met: <proof>`, the proof a test, a command or a grep, never
-a bare "done", or `Criterion <n>: not met: <reason>`, the host action a human
-must take where that is the reason; a sha goes inside the proof. The last line
-for an `<n>` decides, so a later `met` replaces an earlier `not met`. A
+Every unretracted entry is owed one line, anywhere in the file, written as the
+run settles it: `Criterion <n>: met: <proof>`, the proof a test, a command or a
+grep, never a bare "done", or `Criterion <n>: not met: <reason>`, the host
+action a human must take where that is the reason; a sha goes inside the proof.
+The last line for an `<n>` decides, so a later `met` replaces an earlier
+`not met`. A
 criterion is met by what the diff and its checks show, never by the summary's
 account of them: one the run declined, deferred or covered with a "gap" is `not
 met`, and `run-file gate clean` holds the merge on it

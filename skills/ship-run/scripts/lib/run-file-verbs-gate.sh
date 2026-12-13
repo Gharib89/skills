@@ -308,6 +308,19 @@ call)
   jq -cn --arg f "$file" --arg c "$cmd" --arg w "$why" '{run_file: $f, command: $c, why: $w}'
   ;;
 note)
+  # `note`
+  # appends <line> under `## <section>`, creating the section at the end of the
+  # file when the record has none: the one way a run writes its `Round:`, `Stop:`,
+  # `Criterion` and evidence lines, since a heredoc edit of the record from a
+  # worktree-isolated session is refused (#787). <section> is the heading's name
+  # without its `## `, and <line> is one line that opens on neither `-` nor `#`,
+  # so it is never a flag and never a heading. A <line> opening on `Criterion`
+  # that is not `Criterion <n>: met: <proof>` or `Criterion <n>: not met:
+  # <reason>` is refused (exit 1) naming both forms, since `gate clean` reads any
+  # other as unmet (#853: `met at <sha>:`). Under `Criteria`, a <line> not opening
+  # on `Criterion <n>: ` is written `- <n>: <line>`, <n> the number after the
+  # highest entry, the new criterion a phase-1 rewrite owes (#863).
+  # `note Criteria` also writes `Added: <n>`, the mark `retract criterion` needs.
   sect=${1:-}; text=${2:-}
   case $sect in '' | -* | '#'* | *$'\n'*) ship_tooling "$usage" ;; esac
   case $text in '' | -* | '#'* | *$'\n'*) ship_tooling "$usage" ;; esac
@@ -323,6 +336,7 @@ note)
   if [ "$sect" = Criteria ] && ! [[ $text =~ $attest ]]; then
     n=$(ship_section Criteria "$file" | awk '/^- [1-9][0-9]*: / { v = substr($0, 3) + 0; if (v > m) m = v } END { print m + 1 }')
     text="- $n: $text"
+    added=$n
   fi
   case $text in Criterion*) [[ $text =~ $crit ]] || ship_fail "a Criterion line is \`Criterion <n>: met: <proof>\` or \`Criterion <n>: not met: <reason>\`, the form gate clean reads: $text" ;; esac
   # The local review a run takes past a reviewer's cap, or after a docs-only end
@@ -335,7 +349,13 @@ note)
     local_review_ok "$text" || ship_fail "a $kind line is \`$kind: <reviewer>: tree unchanged at <sha>: local review <report file>: <result>\`, its Report file non-empty, the form close 7 and gate clean read: $text" ;;
   esac
   append_to_section "## $sect" "$text"
+  # Marks the entry as one a run added, the only kind `retract` withdraws.
+  [ -z "${added:-}" ] || append_to_section "## Criteria" "Added: $added"
   jq -cn --arg f "$file" --arg s "$sect" --arg l "$text" '{run_file: $f, section: $s, line: $l}'
+  ;;
+retract)
+  # shellcheck source=run-file-verb-retract.sh
+  source "$SHIP_SCRIPTS/lib/run-file-verb-retract.sh"
   ;;
 *)
   ship_tooling "$usage"

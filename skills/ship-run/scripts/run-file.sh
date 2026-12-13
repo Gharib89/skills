@@ -25,6 +25,8 @@
 #   run-file suite <name> <where> -- <command>...
 #   run-file call <why> <where> -- <command>...
 #   run-file note <section> <line> <where>
+#   run-file retract criterion <n> <reason> <where>
+#   run-file retract ran <name> <reason> <where>
 #   <where>: --file <path> | --issue <n|slug> [--scratchpad <dir>]
 #
 # The record root is `${XDG_STATE_HOME:-~/.local/state}/ship/<repo key>`,
@@ -137,18 +139,8 @@
 # the `graphql` endpoint (the cloud sandbox's proxy refuses GitHub GraphQL,
 # which `gh issue edit` and its kin use, #254), or one carrying an
 # `Authorization` header, whose credential the line would publish. `suite`:
-# lib/run-file-verb-suite.sh's header. `note`
-# appends <line> under `## <section>`, creating the section at the end of the
-# file when the record has none: the one way a run writes its `Round:`, `Stop:`,
-# `Criterion` and evidence lines, since a heredoc edit of the record from a
-# worktree-isolated session is refused (#787). <section> is the heading's name
-# without its `## `, and <line> is one line that opens on neither `-` nor `#`,
-# so it is never a flag and never a heading. A <line> opening on `Criterion`
-# that is not `Criterion <n>: met: <proof>` or `Criterion <n>: not met:
-# <reason>` is refused (exit 1) naming both forms, since `gate clean` reads any
-# other as unmet (#853: `met at <sha>:`). Under `Criteria`, a <line> not opening
-# on `Criterion <n>: ` is written `- <n>: <line>`, <n> the number after the
-# highest entry, the new criterion a phase-1 rewrite owes (#863).
+# lib/run-file-verb-suite.sh's header. `note`: the `note)` case of
+# lib/run-file-verbs-gate.sh. `retract`: lib/run-file-verb-retract.sh.
 #
 # Reaches no host and writes only the record root, except through the command
 # `probe` is given, which may do either. `close 4` reads the checkout's git
@@ -174,6 +166,8 @@
 #     <command>, character for character, or a node ID under it (<test>::<name>)
 #   probe: {run_file, ref, command, exit, head, last}
 #   suite: {run_file, name, result, exits[], head, last}, per its lib header
+#   retract: {run_file, retracted: "criterion", criterion, reason} or
+#     {run_file, retracted: "ran", name, head, reason}
 #   call: {run_file, command, why}
 #   note: {run_file, section, line}; a `Criterion` line is refused unless in
 #     the form close 5 and `gate clean` read, a `Past-cap` or `Docs-only` line
@@ -256,7 +250,7 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: run-file init <issue|slug> [--scratchpad <dir>] [--rebuild] [--state <n>=<spec>] [--tripwires <t>] [--verifications <v>] [--reviewers <r>] [--legs <l>] [--from-profile [<path>]] [--criteria <file|->] | open <n> | next <n> | close <n> [--result <name>=<word>[: <note>]] [--head <sha>] | skip <n> <reason> | grade <patch|minor|breaking> | gate record <file|-> [--head <sha>] | gate read --head <sha> | gate clean <ci-file|-> --head <sha> | gate summary <pr> | gate admit <clean <ci-file|->|human|waiver> [--ruling <text>] --head <sha> | timing | ran <name>... <where> | prove <test> <path>... [--fix <commit> | --mutant <patch>] <where> [-- <command>...] | probe <ref> <where> -- <command>... | suite <name> <where> -- <command>... | call <why> <where> -- <command>... | note <section> <line>, each taking <where>: --file <path> or --issue <n|slug> [--scratchpad <dir>, default ${XDG_STATE_HOME:-~/.local/state}/ship/<repo key>] resolving <root>/ship-<issue>/run.md'
+usage='usage: run-file init <issue|slug> [--scratchpad <dir>] [--rebuild] [--state <n>=<spec>] [--tripwires <t>] [--verifications <v>] [--reviewers <r>] [--legs <l>] [--from-profile [<path>]] [--criteria <file|->] | open <n> | next <n> | close <n> [--result <name>=<word>[: <note>]] [--head <sha>] | skip <n> <reason> | grade <patch|minor|breaking> | gate record <file|-> [--head <sha>] | gate read --head <sha> | gate clean <ci-file|-> --head <sha> | gate summary <pr> | gate admit <clean <ci-file|->|human|waiver> [--ruling <text>] --head <sha> | timing | ran <name>... <where> | prove <test> <path>... [--fix <commit> | --mutant <patch>] <where> [-- <command>...] | probe <ref> <where> -- <command>... | suite <name> <where> -- <command>... | call <why> <where> -- <command>... | retract criterion <n> <reason> | retract ran <name> <reason> | note <section> <line>, each taking <where>: --file <path> or --issue <n|slug> [--scratchpad <dir>, default ${XDG_STATE_HOME:-~/.local/state}/ship/<repo key>] resolving <root>/ship-<issue>/run.md'
 ship_help "$usage" "$@"
 ship_args "$usage" arg "$@"
 verb=$1; shift

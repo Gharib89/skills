@@ -117,8 +117,12 @@ EOGAPS
       # The `## Criteria` entries, `- <n>: <text>`, each owed a `Criterion <n>:` line,
       # and every number a `Criterion <n>:` line names without an entry, which an
       # init that recorded none leaves as the only record of a criterion (#958).
-      def criteria: [$crit | split("\n")[] | capture("^- (?<n>[1-9][0-9]*): ").n] as $ids
-        | $ids + ([rests("Criterion ")[] | capture("^(?<n>[1-9][0-9]*): ").n] | unique_by(tonumber) | map(select(IN($ids[]) | not)));
+      # A `Retracted: <n>: <reason>` line under `## Criteria` withdraws a criterion
+      # `note` added: it is owed no line, and a line written for it never counts (#1633).
+      def criteria: [$crit | split("\n")[] | capture("^Retracted: (?<n>[1-9][0-9]*): ").n] as $gone
+        | [$crit | split("\n")[] | capture("^- (?<n>[1-9][0-9]*): ").n] as $ids
+        | ($ids + ([rests("Criterion ")[] | capture("^(?<n>[1-9][0-9]*): ").n] | unique_by(tonumber) | map(select(IN($ids[]) | not))))
+        | map(select(IN($gone[]) | not));
       def criterion($n): rests("Criterion " + $n + ": ") | last // "";
       # A revocation appends its own Lane: line, so a stale inline stop holds.
       def inline_run: (rests("Lane: ") | last // "") == "inline";
