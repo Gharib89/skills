@@ -14,7 +14,8 @@
 # `Ran-retracted: <name> at <sha>: <reason>`, so the head `close 3` takes comes
 # from the latest `Ran:` line left, or the checkout's HEAD with none. Refused
 # (exit 1, the reason on stderr, the record as it was): a criterion
-# `init --criteria` wrote from the issue, which bounds the diff; a target that
+# with no `Added:` marker, so one `init --criteria` wrote from the issue, which
+# bounds the diff, or one a record from before retract holds; a target that
 # does not exist; one already retracted.
 #
 # stdout: {run_file, retracted: "criterion", criterion, reason} or
