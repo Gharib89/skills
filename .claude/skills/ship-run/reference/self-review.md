@@ -42,21 +42,22 @@ wrong commit for a real primitive is still right.
 Then read the diff against the depth checks in the coding-standards
 file the Standards axis reads, and the sub-files it routes to, by their leading
 words: a vocabulary the change extends, a rule-shaped prose change, new
-pattern-matching code, a new test run with its fix reverted, removed lines with
-no new home, a fix landed after review, a diff that lowers the bar,
-a contract the change alters, a dependency the change adds, and any the repo
-adds beside them. How deep each goes is judgment. Two aids: `dropped-lines`
-lists removed blocks with no matching added line, and a new pattern matcher is
-worth cases that must be refused (a near-miss token, quoted, indented,
-unbalanced and unreadable input).
+pattern-matching code, a new test run with its fix reverted, a new refusal,
+validator or recovery path, removed lines with no new home, a fix landed after
+review, a diff that lowers the bar, a contract the change alters, a dependency
+the change adds, and any the repo adds. How deep each goes is
+judgment. Three aids: `dropped-lines` lists removed blocks with no matching
+added line; a new pattern matcher is worth cases that must be refused (a
+near-miss token, quoted, indented, unbalanced and unreadable input); and a new
+refusal, validator or recovery path owes its test a refused input, an asserted
+exit status and red under a verdict-flipping mutant, which the fix-reverted run
+misses (#1590, #1622, #1637).
 
 ## The self-review loop
 
-Refactoring belongs to review, not the red-to-green loop, so the self-review
+Refactoring belongs to review, so the self-review
 repeats while it finds work. The bound is preflight's `self_review_cap`; after a
-compaction, `preflight none` answers it again, `none` skipping the issue's own
-checks.
-Every lane runs the same loop.
+compaction, `preflight none` answers it again. Every lane runs the same loop.
 
 - **Round 1** is the phase's first dispatch: `code-review`'s two axes over the
   diff since `origin/HEAD`, Standards reading the profile's `## Coding
@@ -68,9 +69,8 @@ Every lane runs the same loop.
   the previous round's **fix-only diff**: write the head into the Run file
   before triaging round `<n>`, where a compaction cannot lose it, commit its
   fixes, and hand the next round `git diff <head>..HEAD`. It
-  is dispatched with round 1's Standards prompt, only its diff and
-  [Report file](context-discipline.md#the-run-file) changing, and triaged as
-  round 1 is.
+  is dispatched and triaged as round 1 is, only its diff and
+  [Report file](context-discipline.md#the-run-file) changing.
 - **The loop stops** at the first round whose fix-only diff is empty (no
   finding fixed: each declined, filed or linked, or none raised), or at the
   round the cap allows, its findings dispositioned in full.
@@ -93,14 +93,14 @@ self-review judges what it says.
 
 - **The red line** is produced: `run-file prove <test> <path>... --issue
   <issue>` runs `revert-red` on committed state, so commit the test and the fix
-  first, and on its exit 0 writes the line under `## Evidence`. A fix landed
-  after it means proving again.
+  first, and on its exit 0 writes the line under `## Evidence`. A later fix
+  means proving again.
   - Exit 1 means the test proves nothing: it stayed green (fix the test), or
     its red only names a file the fix added as missing (its stderr gives the
     route out).
   - A fix commit from a self-review round or a phase-7 round is proven alone
     with `--fix <fix commit>`: only that commit's own change to each path is
-    taken out, so each fix commit is judged on its own change.
+    taken out.
   - A subject new at its path cannot be reverted: use `--mutant <patch>`;
     confirm its recorded patch breaks behaviour, not loading (`exit`,
     syntax error).
