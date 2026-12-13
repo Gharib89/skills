@@ -124,10 +124,15 @@ check "with every ran retracted, close 3 stamps the checkout's HEAD" "- X: pass 
 
 # --- near-miss input ---------------------------------------------------------------
 
-# A fenced `Ran:` line is an example, not a line: it is no target.
-fresh; printf '%s\n' '```' "Ran: X at $head" '```' >> "$rf"; held=$(cat "$rf")
-call retract ran X 'fenced' --file "$rf"
-refused "a Ran line inside a fence" 'no Ran line'
+# close 3 and retract read one line (ran_line): a later fenced or malformed `Ran:`
+# line is the one both take, so the retraction always changes what close 3 reads.
+fresh; printf '%s\n' "Ran: X at $head" '```' "Ran: X at not-a-sha" '```' >> "$rf"; held=$(cat "$rf")
+call retract ran X 'last line is no sha' --file "$rf"
+refused "the last Ran line is no sha" 'no Ran line'
+fresh; printf '%s\n' "Ran: X at $head" '```' "Ran: X at $first" '```' >> "$rf"
+call retract ran X 'the line close 3 reads' --file "$rf"
+check "retract renames the line close 3 would read" "Ran-retracted: X at $first: the line close 3 reads" "$(grep 'Ran-retracted' "$rf")"
+check "--help documents retract's answer" 1 "$(bash skills/ship-run/scripts/run-file.sh --help 2>&1 | grep -c 'retract: {run_file, retracted')"
 # A `- ` prefixed line is read as the gates read it, and keeps its prefix.
 fresh; printf '%s\n' "- Ran: X at $head" >> "$rf"
 call retract ran X 'prefixed' --file "$rf"

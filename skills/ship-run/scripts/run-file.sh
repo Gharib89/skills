@@ -138,19 +138,8 @@
 # the `graphql` endpoint (the cloud sandbox's proxy refuses GitHub GraphQL,
 # which `gh issue edit` and its kin use, #254), or one carrying an
 # `Authorization` header, whose credential the line would publish. `suite`:
-# lib/run-file-verb-suite.sh's header. `note`
-# appends <line> under `## <section>`, creating the section at the end of the
-# file when the record has none: the one way a run writes its `Round:`, `Stop:`,
-# `Criterion` and evidence lines, since a heredoc edit of the record from a
-# worktree-isolated session is refused (#787). <section> is the heading's name
-# without its `## `, and <line> is one line that opens on neither `-` nor `#`,
-# so it is never a flag and never a heading. A <line> opening on `Criterion`
-# that is not `Criterion <n>: met: <proof>` or `Criterion <n>: not met:
-# <reason>` is refused (exit 1) naming both forms, since `gate clean` reads any
-# other as unmet (#853: `met at <sha>:`). Under `Criteria`, a <line> not opening
-# on `Criterion <n>: ` is written `- <n>: <line>`, <n> the number after the
-# highest entry, the new criterion a phase-1 rewrite owes (#863).
-# `note Criteria` marks its entry `Added: <n>`; see lib/run-file-verb-retract.sh
+# lib/run-file-verb-suite.sh's header. `note`: the `note)` case of
+# lib/run-file-verbs-gate.sh. `retract`: lib/run-file-verb-retract.sh.
 #
 # Reaches no host and writes only the record root, except through the command
 # `probe` is given, which may do either. `close 4` reads the checkout's git
@@ -176,6 +165,7 @@
 #     <command>, character for character, or a node ID under it (<test>::<name>)
 #   probe: {run_file, ref, command, exit, head, last}
 #   suite: {run_file, name, result, exits[], head, last}, per its lib header
+#   retract: {run_file, retracted, criterion|name, head, reason}, per its lib header
 #   call: {run_file, command, why}
 #   note: {run_file, section, line}; a `Criterion` line is refused unless in
 #     the form close 5 and `gate clean` read, a `Past-cap` or `Docs-only` line

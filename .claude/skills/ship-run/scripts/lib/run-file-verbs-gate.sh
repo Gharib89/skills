@@ -308,6 +308,19 @@ call)
   jq -cn --arg f "$file" --arg c "$cmd" --arg w "$why" '{run_file: $f, command: $c, why: $w}'
   ;;
 note)
+  # `note`
+  # appends <line> under `## <section>`, creating the section at the end of the
+  # file when the record has none: the one way a run writes its `Round:`, `Stop:`,
+  # `Criterion` and evidence lines, since a heredoc edit of the record from a
+  # worktree-isolated session is refused (#787). <section> is the heading's name
+  # without its `## `, and <line> is one line that opens on neither `-` nor `#`,
+  # so it is never a flag and never a heading. A <line> opening on `Criterion`
+  # that is not `Criterion <n>: met: <proof>` or `Criterion <n>: not met:
+  # <reason>` is refused (exit 1) naming both forms, since `gate clean` reads any
+  # other as unmet (#853: `met at <sha>:`). Under `Criteria`, a <line> not opening
+  # on `Criterion <n>: ` is written `- <n>: <line>`, <n> the number after the
+  # highest entry, the new criterion a phase-1 rewrite owes (#863).
+  # `note Criteria` also writes `Added: <n>`, the mark `retract criterion` needs.
   sect=${1:-}; text=${2:-}
   case $sect in '' | -* | '#'* | *$'\n'*) ship_tooling "$usage" ;; esac
   case $text in '' | -* | '#'* | *$'\n'*) ship_tooling "$usage" ;; esac

@@ -218,6 +218,11 @@ rests() { # rests <prefix> [<text>]: reads the Run file, or <text> where given
   { if [ $# -gt 1 ]; then printf '%s\n' "$2"; else cat "$file"; fi; } \
     | p=$1 awk '{ l = $0; sub(/^- /, "", l) } index(l, ENVIRON["p"]) == 1 { print substr(l, length(ENVIRON["p"]) + 1) }'
 }
+# The number of the last `Ran: <name> at ` line, 0 when none: the one line
+# `close 3` reads its head from and `retract ran` renames (#1633).
+ran_line() { # ran_line <name>
+  p="Ran: $1 at " awk '{ l = $0; sub(/^- /, "", l) } index(l, ENVIRON["p"]) == 1 { n = NR } END { print n + 0 }' "$file"
+}
 # `probe` and `suite`: `<ref> <where>... -- <command>...`. The ref holds no `: `
 # or newline, which would blur where it ends for the line's readers. Sets ref,
 # cmdv, top and head, the checkout top the command runs at and its HEAD.

@@ -42,13 +42,10 @@ if [ "$kind" = criterion ]; then
 else
   # The latest `Ran: <name> at <sha>` line not yet retracted: a retracted one
   # opens on `Ran-retracted:`, which neither `close 3` nor this verb reads.
-  ln=$(nm=$target awk "$SHIP_AWK_FENCE"'{ was = _fenced; if (ship_fence($0) || was) next
-    l = $0; sub(/^- /, "", l); p = "Ran: " ENVIRON["nm"] " at "
-    if (index(l, p) == 1 && substr(l, length(p) + 1) ~ /^[0-9a-f]+$/ && length(l) - length(p) >= 7 && length(l) - length(p) <= 64) last = NR }
-    END { print last + 0 }' "$file") || ship_tooling "cannot read $file"
-  [ "$ln" -gt 0 ] || ship_fail "no Ran line for $target to retract"
-  at=$(sed -n "${ln}p" "$file")
+  ln=$(ran_line "$target")
+  at=$(sed -n "${ln}p" "$file"); sha=${at#- }; sha=${sha#"Ran: $target at "}
+  [[ $ln -gt 0 && $sha =~ ^[0-9a-f]{7,64}$ ]] || ship_fail "no Ran line for $target to retract"
   write_line "$ln" "${at/Ran: /Ran-retracted: }: $reason"
-  at=${at##* at }
+  at=$sha
   jq -cn --arg f "$file" --arg nm "$target" --arg h "$at" --arg r "$reason" '{run_file: $f, retracted: "ran", name: $nm, head: $h, reason: $r}'
 fi
