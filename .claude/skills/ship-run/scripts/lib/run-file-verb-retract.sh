@@ -46,6 +46,5 @@ else
   [ -n "$sha" ] || ship_fail "no Ran line for $target to retract"
   ln=$(ran_line "$target"); at=$(sed -n "${ln}p" "$file")
   write_line "$ln" "${at/Ran: /Ran-retracted: }: $reason"
-  at=$sha
-  jq -cn --arg f "$file" --arg nm "$target" --arg h "$at" --arg r "$reason" '{run_file: $f, retracted: "ran", name: $nm, head: $h, reason: $r}'
+  jq -cn --arg f "$file" --arg nm "$target" --arg h "$sha" --arg r "$reason" '{run_file: $f, retracted: "ran", name: $nm, head: $h, reason: $r}'
 fi

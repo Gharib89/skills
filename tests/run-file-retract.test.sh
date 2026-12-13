@@ -133,6 +133,10 @@ fresh; printf '%s\n' "Ran: X at $head" '```' "Ran: X at $first" '```' >> "$rf"
 call retract ran X 'the line close 3 reads' --file "$rf"
 check "retract renames the line close 3 would read" "Ran-retracted: X at $first: the line close 3 reads" "$(grep 'Ran-retracted' "$rf")"
 check "--help documents retract's answer" 1 "$(bash skills/ship-run/scripts/run-file.sh --help 2>&1 | grep -c 'retract: {run_file, retracted')"
+# close 3 stamps HEAD when the last Ran line ends in no sha (ran_sha is empty).
+fresh; printf '%s\n' "Ran: X at $head" "Ran: X at not-a-sha" >> "$rf"
+call close 3 --file "$rf" --result X=pass
+check "close 3 falls back to HEAD on a Ran line with no sha" "- X: pass at $(g rev-parse HEAD)" "$(grep '^- X: ' "$rf")"
 # A `- ` prefixed line is read as the gates read it, and keeps its prefix.
 fresh; printf '%s\n' "- Ran: X at $head" >> "$rf"
 call retract ran X 'prefixed' --file "$rf"
