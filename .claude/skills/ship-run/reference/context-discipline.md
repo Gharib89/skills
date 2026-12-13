@@ -18,7 +18,7 @@ mechanics refuse.
 only when the raw output you would ingest dwarfs the conclusion you need: a
 multi-file map, a verification run, CI logs. When you can already point at the
 target (one or two known files, a single test node, one mechanic's projected
-JSON) work inline. A session with no subagent tools runs everything inline. The
+JSON) work inline, as without subagent tools. The
 levers, in rough order of impact:
 
 - **Delegate reading, not just review.** Send the investigation to a cheap-tier
