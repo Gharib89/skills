@@ -336,4 +336,8 @@ check "its only hold is the merge policy" 'merge policy: Merge: Default. in the 
 check "clean is false" false "$(jq -r .clean <<<"$out")"
 check "the closing line says a human merges from the PR" 'Ready to merge: a human merges from the PR.' "$(jq -r .closing_line <<<"$out")"
 
+# #1636: a pass verdict whose gates hold a deferred-to-ci check is the gate's own output, and close 5 admits it.
+fresh; add 'Criterion 1: met: ok' 'Criterion 2: met: ok' "- 10:01 $head pass {\"secrets\":\"pass\",\"e2e\":\"deferred-to-ci\"}"; call close 5 --file "$rf"
+check_rc "a pass verdict over a deferred-to-ci check: close 5 exits ok" 0 "$status"
+
 finish

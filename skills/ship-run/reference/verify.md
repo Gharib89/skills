@@ -51,15 +51,15 @@ when none applies, whatever the class.
 
 ## Phase 5: the local gate
 
-Run `base-fresh` first: CI tests the merge ref, so a branch that predates a
-merge goes green while every "does this exist?" answer taken from the worktree
-was pre-merge; behind, follow its advice and re-run. Run `carry-check` on the
-`Carry:` files: one `differs` or `missing` is `carried file modified`. Then run
-the gate at the profile's `Location:` from the worktree, inline, and `run-file
-gate record` its JSON, unparseable output or a missing `gates.secrets` reading
-as `unavailable`. Verdict `fail`: fix loop. Gate `deferred-to-ci`: proceed,
-the merge summary naming each deferred gate. `unavailable`: stop `local gate
-unavailable`, the PR unopened.
+Run `base-fresh` first, since CI tests the merge ref and worktree answers
+predate it; behind, follow its advice and re-run. Run `carry-check` on the
+`Carry:` files: one `differs` or `missing` is `carried file modified`. Run the
+gate at the profile's `Location:` from the worktree, inline, and `run-file gate
+record` its JSON, unparseable output or a missing `gates.secrets` reading as
+`unavailable`. The verdict is the gate's own, never the run's. `fail`: fix loop,
+even if the owner rules the check CI-proven. A `deferred-to-ci` check leaves
+`pass`: proceed, the merge summary naming each.
+`unavailable`: stop `local gate unavailable`, no PR.
 
 ## Phase 8: CI
 
