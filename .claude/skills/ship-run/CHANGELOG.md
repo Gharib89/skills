@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.110.0 (2026-12-13)
+
+### Features
+
+- **ship-run**: Self-review depth checks name a new refusal or recovery path
+  ([#1648](https://github.com/Gharib89/skills/pull/1648),
+  [`79cbde4`](https://github.com/Gharib89/skills/commit/79cbde493d892d256819dd802b5529b6b3f9ec74))
+
+
 ## v0.109.0 (2026-12-13)
 
 ### Features
