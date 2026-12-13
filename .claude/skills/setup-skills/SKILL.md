@@ -3,7 +3,7 @@ name: setup-skills
 description: "Configure this repo for the Gharib89/skills engineering skills: draft its ship profile, local gate, PR template, coding-standards doc and reviewer scaffolding, and check the host tooling. Run once after /setup-matt-pocock-skills, before the first /ship-run."
 disable-model-invocation: true
 metadata:
-  version: 0.50.0
+  version: 0.51.0
   composes: mattpocock/skills#d81f3a183412e71a5b1e84ca21bc1a35eea03a60:triage
 ---
 
@@ -26,7 +26,7 @@ Check all three before exploring. On any failure print the exact command, then "
    mkdir -p .claude/skills .agents && { [ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills; } && [ "$(readlink .agents/skills)" = ../.claude/skills ]
    npx skills@1.8.1 add mattpocock/skills#58af1d77d729302e277e034758973e42561a63f8 --skill code-review --agent claude-code codex -y
    npx skills@1.8.1 add mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa --skill codebase-design --agent claude-code codex -y
-   npx skills@1.8.1 add mattpocock/skills#f3fc5632f401156837ee3872f14fe33ccf1024ea --skill tdd --agent claude-code codex -y
+   npx skills@1.8.1 add mattpocock/skills#7dd7987c1ed67ba8703b93955830fc755546ec21 --skill tdd --agent claude-code codex -y
    npx skills@1.8.1 add mattpocock/skills#c55ee46073ed923f86ce59a5eb3b6d895095d1b7 --skill writing-for-agents --agent claude-code codex -y
    npx skills@1.8.1 add mattpocock/skills#d81f3a183412e71a5b1e84ca21bc1a35eea03a60 --skill triage --agent claude-code codex -y
    npx skills@1.8.1 add upstash/context7#9169e8b29fd744758e1fe2d3a2e826177b61b7a9 --skill find-docs --agent claude-code codex -y

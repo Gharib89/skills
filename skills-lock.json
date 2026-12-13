@@ -122,25 +122,25 @@
     },
     "setup-matt-pocock-skills": {
       "source": "mattpocock/skills",
-      "ref": "b2fb44151ea2afdfc7a15b5928eff495285e2dc4",
+      "ref": "7dd7987c1ed67ba8703b93955830fc755546ec21",
       "sourceType": "github",
       "skillPath": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
-      "computedHash": "753a3b872e236163943fee66ca797cd74cd98539904da1db5e544c8c25a57f07"
+      "computedHash": "3262bb8a8f956e7f74d86739fdba726eef9fe0db5036d52cfe712d2b29cbe557"
     },
     "setup-project": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "72460de464b6b4c798fe50079c0241b50b12f19dc396a98e90c442c6faf5491d"
+      "computedHash": "fea0592eb8f1979dbab640cb372c77d7851d66bdc0f10de2d6d288d1a9eedc0d"
     },
     "setup-skills": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "ef2cbf160e7a9a2486ceec0e9fc8fd380bc6c72852938afabf57ae6fc25e8ab3"
+      "computedHash": "8be41335c3650113728894a9099624df7d05523af324c1502b1bfbf1ba801bf0"
     },
     "ship-run": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "c8c9b9008cb03dc99e784bad2feb84a75a726b0020b99e8630c236d1318e40f9"
+      "computedHash": "0b96350c1863ff72e15acaf2cacdc1fd69e127e7a76780c8a0fcd8c6aee820fb"
     },
     "show-me": {
       "source": "humanlayer/skills",
@@ -156,10 +156,10 @@
     },
     "tdd": {
       "source": "mattpocock/skills",
-      "ref": "f3fc5632f401156837ee3872f14fe33ccf1024ea",
+      "ref": "7dd7987c1ed67ba8703b93955830fc755546ec21",
       "sourceType": "github",
       "skillPath": "skills/engineering/tdd/SKILL.md",
-      "computedHash": "e3e0f78ff1c2d52ffefa0378baa1e80e129d359288cf9a56f4e59afcd2aac86c"
+      "computedHash": "bffd3030bb0bf970d839dbff3e643492a45932d2a33e61edc8f193f4f69159a1"
     },
     "to-spec": {
       "source": "mattpocock/skills",
@@ -189,10 +189,10 @@
     },
     "wayfinder": {
       "source": "mattpocock/skills",
-      "ref": "f72828b1963140a33111a18bb3c4c64ebac305bc",
+      "ref": "7dd7987c1ed67ba8703b93955830fc755546ec21",
       "sourceType": "github",
       "skillPath": "skills/engineering/wayfinder/SKILL.md",
-      "computedHash": "1759f6f809537f973152b04fef4f4391fae0cf488051426af68c247e1a7f3e11"
+      "computedHash": "9cdc4c61a585c02b7b763f9961556c8404980e16d6901c1707e87ac84f67164c"
     },
     "writing-for-agents": {
       "source": "mattpocock/skills",

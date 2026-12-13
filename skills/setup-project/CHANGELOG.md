@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.15.0 (2026-12-13)
+
+### Features
+
+- **ship-run**: Move tdd, setup-matt-pocock-skills and wayfinder to 7dd7987
+  ([#1645](https://github.com/Gharib89/skills/pull/1645),
+  [`ef42a70`](https://github.com/Gharib89/skills/commit/ef42a7040cf916ef27aebe215bc2d0bff901487d))
+
+
 ## v0.14.0 (2026-12-07)
 
 ### Features
