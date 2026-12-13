@@ -223,6 +223,14 @@ rests() { # rests <prefix> [<text>]: reads the Run file, or <text> where given
 ran_line() { # ran_line <name>
   p="Ran: $1 at " awk '{ l = $0; sub(/^- /, "", l) } index(l, ENVIRON["p"]) == 1 { n = NR } END { print n + 0 }' "$file"
 }
+# The sha on that line, empty when its tail is no 7 to 64 hex digits.
+ran_sha() { # ran_sha <name>
+  local ln t
+  ln=$(ran_line "$1"); [ "$ln" -gt 0 ] || return 0
+  t=$(sed -n "${ln}p" "$file"); t=${t#- }; t=${t#"Ran: $1 at "}
+  [[ $t =~ ^[0-9a-f]{7,64}$ ]] && printf '%s\n' "$t"
+  return 0
+}
 # `probe` and `suite`: `<ref> <where>... -- <command>...`. The ref holds no `: `
 # or newline, which would blur where it ends for the line's readers. Sets ref,
 # cmdv, top and head, the checkout top the command runs at and its HEAD.

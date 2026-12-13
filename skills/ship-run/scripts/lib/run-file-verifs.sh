@@ -79,9 +79,8 @@ record_results() {
     # both (#933).
     at=$head
     if [ -z "$head_given" ]; then
-      ran=; ln=$(ran_line "$rname")
-      [ "$ln" -gt 0 ] && { ran=$(sed -n "${ln}p" "$file"); ran=${ran#- }; ran=${ran#"Ran: $rname at "}; }
-      [[ $ran =~ ^[0-9a-f]{7,64}$ ]] && at=$ran
+      ran=$(ran_sha "$rname")
+      [ -z "$ran" ] || at=$ran
     fi
     text="$rword at $at"; [ -z "$rnote" ] || text="$text: $rnote"
     if [ "$radd" = true ]; then

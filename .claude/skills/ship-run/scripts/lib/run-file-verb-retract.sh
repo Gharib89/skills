@@ -42,9 +42,9 @@ if [ "$kind" = criterion ]; then
 else
   # The latest `Ran: <name> at <sha>` line not yet retracted: a retracted one
   # opens on `Ran-retracted:`, which neither `close 3` nor this verb reads.
-  ln=$(ran_line "$target")
-  at=$(sed -n "${ln}p" "$file"); sha=${at#- }; sha=${sha#"Ran: $target at "}
-  [[ $ln -gt 0 && $sha =~ ^[0-9a-f]{7,64}$ ]] || ship_fail "no Ran line for $target to retract"
+  sha=$(ran_sha "$target")
+  [ -n "$sha" ] || ship_fail "no Ran line for $target to retract"
+  ln=$(ran_line "$target"); at=$(sed -n "${ln}p" "$file")
   write_line "$ln" "${at/Ran: /Ran-retracted: }: $reason"
   at=$sha
   jq -cn --arg f "$file" --arg nm "$target" --arg h "$at" --arg r "$reason" '{run_file: $f, retracted: "ran", name: $nm, head: $h, reason: $r}'

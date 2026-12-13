@@ -165,7 +165,8 @@
 #     <command>, character for character, or a node ID under it (<test>::<name>)
 #   probe: {run_file, ref, command, exit, head, last}
 #   suite: {run_file, name, result, exits[], head, last}, per its lib header
-#   retract: {run_file, retracted, criterion|name, head, reason}, per its lib header
+#   retract: {run_file, retracted: "criterion", criterion, reason} or
+#     {run_file, retracted: "ran", name, head, reason}
 #   call: {run_file, command, why}
 #   note: {run_file, section, line}; a `Criterion` line is refused unless in
 #     the form close 5 and `gate clean` read, a `Past-cap` or `Docs-only` line
