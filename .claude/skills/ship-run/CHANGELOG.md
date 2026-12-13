@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.109.0 (2026-12-13)
+
+### Features
+
+- **ship-run**: Run-file retract verb withdraws a mistaken note Criteria entry or ran line
+  ([#1646](https://github.com/Gharib89/skills/pull/1646),
+  [`1cf03bc`](https://github.com/Gharib89/skills/commit/1cf03bc36f905b325a023cba0c168a006b83e901))
+
+
 ## v0.108.0 (2026-12-13)
 
 ### Features
