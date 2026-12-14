@@ -1,6 +1,6 @@
 # A proof the run itself must still make is `owed`
 
-Some Verification proofs need a subject the run creates after phase 3: the `github-mechanics` read-back of the footer and preamble needs the run's own PR after its phase-7 `update-pr-body` write. Phase 3 cannot close on that proof, and no result word described it, so a run either passed early, wrote `n/a`, or had `close 3` refused. A Verification proves on a scratch fixture PR wherever that proves the same behaviour, and only where the run's own PR is essential is the result recorded as `owed`: a proof still due that holds the clean gate until the late `close 3 --result` records the real word.
+Some Verification proofs need a subject the run creates after phase 3: the `github-mechanics` read-back of the footer and preamble needs the run's own PR after its phase-7 `update-pr-body` write. Phase 3 cannot close on that proof, and no result word describes it, so a run either passes early, writes `n/a`, or has `close 3` refused. Decided while triaging #1650, and not yet implemented: a Verification proves on a scratch fixture PR wherever that proves the same behaviour, and only where the run's own PR is essential does phase 3 record a new result word, `owed`, a proof still due that the late `close 3 --result` replaces with the real word.
 
 ## Considered Options
 
@@ -11,5 +11,4 @@ Some Verification proofs need a subject the run creates after phase 3: the `gith
 
 ## Consequences
 
-- An `owed` result left at the gate, or one recorded at a head that no longer covers the PR head, holds the clean gate like a failing one.
-- Decided while triaging #1650.
+- The #1650 slice that adds `owed` to the Run file's result words also makes the clean gate hold on an `owed` result, and on one recorded at a head that no longer covers the PR head, as it holds on a failing one. The same slice adds the word to the **Verification** glossary entry and to `skills/ship-run/reference/verify.md`.
