@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.111.0 (2026-12-21)
+
+### Features
+
+- **ship-run**: Record a Verification proof the run still owes as owed
+  ([#1667](https://github.com/Gharib89/skills/pull/1667),
+  [`7212cdd`](https://github.com/Gharib89/skills/commit/7212cdde65f11b15af15e9bc6002c0969f53aa23))
+
+
 ## v0.110.1 (2026-12-13)
 
 ### Bug Fixes
