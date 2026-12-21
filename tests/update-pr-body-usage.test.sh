@@ -8,7 +8,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
 
 m=skills/ship-run/scripts/update-pr-body.sh
-usage='usage: update-pr-body <pr> (--section <name> [--drop-records] | --preamble) --body-file <path>'
+usage='usage: update-pr-body <pr> (--section <name> [--drop-records] | --preamble) --body-file <path> [--section <name> [--drop-records] --body-file <path>]...'
 # A readable file, so only the flag under test is what refuses the call.
 body=$(mktemp); open_fence=$(mktemp); heading=$(mktemp)
 trap 'rm -f "$body" "$open_fence" "$heading"' EXIT
@@ -40,6 +40,23 @@ check_rc "a flag in the section slot is tooling" 2 "$(rc 7 --section --preamble 
 check "a flag in the body-file slot is the usage error" "$usage" \
   "$(err 7 --section Review --body-file --preamble)"
 
+# Several --section groups are one write, so each needs its own name and file,
+# and a section named twice would lose its first file without a word.
+check "a second --section with no body file is the usage error" "$usage" \
+  "$(err 7 --section Review --body-file "$body" --section Verification)"
+check_rc "a second --section with no body file is tooling" 2 \
+  "$(rc 7 --section Review --body-file "$body" --section Verification)"
+check "a second --body-file with no section is the usage error" "$usage" \
+  "$(err 7 --section Review --body-file "$body" --body-file "$body")"
+check "a preamble beside a complete section group is the usage error" "$usage" \
+  "$(err 7 --section Review --body-file "$body" --preamble --body-file "$body")"
+check "a blank section name is the usage error" "$usage" "$(err 7 --section ' ' --body-file "$body")"
+check "a section named twice is refused, trailing blanks aside" \
+  'section named twice in one call: Review' \
+  "$(err 7 --section Review --body-file "$body" --section 'Review ' --body-file "$body")"
+check_rc "a section named twice is tooling" 2 \
+  "$(rc 7 --section Review --body-file "$body" --section 'Review ' --body-file "$body")"
+
 printf 'a lede\n\n## Summary\n' > "$heading"
 
 # The preamble is what sits above the first heading, so a heading in the file
@@ -67,6 +84,10 @@ check "a body file whose fence ends open is refused, naming the fence" \
   "$(err 7 --section Summary --body-file "$open_fence")"
 check_rc "an unclosed fence is tooling, not a failed update" \
   2 "$(rc 7 --section Summary --body-file "$open_fence")"
+
+check "an unclosed fence in a later group is refused too" \
+  'body file ends inside an unclosed fence or <details> record (line 3: ```)' \
+  "$(err 7 --section Review --body-file "$body" --section Summary --body-file "$open_fence")"
 
 # The preamble file takes the same rule: an open fence there inverts the state
 # for the whole body under it, which is the same swallowed sections.

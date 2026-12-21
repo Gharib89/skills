@@ -9,10 +9,10 @@
 - [Needs attention: what the run left for someone](#needs-attention-what-the-run-left-for-someone)
 - [Writing and reading it back](#writing-and-reading-it-back)
 
-The body is written once at `open-pr` and rewritten a section at a time after
-that, so it is the one artifact of the run a human reads without the
-transcript. It is written **for the reviewer**, not as the run's record: the
-merge summary is the record, so nothing the body leaves out is lost.
+The body is written once at `open-pr` and rewritten by section after that, so it
+is the one artifact of the run a human reads without the transcript. It is
+written **for the reviewer**, not as the run's record: the merge summary is the
+record, so nothing the body leaves out is lost.
 
 ## Opening it
 
@@ -43,10 +43,10 @@ write into. Every variant carries:
 - **`## Verification`**: each applicable verification's phase-3 result and what
   ran, or `None applicable: <reason>`.
 - **`## Screenshots`**, if any: [screenshots.md](screenshots.md).
-- **`## Review`**, one placeholder line per reviewer at open, filled at the
-  phase-7 exit with its exit word, what its rounds found and what became of
-  the findings ([review-loop.md](review-loop.md#the-exit)). Its long part, and
-  Verification's, is collapsed on GitHub, per
+- **`## Review`**, one line per reviewer: at open its exit where the lane
+  already fixes it ([inline](small-lane.md#the-inline-lane)), else a placeholder
+  the phase-7 exit fills ([review-loop.md](review-loop.md#the-exit)). Its long
+  part, and Verification's, is collapsed on GitHub, per
   [pr-body-collapse.md](pr-body-collapse.md#collapsing-long-sections), when an
   entry carries more than three lines of detail.
 - **The attribution footer**, where the environment provides one for pull
@@ -129,6 +129,9 @@ not the deviations log.
 headings checked against the ones the body owes.
 `update-pr-body <pr> --section <name> --body-file <path>` replaces one section
 and writes its `## <name>` line itself, so the file holds the content alone.
+**Sections ready together go in one call**, that flag pair repeated per section:
+one edit fires the `edited` workflows once, and one answering `changed: false`
+fired none.
 `--preamble` replaces everything above the first heading, where the closing line
 sits, carrying the old closing line over when the new content lacks one; a body
 with no heading is preamble entire.
