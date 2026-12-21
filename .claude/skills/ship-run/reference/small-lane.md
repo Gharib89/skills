@@ -96,5 +96,5 @@ approval goes with the lane: append `Lane: small` or `Lane: full`, phase 9
 follows the profile's `Merge:` line, and each reviewer takes that lane's rounds,
 appending its `Round:` and `Stop:` lines after any `inline lane` stop, since the
 last `Stop:` decides. The next reply and the merge summary name the revocation.
-The next body write carries `Review` too: a line still reading `not reviewed:
-inline lane` takes that reviewer's newer `Stop:`, else a placeholder.
+The next body write carries `Review` too: a `not reviewed: inline lane` line
+takes the exit word of that reviewer's newer `Stop:`, else a placeholder.

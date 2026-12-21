@@ -206,10 +206,11 @@ finding exits `reviewed` and leaves `Override: <reviewer>: <finding>,
 it.
 
 Once every reviewer has stopped, rewrite every grown section from the Run file,
-rebuilt entire, in one [`update-pr-body` call](pr-body.md#writing-and-reading-it-back):
-`"Special things to note"` for a grown deviations log, `"Needs attention"` for an issue
-filed or linked or a Ship defect or note, `"Change outline"` where `read-pr`'s
-`outline_missing` is non-empty, and `Review`, an entry past three lines of
-detail [folded](pr-body-collapse.md#collapsing-long-sections). Then fix a title
-type off the recorded `Grade:` with `update-pr-title`, settle each `owed`
-Verification ([verify.md](verify.md)), then `read-pr`.
+rebuilt entire, in one
+[`update-pr-body` call](pr-body.md#writing-and-reading-it-back):
+`"Special things to note"` for a grown deviations log, `"Needs attention"` for
+an issue filed or linked or a Ship defect or note, `"Change outline"` where
+`read-pr`'s `outline_missing` is non-empty, and `Review`, an entry past three
+lines of detail [folded](pr-body-collapse.md#collapsing-long-sections). Then fix
+a title type off the recorded `Grade:` with `update-pr-title`, settle each
+`owed` Verification ([verify.md](verify.md)), then `read-pr`.
