@@ -132,11 +132,11 @@ does, the local gate and every suite re-run on the new head in the `run-file
 suite` form above, and `ci-wait` re-run, until `base-fresh` answers `fresh`
 (each call passes the same base). Read `gate summary
 <pr>`: each `held_by` entry opening `verification <name>: pass at` or
-`verification <name>: owed` is a live check to re-run and record with `close 3 --result <name>=<word> --issue
-audit-pr-<pr>`, and each opening `suite <name>` is a suite to re-run in that
-form. Post the summary with
-`comment-pr <pr> --body-file`, naming the gate read, each commit the audit
-pushed and each `flaky` suite, and stop at the gate.
+`verification <name>: owed` is a live check to run on this head and record with
+`close 3 --result <name>=<word> --issue audit-pr-<pr>`, and each opening `suite
+<name>` is a suite to re-run in that form. Post the summary with `comment-pr
+<pr> --body-file`, naming the gate read, each commit the audit pushed and each
+`flaky` suite, and stop at the gate.
 
 The summary carries an **audit section** after its Clean gate line, `gate
 summary`'s `audit` lines: **Blockers** (`blockers_line`), **To weigh before

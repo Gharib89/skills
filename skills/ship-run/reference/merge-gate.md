@@ -77,9 +77,10 @@ completed merge only after the mechanic confirms it.
 **Every item is grounded in a result from this run**: `CI` is `ci-wait`'s
 output, `Issues filed` is this run's `file-issue` return values (filed numbers
 on one side, the candidates it answered with instead on the other), and
-`Verification` and the tests are the Run file's and phase 2's results. A value you cannot point to a tool result for is written
-`unverified`: a find the run reports filed or refused with no `file-issue`
-answer behind it is one. A **tally of the run's own work** has no tool to
+`Verification` and the tests are the Run file's and phase 2's results. A value
+you cannot point to a tool result for is written `unverified`: a find the run
+reports filed or refused with no `file-issue` answer behind it is one.
+A **tally of the run's own work** has no tool to
 re-run, so it is **written to the Run file at the moment it happens** and read
 back from there, which is what survives a compaction: a `file-issue` result
 when the call answers, a Ship defect (`Ship-defect: <detail>`, even one fixed

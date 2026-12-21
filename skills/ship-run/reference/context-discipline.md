@@ -126,12 +126,12 @@ all ten from init's `items` in one parallel turn, then set phase 0 to its
 `close` and `skip` flip one phase, each returning the `mirror` its task takes. A
 Verification whose `Applies when:` you judged false takes `close 3 --result
 <name>=n/a`. One the PR adds to the profile, at any phase, owes a result
-too, since the merge gate judges the profile's headings: `close 3` takes it even
-after phase 3 has closed or been skipped, never `skip 3`, which settles only
-those init named. A **small-lane** run keeps all ten items and `skip`s each
-collapsed phase; re-running `skip <n> "<reason>"` replaces a reason a wider diff outgrew,
-though phase 3's settled results keep the first skip's reason. A harness that
-refuses the task tools has answered: run on the file alone.
+too: `close 3` takes it even after phase 3 has closed or been skipped, never
+`skip 3`, which settles only those init named. A **small-lane** run keeps all
+ten items and `skip`s each collapsed phase; re-running `skip <n> "<reason>"`
+replaces a reason a wider diff outgrew, though phase 3's settled results keep
+the first skip's reason. A harness that refuses the task tools has answered: run
+on the file alone.
 
 **Every attested line goes through `run-file note <section> <line> --issue
 <issue>`** (`Round:`, `Stop:`, `Criterion <n>:`, `Noted:`, `Filed:`):

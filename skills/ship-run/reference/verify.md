@@ -6,8 +6,8 @@ when none applies, whatever the class.
 
 - **Run** its `Run:` line scoped to what you touched, the phase-2 regression
   test in that run and the rest of the suite left to the local gate. Pass is
-  green for the touched scope on the named environment. Record each run as it ends with `run-file ran
-  <name>... --issue <issue>`.
+  green for the touched scope on the named environment. Record each run as it
+  ends with `run-file ran <name>... --issue <issue>`.
 - **Screenshots.** Before running an entry carrying `Screenshots:`, read
   [screenshots.md](screenshots.md).
 - **Where.** On the environment the issue was reported against: a different
@@ -45,11 +45,13 @@ when none applies, whatever the class.
   **prerequisite** (`Without it:` owns that), a path the run **skipped**, and a
   verification where **at least one applicable path ran**: those paths give the
   result and `<what ran>` names the unexercised one.
-- **`owed`**: a passing run with a path only this run's own PR can prove (its
-  footer surviving the phase-7 body write), never one a scratch PR proves, which
-  runs now. Phase 3 closes on it and `gate clean` holds on it. Once phase 7 has
-  made the subject, prove it, `run-file ran` it again, record the real word with
-  `close 3 --result`, and rewrite the body's `## Verification`.
+- **`owed`**: every path that can run now passed, and one needs a subject
+  **Ship creates later** on this run's own PR (its footer surviving the phase-7
+  body write), which `<what ran>` names. A path a scratch PR proves runs now.
+  `gate clean` holds on it. At the phase-7 exit, or before phase 9 where that
+  phase is skipped, prove it, re-run any path a fix since touched, `run-file
+  ran` it, record the real word with `close 3 --result`, and rewrite the body's
+  `## Verification`.
 
 ## Phase 5: the local gate
 
