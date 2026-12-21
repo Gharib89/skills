@@ -131,8 +131,8 @@ a base that moved during the audit (a sibling PR merged) is caught up as phase 1
 does, the local gate and every suite re-run on the new head in the `run-file
 suite` form above, and `ci-wait` re-run, until `base-fresh` answers `fresh`
 (each call passes the same base). Read `gate summary
-<pr>`: each `held_by` entry opening `verification <name>: pass at` is a live
-check to re-run and record with `close 3 --result <name>=<word> --issue
+<pr>`: each `held_by` entry opening `verification <name>: pass at` or
+`verification <name>: owed` is a live check to re-run and record with `close 3 --result <name>=<word> --issue
 audit-pr-<pr>`, and each opening `suite <name>` is a suite to re-run in that
 form. Post the summary with
 `comment-pr <pr> --body-file`, naming the gate read, each commit the audit

@@ -12,3 +12,7 @@ Some Verification proofs need a subject the run creates after phase 3: the `gith
 ## Consequences
 
 None until the #1650 slice that adds `owed` lands; that slice adds an `## Amended by #<n>` section recording what it changed.
+
+## Amended by #1652
+
+Implemented. `owed` is a result word `run-file close 3 --result` takes, so phase 3 closes and phase 5 opens on it, and a later `close 3 --result` replaces it. `gate clean` holds on it as on any word that is not a settled result. The stale half needed no new code: a `pass` stamped at a head that does not cover the PR head already held under [0009](0009-clean-gate-evidence-covers-the-head.md), and a late record is stamped by the same rule. In this repo's profile, `github-mechanics` proves the body write on a `Gharib89/ship-fixture` scratch PR at phase 3, and records `owed` only for the footer and the preamble's closing reference on the run's own PR.

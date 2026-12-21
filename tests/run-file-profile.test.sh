@@ -91,11 +91,11 @@ at "$repo" close 0 --file "$fs" >/dev/null
 for p in 1 2; do at "$repo" open "$p" --file "$fs" >/dev/null; at "$repo" close "$p" --file "$fs" >/dev/null; done
 at "$repo" open 3 --file "$fs" >/dev/null
 check "close 3 refuses while the spaced name has no result" \
-  'phase 3 cannot close with verifications pending: Docs check, Build: unit tests, github-mechanics; record each with `run-file close 3 --result <name>=<pass|fail|deferred-to-ci|unavailable|unexercised|n/a>`' \
+  'phase 3 cannot close with verifications pending: Docs check, Build: unit tests, github-mechanics; record each with `run-file close 3 --result <name>=<pass|fail|deferred-to-ci|unavailable|unexercised|owed|n/a>`' \
   "$(inerr "$repo" close 3 --file "$fs")"
 # A name holding a colon is still pending: it is found by its prefix, as --result finds it.
 check "close 3 refuses while only the colon-bearing name has no result" \
-  'phase 3 cannot close with verifications pending: Build: unit tests; record each with `run-file close 3 --result <name>=<pass|fail|deferred-to-ci|unavailable|unexercised|n/a>`' \
+  'phase 3 cannot close with verifications pending: Build: unit tests; record each with `run-file close 3 --result <name>=<pass|fail|deferred-to-ci|unavailable|unexercised|owed|n/a>`' \
   "$(inerr "$repo" close 3 --file "$fs" --result 'Docs check=n/a: no doc touched' --result 'github-mechanics=pass: waiting: pending')"
 at "$repo" close 3 --file "$fs" --result 'Build: unit tests=pass' >/dev/null
 check "a result names the spaced name and splits on the first =" \
@@ -116,7 +116,7 @@ check "the refusal names the heading and says why" \
   "a Verification heading cannot carry a result word as a later field: 'Build: pass' would read as a settled result while pending; rename it" \
   "$(inerr "$repo" init 71 --from-profile "$tmp/word.md")"
 check "the refused init wrote no Run file" no "$([ -e "$root/ship-71" ] && echo yes || echo no)"
-for w in pass fail deferred-to-ci unavailable unexercised n/a; do
+for w in pass fail deferred-to-ci unavailable unexercised owed n/a; do
   printf '## Verification\n\n### x: %s\n' "$w" > "$tmp/word.md"
   check_rc "a heading ending in the field '$w' is malformed" 2 "$(inrc "$repo" init 72 --from-profile "$tmp/word.md")"
   printf '## Verification\n\n### x: %s: y\n' "$w" > "$tmp/word.md"

@@ -138,6 +138,16 @@ profile
 # A Verification without Paths: holds on any break in coverage.
 run "$outside" "tree unchanged at $outside" "pass at $stamp"
 holds 'a verification without Paths: before a fix' "$outside" "$(verif_stale "$stamp" "$outside")"
+# An owed proof's late record is held to the same head: a stale one still holds.
+late() { (cd "$repo" && bash "$m" close 3 --result live=pass --head "$1" --file "$f" >/dev/null 2>&1); }
+run "$outside" "tree unchanged at $outside" "owed at $outside"
+sed -i 's/^- \[x\] 4 /- [x] 3 · Verify: live scoped to what changed (09:50→09:55)\n&/' "$f"
+holds 'an owed proof stamped at the head' "$outside" 'verification live: owed'
+late "$stamp"
+holds 'an owed proof recorded at a head before a fix' "$outside" "$(verif_stale "$stamp" "$outside")"
+late "$outside"
+passes 'an owed proof recorded at the head' "$outside"
+run "$outside" "tree unchanged at $outside" "pass at $stamp"
 # With Paths:, only a changed file its globs match holds it.
 profile 'Paths: skills/ship-run/SKILL.md, skills/ship-run/reference/**'
 passes 'a verification whose Paths: no change matches' "$outside"

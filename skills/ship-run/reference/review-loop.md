@@ -212,5 +212,6 @@ linked or a Ship defect or note, `"Change outline"` where `read-pr`'s
 `outline_missing` is non-empty, and `Review` last,
 an entry past three lines of detail
 [folded](pr-body-collapse.md#collapsing-long-sections).
-Then fix a title type off the recorded `Grade:` with `update-pr-title`, and
-`read-pr` reads everything back.
+Then fix a title type off the recorded `Grade:` with `update-pr-title`,
+`read-pr` reads everything back, and each `owed` Verification is
+[settled](verify.md).
