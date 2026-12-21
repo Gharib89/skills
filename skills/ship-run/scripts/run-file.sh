@@ -65,7 +65,7 @@
 # where `--from-profile` took the names from the profile's headings, or
 # `--verifications` names a comma list of name-shaped words (one
 # `- <name>: pending` each, which `close 3 --result <name>=<word>` settles with
-# one of pass, fail, deferred-to-ci, unavailable, unexercised or n/a, written
+# one of pass, fail, deferred-to-ci, unavailable, unexercised, owed or n/a, written
 # `- <name>: <word> at <sha>[: <note>]`, <sha> the `--head` close 3 was given or
 # else the head the last `ran <name>` recorded (`Ran: <name> at <sha>` under
 # `## Evidence`, written by `ran` when the verification's `Run:` line ran), or

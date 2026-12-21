@@ -40,7 +40,7 @@ write into. Every variant carries:
   `None.` ([below](#special-things-to-note-the-folded-deviations)).
 - **`## Needs attention`**: what the run left for someone
   ([below](#needs-attention-what-the-run-left-for-someone)).
-- **`## Verification`**: each applicable verification's phase-3 result and what
+- **`## Verification`**: each applicable verification's recorded result and what
   ran, or `None applicable: <reason>`.
 - **`## Screenshots`**, if any: [screenshots.md](screenshots.md).
 - **`## Review`**, one line per reviewer: at open its exit where the lane

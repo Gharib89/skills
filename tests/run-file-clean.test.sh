@@ -97,7 +97,7 @@ base; change_ci '.checks += [{name:"test (linux)",status:"failure"}]'; held 'red
 base; change_ci '.checks[0].name="testing"'; held 'partial leg token' 'CI test: missing'
 base; change_ci '.checks[0].name="test (linux)"'; clean 'successful matrix leg'
 base; change_ci '.checks += [{name:"unlisted",status:"failure"}]'; clean 'non-leg red is independent'
-for status in fail unavailable unexercised pending; do
+for status in fail unavailable unexercised owed pending; do
   base; change_run "s/punctuation: pass at abcdef0123456789/punctuation: $status/"; held "$status verification" "verification live check: punctuation: $status"
 done
 base; change_run '/^- live check/d'; held 'missing verification' 'verification live check: punctuation: missing; record it with `run-file close 3 --result "live check: punctuation=<word>"`'

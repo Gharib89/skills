@@ -211,4 +211,5 @@ things to note"` for a grown deviations log, `"Needs attention"` for an issue
 filed or linked or a Ship defect or note, `"Change outline"` where `read-pr`'s
 `outline_missing` is non-empty, and `Review`, an entry past three lines of
 detail [folded](pr-body-collapse.md#collapsing-long-sections). Then fix a title
-type off the recorded `Grade:` with `update-pr-title`, then `read-pr`.
+type off the recorded `Grade:` with `update-pr-title`, settle each `owed`
+Verification ([verify.md](verify.md)), then `read-pr`.

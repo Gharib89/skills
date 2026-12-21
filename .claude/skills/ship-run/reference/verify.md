@@ -6,9 +6,8 @@ when none applies, whatever the class.
 
 - **Run** its `Run:` line scoped to what you touched, the phase-2 regression
   test in that run and the rest of the suite left to the local gate. Pass is
-  green for the touched scope on the named environment; there is no
-  per-verification pass rule. Record each run as it ends with `run-file ran
-  <name>... --issue <issue>`.
+  green for the touched scope on the named environment. Record each run as it
+  ends with `run-file ran <name>... --issue <issue>`.
 - **Screenshots.** Before running an entry carrying `Screenshots:`, read
   [screenshots.md](screenshots.md).
 - **Where.** On the environment the issue was reported against: a different
@@ -18,8 +17,7 @@ when none applies, whatever the class.
 - **Timebox.** An entry carrying `Timebox: <n> minutes` stops at the first of
   an overrun or a second failed rerun, and its result is `fail` with the output
   so far as evidence, so the run stops `red-after-retry: <verification>`
-  instead of looping. An entry
-  without the line has no bound.
+  instead of looping.
 - **Head.** `close 3` stamps each result with the head it ran on, and a `pass`
   keeps the clean gate only while that head covers the PR head (`run-file
   --help` says how a clean base merge or untouched `Paths:` keep that cover). A
@@ -40,14 +38,20 @@ when none applies, whatever the class.
     `blocked-verification`.
 - **A scratch issue** a verification created is closed with `manage-issue
   <issue> close` before the phase closes.
-- **`unexercised`** is the verification whose `Needs:` were satisfied and whose
-  every applicable path lacked a **subject** another actor creates (a
-  reviewer's thread on this run's PR), as opposed to one ship could have
-  created itself. The human weighs it at the merge gate, and an unattended run
-  proceeds on it. It is the wrong word for a **prerequisite** that failed its
-  detection (`Without it:` owns that), a path the run **skipped** (an unrun
-  verification), and a verification where **at least one applicable path ran**:
-  the paths that ran give the result and `<what ran>` names the unexercised one.
+- **`unexercised`**: `Needs:` held, but every applicable path lacked a
+  **subject** another actor creates (a reviewer's thread on this run's PR),
+  which `<what ran>` then names. The human weighs it at the merge gate, and an
+  unattended run proceeds on it. It is the wrong word for a failed
+  **prerequisite** (`Without it:` owns that), a path the run **skipped**, and a
+  verification where **at least one applicable path ran**: those paths give the
+  result and `<what ran>` names the unexercised one.
+- **`owed`**: every path that can run now passed, and one needs a subject
+  **Ship creates later** on this run's own PR (its footer surviving the phase-7
+  body write), which `<what ran>` names. A path a scratch PR proves runs now.
+  `gate clean` holds on it. At the phase-7 exit, or before phase 9 where that
+  phase is skipped, prove it, re-run any path a fix since touched, `run-file
+  ran` it, record the real word with `close 3 --result`, and rewrite the body's
+  `## Verification`.
 
 ## Phase 5: the local gate
 
