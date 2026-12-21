@@ -106,7 +106,12 @@ command -v node >/dev/null || { echo "FAIL explainer-video: node not on PATH" >&
 
 out=$(node --test --test-timeout=180000 "${files[@]}" 2>&1)
 rc=$?
-[ "$rc" -eq 0 ] || printf '%s\n' "$out" | grep -E '^not ok|^# (pass|fail)|AssertionError|Error|expected|actual' | head -40 >&2
+# Each failing test by name, then the first one's detail: short enough that all
+# of it is inside the 20 lines tests/run.sh repeats at the end of its report.
+if [ "$rc" -ne 0 ]; then
+  { printf '%s\n' "$out" | grep -E '^ *not ok' | head -5
+    printf '%s\n' "$out" | grep -m1 -A10 -E '^ *not ok' | tail -n +2; } >&2
+fi
 check_rc "node --test tests/explainer-video" 0 "$rc"
 
 finish

@@ -57,12 +57,15 @@ check "the refused call is listed under the file that made it" \
   '    gh pr view 9' "$(grep '^    ' "$t/stderr.4")"
 check "a failing case's own output reaches stderr" 'FAIL 03: a case' "$(grep '^FAIL 03' "$t/stderr.4")"
 check "no two files share a host log" 4 "$(sort -u "$t/logpaths" | wc -l | tr -d ' ')"
-check "results print in file order however the workers finish, then the count" \
+check "results print in file order, then the count, then what each failing file said" \
   'ok   tests/01-slow.test.sh
 FAIL tests/02-host.test.sh
 FAIL tests/03-fail.test.sh
 ok   tests/04-pass.test.sh
 2 passed, 2 failed
+--- tests/02-host.test.sh ---
+--- tests/03-fail.test.sh ---
+FAIL 03: a case
 FAIL tests/02-host.test.sh
 FAIL tests/03-fail.test.sh' "$(cat "$t/stdout.4")"
 check_rc "a failing file makes the exit non-zero" 1 "$(cat "$t/rc.4")"
@@ -73,9 +76,11 @@ check "one worker is the serial run: same exit code" "$(cat "$t/rc.4")" "$(cat "
 # The gate keeps only the last 40 lines of the report, so a failing file
 # reported first must still be named there.
 t=$(fixture early-fail)
-fx "$t" 00-fail 'exit 1'
+fx "$t" 00-fail 'echo "FAIL 00: a case" >&2; exit 1'
 for i in $(seq 10 50); do fx "$t" "$i-pass" 'true'; done
 SHIP_TEST_JOBS=4 LOGPATHS="$t/logpaths" timeout 60 bash "$t/tests/run.sh" >"$t/out" 2>&1
+check "and so is the case that failed in it" \
+  'FAIL 00: a case' "$(tail -n 40 "$t/out" | grep '^FAIL 00')"
 check "a failing file reported first is named in the report's last 40 lines" \
   'FAIL tests/00-fail.test.sh' "$(tail -n 40 "$t/out" | grep '^FAIL tests/00')"
 

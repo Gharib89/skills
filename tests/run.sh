@@ -24,7 +24,8 @@
 # ones an edit can break); the host stub and the report are the same.
 #
 # stdout: one line per test file, after any `skipped` lines it printed, then a
-#         count, then each failing file again
+#         count, then the last 20 stderr lines of each failing file, then each
+#         failing file again
 # stderr: each failing case, named, from the test file itself
 # exit: 0 every case passed · 1 a case failed · 2 no test files found or a bad
 #       $SHIP_TEST_JOBS
@@ -62,7 +63,7 @@ for n in "${!files[@]}"; do
 done
 wait
 
-pass=0 fail=0 failed=()
+pass=0 fail=0 failed=() bad=()
 for n in "${!files[@]}"; do
   t=${files[n]}
   cat "$stub/out.$n"; cat "$stub/err.$n" >&2
@@ -78,10 +79,15 @@ for n in "${!files[@]}"; do
   if [ "$rc" -eq 0 ]; then
     pass=$((pass + 1)); printf 'ok   %s\n' "$t"
   else
-    fail=$((fail + 1)); failed+=("$t"); printf 'FAIL %s\n' "$t"
+    fail=$((fail + 1)); failed+=("$t") bad+=("$n"); printf 'FAIL %s\n' "$t"
   fi
 done
 printf '%d passed, %d failed\n' "$pass" "$fail"
-# Named again last: the local gate keeps only the report's last 40 lines.
+# What each failing file said, again: `scripts/check.sh` and the local gate keep
+# only the report's last 40 lines, and a file early in the order is cut from it.
+for n in ${bad[@]+"${bad[@]}"}; do
+  printf -- '--- %s ---\n' "${files[n]}"; tail -n 20 "$stub/err.$n" | cut -c1-300
+done
+# Named again last, so the names survive however much the files said.
 for t in ${failed[@]+"${failed[@]}"}; do printf 'FAIL %s\n' "$t"; done
 [ "$fail" -eq 0 ]
