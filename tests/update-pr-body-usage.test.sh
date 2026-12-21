@@ -11,7 +11,10 @@ m=skills/ship-run/scripts/update-pr-body.sh
 usage='usage: update-pr-body <pr> (--section <name> [--drop-records] | --preamble) --body-file <path> [--section <name> [--drop-records] --body-file <path>]...'
 # A readable file, so only the flag under test is what refuses the call.
 body=$(mktemp); open_fence=$(mktemp); heading=$(mktemp)
-trap 'rm -f "$body" "$open_fence" "$heading"' EXIT
+# The Host fake stands behind the guards, so a guard that lets a call through,
+# as one does with its fix reverted, reaches no real host.
+fake=$(mktemp -d); export SHIP_FAKE=$fake SHIP_HOST_ADAPTER=$PWD/tests/host-fake.sh
+trap 'rm -rf "$body" "$open_fence" "$heading" "$fake"' EXIT
 
 err() { bash "$m" "$@" 2>/dev/null | jq -r '.error'; }
 rc()  { bash "$m" "$@" >/dev/null 2>&1; echo $?; }
