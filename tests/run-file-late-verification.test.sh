@@ -74,7 +74,7 @@ check "that refusal is init's" \
 # the name looked up: its tail reaches the word check instead.
 add_heading 'a=b'
 check "a profile-added heading carrying = cannot be named: its tail is refused as the word" \
-  "--result word 'b=pass' is not one of pass, fail, deferred-to-ci, unavailable, unexercised, n/a" \
+  "--result word 'b=pass' is not one of pass, fail, deferred-to-ci, unavailable, unexercised, owed, n/a" \
   "$(inerr "$added" close 3 --file "$fa" --result 'a=b=pass')"
 check_rc "that refusal is malformed" 2 "$(inrc "$added" close 3 --file "$fa" --result 'a=b=pass')"
 check "the refused headings left the record unchanged" "$was" "$(cat "$fa")"
@@ -166,7 +166,7 @@ check "a name nothing names is refused on a closed phase 3" \
   "--result names 'nope', which neither the Run file's Verification results nor the profile's Verification headings name" \
   "$(inerr "$added" close 3 --file "$fl" --result late-check=fail --result nope=pass)"
 check "a bad word is refused on a closed phase 3" \
-  "--result word 'great' is not one of pass, fail, deferred-to-ci, unavailable, unexercised, n/a" \
+  "--result word 'great' is not one of pass, fail, deferred-to-ci, unavailable, unexercised, owed, n/a" \
   "$(inerr "$added" close 3 --file "$fl" --result late-check=great)"
 check_rc "the bad-word refusal is malformed" 2 "$(inrc "$added" close 3 --file "$fl" --result late-check=great)"
 check "the refusals left the record unchanged" "$was" "$(cat "$fl")"
@@ -186,5 +186,20 @@ row=$(row3 "$fs")
 check_rc "a skipped phase 3 records a late result" 0 "$(inrc "$added" close 3 --file "$fs" --result late-check=pass)"
 check "that result is recorded" '- late-check: pass' "$(entry '^- late-check: ' "$fs")"
 check "the skipped row is unchanged" "$row" "$(row3 "$fs")"
+
+# --- a proof only the run's own PR can make: `owed` until the late record -------------
+cp "$profile" "$added/docs/agents/ship.md"
+fo=$(at "$added" init late87 --from-profile | jq -r .run_file)
+to_phase3 "$fo"
+check_rc "phase 3 closes with a proof owed" 0 \
+  "$(inrc "$added" close 3 --file "$fo" --result 'github-mechanics=owed: footer after the Review write' --result ado-mechanics=n/a)"
+check "the owed entry carries its head and note" "- github-mechanics: owed at $added_head: footer after the Review write" \
+  "$(grep '^- github-mechanics: ' "$fo")"
+at "$added" skip 4 'fixture' --file "$fo" >/dev/null
+check_rc "phase 5 opens over an owed proof" 0 "$(inrc "$added" open 5 --file "$fo")"
+check "gate clean holds the owed proof" 'verification github-mechanics: owed' "$(holds_verif "$fo" github-mechanics)"
+check_rc "the late record takes the real word" 0 "$(inrc "$added" close 3 --file "$fo" --result github-mechanics=pass)"
+check "the real word replaces owed" "- github-mechanics: pass at $added_head" "$(grep '^- github-mechanics: ' "$fo")"
+check "gate clean no longer holds it" '' "$(holds_verif "$fo" github-mechanics)"
 
 finish

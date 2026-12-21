@@ -120,14 +120,14 @@ for p in 1 2; do at "$repo" open "$p" --file "$rf" >/dev/null; at "$repo" close 
 at "$repo" open 3 --file "$rf" >/dev/null
 before=$(cat "$rf")
 check "close 3 refuses while a verification is pending, naming both" \
-  'phase 3 cannot close with verifications pending: github-mechanics, ado-mechanics; record each with `run-file close 3 --result <name>=<pass|fail|deferred-to-ci|unavailable|unexercised|n/a>`' \
+  'phase 3 cannot close with verifications pending: github-mechanics, ado-mechanics; record each with `run-file close 3 --result <name>=<pass|fail|deferred-to-ci|unavailable|unexercised|owed|n/a>`' \
   "$(inerr "$repo" close 3 --file "$rf")"
 check_rc "the pending refusal exits 1" 1 "$(inrc "$repo" close 3 --file "$rf")"
 check "the refused close left the phase open" 1 "$(grep -c '^- \[ \] 3 · .* in_progress ([0-9][0-9]:[0-9][0-9]→)$' "$rf")"
 check "the refused close changed nothing" "$before" "$(cat "$rf")"
 
 check "a refused close still records the result it was given" \
-  'phase 3 cannot close with verifications pending: ado-mechanics; record each with `run-file close 3 --result <name>=<pass|fail|deferred-to-ci|unavailable|unexercised|n/a>`' \
+  'phase 3 cannot close with verifications pending: ado-mechanics; record each with `run-file close 3 --result <name>=<pass|fail|deferred-to-ci|unavailable|unexercised|owed|n/a>`' \
   "$(inerr "$repo" close 3 --file "$rf" --result github-mechanics=pass)"
 check "the recorded result is in the section" '- github-mechanics: pass' "$(entry '^- github-mechanics: ' "$rf")"
 check "the other stays pending" '- ado-mechanics: pending' "$(entry '^- ado-mechanics: ' "$rf")"
@@ -148,7 +148,7 @@ check_rc "a result for a name init never saw is malformed" 2 "$(inrc "$repo" clo
 check_rc "a result with no word is malformed" 2 "$(inrc "$repo" close 3 --file "$rg" --result github-mechanics)"
 check_rc "--result on another phase is malformed" 2 "$(inrc "$repo" close 4 --file "$rg" --result github-mechanics=pass)"
 check "the refused results changed nothing" "$was" "$(cat "$rg")"
-for w in pass fail deferred-to-ci unavailable unexercised n/a; do
+for w in pass fail deferred-to-ci unavailable unexercised owed n/a; do
   at "$repo" close 3 --file "$rg" --result "github-mechanics=$w" >/dev/null 2>&1
   check "the word $w is recorded" "- github-mechanics: $w" "$(entry '^- github-mechanics: ' "$rg")"
   at "$repo" open 3 --file "$rg" >/dev/null 2>&1
@@ -230,7 +230,7 @@ for p in 1 2; do at "$repo" open "$p" --file "$rx" >/dev/null; at "$repo" close 
 at "$repo" open 3 --file "$rx" >/dev/null
 was=$(cat "$rx")
 check "next from phase 3 refuses while a verification is pending" \
-  'phase 3 cannot close with verifications pending: github-mechanics; record each with `run-file close 3 --result <name>=<pass|fail|deferred-to-ci|unavailable|unexercised|n/a>`' \
+  'phase 3 cannot close with verifications pending: github-mechanics; record each with `run-file close 3 --result <name>=<pass|fail|deferred-to-ci|unavailable|unexercised|owed|n/a>`' \
   "$(inerr "$repo" next 4 --file "$rx")"
 check "the refused next wrote nothing" "$was" "$(cat "$rx")"
 

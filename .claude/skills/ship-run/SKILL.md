@@ -127,9 +127,9 @@ file with its disposition.
 **3 · Verify.** Run each applicable verification, per
 [verify.md](reference/verify.md).
 **Done when:** `run-file close 3` took a `--result` for every Verification,
-each applicable one `pass`, `deferred-to-ci` or `unexercised`; any other result
-is recorded, then takes its named stop. Or `run-file skip 3` recorded what
-skipped it.
+each applicable one `pass`, `deferred-to-ci`, `owed` or `unexercised`; any other
+result is recorded, then takes its named stop. Or `run-file skip 3` recorded
+what skipped it.
 
 **4 · Sync docs, then self-review.** Docs-sync, the `writing-for-agents` pass,
 then the self-review loop, per
@@ -154,10 +154,11 @@ body owes, and `reflect` posted.
 [review-loop.md](reference/review-loop.md).
 **Done when:** every reviewer carries an exit word, every thread `poll-pr`
 returned is replied to and resolved per `Resolve:`, every section the rounds
-grew is rewritten, the title matches `Grade:`, any local review a cap, docs-only
-or not-landed round earned is dispositioned (its `Past-cap:` or `Docs-only:`
-line recorded where one applies), `close 7` took each reviewer's
-`Round:` and `Stop:` lines, and `read-pr` shows a `## Review` line per reviewer.
+grew is rewritten, no Verification stays `owed`, the title matches `Grade:`, any
+local review a cap, docs-only or not-landed round earned is dispositioned (its
+`Past-cap:` or `Docs-only:` line recorded where one applies), `close 7` took
+each reviewer's `Round:` and `Stop:` lines, and `read-pr` shows a `## Review`
+line per reviewer.
 
 **8 · CI.** `ci-wait <pr> --save <issue|slug>`, overlapping phase 7, per
 [verify.md](reference/verify.md#phase-8-ci).

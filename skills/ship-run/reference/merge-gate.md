@@ -27,7 +27,7 @@ No layout is fixed: head it with the issue number, its title and `ship
   `## Criteria` lists them from the issue), each with its reason; with any
   listed, read [Unmet criteria](merge-gate-branches.md#unmet-criteria) before
   merging.
-- **Verification**: each applicable verification's phase-3 result and what
+- **Verification**: each applicable verification's recorded result and what
   ran, or the reason the PR body gives for none applying.
 - **Self-review**: its rounds and stop, each phase-4 report with its path, and
   each finding with its disposition.
@@ -77,11 +77,10 @@ completed merge only after the mechanic confirms it.
 **Every item is grounded in a result from this run**: `CI` is `ci-wait`'s
 output, `Issues filed` is this run's `file-issue` return values (filed numbers
 on one side, the candidates it answered with instead on the other), and
-`Verification` and the tests are the phase-3 and phase-2 results. On an
-`unexercised` result, what ran names the **subject that did not exist** rather
-than a command. A value you cannot point to a tool result for is written
-`unverified`: a find the run reports filed or refused with no `file-issue`
-answer behind it is one. A **tally of the run's own work** has no tool to
+`Verification` and the tests are the Run file's and phase 2's results. A value
+you cannot point to a tool result for is written `unverified`: a find the run
+reports filed or refused with no `file-issue` answer behind it is one.
+A **tally of the run's own work** has no tool to
 re-run, so it is **written to the Run file at the moment it happens** and read
 back from there, which is what survives a compaction: a `file-issue` result
 when the call answers, a Ship defect (`Ship-defect: <detail>`, even one fixed
@@ -114,9 +113,8 @@ note met after phase 7's body rewrite is written into `## Needs attention` with
 `update-pr-body <pr> --section "Needs attention" --body-file <file>`, then
 `read-pr`, before the summary, so that pair still agrees.
 
-**A wrong title is fixed before the merge**, with `update-pr-title`, before the
-summary is posted: the merge freezes the PR title as the squash subject, so the
-human should read the title that will land.
+**A wrong title is fixed**, with `update-pr-title`, before the summary is
+posted: the merge freezes it as the squash subject.
 
 ## Attended: post, then wait
 
