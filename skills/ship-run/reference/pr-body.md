@@ -130,8 +130,7 @@ headings checked against the ones the body owes.
 `update-pr-body <pr> --section <name> --body-file <path>` replaces one section
 and writes its `## <name>` line itself, so the file holds the content alone.
 **Sections ready together go in one call**, that flag pair repeated per section:
-one edit fires the `edited` workflows once, and one answering `changed: false`
-fired none.
+each changed body fires the `edited` workflows once, `changed: false` none.
 `--preamble` replaces everything above the first heading, where the closing line
 sits, carrying the old closing line over when the new content lacks one; a body
 with no heading is preamble entire.

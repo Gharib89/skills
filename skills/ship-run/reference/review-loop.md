@@ -205,9 +205,9 @@ finding exits `reviewed` and leaves `Override: <reviewer>: <finding>,
 <evidence>` in the Run file: it holds `gate clean`, and the merge summary cites
 it.
 
-At exit, from the Run file, rewrite every grown section, rebuilt entire, in one
-[`update-pr-body` call](pr-body.md#writing-and-reading-it-back): `"Special
-things to note"` for a grown deviations log, `"Needs attention"` for an issue
+Once every reviewer has stopped, rewrite every grown section from the Run file,
+rebuilt entire, in one [`update-pr-body` call](pr-body.md#writing-and-reading-it-back):
+`"Special things to note"` for a grown deviations log, `"Needs attention"` for an issue
 filed or linked or a Ship defect or note, `"Change outline"` where `read-pr`'s
 `outline_missing` is non-empty, and `Review`, an entry past three lines of
 detail [folded](pr-body-collapse.md#collapsing-long-sections). Then fix a title

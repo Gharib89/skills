@@ -71,9 +71,10 @@ matching line opening on `</details>`, nesting counted. The record's `## ` lines
 are no section to `--section`, to `--preamble`'s boundary or to the `sections`
 list. A section write replaces the section's prose and, by default in both
 mechanics, carries every record in its old content through, verbatim and in
-order, below the new content. `update-pr-body`'s `--drop-records` skips that
-carry for its own section; `update-issue-body` has none. A `## <name>` found
-only inside a record is an absent section, created at the end.
+order, below the new content. `update-pr-body --section <name> --drop-records
+--body-file <file>` skips that section's carry alone; `update-issue-body` has
+none. A `## <name>` found only inside a record is an absent section, created at
+the end.
 
 ## The vocabulary a read comes back in
 

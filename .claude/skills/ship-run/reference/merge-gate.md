@@ -151,11 +151,11 @@ is `null`. `non_leg_failing` on the `CI` item is red the profile does not ask
 for, so it does not hold the merge, and an `unlisted` check is profile drift
 for the human to add to `Legs:` or remove.
 
-**On explicit approval or a clean opted-in gate**: an `update-pr-title`, or an
-`update-pr-body` that did not answer `changed: false`, after the settled
-`ci-wait` re-fires every workflow that triggers on `edited`: only then, first
-re-run `ci-wait <pr> --sha <head> --save <issue|slug>`. Then record what admits
-the merge: `run-file gate admit clean <ci-file> --head <head> --issue
+**On explicit approval or a clean opted-in gate**: if an `update-pr-title` or
+`update-pr-body` ran after the settled `ci-wait` and answered anything but
+`changed: false`, first re-run `ci-wait <pr> --sha <head> --save <issue|slug>`:
+the edit re-fired the `edited` workflows. Either way, then record what
+admits the merge: `run-file gate admit clean <ci-file> --head <head> --issue
 <issue|slug>` on a clean gate (`<ci-file>`: that `ci-wait.json`'s full path); on
 a held gate, `human` in place of `clean <ci-file>` on the human's "merge", or
 `waiver --ruling '<quote>'` quoting the

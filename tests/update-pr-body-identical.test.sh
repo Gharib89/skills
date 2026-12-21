@@ -2,8 +2,9 @@
 # update-pr-body makes no host write when the body it would publish equals the
 # body the host already holds (#1345): the write would change nothing, and the
 # answer says `changed: false`, which tells the caller no `edited` workflow
-# re-fired (#1653). A changed body still writes and answers `changed: true`. Driven over the Host
-# fake (tests/host-fake.sh) in a throwaway checkout whose origin names GitHub.
+# re-fired (#1653). A changed body still writes and answers `changed: true`.
+# Driven over the Host fake (tests/host-fake.sh) in a throwaway checkout whose
+# origin names GitHub.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh

@@ -1,7 +1,7 @@
 # The small lane: the reduced spine
 
 A change that passes all three lane keys (SKILL.md, *The lanes*) skips the
-ceremony that cannot matter and keeps every check.
+ceremony that cannot matter and keeps every check, the same floor in every repo.
 
 ## The size
 
@@ -95,6 +95,6 @@ touch under `--review` excepted) drops it straight to the full lane. The
 approval goes with the lane: append `Lane: small` or `Lane: full`, phase 9
 follows the profile's `Merge:` line, and each reviewer takes that lane's rounds,
 appending its `Round:` and `Stop:` lines after any `inline lane` stop, since the
-last `Stop:` decides. The next body write recomputes the `## Review` lines: a
-reviewer now owed a round goes back to its placeholder. Say so in the next reply
-and in the merge summary.
+last `Stop:` decides. The next reply and the merge summary name the revocation.
+The next body write carries `Review` too: a line still reading `not reviewed:
+inline lane` takes that reviewer's newer `Stop:`, else a placeholder.

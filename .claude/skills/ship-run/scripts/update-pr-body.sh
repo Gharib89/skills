@@ -31,8 +31,11 @@
 # file ending inside an open one is refused like an open fence.
 #
 # `--drop-records` (with `--section` only, a usage error with `--preamble`), for
-# the `--section` it follows and no other in the call: the section's old records are not carried, so the body file's content is all the
-# section keeps. It is how a section whose body file carries its own `<details>`
+# the `--section` it follows and no other in the call: the section's old records
+# are not carried, so the body file's content is all the section keeps. With
+# several groups it must stand between its `--section` and `--body-file`: anywhere
+# else it could name either neighbour, and a wrong guess deletes records, so the
+# call is refused. It is how a section whose body file carries its own `<details>`
 # block is rewritten a second time without the first block surviving beneath the
 # new one. Without it the carry is unchanged, the same one `update-issue-body`
 # keeps for a phase-1 original in a record.
@@ -90,21 +93,24 @@ pr=$1; shift
 # One entry per part to write, in the order given. A flag the last entry already
 # holds opens the next one, so a group may name its section or its file first.
 names=(""); files=(""); drops=(""); k=0
-preamble=false
+preamble=false; loose_drop=false
 next_group() { k=$((k + 1)); names[k]=""; files[k]=""; drops[k]=""; }
 while [ $# -gt 0 ]; do
   case $1 in
-    --section) case ${2:-} in ""|-*) ship_tooling "$usage" ;; esac
+    --section) ship_flag_value "$usage" "${2:-}"
       [ -z "${names[k]}" ] || next_group
       names[k]=$2; shift 2 ;;
     --preamble) preamble=true; shift ;;
-    --drop-records) drops[k]=drop; shift ;;
-    --body-file) case ${2:-} in ""|-*) ship_tooling "$usage" ;; esac
+    --drop-records) drops[k]=drop; shift
+      { [ -n "${names[k]}" ] && [ -z "${files[k]}" ]; } || loose_drop=true ;;
+    --body-file) ship_flag_value "$usage" "${2:-}"
       [ -z "${files[k]}" ] || next_group
       files[k]=$2; shift 2 ;;
     *) ship_tooling "unknown flag: $1" ;;
   esac
 done
+[ "$k" -eq 0 ] || [ "$loose_drop" = false ] \
+  || ship_tooling "--drop-records goes between its --section and --body-file when a call writes several sections"
 if [ "$preamble" = true ]; then
   [ "$k" -eq 0 ] && [ -z "${names[0]}" ] && [ -z "${drops[0]}" ] || ship_tooling "$usage"
 fi

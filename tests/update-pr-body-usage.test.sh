@@ -54,6 +54,15 @@ check "a second --body-file with no section is the usage error" "$usage" \
 check "a preamble beside a complete section group is the usage error" "$usage" \
   "$(err 7 --section Review --body-file "$body" --preamble --body-file "$body")"
 check "a blank section name is the usage error" "$usage" "$(err 7 --section ' ' --body-file "$body")"
+# --drop-records deletes records, so with several groups a position that could
+# name either neighbour is refused rather than guessed.
+loose='--drop-records goes between its --section and --body-file when a call writes several sections'
+check "a --drop-records between two groups is refused" "$loose" \
+  "$(err 7 --section Review --body-file "$body" --drop-records --section Notes --body-file "$body")"
+check "a --drop-records before the first of two groups is refused" "$loose" \
+  "$(err 7 --drop-records --section Review --body-file "$body" --section Notes --body-file "$body")"
+check_rc "a misplaced --drop-records is tooling" 2 \
+  "$(rc 7 --section Review --body-file "$body" --drop-records --section Notes --body-file "$body")"
 check "a section named twice is refused, trailing blanks aside" \
   'section named twice in one call: Review' \
   "$(err 7 --section Review --body-file "$body" --section 'Review ' --body-file "$body")"

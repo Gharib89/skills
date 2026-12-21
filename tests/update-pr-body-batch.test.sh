@@ -126,6 +126,11 @@ check "each file lands under its own section" 'new review|a note' \
   "$(awk '/^## /{h=$0} /^(new review|a note)$/{print h ": " $0}' "$work/published" \
     | sed -n 's/^## Review: \(new review\)$/\1/p; s/^## Notes: \(a note\)$/\1/p' | paste -sd'|')"
 
+reset "$old"
+mech 7 --section Review --body-file "$work/review" --drop-records >/dev/null; rc=$?
+check_rc "one section takes --drop-records after its file" 0 "$rc"
+check "and drops its records" 0 "$(grep -c 'old rounds' "$work/published")"
+
 printf 'REFUSE\n' > "$work/bad"
 reset "$old"
 out=$(mech 7 --section Verification --body-file "$work/verification" --section Review --body-file "$work/bad"); rc=$?
