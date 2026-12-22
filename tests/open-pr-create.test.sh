@@ -122,7 +122,7 @@ check_rc "verify on an open non-draft PR exits 0" 0 "$rc"
 check "its stderr is empty" "" "$(cat "$work/err")"
 check "it answers with the PR" \
   '{"number":12,"url":"https://example.invalid/pull/12","created_at":"2026-11-15T10:00:00Z","branch":"fix/thing-7","base":"main"}' \
-  "$(jq -c . <<<"$out")"
+  "$(jq -c '{number, url, created_at, branch, base}' <<<"$out")"
 check "it pushes nothing" none "$(pushed)"
 
 reset

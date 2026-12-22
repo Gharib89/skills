@@ -36,24 +36,4 @@ pr=$1
 ship_load_host
 
 pull=$(host_pr_get "$pr") || ship_tooling "cannot read PR $pr"
-headings=$(ship_body_headings "$(jq -r '.body // ""' <<<"$pull")" | jq -R . | jq -sc .)
-
-missing=$(ship_template_missing "$(jq -r '.body // ""' <<<"$pull")") || missing=null
-
-# The changed paths are known only from a checkout on the PR's head branch: the
-# host adapters carry no file list, and a diff from any other branch is another
-# change's.
-# A changed screenshot baseline a profile `Baselines:` glob matches is shown in
-# `## Screenshots`, so it is left out of the paths the outline owes (#1630).
-outline=null
-specs=(":/")
-while IFS= read -r line; do
-  while IFS= read -r s; do specs+=("$s"); done < <(ship_glob_specs top,exclude,glob "$line")
-done < <(ship_verifications "$(ship_profile_path)" 2>/dev/null | jq -r '.[].baselines // empty' 2>/dev/null)
-head_ref=$(jq -r '.head_ref // ""' <<<"$pull")
-if [ -n "$head_ref" ] && [ "$(git symbolic-ref -q --short HEAD 2>/dev/null)" = "$head_ref" ] \
-   && base=$(ship_base_ref --local) && paths=$(git -c core.quotepath=off diff --name-only "$base...HEAD" -- "${specs[@]}" 2>/dev/null); then
-  outline=$(ship_outline_missing "$(jq -r '.body // ""' <<<"$pull")" "$paths" | jq -R . | jq -sc .) || outline=null
-fi
-jq -c --argjson h "$headings" --argjson m "$missing" --argjson o "$outline" \
-  '. + {headings: $h, missing: $m, outline_missing: $o}' <<<"$pull"
+ship_pr_readback "$pull"

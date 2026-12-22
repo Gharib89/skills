@@ -21,7 +21,7 @@
 #   lib/skills.sh   skill frontmatter and the composed-skill pin check
 #   lib/runtime.sh  the runtime map: the agent runtime and its folders and markers
 #   lib/body.sh     issue and PR body text, fence-aware rewrites, body checks
-#   lib/outline.sh  the Change outline check: changed paths the body names
+#   lib/outline.sh  the Change outline check, and the PR read-back
 #   lib/jq.sh       the id list and the jq programs the review mechanics embed
 #   lib/section.sh  the one reader of a profile or Run-file `## ` section
 #   lib/profile.sh  the ship profile's path and lines

@@ -53,6 +53,7 @@ refused "read-issue, a signed id"                       read-issue +3
 refused "read-issue, an id with a space in it"          read-issue "1 2"
 refused "read-pr, none where only a PR fits"            read-pr none
 refused "reflect, none where only an issue fits"        reflect none 1
+refused "reflect, a PR that is neither a number nor a URL" reflect 1 none
 refused "comment-pr, --body-file with no value"         comment-pr 1 --body-file
 # The scan reads every `--body-file` word as the flag, whatever precedes it.
 refused "open-pr, --body-file as the title's value"     open-pr 1 --title --body-file

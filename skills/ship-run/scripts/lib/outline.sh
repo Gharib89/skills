@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Ship library: the Change outline check. Sourced by ../_lib.sh, never run.
+# Ship library: the Change outline check and the PR read-back. Sourced by ../_lib.sh, never run.
 # Reads SHIP_AWK_FENCE from ../_lib.sh and ship_paths_cited from body.sh.
+# The read-back also reads ship_verifications and ship_glob_specs from section.sh.
 
 # ship_outline_missing <body> <paths>: the paths, one per line, that the body's
 # `## Change outline` section does not mention. <paths> is newline-separated. A
@@ -92,4 +93,32 @@ _ship_outline_names() { # <text> <path> <paths>
   [ "$n" -eq 1 ] || return 1
   c=$(ship_paths_cited "$1" "$base") || return 2
   [ -n "$c" ]
+}
+
+# ship_pr_readback <pull>: the adapter's PR object, already read, plus
+# `headings`, `missing` and `outline_missing`, which read-pr's header defines.
+# One answer for `read-pr` and `open-pr --verify`, so a verify needs no
+# second read of the PR (#1656).
+#
+# The changed paths are known only from a checkout on the PR's head branch: the
+# host adapters carry no file list, and a diff from any other branch is another
+# change's.
+# A changed screenshot baseline a profile `Baselines:` glob matches is shown in
+# `## Screenshots`, so it is left out of the paths the outline owes (#1630).
+ship_pr_readback() { # <pull>
+  local pull=$1 body headings missing outline=null line s head_ref base paths
+  local -a specs=(":/")
+  body=$(jq -r '.body // ""' <<<"$pull")
+  headings=$(ship_body_headings "$body" | jq -R . | jq -sc .)
+  missing=$(ship_template_missing "$body") || missing=null
+  while IFS= read -r line; do
+    while IFS= read -r s; do specs+=("$s"); done < <(ship_glob_specs top,exclude,glob "$line")
+  done < <(ship_verifications "$(ship_profile_path)" 2>/dev/null | jq -r '.[].baselines // empty' 2>/dev/null)
+  head_ref=$(jq -r '.head_ref // ""' <<<"$pull")
+  if [ -n "$head_ref" ] && [ "$(git symbolic-ref -q --short HEAD 2>/dev/null)" = "$head_ref" ] \
+     && base=$(ship_base_ref --local) && paths=$(git -c core.quotepath=off diff --name-only "$base...HEAD" -- "${specs[@]}" 2>/dev/null); then
+    outline=$(ship_outline_missing "$body" "$paths" | jq -R . | jq -sc .) || outline=null
+  fi
+  jq -c --argjson h "$headings" --argjson m "$missing" --argjson o "$outline" \
+    '. + {headings: $h, missing: $m, outline_missing: $o}' <<<"$pull"
 }
