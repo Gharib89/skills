@@ -3,7 +3,7 @@
 # review leaves on a PR, and its pick of the request comment whose reactions it
 # reads: the latest comment opening with the phrase at or after <since>. The
 # function runs with the adapter's `api` redefined to answer per endpoint what
-# its own `--jq` would print, so no call in this file reaches a host.
+# its own `--jq` would print (the comments raw, as the pass shares them), so no call in this file reaches a host.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -14,14 +14,14 @@ source skills/ship-run/scripts/host/github.sh
 log=$(mktemp); trap 'rm -f "$log"' EXIT
 comment() { # <id> <created_at> <body>
   jq -cn --argjson i "$1" --arg c "$2" --arg b "$3" \
-    '{id: $i, login: "me", created_at: $c, updated_at: $c, body: $b, url: "u"}'
+    '{id: $i, user: {login: "me"}, created_at: $c, updated_at: $c, body: $b, html_url: "u"}'
 }
 eyes='{"content":"eyes","login":"chatgpt-codex-connector[bot]","created_at":"2026-10-07T12:28:24Z"}'
 COMMENTS='' FAIL=''
 api() {
   printf '%s\n' "$1" >> "$log"
   case $1 in
-    repos/o/r/issues/7/comments) [ "$FAIL" != comments ] || return 1; printf '%s' "$COMMENTS" ;;
+    repos/o/r/issues/7/comments\?per_page=100) [ "$FAIL" != comments ] || return 1; printf '%s' "$COMMENTS" ;;
     repos/o/r/issues/7/reactions) [ "$FAIL" != reactions ] || return 1 ;;
     repos/o/r/issues/comments/*/reactions) [ "$FAIL" != request ] || return 1; printf '%s\n' "$eyes" ;;
     *) echo "unexpected api call: $*" >&2; return 1 ;;
@@ -41,6 +41,9 @@ check "the request comment is the latest opening with the phrase since the reque
 check "its reactions are the request's" '[{"content":"eyes","login":"chatgpt-codex-connector[bot]","created_at":"2026-10-07T12:28:24Z"}]' \
   "$(jq -c .request_reactions <<<"$out")"
 check "every comment comes back" 3 "$(jq '.comments | length' <<<"$out")"
+check "each under the reader's own field names" \
+  '{"id":10,"login":"me","created_at":"2026-10-07T12:12:24Z","updated_at":"2026-10-07T12:12:24Z","body":"@codex review","url":"u"}' \
+  "$(jq -c '.comments[0]' <<<"$out")"
 check "the PR's reactions read empty as []" '[]' "$(jq -c .pr_reactions <<<"$out")"
 
 # No request at or after <since>: no reaction read, an empty list.

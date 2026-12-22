@@ -54,7 +54,8 @@ host_pr_checks() { # <pr> <head_sha>
   # green only when every row of it is success.
   jq -n --argjson a "$pol" --argjson b "$st" '$a + $b'
 }
-_threads_raw() { invoke GET git pullRequestThreads 7.1 --route-parameters project="$SHIP_PROJECT" repositoryId="$SHIP_REPO" pullRequestId="$1"; }
+# Both the rounds and the threads of a poll pass, so the pass reads it once.
+_threads_raw() { ship_pass_read threads invoke GET git pullRequestThreads 7.1 --route-parameters project="$SHIP_PROJECT" repositoryId="$SHIP_REPO" pullRequestId="$1"; }
 # One thread, for the reply path: phase 7 replies per thread, so listing every
 # thread on the PR once per reply is a walk this endpoint does not need.
 _thread_raw() { invoke GET git pullRequestThreads 7.1 --route-parameters project="$SHIP_PROJECT" repositoryId="$SHIP_REPO" pullRequestId="$1" threadId="$2"; }

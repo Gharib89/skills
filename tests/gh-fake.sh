@@ -28,19 +28,23 @@
 # endpoint with no route fails the way gh's 404 does. A call with
 # `-X`/`--method` other than GET is matched by `<METHOD> <endpoint>`, so a read
 # and a write of one endpoint answer apart.
+# With `GH_JQ` set too, a route holds the raw answer the host sends and the fake
+# runs the call's own `--jq` over it, as gh does, so one fixture serves a reader
+# whatever filter it asks with.
 # `gh_args` lists each call's arguments, one line per call.
 gh_fake_install() { # <dir>
   export GH_LOG=$1/calls
   cat > "$1/gh" <<'FAKE'
 #!/usr/bin/env bash
-input="" prev="" include="" endpoint="" method=GET
+input="" prev="" include="" endpoint="" method=GET filter=""
 for a in "${@:2}"; do
   case $prev:$a in
     --input:*) input=$a ;;
     -X:*|--method:*) method=$a ;;
     *:--input=*) input=${a#--input=} ;;
+    -q:*|--jq:*) filter=$a ;;
     *:-i|*:--include) include=1 ;;
-    *:-*|-q:*|--jq:*|-H:*|--header:*|-f:*|--raw-field:*|-F:*|--field:*) ;;
+    *:-*|-H:*|--header:*|-f:*|--raw-field:*|-F:*|--field:*) ;;
     *) [ -n "$endpoint" ] || endpoint=$a ;;
   esac
   prev=$a
@@ -65,6 +69,7 @@ if [ -n "${GH_ROUTES:-}" ] && [ "$status" -lt 400 ]; then
   route=$GH_ROUTES/${route//\//_}
   [ -f "$route" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
   out=$(cat "$route")
+  [ -z "${GH_JQ:-}" ] || [ -z "$filter" ] || out=$(jq -rc "$filter" <<<"$out") || exit 1
 fi
 if [ -n "$include" ]; then
   printf 'HTTP/2.0 %s Some Reason\r\n' "$status"

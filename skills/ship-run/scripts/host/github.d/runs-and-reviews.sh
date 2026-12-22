@@ -91,8 +91,8 @@ host_run_denials() { # <run-url>
 # with the phrase at or after <since>, the comment `request-review` posted.
 host_pr_native_activity() { # <pr> <since-iso> <phrase>
   local comments pr_r req_r='[]' id
-  comments=$(api "$R/issues/$1/comments" --paginate \
-    --jq '.[] | {id, login: .user.login, created_at, updated_at, body, url: .html_url}' | jq -s .) || return 1
+  comments=$(_gh_pr_comments_raw "$1" \
+    | jq -s 'map({id, login: .user.login, created_at, updated_at, body, url: .html_url})') || return 1
   pr_r=$(api "$R/issues/$1/reactions" --paginate --jq '.[] | {content, login: .user.login, created_at}' | jq -s .) || return 1
   id=$(jq -r --arg s "$2" --arg p "$3" \
     '[.[] | select(.created_at >= $s and ((.body // "") | startswith($p)))] | last | .id // empty' <<<"$comments") || return 1
@@ -183,7 +183,7 @@ host_pr_request_review() { # <pr> <login>
 host_pr_requested_at() { # <pr> <login> [<phrase>]
   local at raw
   if [ -n "${3:-}" ]; then
-    raw=$(api "$R/issues/$1/comments?per_page=100" --paginate --jq '.[]') || return 1
+    raw=$(_gh_pr_comments_raw "$1") || return 1
     at=$(jq -rs --arg p "$3" '[.[] | select(.body | startswith($p))] | last | .created_at // empty' <<<"$raw") || return 1
   else
     raw=$(_gh_review_events "$1") || return 1
