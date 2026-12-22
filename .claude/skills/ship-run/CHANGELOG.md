@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.112.1 (2026-12-22)
+
+### Performance Improvements
+
+- **ship-run**: Poll-pr reads each host collection once per pass
+  ([#1670](https://github.com/Gharib89/skills/pull/1670),
+  [`f017198`](https://github.com/Gharib89/skills/commit/f0171987340608976e40b3ad4f2deeb1fbd7d912))
+
+
 ## v0.112.0 (2026-12-22)
 
 ### Features
