@@ -131,7 +131,7 @@ rm "$nm/@ws/lib" && ln -s ../../../lib "$nm/@ws/lib"
 cp -R "$repo/lib" "$nm/alias"
 rr pkg/test/alias.test.js lib/index.js --cwd pkg -- node test/alias.test.js
 check_rc "a green read from a copy under another folder name is refused" 2 "$status"
-check "and the refusal names that folder" yes "$(error | grep -q 'pkg/node_modules/alias is an installed copy' && echo yes || echo no)"
+check "and the refusal names that folder" yes "$(grep -q 'pkg/node_modules/alias is an installed copy' <<<"$(error)" && echo yes || echo no)"
 # The same copy where Yarn's pnpm linker keeps it, not directly in node_modules.
 rm -r "$nm/alias" && mkdir -p "$nm/.store/lib-file" && cp -R "$repo/lib" "$nm/.store/lib-file/package"
 ln -s .store/lib-file/package "$nm/alias"
@@ -215,7 +215,7 @@ check_rc "a temp path holding & is written into the scripts as it is" 0 "$status
 mkdir "$T/bin" && printf '%s\n' '#!/bin/sh' 'exit 1' > "$T/bin/cp" && chmod +x "$T/bin/cp"
 out=$(cd "$repo" && PATH="$T/bin:$PATH" bash "$script" pkg/test/a.test.js pkg/src.js -- node pkg/test/a.test.js 2>/dev/null); status=$?
 check_rc "a copy that fails is tooling" 2 "$status"
-check "and the refusal points at TMPDIR" yes "$(error | grep -q 'point TMPDIR at a disk with room for it' && echo yes || echo no)"
+check "and the refusal points at TMPDIR" yes "$(grep -q 'point TMPDIR at a disk with room for it' <<<"$(error)" && echo yes || echo no)"
 # The test runs in its own process group, so the whole call is interrupted.
 set -m
 (cd "$repo" && exec bash "$script" pkg/test/hang.test.js pkg/src.js --cwd pkg -- node test/hang.test.js) >/dev/null 2>&1 &
