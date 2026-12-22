@@ -40,13 +40,15 @@
 #                   paid sessions and a second account, and audit
 #                   (live-run-ship.d/audit.sh), by name since it merges:
 #                   happy,ambiguous,defect,red,merge-policy,compaction,no-issue,head-moved,reviewer-outage,skipped-self-review
+#                   A path named twice, or none named, is `unavailable`.
 #
-#   LIVE_RUN_PARALLEL: how many attempts run at once, default 4; 1 runs the paths
+#   LIVE_RUN_PARALLEL: how many attempts run at once, 1 to 99, default 4; 1 runs the paths
 #                   one after another. Three at once peaked at load 6.8 on 12
-#                   cores and took 2 GB of memory, about 0.7 GB each (measured
-#                   2026-12-22), and by the paths' median times four end within
-#                   half a minute of the longest path alone, which no higher
-#                   cap beats. Always 1 on codex: `codex exec --trust` writes
+#                   cores and took about 0.7 GB of memory each (measured
+#                   2026-12-22). By the paths' median times, four at once end
+#                   about half a minute after the longest path alone would, and
+#                   that path is the floor for any cap.
+#                   Always 1 on codex: `codex exec --trust` writes
 #                   the user's config.toml as each session starts, where no
 #                   lock of this script's can keep two apart.
 #
@@ -55,7 +57,8 @@
 # alone after every other path's cleanup. Each attempt is a worker with its own
 # folder, record and cleanup (live-run-ship.d/pool.sh); this process alone holds
 # the lock. An `unavailable` from one worker, or an interrupt, stops the others,
-# waits for their cleanup and ends the driver.
+# waits for their cleanup and ends the driver; a worker killed past its cleanup
+# leaves the lock to expire and its issue to the next sweep.
 #
 # One live run on the fixture at a time: before it files anything, the driver
 # takes a lock held on GitHub, the ref refs/live-run/lock (live-run-ship.d/lock.sh
@@ -189,9 +192,10 @@ for p in ${paths//,/ }; do
     *) unavailable "unknown path in LIVE_RUN_PATHS: $p" ;;
   esac
 done
+[ -n "${paths//,/}" ] || unavailable "no path in LIVE_RUN_PATHS"
 [ -z "$(tr ',' '\n' <<<"$paths" | sort | uniq -d)" ] || unavailable "a path named twice in LIVE_RUN_PATHS: $paths"
 parallel=${LIVE_RUN_PARALLEL:-4}
-[[ $parallel =~ ^[1-9][0-9]*$ ]] || unavailable "LIVE_RUN_PARALLEL is not a positive integer: $parallel"
+[[ $parallel =~ ^[1-9][0-9]?$ ]] || unavailable "LIVE_RUN_PARALLEL is not a number from 1 to 99: $parallel"
 if [ "$runtime" = codex ] && [ "$parallel" -gt 1 ]; then
   [ -z "${LIVE_RUN_PARALLEL:-}" ] || echo "live-run: LIVE_RUN_PARALLEL=$parallel ignored, codex paths run one at a time" >&2
   parallel=1
@@ -216,7 +220,7 @@ source "$here/live-run-ship.d/lock.sh"
 tmp=$(mktemp -d)
 run_id=${tmp##*/} # names this driver in its markers and its lock; a worker's tmp is a folder inside it
 declare -A workers=() # pool.sh's running workers, `<path> <attempt>` to pid
-session_pid="" trusted="" # the worker's runtime session, and the folder Codex trusts for it
+trusted="" # the folder Codex trusts for the worker's running session
 # Armed before anything else can be interrupted; stop_workers is a no-op until a
 # worker runs, reset_host until the sweep names an issue, and lock_release until
 # the lock is taken.

@@ -89,15 +89,19 @@ reset_host() {
   fi
   gh api -X PATCH "repos/$repo/issues/$issue" -f state=closed -f state_reason=not_planned >/dev/null \
     || { echo "cleanup: issue #$issue not closed" >&2; rc=2; }
-  # The audit path merges into main: put it back on the seed (live-run-ship.d/audit.sh).
-  if [ -n "$seed_sha" ]; then
-    if gh api -X PATCH "repos/$repo/git/refs/heads/main" -f sha="$seed_sha" -F force=true >/dev/null; then
-      seed_sha=""
-    else
-      echo "cleanup: main not put back on the seed" >&2; rc=2
-    fi
-  fi
+  reset_main || rc=2
   return "$rc"
+}
+
+# The audit path merges into main (live-run-ship.d/audit.sh): puts it back on the
+# seed. seed_sha stays set where that fails, so the next call tries again.
+reset_main() {
+  [ -n "$seed_sha" ] || return 0
+  if gh api -X PATCH "repos/$repo/git/refs/heads/main" -f sha="$seed_sha" -F force=true >/dev/null; then
+    seed_sha=""
+  else
+    echo "cleanup: main not put back on the seed" >&2; return 2
+  fi
 }
 
 file_issue() { # <path> <attempt> <title> <body>: sets issue

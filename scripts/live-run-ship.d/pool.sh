@@ -7,7 +7,11 @@
 # its exit, written last, once its cleanup is done. Every global the attempt
 # sets (issue, mark, run_heads, run_key, seed_sha) is that subshell's copy, and
 # its EXIT trap resets what it left on the fixture. The parent alone holds the
-# lock and starts retries, so every attempt starts with a refresh.
+# lock and starts retries, so every live attempt starts with a refresh.
+
+# <path>: a mechanic-level path, which touches nothing on the fixture.
+is_mechanic() { case $1 in head-moved|reviewer-outage|skipped-self-review) ;; *) return 1 ;; esac; }
+
 worker_exit() { # <exit>
   trap '' TERM # a second one would cut the cleanup
   # A stop inside a stream's `IFS= read` gets here with that empty IFS, under
@@ -15,24 +19,21 @@ worker_exit() { # <exit>
   IFS=$' \t\n'
   session_stop
   reset_host
+  # The attempt clears its issue after its own reset, so a main that reset could
+  # not put back is tried once more here.
+  reset_main
   echo "$1" > "$tmp/rc"
 }
 worker() { # <path> <attempt>
   trap 'worker_exit "$?"' EXIT
   trap 'exit 2' TERM
   tmp=$tmp/$1-$2
-  case $1 in
-    head-moved|reviewer-outage|skipped-self-review) stub_attempt "$1" "$2" ;;
-    *) attempt "$1" "$2" ;;
-  esac
+  if is_mechanic "$1"; then stub_attempt "$1" "$2"; else attempt "$1" "$2"; fi
 }
 
 launch() { # <path> <attempt>
   mkdir "$tmp/$1-$2" || unavailable "cannot make a folder for $1"
-  case $1 in
-    head-moved|reviewer-outage|skipped-self-review) ;;
-    *) lock_refresh ;;
-  esac
+  is_mechanic "$1" || lock_refresh
   (worker "$1" "$2") > "$tmp/$1-$2/out" &
   workers[$1 $2]=$!
 }
@@ -64,6 +65,10 @@ run_pool() { # <cap> <path>...
       elif [ -s "$dir/out" ]; then
         cat "$dir/out"; exit 2
       else
+        # Killed past its trap, its session may still be running: the lock is left
+        # to expire, which outlasts any session, and the next driver sweeps.
+        lock_sha=""
+        echo "live-run: the fixture lock is left to expire; the ${key% *} attempt reset nothing" >&2
         unavailable "the ${key% *} attempt ended with no result (exit $rc)"
       fi
     done
@@ -72,9 +77,12 @@ run_pool() { # <cap> <path>...
 }
 
 # On the driver's exit: ends every running worker and waits until each has reset
-# its own issue, PRs and branches.
+# its own issue, PRs and branches. The shell's own job list, not `workers`: a
+# signal can land between a launch and its entry there.
 stop_workers() {
-  [ "${#workers[@]}" -gt 0 ] || return 0
-  kill "${workers[@]}" 2>/dev/null
-  wait "${workers[@]}"
+  local pids
+  pids=$(jobs -p)
+  # shellcheck disable=SC2086 # one word per pid
+  [ -z "$pids" ] || kill $pids 2>/dev/null
+  wait
 }

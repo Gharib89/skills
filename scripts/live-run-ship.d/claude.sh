@@ -23,21 +23,18 @@ claude_exec() { # <co> <claude args...>
 # Waits for the session just put in the background and returns its exit. In the
 # background because Bash holds a trap until a foreground command ends: a worker
 # told to stop would otherwise sit out the session.
-session_wait() {
-  local rc
-  session_pid=$!
-  wait "$session_pid"; rc=$?
-  session_pid=""
-  return "$rc"
-}
+session_wait() { wait "$!"; }
 # On a worker's exit: ends its running session, if any, and waits for it, so no
-# Ship opens a PR after the reset. TERM goes to `timeout`, which passes it on and
-# kills after a minute.
+# Ship opens a PR after the reset. A worker's one job is its session, read from
+# the shell's own list, since a signal can land between the launch and any
+# variable that would hold its pid. TERM goes to `timeout`, which passes it on
+# and kills after a minute.
 session_stop() {
-  if [ -n "$session_pid" ]; then
-    kill "$session_pid" 2>/dev/null
-    wait "$session_pid" 2>/dev/null
-  fi
+  local pids
+  pids=$(jobs -p)
+  # shellcheck disable=SC2086 # one word per pid
+  [ -z "$pids" ] || kill $pids 2>/dev/null
+  wait
   [ -z "$trusted" ] || codex_untrust "$trusted" || echo "cleanup: $trusted left in Codex's trusted projects" >&2
 }
 
@@ -250,7 +247,7 @@ say() { # <fd> <text>
 # its output on fd $out, its pid in $pid, each the caller's local.
 stream_start() { # <co> <budget>
   coproc STREAM_RUN { claude_exec "$1" --input-format stream-json --output-format stream-json --verbose --max-budget-usd "$2" 2>"$1.err"; }
-  pid=$STREAM_RUN_PID session_pid=$STREAM_RUN_PID
+  pid=$STREAM_RUN_PID
   # Copies, since bash closes STREAM_RUN's once the process exits; the originals
   # are closed, or the open write end keeps claude from ever reading EOF.
   exec {out}<&"${STREAM_RUN[0]}" {in}>&"${STREAM_RUN[1]}"
@@ -271,7 +268,6 @@ stream_end() { # <co> <stage>
   exec {out}<&-
   [ "$2" = 'closed' ] || exec {in}>&-
   wait "$pid"; rc=$?
-  session_pid=""
   trap - PIPE
   jq -cs '[.[] | select(.type? == "result")] | select(length > 0)
     | .[-1] + {num_turns: (map(.num_turns) | if all(type == "number") then add else null end)}' "$1.stream" > "$1.json" 2>/dev/null

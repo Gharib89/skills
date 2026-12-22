@@ -28,6 +28,8 @@ NPX
 # it. A reset of main is logged in writes alone.
 cat > "$T/bin/audit-gh" <<'GH'
 case "$method $path" in
+  # One reset of main refused, then the host answers again.
+  "PATCH git/refs/heads/main") [ ! -e "$S/main-reset-fails" ] || { rm "$S/main-reset-fails"; exit 1; } ;;
   "POST pulls") m=$(( $(jq length "$S/pulls.json") + 101 )) h=$(field head)
     git -C "$S/origin.git" update-ref "refs/pull/$m/head" "refs/heads/$h" || exit 1
     jq --argjson m "$m" --arg h "$h" --arg b "$(field base)" --arg body "$body" \
@@ -56,15 +58,15 @@ PLAYS
 
 # Sets play: the next line of the script, or, where the test wrote
 # $LIVE_STUB/plays/<path>-<attempt>, that file's, since paths side by side reach
-# the script in no fixed order. `meet` plays happy only once another session
-# has reached `meet` too, so it passes only beside another path.
+# the script in no fixed order. `meet:<play>` plays <play> only once another
+# session has met too, else no-reply, so it passes only beside another path.
 cat > "$T/bin/next-play" <<'PLAY'
 who=$(jq -r '.body | capture("live-run: \\S*?-(?<w>[a-z][a-z-]*-[12]) ").w' "$S/issues/$n.json" 2>/dev/null)
 if [ -f "$S/plays/$who" ]; then play=$(cat "$S/plays/$who")
 else play=$(head -n 1 "$S/script"); tail -n +2 "$S/script" > "$S/s"; mv "$S/s" "$S/script"; fi
-if [ "$play" = meet ]; then
-  mkdir -p "$S/met"; touch "$S/met/$who"; play=no-reply
-  for _ in $(seq 50); do [ "$(ls "$S/met" | wc -l)" -lt 2 ] || { play=happy; break; }; sleep 0.1; done
+if [[ $play = meet:* ]]; then
+  want=${play#meet:}; mkdir -p "$S/met"; touch "$S/met/$who"; play=no-reply
+  for _ in $(seq 50); do [ "$(ls "$S/met" | wc -l)" -lt 2 ] || { play=$want; break; }; sleep 0.1; done
 fi
 # after-hang: the runtime fails, once another path's session hangs with its PR open.
 if [ "$play" = after-hang ]; then
