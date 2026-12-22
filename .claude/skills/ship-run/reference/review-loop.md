@@ -38,10 +38,10 @@ The block's `Trigger:` fixes how a round starts; the brand fixes nothing.
   a round only on the current head.
 
 Per round: start it, `poll-pr <pr> --reviewer <name> [--since <iso>] --brief
---ci-pending-ok`, inline or in the background: the flag ends the poll on a landed
-round while checks are pending, which phase 8 waits out. Triage what landed, push the fixes once, reply
-(a `status: pending` answer resumes per
-[mechanics.md](mechanics.md#waits-past-540-s)). The next round
+--ci-pending-ok`, inline or in the background (a `status: pending` answer
+resumes per [mechanics.md](mechanics.md#waits-past-540-s)), triage what landed,
+push the fixes once, reply. `--ci-pending-ok` ends the poll on a landed round
+while checks are pending; phase 8 waits for them. The next round
 starts only while the latest round's fixes changed the tree, the **fix-only
 diff** (the commits pushed since the last head a reviewer read) classifies
 `code` or `infra` under [phase 2's
@@ -92,13 +92,13 @@ notice the rule did not admit (cite it on the `## Review` line, never as its
   and `lead`, its first comment's text. A thread row has no `body`: under
   `--full` its `lead` is the whole comment. Never read a round's body or a
   thread with a direct call.
-- **A body or `lead` ending `...[truncated]` has not been read.** Re-poll with
-  `--brief --full <id>` for that round or thread before triage. Pass every id
+- **A body or `lead` ending `...[truncated]` has not been read.** Re-poll,
+  adding `--full <id>` for that round or thread, before triage. Pass every id
   you will triage in one comma-separated `--full` list, so each thread is read
   whole.
 - **When the host head differs** (`read-pr`'s `head_sha` is not local HEAD),
   pass it as `--sha` before polling: `poll-pr <pr> --reviewer <name> --brief
-  --full <ids> --sha <head_sha>` answers that head's rounds.
+  --ci-pending-ok --full <ids> --sha <head_sha>` answers that head's rounds.
 - **Findings live in the body as well as in threads**, and a reviewer's reply to
   one thread posts as a bodiless review row that looks like the next round
   arriving: only `substantive: true` counts.
@@ -108,8 +108,8 @@ notice the rule did not admit (cite it on the `## Review` line, never as its
   the run's shape. Run no `update-pr-title` between a workflow request and its
   poll: the run is matched by the PR's title. A clean Codex round is a landed
   round with no threads.
-- **Exit 1 beside a landed round is still the answer**: with no `status`, a
-  `stale: true` round is triaged like any other.
+- **Exit 1 beside a landed round is still the answer**: with no `status`,
+  triage it like any other, `stale: true` included.
 
 ## Triage, fix, reply
 

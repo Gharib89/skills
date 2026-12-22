@@ -8,13 +8,13 @@
 
 parse_file "$@"
 no_extra
+# The saved ci-wait window, in whole minutes since the epoch, or nothing.
+ciw=$(jq -r '(.settled_at | fromdateiso8601) as $e | "\((($e - .waited_s) / 60) | floor) \(($e / 60) | floor)"' \
+  "$(dirname "$file")/ci-wait.json" 2>/dev/null) || ciw=""
 # Every range on every phase line, in minutes. A `+1d` close crossed midnight
 # UTC, so it carries the day; an aggregate whose end lands before its start
 # crossed one too. Times are read by splitting on the arrow rather than by
 # offset, because it is one character to gawk and three bytes to mawk.
-# The saved ci-wait window, in whole minutes since the epoch, or nothing.
-ciw=$(jq -r '(.settled_at | fromdateiso8601) as $e | "\((($e - .waited_s) / 60) | floor) \(($e / 60) | floor)"' \
-  "$(dirname "$file")/ci-wait.json" 2>/dev/null) || ciw=""
 awk -v ciw="$ciw" '
   function mins(t,   hm) { split(t, hm, ":"); return hm[1] * 60 + hm[2] }
   function agg(a, b) { return (b < a) ? b + 1440 - a : b - a }
@@ -72,4 +72,4 @@ awk -v ciw="$ciw" '
   | {run_file: $f, start_to_pr: $agg.start_to_pr, pr_to_gate: $agg.pr_to_gate, phases: $phases, ci_overlap: $agg.ci_overlap,
      row: ("start→PR \($agg.start_to_pr | m) · PR→gate \($agg.pr_to_gate | m) · per phase: "
            + ([range(0; 9) | "\(.) \($phases[tostring] // "unverified")"] | join(" · "))
-           + " · CI during review \($agg.ci_overlap | m)")}'
+           + " · last CI wait during review \($agg.ci_overlap | m)")}'

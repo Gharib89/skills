@@ -227,7 +227,7 @@ check "PR→gate is phase 6's close to phase 8's close" 40 "$(printf '%s' "$tj" 
 check "a per-phase field is its own range" 30 "$(printf '%s' "$tj" | jq -r '.phases["2"]')"
 check "a skipped phase reads skipped, not unverified" skipped "$(printf '%s' "$tj" | jq -r '.phases["3"]')"
 check "the row is the merge summary's line" \
-  'start→PR 80m · PR→gate 40m · per phase: 0 5 · 1 10 · 2 30 · 3 skipped · 4 15 · 5 10 · 6 10 · 7 30 · 8 10 · CI during review unverified' \
+  'start→PR 80m · PR→gate 40m · per phase: 0 5 · 1 10 · 2 30 · 3 skipped · 4 15 · 5 10 · 6 10 · 7 30 · 8 10 · last CI wait during review unverified' \
   "$(printf '%s' "$tj" | jq -r '.row')"
 check_rc "timing exits ok" 0 "$(rc timing --file "$t")"
 
@@ -240,13 +240,19 @@ split() { out timing --file "$t" | jq -r '"\(.phases["7"]) \(.phases["8"]) \(.ci
 stamps "$t" '7=(11:20→11:50)' '8=(11:50→11:50)'
 ci_saved 2026-12-22T11:40:00Z 1200
 check "CI that settles before the review leaves phase 8 nothing and is all overlap" '30 0 20' "$(split)"
-check "and the row carries it" '8 0 · CI during review 20m' \
+check "and the row carries it" '8 0 · last CI wait during review 20m' \
   "$(out timing --file "$t" | jq -r '.row | split(" · ")[-2:] | join(" · ")')"
 stamps "$t" '8=(11:50→12:05)'
 ci_saved 2026-12-22T12:05:00Z 1500
 check "CI restarted by a push in review splits at phase 7's close" '30 15 10' "$(split)"
 ci_saved 2026-12-22T12:04:00Z 600
 check "CI that starts after the review overlaps nothing" '30 15 0' "$(split)"
+ci_saved 2026-12-22T12:05:00Z 900
+check "nor does CI that starts as phase 7 closes" 0 "$(out timing --file "$t" | jq -r .ci_overlap)"
+ci_saved 2026-12-22T11:20:00Z 600
+check "nor CI that settles as phase 7 opens" 0 "$(out timing --file "$t" | jq -r .ci_overlap)"
+ci_saved 2026-12-22T11:30:00Z 0
+check "a wait that found CI settled is no minutes" 0 "$(out timing --file "$t" | jq -r .ci_overlap)"
 stamps "$t" '7=(11:20→11:30) (11:40→11:50)'
 ci_saved 2026-12-22T11:45:00Z 1200
 check "a re-opened phase 7 counts each range" 10 "$(out timing --file "$t" | jq -r .ci_overlap)"
@@ -258,6 +264,9 @@ check "and so does one that settled before midnight" 5 "$(out timing --file "$t"
 printf '{"status":"green","waited_s":60}\n' > "$(dirname "$t")/ci-wait.json"
 check "a saved answer with no settled_at is unverified" unverified "$(out timing --file "$t" | jq -r .ci_overlap)"
 rm "$(dirname "$t")/ci-wait.json"
+u=$(out init 355 --scratchpad "$tmp" | jq -r '.run_file')
+out skip 7 "no reviewers" --file "$u" >/dev/null
+check "a skipped phase 7 has no overlap to report" skipped "$(out timing --file "$u" | jq -r .ci_overlap)"
 
 # A re-opened phase sums its ranges, and a range stamped +1d crossed midnight.
 stamps "$t" '2=(10:15→10:45) (11:00→11:05)' '1=(23:58→00:12+1d)'
