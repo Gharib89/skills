@@ -114,6 +114,11 @@ for f in skills/super-agent/scripts/x.sh scripts/contract-check.sh scripts/contr
     "contract-check.sh a contract-check.sh skills/super-agent/scripts skills/super-agent deferred-to-ci" \
     "$(grep '^contract' <<<"$calls" | tr '\n' ' ')$(jq -r .gates.contract <<<"$out")"
 done
+d=$(repo no-merge-base)
+git_ "$d" checkout -q --orphan other && git_ "$d" commit -qm other
+gate "$d"
+check "a diff that cannot be read runs contract whole" \
+  "contract-check.sh a contract-check.sh skills/super-agent/scripts skills/super-agent " "$(grep '^contract' <<<"$calls" | tr '\n' ' ')"
 d=$fixture/full
 
 CONTEXT_LINE='total: 1 chars' gate "$d"

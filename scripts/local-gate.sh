@@ -92,13 +92,15 @@ part() {
   tail -n 40 "$log" >&2
 }
 # The runner first and alone: a hook in fix mode rewrites files contract reads.
-# shellcheck disable=SC2016 # part's eval expands $base
+# part's eval expands $base.
 branch_files='--from-ref "$base" --to-ref HEAD'
 [ -z "${FULL_RUN:-}" ] || part runner "${FULL_RUN/--all-files/$branch_files}"
 contract=$(sed -n 's/^contract|//p' <<<"${FULL_ROWS:-}")
-# A row reworded in check.sh no longer matches the text cut here, so it runs whole.
-git diff --name-only "$base...HEAD" | grep -E '^(skills/super-agent/|scripts/contract-check\.|tests/host-fake\.sh$)' >/dev/null \
-  || contract=${contract/ && scripts\/contract-check.sh skills\/super-agent\/scripts skills\/super-agent/}
+# A diff that cannot be read, or a row reworded in check.sh so that the text cut
+# here no longer matches, runs it whole.
+changed=$(git diff --name-only "$base...HEAD") \
+  && ! grep -qE '^(skills/super-agent/|scripts/contract-check\.|tests/host-fake\.sh$)' <<<"$changed" \
+  && contract=${contract/ && scripts\/contract-check.sh skills\/super-agent\/scripts skills\/super-agent/}
 [ -z "$contract" ] || part contract "$contract"
 [ -z "${FULL_RUN:-}" ] || mark runner deferred-to-ci
 # `full` passes no files, so a member's affected tests never run there.
