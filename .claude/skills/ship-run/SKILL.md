@@ -141,8 +141,8 @@ landed or is skipped in one line.
 **5 · Local gate.** `base-fresh`, any `carry-check`, then the gate, per
 [verify.md](reference/verify.md#phase-5-the-local-gate).
 **Done when:** `base-fresh` answered `fresh: true` and `fetched: true` (`false`:
-the fetch failed; re-run), `carry-check` `ok: true` where `Carry:` names
-files, and the recorded verdict reads `verdict: pass` with `gates.secrets` present.
+the fetch failed; re-run), `carry-check` `ok: true` where `Carry:` names files,
+and the recorded verdict reads `verdict: pass` with `gates.secrets` present.
 
 **6 · Open PR.** `open-pr`, then `reflect`, per
 [pr-body.md](reference/pr-body.md#opening-it).
