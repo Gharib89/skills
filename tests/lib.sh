@@ -6,7 +6,7 @@
 #   check_rc  "<case>" <expected-rc> <actual-rc>
 #   skipped   "<case>"           # a case this runner cannot prove, named on stdout
 #   node_suite "<case>" <test.mjs>...  # `node --test` over the files, as one case
-#   step_script <file> <step line> [<nth>]  # a workflow step's `run: |` body
+#   step_script <file> <step line>  # a workflow step's `run: |` body
 #   finish                      # exits 0 all cases passed, 1 otherwise
 #   ceiling_copy <dir> <since> <s>  # a copy of ship's scripts whose poll-pr
 #                                   # ceiling ends <s> seconds after the call
@@ -42,13 +42,13 @@ check_rc() { # <case> <expected-rc> <actual-rc>
   printf 'FAIL %s: %s (expected exit %s, got %s)\n' "$TEST_NAME" "$1" "$2" "$3" >&2
 }
 
-# The `run: |` body, dedented, of the nth step whose opening line, indent aside,
+# The `run: |` body, dedented, of the first step whose opening line, indent aside,
 # is <step line> (`- id: issue`); nothing when there is none. The file is a
 # workflow or a Markdown template that carries one.
-step_script() { # <file> <step line> [<nth>]
-  awk -v step="$2" -v want="${3:-1}" '
+step_script() { # <file> <step line>
+  awk -v step="$2" '
     { line = $0; sub(/^ */, "", line) }
-    line == step { if (++seen == want) s = 1; next }
+    line == step { s = 1; next }
     s && !r && line == "run: |" { r = 1; next }
     r { if ($0 == "") { print; next }
         match($0, /^ */)
