@@ -7,8 +7,8 @@
 # checkout's, and a package read through one would resolve a workspace package to
 # the checkout's unreverted source. A relative workspace link holds in the copy
 # as it is; a link that still leaves the worktree for the checkout, or a `.bin`
-# script naming the checkout, is rewritten to the worktree. Each function sets
-# globals rather than printing, so a refusal inside one ends the mechanic.
+# script naming the checkout, is rewritten to the worktree. A function that
+# can refuse sets globals rather than printing, so its refusal ends the mechanic.
 # shellcheck disable=SC2154 # root, wt and tmp are revert-red.sh's
 
 # The copies; the links in them that leave the worktree for somewhere other than
@@ -116,9 +116,10 @@ copy_node_modules() {
 # second_copy <path>: sets $copy to an installed copy of the package that holds
 # <path>, empty where there is none. A test may read that copy, still at HEAD's
 # code, in place of the worktree's own: an injected or `file:` dependency, under
-# any folder name, or a link that leaves the repo.
+# any folder name and at any depth, since each store lays its packages out its own
+# way, or a link that leaves the repo.
 second_copy() {
-  local d=$1 name="" list f at
+  local d=$1 name="" list f
   copy=""
   [ ${#trees[@]} -gt 0 ] || return 0
   while [ -z "$name" ] && [ -n "$d" ]; do
@@ -133,11 +134,6 @@ second_copy() {
   for f in ${strays[@]+"${strays[@]}"}; do list+=$'\n'$f/package.json; done
   while IFS= read -r f; do
     [ -f "$f" ] || continue
-    # An installed package sits in node_modules or a scope there; a deeper
-    # package.json is some package's own fixture.
-    at=${f%/*/package.json}
-    case ${at##*/} in @*) at=${at%/*} ;; esac
-    [ "${at##*/}" = node_modules ] || continue
     [ "$(jq -r '.name // empty' "$f" 2>/dev/null)" = "$name" ] || continue
     copy=${f%/package.json} copy=${copy#"$wt"/}
     return 0

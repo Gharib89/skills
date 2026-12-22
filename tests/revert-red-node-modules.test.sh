@@ -132,15 +132,17 @@ cp -R "$repo/lib" "$nm/alias"
 rr pkg/test/alias.test.js lib/index.js --cwd pkg -- node test/alias.test.js
 check_rc "a green read from a copy under another folder name is refused" 2 "$status"
 check "and the refusal names that folder" yes "$(error | grep -q 'pkg/node_modules/alias is an installed copy' && echo yes || echo no)"
-# A fixture of that name inside another package is no installed copy.
-rm -r "$nm/alias" && mkdir "$nm/other" && cp -R "$repo/lib" "$nm/other/fixture"
-rr pkg/test/a.test.js lib/index.js --cwd pkg -- node test/a.test.js
-check_rc "a dependency's own fixture package does not refuse a green" 1 "$status"
-rm -r "$nm/other"
+# The same copy where Yarn's pnpm linker keeps it, not directly in node_modules.
+rm -r "$nm/alias" && mkdir -p "$nm/.store/lib-file" && cp -R "$repo/lib" "$nm/.store/lib-file/package"
+ln -s .store/lib-file/package "$nm/alias"
+rr pkg/test/alias.test.js lib/index.js --cwd pkg -- node test/alias.test.js
+check_rc "a green read from a copy in a store is refused" 2 "$status"
+rm -r "$nm/alias" "$nm/.store"
 # A search that fails is no answer, so never the green's verdict.
-mkdir "$T/nogrep" && printf '%s\n' '#!/bin/sh' 'case $1 in -lIF) exit 2 ;; esac' "exec $(command -v grep) \"\$@\"" > "$T/nogrep/grep" && chmod +x "$T/nogrep/grep"
+mkdir "$T/nogrep" && printf '%s\n' '#!/bin/sh' 'case $* in *package.json*) exit 2 ;; esac' "exec $(command -v grep) \"\$@\"" > "$T/nogrep/grep" && chmod +x "$T/nogrep/grep"
 out=$(cd "$repo" && PATH="$T/nogrep:$PATH" bash "$script" pkg/test/a.test.js lib/index.js --cwd pkg -- node test/a.test.js 2>/dev/null); status=$?
 check_rc "a search of the installed packages that fails is tooling" 2 "$status"
+check "and says which search" "cannot search the packages in the copied node_modules" "$(error)"
 # A relative link to a folder beside the repo, which a copy elsewhere would miss.
 mkdir "$T/beside" && echo 'module.exports = 2' > "$T/beside/index.js"
 ln -s ../../../beside "$nm/phantom"
@@ -174,6 +176,10 @@ chmod 555 "$repo/node_modules/.pnpm/dep@1/node_modules/dep"
 rr pkg/test/a.test.js pkg/src.js --cwd pkg -- node test/a.test.js
 check_rc "a read-only package folder changes nothing" 0 "$status"
 chmod 755 "$repo/node_modules/.pnpm/dep@1/node_modules/dep"
+chmod 555 "$nm/.bin/runner"
+rr pkg/test/phantom.test.js lib/index.js --cwd pkg -- node_modules/.bin/runner test/phantom.test.js
+check_rc "nor does a read-only script" 0 "$status"
+chmod 755 "$nm/.bin/runner"
 check "and leaves no temp directory" "" "$(ls -A "$TMPDIR")"
 else
   skipped "a read-only package folder changes nothing: root removes one anyway"
