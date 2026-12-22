@@ -11,7 +11,8 @@ sa_provider claude 0 "$claude_ok"; sa_provider agy 0 "$agy_ok"
 sa_environments '[]'; sa_github alice
 
 # A codex that serves JSON-RPC the way the real one does: it answers each
-# request as it reads it, and exits at end of input.
+# request as it reads it, and exits at end of input, without the request 2 answer
+# when the input ends while it is still working on it (measured, codex 0.166.0).
 mkdir -p "$tmp/rpc"
 cat > "$tmp/rpc/codex" <<'FAKE'
 #!/usr/bin/env bash
@@ -19,7 +20,8 @@ cat > "$tmp/rpc/codex" <<'FAKE'
 while IFS= read -r l; do
   case $l in
     *'"id":1,'*) echo '{"id":1,"result":{"codexHome":"/x"}}' ;;
-    *'"id":2,'*) echo '{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":7}}}}'
+    *'"id":2,'*) read -r -t 0.2; [ $? -gt 128 ] || exit 0  # a timeout: the input is still open
+                 echo '{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":7}}}}'
                  echo '{"method":"account/updated","params":{}}' ;;
   esac
 done
@@ -67,11 +69,26 @@ TMPDIR=$tmp/t timeout 0.5 bash -c "$new_cmd" >/dev/null 2>&1 </dev/null; rc=$?
 check_rc "the command was killed while codex was silent" 124 "$rc"
 check "a killed command leaves no temporary folder behind" "" "$(find "$tmp/t" -mindepth 1)"
 
+# Killed while it is still starting, it leaves nothing either (#1677). A mktemp
+# that lingers after making its folder holds a command that uses one there.
+printf '#!/usr/bin/env bash\n%q "$@"\nexec sleep 1\n' "$(command -v mktemp)" > "$tmp/rpc/mktemp"
+chmod +x "$tmp/rpc/mktemp"
+TMPDIR=$tmp/t timeout 0.5 bash -c "$new_cmd" >/dev/null 2>&1 </dev/null; rc=$?
+rm "$tmp/rpc/mktemp"
+check_rc "the command was killed while it was starting" 124 "$rc"
+check "a command killed while starting leaves no temporary folder behind" "" "$(find "$tmp/t" -mindepth 1)"
+
 # A fleet file a previous setup wrote holds the old default; a re-run rewrites it.
 mkdir -p "$(dirname "$fleet")"
 jq --arg c "$old_cmd" '.providers.codex.quota_command = $c' <<<"$(jq .fleet <<<"$out")" > "$fleet"
 out=$(P --name laptop)
 check "a file holding the old default codex command gets the new one" "$new_cmd" "$(jq -r .fleet.providers.codex.quota_command <<<"$out")"
+fifo_cmd=$(cat <<'CMD'
+d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && mkfifo "$d/in" && { timeout 15 codex app-server <"$d/in" | { exec 3<>"$d/in"; printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"super-agent","version":"0"}}}' '{"jsonrpc":"2.0","method":"initialized"}' '{"jsonrpc":"2.0","id":2,"method":"account/rateLimits/read"}' >&3; while IFS= read -r l; do printf '%s\n' "$l"; jq -e '.id == 2' <<<"$l" >/dev/null 2>&1 && break; done; exec 3>&-; cat; }; exit "${PIPESTATUS[0]}"; }
+CMD
+)
+jq --arg c "$fifo_cmd" '.providers.codex.quota_command = $c' <<<"$(jq .fleet <<<"$out")" > "$fleet"
+check "a file holding the FIFO default codex command gets the new one" "$new_cmd" "$(P --name laptop | jq -r .fleet.providers.codex.quota_command)"
 jq '.providers.codex.quota_command = "codex-mine"' <<<"$(jq .fleet <<<"$out")" > "$fleet"
 check "an owner-edited codex command is left alone" codex-mine "$(P --name laptop | jq -r .fleet.providers.codex.quota_command)"
 
