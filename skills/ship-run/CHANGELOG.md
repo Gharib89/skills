@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.113.0 (2026-12-22)
+
+### Features
+
+- **ship-run**: Act on a landed review while CI is pending
+  ([#1673](https://github.com/Gharib89/skills/pull/1673),
+  [`9040067`](https://github.com/Gharib89/skills/commit/9040067008f0a3de6e2091c09184916d2f84139c))
+
+
 ## v0.112.2 (2026-12-22)
 
 ### Bug Fixes
