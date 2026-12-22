@@ -101,8 +101,8 @@ pend() {
 # Sleep one interval, but never past the call cap: at the cap the call answers
 # pending instead of sleeping on. A nap that sleeps out the cap pends as it
 # wakes, with the pass it holds, since the next pass's first read would pend
-# on a spent cap with nothing read. Every further pass starts here, so the
-# collections the last one kept (`ship_pass_read`) go.
+# on a spent cap with nothing read. Every further pass starts here, so this
+# drops the collections the last one kept (`ship_pass_read`).
 nap() {
   local left=$((SHIP_CALL_CAP - ($(date +%s) - call_start)))
   [ "$left" -gt 0 ] || pend
@@ -120,8 +120,9 @@ miss() {
 }
 
 # The host's own word for when this reviewer was last asked, so a caller that
-# lost the `requested_at` of its request does not have to guess one. Only an
-# instant in the one UTC spelling the landing rule compares as a string is taken.
+# lost its request's `requested_at`, or holds one off a local clock, need not
+# pass it. Only an instant in the one UTC spelling the landing rule compares as a
+# string is taken.
 if $need_since; then
   if rq host_pr_requested_at "$pr" "$await" ${phrase:+"$phrase"}; then since=$ans; else since=""; fi
   case $since in

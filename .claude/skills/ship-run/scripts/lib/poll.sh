@@ -55,7 +55,7 @@ ship_poll_read() {
   return 3
 }
 
-# ship_pass_read <name> <fn> <args...>: a raw collection two readers of one poll
+# ship_pass_read <name> <fn> <args...>: a raw collection the readers of one poll
 # pass share, read from the host once (#1654). The answer is kept in
 # $SHIP_PASS_DIR/<name>, a file because each read runs in its own subshell, until
 # the caller empties the folder for its next pass. Only a read that succeeded is

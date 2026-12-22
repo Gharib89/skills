@@ -107,10 +107,12 @@ check "asking once per author" 2 "$(reads /permission)"
 check "and clips the round past 2000 characters" true \
   "$(jq -c '.reviews.all[1].body | endswith("...[truncated]")' <<<"$out")"
 
-# A later pass reads afresh: a round that posts after the first pass lands.
+# A later pass reads afresh: a round that posts after the first pass lands. The
+# fake logs a call before it reads the route, so the round posts only once the
+# second pass has begun; the wait is bounded, so a poll that ends early fails.
 gh_route $r/pulls/7/reviews "[$early]"
 gh_reset
-( until [ "$(reviews)" -ge 1 ]; do sleep 0.1; done
+( for _ in $(seq 1 300); do [ "$(passes)" -lt 2 ] || break; sleep 0.1; done
   printf '%s\n' "[$early,$round]" > "$work/next"
   mv "$work/next" "$GH_ROUTES/${r//\//_}_pulls_7_reviews" ) & later=$!
 out=$(poll --timeout 30 --brief); rc=$?
@@ -127,6 +129,7 @@ gh_reset
 out=$(poll --timeout 0 --since "$since" --brief); rc=$?
 check "failed comments leave the run unavailable and the round landed" '0 since unavailable' \
   "$rc $(jq -r '"\(.landed_by) \(.reviewer_run)"' <<<"$out")"
+check "and both readers asked the host, the adapter retrying each once" 4 "$(comments)"
 
 # reflect reads comment bodies alone, so it asks for no writer grade either.
 gh_route $r/issues/9/comments '[{"user":{"login":"alice"},"body":"PR: u","created_at":"2026-10-07T12:00:00Z"}]'

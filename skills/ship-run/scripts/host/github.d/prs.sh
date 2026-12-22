@@ -213,7 +213,7 @@ host_pr_threads() { # <pr> [ungraded]
     3) out=$(_gh_threads_ccr "$1") || return 1 ;;
     *) return 1 ;;
   esac
-  if [ "${2:-}" = ungraded ]; then printf '%s\n' "$out"; else _gh_writers <<<"$out"; fi
+  _gh_writers "${2:-}" <<<"$out"
 }
 
 # The awaited login's own account of a round it has not delivered. A reviewer
