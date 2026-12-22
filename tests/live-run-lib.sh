@@ -101,6 +101,7 @@ case "$method $path" in
   "PATCH issues/"*) f=$S/issues/${path#issues/}.json
     # One close refused, then the host answers again.
     [ ! -e "$S/issue-close-fails" ] || { rm "$S/issue-close-fails"; exit 1; }
+    [ ! -e "$S/kill-on-close" ] || kill -KILL "$PPID" # the worker, in its cleanup
     jq '.state = "closed"' "$f" > "$S/i" && mv "$S/i" "$f" ;;
   *) echo "fake gh: no route for $method $path" >&2; exit 1 ;;
 esac

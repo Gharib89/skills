@@ -89,6 +89,8 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-threa
   else
     echo "cleanup: unverified, a fixture read failed" >> "$failed"
   fi
+  # A main reset_host could not put back is tried once more.
+  reset_main || echo "cleanup: main not put back on the seed" >> "$failed"
 
   record "$1" "$2" "$failed" "$issue" "${pr:-null}" "$wall" "$co.json"
   issue="" mark="" run_heads="" run_key=""

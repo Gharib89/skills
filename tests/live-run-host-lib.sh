@@ -26,7 +26,8 @@ host_hooks() {
   [ -z "${STALE_LIST:-}" ] || touch "$LIVE_STUB/stale-list"
   [ -z "${REFS_READ_FAILS:-}" ] || touch "$LIVE_STUB/refs-read-fails"
   [ -z "${TOOK_CREATE_FAILS:-}" ] || touch "$LIVE_STUB/took-create-fails"
-  [ -z "${MAIN_RESET_FAILS:-}" ] || touch "$LIVE_STUB/main-reset-fails"
+  [ -z "${MAIN_RESET_FAILS:-}" ] || seq "$MAIN_RESET_FAILS" > "$LIVE_STUB/main-reset-fails"
+  [ -z "${KILL_ON_CLOSE:-}" ] || touch "$LIVE_STUB/kill-on-close"
   [ -z "${ISSUE_CLOSE_FAILS:-}" ] || touch "$LIVE_STUB/issue-close-fails"
 }
 # The fixture lock held by another driver, last refreshed at <date>, its ttl

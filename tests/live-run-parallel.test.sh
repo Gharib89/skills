@@ -38,6 +38,7 @@ check "and the lock is refreshed once for each, then released after both closed"
 plays happy-1=happy merge-policy-1=happy
 check "a cap of 1 runs them one after another, in the order named" "open close 1 open close 2" \
   "$(PARALLEL=1 PATHS=happy,merge-policy drive >/dev/null; order)"
+plays happy-1=meet:happy merge-policy-1=meet:happy
 check "the default cap runs paths side by side, and so does the highest" "pass pass" \
   "$(for cap in '' 99; do PARALLEL=$cap PATHS=happy,merge-policy DRIVE_KEEP=.result drive | head -n 1 | tr -d '"'; done | paste -sd ' ')"
 plays happy-1=meet:happy merge-policy-1=meet:happy red-1=red-stops
@@ -70,9 +71,9 @@ bash() {
   env --default-signal=INT bash "$@" &
   pid=$!
   for _ in $(seq 150); do [ "$(find "$LIVE_STUB" -name 'hung-*' | wc -l)" -lt "${HUNG:-2}" ] || break; sleep 0.1; done
-  if [ "$DRIVER_SIGNAL" = KILL ]; then pkill -KILL -P "$pid" # its worker, not the driver
+  if [ -n "${WORKER:-}" ]; then pkill "-$DRIVER_SIGNAL" -P "$pid" # its worker, not the driver
   else kill -s "$DRIVER_SIGNAL" "$pid"; fi
-  # A second one lands in the cleanup, whose session is slow to end.
+  # A second one lands in the cleanup, whose host calls take longer than this.
   [ -z "${TWICE:-}" ] || { sleep 0.1; kill -s "$DRIVER_SIGNAL" "$pid"; }
   wait "$pid"
 }
@@ -89,8 +90,17 @@ plays happy-1=hang
 check "a worker killed past its cleanup is unavailable, the lock left to expire" \
   '{"result":"unavailable","reason":"the happy attempt ended with no result (exit none)"}
 rc=2
-1' "$(HUNG=1 DRIVER_SIGNAL=KILL PATHS=happy drive; find "$LIVE_STUB/refs" -type f | wc -l)"
+1' "$(HUNG=1 WORKER=1 DRIVER_SIGNAL=KILL PATHS=happy drive; find "$LIVE_STUB/refs" -type f | wc -l)"
 stub_sessions | xargs -r kill
+check "a worker stopped alone cleans up, so the lock is released" \
+  '{"result":"unavailable","reason":"the happy attempt ended with no result (exit 2)"}
+rc=2
+'"$nothing" "$(HUNG=1 WORKER=1 DRIVER_SIGNAL=TERM PATHS=happy drive; left)"
+plays happy-1=auth
+check "a worker killed in its cleanup, its result out, leaves the lock to expire" \
+  '{"result":"unavailable","reason":"claude -p failed"}
+rc=2
+1' "$(KILL_ON_CLOSE=1 PATHS=happy drive; find "$LIVE_STUB/refs" -type f | wc -l)"
 
 plays compaction-1=hang
 check "an interrupted compaction run, one stream-json process, leaves nothing" "rc=2
@@ -105,6 +115,8 @@ check "audit runs after the others, beside none" "open close 1 open close 2" \
   "$(PARALLEL=3 PATHS=audit,happy drive audit-gate audit-merges >/dev/null; order)"
 check "a reset of main the host refused once is tried again before the worker ends" "2" \
   "$(MAIN_RESET_FAILS=1 PATHS=audit drive audit-gate audit-merges >/dev/null; grep -c '^PATCH git/refs/heads/main$' "$LIVE_STUB/writes")"
+check "one refused twice fails the run" '{"result":"fail","failed":["audit: cleanup: main not put back on the seed"]}
+rc=1' "$(MAIN_RESET_FAILS=2 PATHS=audit DRIVE_KEEP='{result, failed}' drive audit-gate audit-merges audit-gate audit-merges)"
 plays happy-1=happy no-issue-1=summarized
 check "and no-issue after audit" "pass open close 1 open close 2 open close 3 /ship-run --unattended" \
   "$(PARALLEL=3 PATHS=no-issue,audit,happy DRIVE_KEEP=.result drive audit-gate audit-merges | head -n 1 | tr -d '"') $(order) $(tail -n 1 "$LIVE_STUB/claude.log" | grep -o -- '/ship-run .*')"
@@ -113,8 +125,12 @@ for bad in 0 x -1 100 99999999999999999999; do
   check "a cap of $bad is unavailable before any run" "{\"result\":\"unavailable\",\"reason\":\"LIVE_RUN_PARALLEL is not a number from 1 to 99: $bad\"}
 rc=2" "$(PARALLEL=$bad drive)"
 done
-check "no path named is unavailable before any run" '{"result":"unavailable","reason":"no path in LIVE_RUN_PATHS"}
-rc=2' "$(PATHS=, drive)"
+for none in ',' ' ' ', '; do
+  check "no path named ('$none') is unavailable before any run" '{"result":"unavailable","reason":"no path in LIVE_RUN_PATHS"}
+rc=2' "$(PATHS=$none drive)"
+done
+plays happy-1=happy no-issue-1=summarized
+check "a space after a comma drops no path" "open close 1 open close 2" "$(PATHS='happy, no-issue' drive >/dev/null; order)"
 check "a path named twice is unavailable before any run" '{"result":"unavailable","reason":"a path named twice in LIVE_RUN_PATHS: happy,red,happy"}
 rc=2' "$(PATHS=happy,red,happy drive)"
 

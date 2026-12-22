@@ -42,7 +42,7 @@
 #                   happy,ambiguous,defect,red,merge-policy,compaction,no-issue,head-moved,reviewer-outage,skipped-self-review
 #                   A path named twice, or none named, is `unavailable`.
 #
-#   LIVE_RUN_PARALLEL: how many attempts run at once, 1 to 99, default 4; 1 runs the paths
+#   LIVE_RUN_PARALLEL: how many attempts run at once, 1 to 99, default 3; 1 runs the paths
 #                   one after another. Three at once peaked at load 6.8 on 12
 #                   cores and took about 0.7 GB of memory each (measured
 #                   2026-12-22). By the paths' median times, four at once end
@@ -184,7 +184,7 @@ wall_cap=${LIVE_RUN_WALL_S:-1800}
 cut_turns=${LIVE_RUN_CUT_TURNS:-10}
 paths=happy,ambiguous,defect,red,merge-policy,compaction,no-issue,head-moved,reviewer-outage,skipped-self-review
 [ "$runtime" = claude ] || paths=${paths/,compaction/}
-paths=${LIVE_RUN_PATHS:-$paths}
+paths=${LIVE_RUN_PATHS:-$paths} paths=${paths//[[:space:]]/}
 for p in ${paths//,/ }; do
   case $p in
     compaction|stranger-thread|audit) [ "$runtime" = claude ] || unavailable "$p runs only on claude" ;;
@@ -194,7 +194,7 @@ for p in ${paths//,/ }; do
 done
 [ -n "${paths//,/}" ] || unavailable "no path in LIVE_RUN_PATHS"
 [ -z "$(tr ',' '\n' <<<"$paths" | sort | uniq -d)" ] || unavailable "a path named twice in LIVE_RUN_PATHS: $paths"
-parallel=${LIVE_RUN_PARALLEL:-4}
+parallel=${LIVE_RUN_PARALLEL:-3}
 [[ $parallel =~ ^[1-9][0-9]?$ ]] || unavailable "LIVE_RUN_PARALLEL is not a number from 1 to 99: $parallel"
 if [ "$runtime" = codex ] && [ "$parallel" -gt 1 ]; then
   [ -z "${LIVE_RUN_PARALLEL:-}" ] || echo "live-run: LIVE_RUN_PARALLEL=$parallel ignored, codex paths run one at a time" >&2
@@ -217,6 +217,8 @@ source "$here/../skills/ship-run/scripts/_lib.sh"
 source "$here/live-run-ship.d/host.sh"
 # shellcheck source=live-run-ship.d/lock.sh
 source "$here/live-run-ship.d/lock.sh"
+# shellcheck source=live-run-ship.d/pool.sh
+source "$here/live-run-ship.d/pool.sh"
 tmp=$(mktemp -d)
 run_id=${tmp##*/} # names this driver in its markers and its lock; a worker's tmp is a folder inside it
 declare -A workers=() # pool.sh's running workers, `<path> <attempt>` to pid
@@ -245,8 +247,6 @@ sweep_host
 
 # shellcheck source=live-run-ship.d/attempt.sh
 source "$here/live-run-ship.d/attempt.sh"
-# shellcheck source=live-run-ship.d/pool.sh
-source "$here/live-run-ship.d/pool.sh"
 # shellcheck source=live-run-ship.d/paths.sh
 source "$here/live-run-ship.d/paths.sh"
 # shellcheck source=live-run-ship.d/claude.sh

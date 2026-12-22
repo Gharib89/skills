@@ -28,8 +28,8 @@ NPX
 # it. A reset of main is logged in writes alone.
 cat > "$T/bin/audit-gh" <<'GH'
 case "$method $path" in
-  # One reset of main refused, then the host answers again.
-  "PATCH git/refs/heads/main") [ ! -e "$S/main-reset-fails" ] || { rm "$S/main-reset-fails"; exit 1; } ;;
+  # A reset of main refused once per line left, then the host answers again.
+  "PATCH git/refs/heads/main") [ ! -s "$S/main-reset-fails" ] || { sed -i 1d "$S/main-reset-fails"; exit 1; } ;;
   "POST pulls") m=$(( $(jq length "$S/pulls.json") + 101 )) h=$(field head)
     git -C "$S/origin.git" update-ref "refs/pull/$m/head" "refs/heads/$h" || exit 1
     jq --argjson m "$m" --arg h "$h" --arg b "$(field base)" --arg body "$body" \

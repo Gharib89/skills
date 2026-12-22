@@ -19,9 +19,6 @@ worker_exit() { # <exit>
   IFS=$' \t\n'
   session_stop
   reset_host
-  # The attempt clears its issue after its own reset, so a main that reset could
-  # not put back is tried once more here.
-  reset_main
   echo "$1" > "$tmp/rc"
 }
 worker() { # <path> <attempt>
@@ -32,8 +29,8 @@ worker() { # <path> <attempt>
 }
 
 launch() { # <path> <attempt>
-  mkdir "$tmp/$1-$2" || unavailable "cannot make a folder for $1"
   is_mechanic "$1" || lock_refresh
+  mkdir "$tmp/$1-$2" || unavailable "cannot make a folder for $1"
   (worker "$1" "$2") > "$tmp/$1-$2/out" &
   workers[$1 $2]=$!
 }
@@ -65,10 +62,6 @@ run_pool() { # <cap> <path>...
       elif [ -s "$dir/out" ]; then
         cat "$dir/out"; exit 2
       else
-        # Killed past its trap, its session may still be running: the lock is left
-        # to expire, which outlasts any session, and the next driver sweeps.
-        lock_sha=""
-        echo "live-run: the fixture lock is left to expire; the ${key% *} attempt reset nothing" >&2
         unavailable "the ${key% *} attempt ended with no result (exit $rc)"
       fi
     done
@@ -76,13 +69,23 @@ run_pool() { # <cap> <path>...
   done
 }
 
-# On the driver's exit: ends every running worker and waits until each has reset
-# its own issue, PRs and branches. The shell's own job list, not `workers`: a
-# signal can land between a launch and its entry there.
-stop_workers() {
-  local pids
-  pids=$(jobs -p)
-  # shellcheck disable=SC2086 # one word per pid
-  [ -z "$pids" ] || kill $pids 2>/dev/null
+# Ends this shell's background jobs and waits for them. Read from the shell's own
+# list: a signal can land between a launch and any variable that would hold its pid.
+stop_jobs() {
+  xargs -r kill <<<"$(jobs -p)" 2>/dev/null
   wait
+}
+# On the driver's exit: ends every running worker and waits until each has reset
+# its own issue, PRs and branches. A folder with no `rc` is a worker killed before
+# its cleanup was done, whose session may still run: the lock is then left to
+# expire, which outlasts any session, and the next driver sweeps.
+stop_workers() {
+  local dir name
+  stop_jobs
+  for dir in "$tmp"/*-[12]; do
+    name=${dir##*/}
+    [ -d "$dir" ] && [ ! -s "$dir/rc" ] && ! is_mechanic "${name%-*}" || continue
+    lock_sha=""
+    echo "live-run: the fixture lock is left to expire; the ${name%-*} attempt did not finish its cleanup" >&2
+  done
 }

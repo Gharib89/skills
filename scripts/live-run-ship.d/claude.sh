@@ -25,16 +25,10 @@ claude_exec() { # <co> <claude args...>
 # told to stop would otherwise sit out the session.
 session_wait() { wait "$!"; }
 # On a worker's exit: ends its running session, if any, and waits for it, so no
-# Ship opens a PR after the reset. A worker's one job is its session, read from
-# the shell's own list, since a signal can land between the launch and any
-# variable that would hold its pid. TERM goes to `timeout`, which passes it on
-# and kills after a minute.
+# Ship opens a PR after the reset. A worker's one job is its session. TERM goes
+# to `timeout`, which passes it on and kills after a minute.
 session_stop() {
-  local pids
-  pids=$(jobs -p)
-  # shellcheck disable=SC2086 # one word per pid
-  [ -z "$pids" ] || kill $pids 2>/dev/null
-  wait
+  stop_jobs
   [ -z "$trusted" ] || codex_untrust "$trusted" || echo "cleanup: $trusted left in Codex's trusted projects" >&2
 }
 
