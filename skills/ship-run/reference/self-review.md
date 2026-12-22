@@ -103,11 +103,11 @@ self-review judges what it says.
   - A subject new at its path cannot be reverted: use `--mutant <patch>`;
     confirm its recorded patch breaks behaviour, not loading (`exit`,
     syntax error).
-  - A non-`.sh` test's command, after `--`, runs at the top of a fresh
-    temporary worktree with nothing installed:
-    `run-file prove tests/test_x.py src/x.py --issue 12 -- uv run pytest
-    tests/test_x.py`. An install step goes in as `bash -c 'bun install && bun
-    test "./$0"' <test>` (`./`: `bun test` reads a bare path as a filter).
+  - A non-`.sh` test's command, after `--`, runs at a fresh worktree's top, or
+    in its package with `--cwd`: `run-file prove pkg/test/a.test.js pkg/src.js
+    --cwd pkg --issue 12 -- npx vitest run test/a.test.js`. Only `node_modules`
+    comes along; install the rest: `bash -c '<install> && <runner> "./$0"'
+    <test>` (`bun test` reads a bare path as a filter).
 - **The `n/a` line**, `Reverted-fix: <test>: n/a: <reason>`, is attested,
   where there is no fix to revert, the test needs a
   database or service a fresh checkout cannot start, its runner cannot run that

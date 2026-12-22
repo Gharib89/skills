@@ -166,7 +166,7 @@ check "and no verdict is on stdout" \
 # it, which is what a consumer's skills/ship-run/scripts is, it still stubs the host.
 standalone=$T/consumer/skills/ship-run/scripts
 mkdir -p "$standalone"
-cp -r "$(dirname "$script")/revert-red.sh" "$(dirname "$script")/_lib.sh" "$(dirname "$script")/lib" "$standalone/"
+cp -r "$(dirname "$script")/revert-red.sh" "$(dirname "$script")/revert-red.d" "$(dirname "$script")/_lib.sh" "$(dirname "$script")/lib" "$standalone/"
 check_rc "with no tests/host-stub.sh anywhere near it, a red test still exits 0" \
   0 "$(cd "$repo" && bash "$standalone/revert-red.sh" tests/answer.test.sh lib.sh >/dev/null 2>&1; printf '%s' "$?")"
 check_rc "and a reverted tree that calls a host is still tooling" \
@@ -225,7 +225,7 @@ check_rc "a -- with no command is a usage error" \
 check_rc "an empty first word is a usage error even where a later word names the test" \
   2 "$(rc_of tests/answer_check.py lib.sh -- '' tests/answer_check.py)"
 check "and it answers the usage line" \
-  "usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [-- <command>...]" \
+  "usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [--cwd <dir>] [-- <command>...]" \
   "$(out_of tests/answer_check.py lib.sh -- '' tests/answer_check.py | jq -r .error)"
 check_rc "a -- with no path before it is a usage error" \
   2 "$(rc_of tests/answer_check.py -- python3 tests/answer_check.py)"
@@ -242,16 +242,16 @@ check "the fixture's own tree is untouched" \
 help=$(cd "$T" && bash "$script" --help 2>"$T/err"); rc=$?
 check_rc "--help exits 0 from a directory that is no repository" 0 "$rc"
 check "--help opens with the usage line" \
-  "usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [-- <command>...]" "$(sed -n 1p <<<"$help")"
+  "usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [--cwd <dir>] [-- <command>...]" "$(sed -n 1p <<<"$help")"
 check "--help names its stdout fields next" "stdout:" "$(sed -n 2p <<<"$help" | cut -c1-7)"
 check "--help writes nothing on stderr" "" "$(cat "$T/err")"
 
 # Exit 1 means the test proved nothing, so a malformed call must not share it.
 check_rc "no arguments is a usage error" 2 "$(rc_of)"
 check "a bad call prints one JSON object carrying the usage line" \
-  "usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [-- <command>...]" "$(out_of | jq -r .error)"
+  "usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [--cwd <dir>] [-- <command>...]" "$(out_of | jq -r .error)"
 check "a flag where the test belongs is refused with the usage line" \
-  "usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [-- <command>...]" "$(out_of --x lib.sh | jq -r .error)"
+  "usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [--cwd <dir>] [-- <command>...]" "$(out_of --x lib.sh | jq -r .error)"
 check_rc "a test with no path is a usage error" 2 "$(rc_of tests/answer.test.sh)"
 # A test file bash cannot open exits non-zero, which would read as red.
 check_rc "a test missing at HEAD is refused, not read as red" \

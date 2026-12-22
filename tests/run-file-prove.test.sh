@@ -13,7 +13,7 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 bin=$T/bin repo=$T/repo
 mkdir -p "$bin"
-cp -r skills/ship-run/scripts/run-file.sh skills/ship-run/scripts/revert-red.sh skills/ship-run/scripts/_lib.sh skills/ship-run/scripts/lib "$bin/"
+cp -r skills/ship-run/scripts/run-file.sh skills/ship-run/scripts/revert-red.sh skills/ship-run/scripts/revert-red.d skills/ship-run/scripts/_lib.sh skills/ship-run/scripts/lib "$bin/"
 
 git init -q -b main "$repo"
 g() { git -C "$repo" -c user.email=t@t -c user.name=t -c commit.gpgsign=false "$@"; }

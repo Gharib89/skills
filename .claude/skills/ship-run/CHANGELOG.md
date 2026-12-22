@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.119.0 (2026-12-22)
+
+### Features
+
+- **ship-run**: Prove a JavaScript test with the checkout's node_modules
+  ([#1704](https://github.com/Gharib89/skills/pull/1704),
+  [`c2dc135`](https://github.com/Gharib89/skills/commit/c2dc135c6867b0d9d319163f4539595453c21105))
+
+
 ## v0.118.2 (2026-12-22)
 
 ### Bug Fixes
