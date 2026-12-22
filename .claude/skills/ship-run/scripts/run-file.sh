@@ -20,7 +20,7 @@
 #   run-file gate admit <clean <ci-file|->|human|waiver> [--ruling <text>] --head <sha> <where>
 #   run-file timing <where>
 #   run-file ran <name>... <where>
-#   run-file prove <test> <path>... [--fix <commit> | --mutant <patch>] <where> [-- <command>...]
+#   run-file prove <test> <path>... [--fix <commit> | --mutant <patch>] [--cwd <dir>] <where> [-- <command>...]
 #   run-file probe <ref> <where> -- <command>...
 #   run-file suite <name> <where> -- <command>...
 #   run-file call <why> <where> -- <command>...
@@ -120,7 +120,8 @@
 # taken out, not the merge base's copy) and any
 # `-- <command>...` tail to it as typed (`revert-red --help` says what the
 # command must be). `--mutant <patch>` passes on too and the line reads `mutating`
-# for `reverting` plus ` with patch mutants/<digest>.patch`.
+# for `reverting` plus ` with patch mutants/<digest>.patch`. `--cwd <dir>` passes on
+# as well, and changes nothing on the line.
 # On its exit 0
 # it appends `Reverted-fix: <test>: red at <sha> reverting <path>...` under
 # `## Evidence`, <sha> the HEAD revert-red ran on; on its exit 1 or 2 it writes
@@ -167,10 +168,11 @@
 #     after review; ci_overlap is the minutes of the last `ci-wait --save`
 #     window that ran inside phase 7, `skipped` with phase 7, else
 #     `unverified` without that answer or a phase 7 range
-#   prove: {test, paths, red, command[, fix | mutant, mutant_copy], run_file, head}, revert-red's verdict plus the
+#   prove: {test, paths, red, command[, cwd][, fix | mutant, mutant_copy], run_file, head}, revert-red's verdict plus the
 #     record and the head, its paths as typed where the line normalises them;
 #     on a refusal revert-red's own answer. <test> must be one of the words of
-#     <command>, character for character, or a node ID under it (<test>::<name>)
+#     <command>, character for character, or a node ID under it (<test>::<name>);
+#     under --cwd the word is <test> relative to <dir>
 #   probe: {run_file, ref, command, exit, head, last}
 #   suite: {run_file, name, result, exits[], head, last}, per its lib header
 #   retract: {run_file, retracted: "criterion", criterion, reason} or
@@ -247,7 +249,7 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 
-usage='usage: run-file init <issue|slug> [--scratchpad <dir>] [--rebuild] [--state <n>=<spec>] [--tripwires <t>] [--verifications <v>] [--reviewers <r>] [--legs <l>] [--from-profile [<path>]] [--criteria <file|->] | open <n> | next <n> | close <n> [--result <name>=<word>[: <note>]] [--head <sha>] | skip <n> <reason> | grade <patch|minor|breaking> | gate record <file|-> [--head <sha>] | gate read --head <sha> | gate clean <ci-file|-> --head <sha> | gate summary <pr> | gate admit <clean <ci-file|->|human|waiver> [--ruling <text>] --head <sha> | timing | ran <name>... <where> | prove <test> <path>... [--fix <commit> | --mutant <patch>] <where> [-- <command>...] | probe <ref> <where> -- <command>... | suite <name> <where> -- <command>... | call <why> <where> -- <command>... | retract criterion <n> <reason> | retract ran <name> <reason> | tasks | summary | note <section> <line> [<section> <line>]..., each taking <where>: --file <path> or --issue <n|slug> [--scratchpad <dir>, default ${XDG_STATE_HOME:-~/.local/state}/ship/<repo key>] resolving <root>/ship-<issue>/run.md'
+usage='usage: run-file init <issue|slug> [--scratchpad <dir>] [--rebuild] [--state <n>=<spec>] [--tripwires <t>] [--verifications <v>] [--reviewers <r>] [--legs <l>] [--from-profile [<path>]] [--criteria <file|->] | open <n> | next <n> | close <n> [--result <name>=<word>[: <note>]] [--head <sha>] | skip <n> <reason> | grade <patch|minor|breaking> | gate record <file|-> [--head <sha>] | gate read --head <sha> | gate clean <ci-file|-> --head <sha> | gate summary <pr> | gate admit <clean <ci-file|->|human|waiver> [--ruling <text>] --head <sha> | timing | ran <name>... <where> | prove <test> <path>... [--fix <commit> | --mutant <patch>] [--cwd <dir>] <where> [-- <command>...] | probe <ref> <where> -- <command>... | suite <name> <where> -- <command>... | call <why> <where> -- <command>... | retract criterion <n> <reason> | retract ran <name> <reason> | tasks | summary | note <section> <line> [<section> <line>]..., each taking <where>: --file <path> or --issue <n|slug> [--scratchpad <dir>, default ${XDG_STATE_HOME:-~/.local/state}/ship/<repo key>] resolving <root>/ship-<issue>/run.md'
 ship_help "$usage" "$@"
 ship_args "$usage" arg "$@"
 verb=$1; shift
