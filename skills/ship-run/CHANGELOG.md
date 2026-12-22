@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.118.0 (2026-12-22)
+
+### Features
+
+- **ship-run**: Drop no-op steps and recover the review cap from the Run file
+  ([#1683](https://github.com/Gharib89/skills/pull/1683),
+  [`34ccb4f`](https://github.com/Gharib89/skills/commit/34ccb4f2ba0b6fc08df61819c48be990216cb439))
+
+
 ## v0.117.0 (2026-12-22)
 
 ### Features
