@@ -15,9 +15,14 @@ jobs:
   slow:
     runs-on: ubuntu-latest
     steps:
-      - run: sleep 200
+      - run: sleep 100
+  timed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: test "$GITHUB_RUN_ATTEMPT" -gt 1 || sleep 300
   agg:
-    needs: [flaky-a, flaky-b, slow]
+    needs: [flaky-a, flaky-b, slow, timed]
     if: always()
     runs-on: ubuntu-latest
     steps:
