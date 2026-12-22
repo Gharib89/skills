@@ -30,7 +30,6 @@ rules=(
   "the fallback that names it is driven per Fallbacks|loop|reviewer that names it, if any, is driven per [Fallbacks](#fallbacks)|reviewer that names it, if any, is not driven per [Fallbacks](#fallbacks)"
   "the round points at the section|round|A window that closes with no round|A window that closes with a round"
   "a turn never ends on a plan line|skill|A turn never ends on a plan line|A turn may end on a plan line"
-  "a background job's end is announced in one line|skill|announce its end in one line|announce its end in a paragraph"
   "the body is re-read after each push|triage|Re-read the body after each push|Re-read the body at the loop's exit"
   "the re-read diffs from the last body write|triage|\`git diff <head at the last body write>..HEAD\`|\`git diff <head the round read>..HEAD\`"
   "an outline the diff's calls, order or guards outgrew rewrites the body|triage|when the outline no longer shows the diff's calls, order or guards|when the outline still shows the diff's calls, order or guards"

@@ -27,7 +27,7 @@
 #   lib/profile.sh  the ship profile's path and lines
 #   lib/poll.sh     a poll loop's host read, cursor, stale head, reviewer rows
 #   lib/review.sh   derived reviewer rules, stale-base and PR-state reasons, brief
-#   lib/review-grammar.sh  the jq defs close 7 and the clean gate read Round and Stop lines with,
+#   lib/review-grammar.sh  the jq defs close 7, the clean gate and summary read Round and Stop lines with,
 #                   and SHIP_SUITES, how the clean gate and gate summary read Suite: lines
 #   lib/screenshots.sh  the `ship-screenshots` branch: push a set, prune old heads
 # Host detection and loading (ship_load_host) and SHIP_AWK_FENCE stay here: the

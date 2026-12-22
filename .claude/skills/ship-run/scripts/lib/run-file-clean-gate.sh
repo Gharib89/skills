@@ -217,7 +217,7 @@ EOGAPS
        ([$subagents | split("\n")[] | sub("^- "; "") | sub("[ \\t\\r]+$"; "") | select(startswith("Cut: ") and endswith(": did not complete"))
          | ltrimstr("Cut: ")][]
          | "review did not complete: " + rtrimstr(": did not complete") + ", stopped twice at the subagent time limit"),
-       (rests("Override: ")[] | select(. != "" and . != "none" and . != "None.") | "override needed: " + .),
+       (overrides[] | "override needed: " + .),
        ($drafts[] | "Tracker draft: " + .)
       ] as $held | {clean: ($held == []), held_by: $held}
     ') || ship_tooling "cannot evaluate clean gate evidence"
