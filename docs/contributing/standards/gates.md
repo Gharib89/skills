@@ -158,12 +158,11 @@ do to pass.
   `pr-body: closes #N: <title>`: read it to confirm the PR closes the issue it
   means to. It never fails the check.
 - Before the push, the tests the diff selects pass: `scripts/shell-turn-tests.sh
-  <changed .sh file>...`, and for the video skills
-  `tests/explainer-video.test.sh --turn <changed file>...` and
-  `tests/creative-video.test.sh`. The whole of `tests/run.sh` is the `tests`
-  gate: leave it to `check-full`, bar the exceptions CLAUDE.md names. None of
-  its tests reaches a host. The kinds of test it runs are listed in the ship
-  profile's `## Local gate` section.
+  <changed .sh file>...`, and for a skill with a row of its own in
+  `scripts/check.sh`'s `TURN_ROWS`, that row's test command. The whole of
+  `tests/run.sh` is the `tests` gate: leave it to `check-full`, bar the
+  exceptions CLAUDE.md names. None of its tests reaches a host. The kinds of
+  test it runs are listed in the ship profile's `## Local gate` section.
 - The repo's copies of the shipped Local gate, cloud bootstrap and review
   workflow matching their setup-skills templates outside the repo-owned
   regions, per `scripts/template-drift-check.sh` under the `tests` gate: mark a

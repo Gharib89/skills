@@ -126,17 +126,18 @@ reviewer exits `not reviewed: auto-once round spent by the contributor's run`.
 ## Phases 8 and 9: the gate and the merge
 
 `ci-wait <pr> --save audit-pr-<pr>`, with `--rerun-failed` once on a red leg
-that looks flaky. Its `green`, with no other check on that head red or missing,
-proves the `deferred-to-ci` checks. Then `base-fresh --base origin/<base_ref>`:
-a base that moved during the audit (a sibling PR merged) is caught up as phase 1
-does; then re-run the local gate on the new head, each suite CI skips in the
-`run-file suite` form above, and `ci-wait`, until `base-fresh` answers `fresh`
-(each call passes the same base). Read `gate summary <pr>`: each `held_by` entry
-opening `verification <name>: pass at` or `verification <name>: owed` is a live
-check to run on this head and record with `close 3 --result <name>=<word>
---issue audit-pr-<pr>`, and each opening `suite <name>` is a suite to re-run in
-that form. Post the summary with `comment-pr <pr> --body-file`, naming the gate
-read, each commit the audit pushed and each `flaky` suite, and stop at the gate.
+that looks flaky, then `ci-wait` again. Its `green`, with every other check on
+that head green and no leg missing, proves the `deferred-to-ci` checks. Then
+`base-fresh --base origin/<base_ref>`: a base that moved during the audit (a
+sibling PR merged) is caught up as phase 1 does; then re-run the local gate on
+the new head, each suite CI skips in the `run-file suite` form above, and
+`ci-wait`, until `base-fresh` answers `fresh` (each call passes the same base).
+Read `gate summary <pr>`: each `held_by` entry opening `verification <name>:
+pass at` or `verification <name>: owed` is a live check to run on this head and
+record with `close 3 --result <name>=<word> --issue audit-pr-<pr>`, and each
+opening `suite <name>` is a suite to re-run in that form. Post the summary with
+`comment-pr <pr> --body-file`, naming the gate read, each commit the audit
+pushed and each `flaky` suite, and stop at the gate.
 
 The summary carries an **audit section** after its Clean gate line, `gate
 summary`'s `audit` lines: **Blockers** (`blockers_line`), **To weigh before
