@@ -86,6 +86,17 @@ check "a failing file reported first is named in the report's last 40 lines" \
 check "and so is the case that failed in it" \
   'FAIL 00: a case' "$(tail -n 40 "$t/out" | grep '^FAIL 00')"
 
+# A long diff follows its case's name, so the repeat keeps the name and the end.
+long() { # <lines>: the repeated section for a file whose stderr is that long
+  t=$(fixture "long-$1")
+  fx "$t" 00-long "echo 'FAIL 00: a long case' >&2; seq 2 $1 >&2; exit 1"
+  run_in "$t" 1
+  sed -n '/^---/,/^FAIL tests/p' "$t/stdout.1" | sed '1d;$d'
+}
+check "20 lines are repeated whole" "$(echo 'FAIL 00: a long case'; seq 2 20)" "$(long 20)"
+check "past 20, the case's name and the last 15 are" \
+  "$(echo 'FAIL 00: a long case'; seq 7 21)" "$(long 21)"
+
 t=$(fixture green)
 fx "$t" 01-pass 'true'
 fx "$t" 02-pass 'true'
