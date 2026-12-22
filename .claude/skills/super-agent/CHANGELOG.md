@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.70.2 (2026-12-22)
+
+### Bug Fixes
+
+- **super-agent**: A killed codex quota command leaves no folder and does not hang
+  ([#1679](https://github.com/Gharib89/skills/pull/1679),
+  [`06ad484`](https://github.com/Gharib89/skills/commit/06ad4843653b0fc2e3ccbbb3a4cb4251e0f9b94b))
+
+
 ## v0.70.1 (2026-12-08)
 
 ### Bug Fixes
