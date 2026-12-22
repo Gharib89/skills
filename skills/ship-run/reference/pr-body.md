@@ -68,12 +68,12 @@ count as mentioned by their folder, `<name>/` in the project skill folder.
 
 It is a `diff` fence over a call tree, control flow, pseudocode or component
 tree, showing what the change **does**. Text forms only: Azure DevOps renders
-neither mermaid nor HTML, and the `diff` fence shows the before and the after in
-one view. **One behavioural fence per PR**, preferably 15 lines or fewer.
+neither mermaid nor HTML. **One behavioural fence per PR**, preferably 15 lines or fewer.
 A **carrier file tree** may follow in a second fence, only when the same edit
-lands in more than two files; it is not behavioural, so the count and the budget
-are the first fence's alone. Every
-node is a real symbol, each tree's root carries its file path, and no line
+lands in more than two files; the count and the budget are the first fence's
+alone. Every
+node is a real symbol, each tree's root carries its file path, its children
+are indented past the diff marker (`+  sub()`, never `+└─ sub()`), and no line
 carries a line number: the first review-round push rots them.
 
 **The hatch is narrow.** The visible line `Shape: none, mechanical (<kind>).`

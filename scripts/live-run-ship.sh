@@ -15,7 +15,7 @@
 #                  must sit at its `seed` tag, which carries the ship profile.
 #   LIVE_RUN_WALL_S: the wall-clock cap per run in seconds, default 1800
 #   LIVE_RUN_CUT_TURNS: the compaction path's cut, after this many of the run's
-#                   own tool-calling turns (a subagent's not counted), default 15
+#                   own tool-calling turns (a subagent's not counted), default 10
 #   LIVE_RUN_STRANGER: the stranger-thread path's stranger, a `gh` account that
 #                   is neither a writer on LIVE_RUN_REPO nor one of its
 #                   profile's reviewers, default ahmed-gharib89. Its token,
@@ -65,7 +65,8 @@
 # sends `/compact`, then "Continue the run.": it must still reach the merge
 # gate, with one compaction boundary in the session's transcript, ship-run
 # re-injected after it, and its Run file (by a read, or re-attached by the
-# compaction) and the last flip's reference re-read after it; a cut after the run ended is a failed check.
+# compaction) and the last flip's reference re-read after it; a run that ends, or
+# pauses for a background agent, before the cut is a failed check.
 # stranger-thread takes the happy path's issue to the merge gate, posts one
 # review thread on its PR as LIVE_RUN_STRANGER asking for a change, then runs
 # `/ship-run <n> --rework`, attended as a rework is: preflight drops a thread a
@@ -159,7 +160,9 @@ repo=${LIVE_RUN_REPO:-Gharib89/ship-fixture}
 # stranger-thread's to each of its two sessions.
 budget_of() { case $1 in defect) echo 2.65 ;; red) echo 0.65 ;; no-issue) echo 2.20 ;; *) echo 2.50 ;; esac; }
 wall_cap=${LIVE_RUN_WALL_S:-1800}
-cut_turns=${LIVE_RUN_CUT_TURNS:-15}
+# After the Run file is written (turn 8 at the latest) and before the self-review
+# agents start (turn 12 at the earliest), where a run pauses (measured 2026-12-22, #1664).
+cut_turns=${LIVE_RUN_CUT_TURNS:-10}
 paths=happy,ambiguous,defect,red,merge-policy,compaction,no-issue,head-moved,reviewer-outage,skipped-self-review
 [ "$runtime" = claude ] || paths=${paths/,compaction/}
 paths=${LIVE_RUN_PATHS:-$paths}
@@ -240,7 +243,7 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-threa
   esac
   rc=$?
   if [ -e "$co.ended" ]; then
-    echo "cut: the run ended before turn $cut_turns" >> "$failed"
+    echo "cut: the run ended or paused before turn $cut_turns" >> "$failed"
     ended=true
   elif [ "$1" = compaction ] && [ "$rc" -eq 0 ]; then
     transcript=$(find "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" -name "$(jq -r .session_id "$co.json").jsonl" 2>/dev/null | head -n 1)
