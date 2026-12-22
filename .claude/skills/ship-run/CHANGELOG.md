@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.121.0 (2026-12-22)
+
+### Features
+
+- **ship-run**: Ci-wait answers on the first failed leg check
+  ([#1711](https://github.com/Gharib89/skills/pull/1711),
+  [`ad8e693`](https://github.com/Gharib89/skills/commit/ad8e693ec5c338265315b1d4ce2df74d11c666b9))
+
+
 ## v0.120.0 (2026-12-22)
 
 ### Features
