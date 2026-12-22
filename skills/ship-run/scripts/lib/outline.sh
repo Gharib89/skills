@@ -97,8 +97,8 @@ _ship_outline_names() { # <text> <path> <paths>
 
 # ship_pr_readback <pull>: the adapter's PR object, already read, plus
 # `headings`, `missing` and `outline_missing`, which read-pr's header defines.
-# One answer for `read-pr` and `open-pr --verify`, so phase 6 reads the PR once
-# (#1656).
+# One answer for `read-pr` and `open-pr --verify`, so a verify needs no
+# second read of the PR (#1656).
 #
 # The changed paths are known only from a checkout on the PR's head branch: the
 # host adapters carry no file list, and a diff from any other branch is another

@@ -33,8 +33,8 @@ itself**, since a section added later lands after the footer. Every variant
 carries:
 
 - **`Closes #<issue>` on its own line above the first `## ` heading**, where no
-  section rewrite reaches it. `open-pr` links the issue on the host even when
-  the body lacks the line.
+  section rewrite reaches it. The create links the issue even when the body
+  lacks the line.
 - **`## Why the change`**: the problem and what becomes possible now.
 - **`## Change outline`**: the behavioural fence [below](#the-change-outline).
 - **`## Special things to note`**: the Door line first, so it is never
@@ -62,9 +62,9 @@ section says, and at what length, is written for its reader.
 ## The Change outline
 
 Draw it from the diff at phase 6, not from phase 2's design; a redraw is not a
-deviation. The read-back's `outline_missing` lists the changed paths it does not
-mention. A vendored skill's files count as mentioned by their folder, `<name>/`
-in the project skill folder.
+deviation. The read-back's `outline_missing` lists the changed paths the
+outline does not mention. A vendored skill's files count as mentioned by their
+folder, `<name>/` in the project skill folder.
 
 It is a `diff` fence over a call tree, control flow, pseudocode or component
 tree, showing what the change **does**. Text forms only: Azure DevOps renders
