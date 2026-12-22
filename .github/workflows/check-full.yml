@@ -83,6 +83,10 @@ jobs:
           SHIP_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: scripts/check.sh full --only tests
 
+      - name: Timings
+        if: always()
+        run: cat /tmp/timing.txt
+
   check-full:
     needs: [check-static, check-tests]
     # Without this a failed job would skip this one, and GitHub reports a skipped
