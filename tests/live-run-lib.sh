@@ -40,7 +40,7 @@ while [ $# -gt 0 ]; do
     -f|-F) case $2 in body=*) body=${2#body=} ;; title=*) title=${2#title=} ;; 'labels[]='*) labels=${2#labels[]=} ;;
              message=*) message=${2#message=} ;; *) fields+=" $2" ;; esac
         [ "$method" != GET ] || method=POST; shift ;;
-    *) path=${1#repos/*/*/}; path=${path%%\?*} ;;
+    *) path=${1#repos/*/*/}; per=${path##*per_page=}; path=${path%%\?*} ;;
   esac
   shift
 done
@@ -95,8 +95,8 @@ case "$method $path" in
       '{number: $n, title: $t, body: $b, labels: [{name: $l}], state: "open", assignees: []}' > "$S/issues/$n.json"
     out < "$S/issues/$n.json" ;;
   # A list that lags a close (stale-list) still shows closed issues as open.
-  "GET issues") jq -s --argjson stale "$([ -e "$S/stale-list" ] && echo true || echo false)" \
-      '[.[] | select(.state == "open" or $stale) | .state = "open"] | sort_by(-.number)' "$S"/issues/*.json | out ;;
+  "GET issues") jq -s --argjson per "$per" --argjson stale "$([ -e "$S/stale-list" ] && echo true || echo false)" \
+      '[.[] | select(.state == "open" or $stale) | .state = "open"] | sort_by(-.number) | .[:$per]' "$S"/issues/*.json | out ;;
   "GET issues/"*) out < "$S/issues/${path#issues/}.json" ;;
   "PATCH issues/"*) f=$S/issues/${path#issues/}.json
     # One close refused, then the host answers again.

@@ -47,11 +47,12 @@ run_branches() { # -> one branch name per line
   done
 }
 
-# The open issue carrying this invocation's marker, or nothing.
+# The open issue carrying this invocation's marker, or nothing. The list holds PRs
+# too: 100 is past the issue and PR of every attempt the paths can run beside it.
 # Returns 2 when the read fails, which is not "no such issue".
 marked_issue() {
   local list
-  list=$(gh api "repos/$repo/issues?state=open&sort=created&direction=desc&per_page=10") || return 2
+  list=$(gh api "repos/$repo/issues?state=open&sort=created&direction=desc&per_page=100") || return 2
   jq -e 'type == "array"' <<<"$list" >/dev/null 2>&1 || return 2
   jq -r --arg m "$mark" '[.[] | select(.pull_request == null and ((.body // "") | contains($m)))][0].number // empty' \
     <<<"$list" || return 2

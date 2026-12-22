@@ -123,6 +123,14 @@ plays happy-1=happy no-issue-1=summarized
 check "and no-issue after audit" "pass open close 1 open close 2 open close 3 /ship-run --unattended" \
   "$(PARALLEL=3 PATHS=no-issue,audit,happy DRIVE_KEEP=.result drive audit-gate audit-merges | head -n 1 | tr -d '"') $(order) $(tail -n 1 "$LIVE_STUB/claude.log" | grep -o -- '/ship-run .*')"
 
+# An issue whose create lost its answer, behind the issue and PR of 16 attempts
+# (eight paths, each run twice), which GitHub lists together.
+for n in $(seq 33); do
+  jq -n --argjson n "$n" --arg b "$([ "$n" -gt 1 ] || echo '<!-- live-run: mine -->')" '{number: $n, body: $b, state: "open"}' > "$LIVE_STUB/issues/$n.json"
+done
+check "an issue is found by its marker behind every other path's issues and PRs" "1" \
+  "$(source scripts/live-run-ship.d/host.sh; repo=o/r mark='<!-- live-run: mine -->'; marked_issue)"
+
 for bad in 0 x -1 100 99999999999999999999; do
   check "a cap of $bad is unavailable before any run" "{\"result\":\"unavailable\",\"reason\":\"LIVE_RUN_PARALLEL is not a number from 1 to 99: $bad\"}
 rc=2" "$(PARALLEL=$bad drive)"
