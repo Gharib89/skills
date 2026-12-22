@@ -14,8 +14,11 @@ leftover() {
     echo feat/old-1 > "$LIVE_STUB/branches"; }
 }
 # The fixture state and host faults a drive's environment names: LEFTOVER,
-# LOCK_HELD and TAKEOVER_HELD seed state; the rest make one host call fail or lag.
+# LOCK_HELD and TAKEOVER_HELD seed state, PLAYS the plays by path (`<path>-<attempt>=<play> ...`); the rest make one host call fail or lag.
 host_hooks() {
+  local p
+  mkdir -p "$LIVE_STUB/plays"
+  for p in ${PLAYS:-}; do echo "${p#*=}" > "$LIVE_STUB/plays/${p%%=*}"; done
   [ -z "${LEFTOVER:-}" ] || leftover "$LEFTOVER"
   [ -z "${LOCK_HELD:-}" ] || lock_held "$LOCK_HELD"
   [ -z "${TAKEOVER_HELD:-}" ] || took_held "$TAKEOVER_HELD"
@@ -23,6 +26,8 @@ host_hooks() {
   [ -z "${STALE_LIST:-}" ] || touch "$LIVE_STUB/stale-list"
   [ -z "${REFS_READ_FAILS:-}" ] || touch "$LIVE_STUB/refs-read-fails"
   [ -z "${TOOK_CREATE_FAILS:-}" ] || touch "$LIVE_STUB/took-create-fails"
+  [ -z "${MAIN_RESET_FAILS:-}" ] || seq "$MAIN_RESET_FAILS" > "$LIVE_STUB/main-reset-fails"
+  [ -z "${KILL_ON_CLOSE:-}" ] || touch "$LIVE_STUB/kill-on-close"
   [ -z "${ISSUE_CLOSE_FAILS:-}" ] || touch "$LIVE_STUB/issue-close-fails"
 }
 # The fixture lock held by another driver, last refreshed at <date>, its ttl

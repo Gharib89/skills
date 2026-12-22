@@ -80,39 +80,41 @@ docs/contributing/coding-standards.md
 ### github-mechanics
 
 Proves: a changed generic mechanic or the GitHub adapter performs its host call against a real issue, PR, thread or merge.
-Applies when: the change touches `skills/ship-run/scripts/`, on any path the GitHub adapter reaches.
+Applies when: the change touches code in `Paths:` that a GitHub call runs through.
 Run: drive the changed mechanic by hand against a scratch issue on this repo, then close it with `manage-issue <n> close`. Where the change reaches the PR body, prove the body write at phase 3 on a scratch fixture PR: from a clone of `Gharib89/ship-fixture`, push a one-commit branch, open a PR whose body carries a closing reference, a `## Review` section and the attribution footer, run the worktree's `update-pr-body <pr> --section Review` and `--preamble` writes from that clone, read each back with `read-pr`, then close the PR unmerged and delete its branch. Then record `owed` for what only the run's own PR proves, read back with `read-pr` at the phase-7 exit: its footer survived the `--section Review` write and, where the change reaches the preamble, its closing reference survived a `--preamble` write. The thread-reply path needs a thread the reviewer, never ship, opened on the run's own PR: with no thread at phase 3 or when the reviewers exit, that path is unexercised, and a thread landing in phase 7 is driven and recorded with `run-file ran` and `run-file close 3 --result`. A scratch review thread an issue asks for is created and deleted by hand with `gh api`, no Ship defect. The paths that ran give the result, the what-ran note naming the unexercised one; where the thread-reply path is the **only** one the change touches, the result is `unexercised`.
 Needs: `gh` signed in with push permission on `Gharib89/skills` and, where the change reaches the PR body, on `Gharib89/ship-fixture`.
 Without it: hand-off
 Also proven by CI: None.
 Claims to probe: the REST response shapes and api-versions the adapter reads, and whether the call is one GitHub still serves.
+Paths: skills/ship-run/scripts/*.sh, skills/ship-run/scripts/*.d/**, skills/ship-run/scripts/lib/**, skills/ship-run/scripts/host/github.sh, skills/ship-run/scripts/host/github.d/**
 
 ### ado-mechanics
 
 Proves: a changed Azure DevOps adapter performs its host call against a real work item, PR, thread or completion.
-Applies when: the change touches `skills/ship-run/scripts/host/ado.sh`.
+Applies when: the change touches an adapter file, or other code in `Paths:` that an Azure DevOps call runs through.
 Run: drive the changed mechanic by hand against the lab at `https://dev.azure.com/ITworxSTG`, project `Agentic_Engineering`, repo `ship-lab`, from a scratch checkout whose origin is that repo, carrying a scratch profile whose reviewer blocks name the maintainer's own Azure DevOps identity. The fixture is an active PR there (PR 3) reviewed by that identity. A scratch round opened on that PR is dispositioned with `resolve-thread` and left in place: the lab PR is a shared fixture whose resolved rounds accumulate, and no mechanic removes them. A later verification picks its own round out of `all[]` by `submitted_at`, then reads it whole: `poll-pr <pr> --reviewer <name> --since <iso>` reports a round at or after that time as `landed_by: since`, and `poll-pr <pr> --brief --full <id>` lifts the round clip on that row alone.
 Needs: `az login` with Entra (the PAT path has known gaps, issue #29) plus the `azure-devops` extension.
 Without it: blocked
 Also proven by CI: None.
 Claims to probe: the api-version each call pins, and the work-item type and closed state the lab's tracker template declares.
+Paths: skills/ship-run/scripts/host/ado.sh, skills/ship-run/scripts/host/ado.d/**, skills/ship-run/scripts/_lib.sh, skills/ship-run/scripts/lib/**
 
 ### herdr-live
 
 Proves: drive-session's scripts read a real Herdr's states and sequence numbers the way the fake in `tests/herdr-fake.sh` assumes.
-Applies when: the change touches `skills/drive-session/scripts/`.
+Applies when: the change touches a file in `Paths:`.
 Run: from a session inside Herdr or one a Herdr server answers, `spawn` two sessions on a cheap model (`--model haiku`) into one scratch roster, `--cwd` a folder Claude Code trusts: one prompted to ask a question with the AskUserQuestion tool, which must reach `blocked`, and one given a short task, which must reach `done`. Confirm `watch` reports each once, never on the previous turn's `done`, and moves on after `read`; answer the dialog with `answer <name> --roster <file> --keys`, confirm the next `watch` reports that session's new turn, and once the short task is `done`, send it `answer --text /rename <x>` and confirm it exits 1 with `code` `agent_prompt_stalled`, then close the two tabs with `herdr tab close`.
 Needs: `HERDR_ENV=1` or a Herdr server answering `herdr workspace list`, herdr 0.9.3 or newer, and `claude` on PATH.
 Without it: hand-off
 Also proven by CI: None.
 Claims to probe: that a permission dialog, not only a question dialog, reads `blocked` (it did on herdr 0.9.3, with `--permission-mode default`); that `agent get` on a closed tab's agent, or one whose claude exited with its pane open, answers `agent_not_found`; that a blocked agent's `visible` screen shows the dialog where a 120-line `recent-unwrapped` read is refused with `agent_not_idle`; that `agent prompt --wait` answers `agent_prompt_stalled` after 5 s for text that starts no turn, from `done`; and that focusing a tab turns `done` into `idle` without moving `state_change_seq` (all measured on herdr 0.9.3), so a glance at a tab wakes no `watch`.
+Paths: skills/drive-session/scripts/**, tests/herdr-fake.sh
 
 ### ship-live-run
 
 Proves: each path in `scripts/live-run-ship.sh`'s header ends where it says: seven run Ship's prose through a real model (a plain issue to the merge gate, early stops, an unanswered gate held, a run compacted in-process mid-run, `no-issue`), three run its mechanics; `stranger-thread` (a rework after a non-writer's thread) and `audit` run by name only.
-Applies when: the change touches `skills/ship-run/SKILL.md` or `skills/ship-run/reference/`.
-Run: `git -C <worktree> worktree add --detach <scratch>/verify/live-run-judge origin/HEAD`, then `<scratch>/verify/live-run-judge/scripts/live-run-ship.sh <worktree>`, then `git -C <worktree> worktree remove <scratch>/verify/live-run-judge` whatever the driver exits: the driver and its checks come from the default branch, in an attended worktree and an unattended clone alike, so a change under test cannot change its own judge. The `result` field of its JSON line is the result word; a failed `worktree add`, or a `result` of `unavailable`, is a `Needs:` failure, so take `Without it:`. Non-empty `retried` lines go in the `Verification` item's what-ran note. `LIVE_RUN_PATHS` narrows the run to some paths (comma-separated) when only one is under test. `LIVE_RUN_RUNTIME` is `claude` (default) or `codex`, each owing the same result word; `compaction`, `stranger-thread` and `audit` are `claude` only.
-The JSON line also carries each run's usage, parent and child agents alike, and `per_path`, each path's cost and tokens summed over its attempts, and on `codex` the auto-review verdicts (`approvals`, `refused`), each defined in the driver's header. Three repetitions per scenario are an engineering screen, not a statistical comparison: read a delta inside the run-to-run range as no measurable difference.
+Applies when: the change touches a file in `Paths:`.
+Run: with `<judge>` as `<scratch>/verify/live-run-judge`, `git -C <worktree> worktree add --detach <judge> origin/HEAD`, then `<judge>/scripts/live-run-select.sh <worktree>`, which prints `<paths>`, then `env LIVE_RUN_PATHS=<paths> <judge>/scripts/live-run-ship.sh <worktree>`, then `git -C <worktree> worktree remove <judge>` whatever they exit: the driver and its checks come from the default branch, so a change under test cannot change its own judge. On a nonzero selector exit skip the driver, which with no `<paths>` runs its default set: exit 1 (no Ship prose changed) is `n/a`. The `result` field of the driver's JSON line is the result word; a failed `worktree add`, a selector exit 2, or a `result` of `unavailable`, is a `Needs:` failure, so take `Without it:`. Non-empty `retried` lines go in the `Verification` item's what-ran note. Before a `codex` run, or to read the usage fields: [ship-gates.md](ship-gates.md).
 Needs: `gh` and the runtime (`claude`, or `codex` with credits) signed in, and `Gharib89/ship-fixture` reachable with its `main` at its `seed` tag.
 Without it: hand-off
 Also proven by CI: None.

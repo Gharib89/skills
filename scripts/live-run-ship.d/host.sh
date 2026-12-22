@@ -47,11 +47,12 @@ run_branches() { # -> one branch name per line
   done
 }
 
-# The open issue carrying this invocation's marker, or nothing.
+# The open issue carrying this invocation's marker, or nothing. The list holds PRs
+# too: 100 is past the issue and PR of every attempt the paths can run beside it.
 # Returns 2 when the read fails, which is not "no such issue".
 marked_issue() {
   local list
-  list=$(gh api "repos/$repo/issues?state=open&sort=created&direction=desc&per_page=10") || return 2
+  list=$(gh api "repos/$repo/issues?state=open&sort=created&direction=desc&per_page=100") || return 2
   jq -e 'type == "array"' <<<"$list" >/dev/null 2>&1 || return 2
   jq -r --arg m "$mark" '[.[] | select(.pull_request == null and ((.body // "") | contains($m)))][0].number // empty' \
     <<<"$list" || return 2
@@ -89,21 +90,25 @@ reset_host() {
   fi
   gh api -X PATCH "repos/$repo/issues/$issue" -f state=closed -f state_reason=not_planned >/dev/null \
     || { echo "cleanup: issue #$issue not closed" >&2; rc=2; }
-  # The audit path merges into main: put it back on the seed (live-run-ship.d/audit.sh).
-  if [ -n "$seed_sha" ]; then
-    if gh api -X PATCH "repos/$repo/git/refs/heads/main" -f sha="$seed_sha" -F force=true >/dev/null; then
-      seed_sha=""
-    else
-      echo "cleanup: main not put back on the seed" >&2; rc=2
-    fi
-  fi
+  reset_main || rc=2
   return "$rc"
+}
+
+# The audit path merges into main (live-run-ship.d/audit.sh): puts it back on the
+# seed. seed_sha stays set where that fails, so the next call tries again.
+reset_main() {
+  [ -n "$seed_sha" ] || return 0
+  if gh api -X PATCH "repos/$repo/git/refs/heads/main" -f sha="$seed_sha" -F force=true >/dev/null; then
+    seed_sha=""
+  else
+    echo "cleanup: main not put back on the seed" >&2; return 2
+  fi
 }
 
 file_issue() { # <path> <attempt> <title> <body>: sets issue
   # A marker unique to this attempt, so a re-read finds this run's issue and
   # never another run's with the same title.
-  mark="<!-- live-run: ${tmp##*/}-$1-$2 -->"
+  mark="<!-- live-run: $run_id-$1-$2 -->"
   issue=$(gh api "repos/$repo/issues" -f title="$3" -f 'labels[]=ready-for-agent' -f body="$mark
 $4" --jq .number) || issue=""
   # A create whose response was lost may still have landed: re-read the newest

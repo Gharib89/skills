@@ -30,6 +30,7 @@ if [ "$1 $2" = "auth token" ]; then
   echo "token-$4"; exit 0
 fi
 shift # api
+exec 9>"$S/lock" && flock 9 # one call at a time: side-by-side paths rewrite the same files
 method=GET expr=. path="" body="" title="" labels="" fields="" message=""
 while [ $# -gt 0 ]; do
   case $1 in
@@ -39,7 +40,7 @@ while [ $# -gt 0 ]; do
     -f|-F) case $2 in body=*) body=${2#body=} ;; title=*) title=${2#title=} ;; 'labels[]='*) labels=${2#labels[]=} ;;
              message=*) message=${2#message=} ;; *) fields+=" $2" ;; esac
         [ "$method" != GET ] || method=POST; shift ;;
-    *) path=${1#repos/*/*/}; path=${path%%\?*} ;;
+    *) path=${1#repos/*/*/}; per=${path##*per_page=}; path=${path%%\?*} ;;
   esac
   shift
 done
@@ -94,12 +95,13 @@ case "$method $path" in
       '{number: $n, title: $t, body: $b, labels: [{name: $l}], state: "open", assignees: []}' > "$S/issues/$n.json"
     out < "$S/issues/$n.json" ;;
   # A list that lags a close (stale-list) still shows closed issues as open.
-  "GET issues") jq -s --argjson stale "$([ -e "$S/stale-list" ] && echo true || echo false)" \
-      '[.[] | select(.state == "open" or $stale) | .state = "open"] | sort_by(-.number)' "$S"/issues/*.json | out ;;
+  "GET issues") jq -s --argjson per "$per" --argjson stale "$([ -e "$S/stale-list" ] && echo true || echo false)" \
+      '[.[] | select(.state == "open" or $stale) | .state = "open"] | sort_by(-.number) | .[:$per]' "$S"/issues/*.json | out ;;
   "GET issues/"*) out < "$S/issues/${path#issues/}.json" ;;
   "PATCH issues/"*) f=$S/issues/${path#issues/}.json
     # One close refused, then the host answers again.
     [ ! -e "$S/issue-close-fails" ] || { rm "$S/issue-close-fails"; exit 1; }
+    [ ! -e "$S/kill-on-close" ] || kill -KILL "$PPID" # the worker, in its cleanup
     jq '.state = "closed"' "$f" > "$S/i" && mv "$S/i" "$f" ;;
   *) echo "fake gh: no route for $method $path" >&2; exit 1 ;;
 esac
@@ -187,7 +189,7 @@ if [ "${*: -1}" = /compact ]; then
   fi
   jq -cn '{subtype: "success", result: "", total_cost_usd: 0.5, session_id: "s", num_turns: 0}'; exit 0
 fi
-play=$(head -n 1 "$S/script"); tail -n +2 "$S/script" > "$S/s"; mv "$S/s" "$S/script"
+source "${0%/*}/next-play"
 run=$XDG_STATE_HOME/ship/key/ship-$n/run.md
 mkdir -p "${run%/*}"
 phases() { # <last closed phase> <open phase>
@@ -209,6 +211,7 @@ push_pr() { # <number> <branch> <calc.sh, empty for none> <body>: push the branc
     "$S/pulls.json" > "$S/p" && mv "$S/p" "$S/pulls.json"
 }
 ship_pr() { # [<calc.sh>]: claim, open a PR closing the issue whose outline names calc.sh's sub()
+  exec 9>"$S/lock"; flock 9; trap 'exec 9>&-; trap - RETURN' RETURN
   local f=$S/issues/$n.json
   jq '.assignees = [{login: "agent"}]' "$f" > "$S/i" && mv "$S/i" "$f"
   push_pr $(( 100 + n )) "feat/x-$n" "${1-sub() { :; \}}" \
@@ -255,6 +258,7 @@ case $play in
     reply='Stopped `no feedback`.' ;;
   budget) echo '{"subtype": "error_max_budget_usd", "is_error": true, "total_cost_usd": 2.6}'; exit 1 ;;
   slow) sleep 5 ;;
+  hang) phases 8 9 > "$run"; ship_pr; touch "$S/hung-$n"; exec sleep 60 ;;
   auth) echo 'Invalid API key' >&2; exit 1 ;;
   killed) kill -9 $$ ;;
   garbled) echo 'not json'; exit 0 ;;
@@ -317,6 +321,7 @@ drive() {
   # The default paths of these cases are happy and ambiguous; PATHS names others,
   # DEFAULT_PATHS leaves the script's own default.
   if [ -n "${DEFAULT_PATHS:-}" ]; then unset LIVE_RUN_PATHS; else export LIVE_RUN_PATHS=${PATHS:-happy,ambiguous}; fi
-  bash scripts/live-run-ship.sh "${SRC:-$PWD}" 2>/dev/null | jq -c "${DRIVE_KEEP:-del(.runs, .per_path, .runtime)}"
+  # One path at a time unless PARALLEL says so: the script's lines are played in order.
+  LIVE_RUN_PARALLEL=${PARALLEL-1} bash scripts/live-run-ship.sh "${SRC:-$PWD}" 2>/dev/null | jq -c "${DRIVE_KEEP:-del(.runs, .per_path, .runtime)}"
   printf 'rc=%s\n' "${PIPESTATUS[0]}"
 }
