@@ -14,8 +14,11 @@ leftover() {
     echo feat/old-1 > "$LIVE_STUB/branches"; }
 }
 # The fixture state and host faults a drive's environment names: LEFTOVER,
-# LOCK_HELD and TAKEOVER_HELD seed state; the rest make one host call fail or lag.
+# LOCK_HELD and TAKEOVER_HELD seed state, PLAYS the plays by path (`<path>-<attempt>=<play> ...`); the rest make one host call fail or lag.
 host_hooks() {
+  local p
+  mkdir -p "$LIVE_STUB/plays"
+  for p in ${PLAYS:-}; do echo "${p#*=}" > "$LIVE_STUB/plays/${p%%=*}"; done
   [ -z "${LEFTOVER:-}" ] || leftover "$LEFTOVER"
   [ -z "${LOCK_HELD:-}" ] || lock_held "$LOCK_HELD"
   [ -z "${TAKEOVER_HELD:-}" ] || took_held "$TAKEOVER_HELD"

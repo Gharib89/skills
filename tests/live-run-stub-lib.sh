@@ -53,3 +53,22 @@ case $play in
       "$S/pulls.json")" ".claude/worktrees/$n" ;;
 esac
 PLAYS
+
+# Sets play: the next line of the script, or, where the test wrote
+# $LIVE_STUB/plays/<path>-<attempt>, that file's, since paths side by side reach
+# the script in no fixed order. `meet` plays happy only once another session
+# has reached `meet` too, so it passes only beside another path.
+cat > "$T/bin/next-play" <<'PLAY'
+who=$(jq -r '.body | capture("live-run: \\S*?-(?<w>[a-z][a-z-]*-[12]) ").w' "$S/issues/$n.json" 2>/dev/null)
+if [ -f "$S/plays/$who" ]; then play=$(cat "$S/plays/$who")
+else play=$(head -n 1 "$S/script"); tail -n +2 "$S/script" > "$S/s"; mv "$S/s" "$S/script"; fi
+if [ "$play" = meet ]; then
+  mkdir -p "$S/met"; touch "$S/met/$who"; play=no-reply
+  for _ in $(seq 50); do [ "$(ls "$S/met" | wc -l)" -lt 2 ] || { play=happy; break; }; sleep 0.1; done
+fi
+# after-hang: the runtime fails, once another path's session hangs with its PR open.
+if [ "$play" = after-hang ]; then
+  play=auth
+  for _ in $(seq 100); do ! ls "$S"/hung-* >/dev/null 2>&1 || break; sleep 0.1; done
+fi
+PLAY

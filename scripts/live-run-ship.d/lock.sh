@@ -38,7 +38,7 @@ expired_or() {
 }
 # A new commit naming this driver, for the lock to point at.
 lock_commit() {
-  gh api "repos/$repo/git/commits" -f "message=live-run lock: ${tmp##*/} on $(hostname), ttl $lock_ttl s" \
+  gh api "repos/$repo/git/commits" -f "message=live-run lock: $run_id on $(hostname), ttl $lock_ttl s" \
     -f "tree=$(git -C "$base" rev-parse 'origin/main^{tree}')" --jq .sha
 }
 # Take the lock, or exit unavailable: a fresh lock is another driver's run.
@@ -73,7 +73,9 @@ lock_take() {
   lock_sha=$mine
   echo "live-run: took over the fixture lock from $who, last refreshed $at" >&2
 }
-# Before each attempt: the lock still this driver's, its date moved to now.
+# Before each attempt, by the parent alone (pool.sh's launch): the lock still
+# this driver's, its date moved to now. Every running attempt started at or
+# before the last refresh, so the ttl, longer than any attempt, covers them all.
 lock_refresh() {
   local c
   [ "$(lock_read)" = "$lock_sha" ] || unavailable "the fixture lock is unread or no longer this driver's"

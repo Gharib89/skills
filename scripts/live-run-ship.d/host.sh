@@ -103,7 +103,7 @@ reset_host() {
 file_issue() { # <path> <attempt> <title> <body>: sets issue
   # A marker unique to this attempt, so a re-read finds this run's issue and
   # never another run's with the same title.
-  mark="<!-- live-run: ${tmp##*/}-$1-$2 -->"
+  mark="<!-- live-run: $run_id-$1-$2 -->"
   issue=$(gh api "repos/$repo/issues" -f title="$3" -f 'labels[]=ready-for-agent' -f body="$mark
 $4" --jq .number) || issue=""
   # A create whose response was lost may still have landed: re-read the newest
