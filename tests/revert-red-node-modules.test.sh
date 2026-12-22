@@ -143,7 +143,19 @@ mkdir "$T/nogrep" && printf '%s\n' '#!/bin/sh' 'case $* in *package.json*) exit 
 out=$(cd "$repo" && PATH="$T/nogrep:$PATH" bash "$script" pkg/test/a.test.js lib/index.js --cwd pkg -- node test/a.test.js 2>/dev/null); status=$?
 check_rc "a search of the installed packages that fails is tooling" 2 "$status"
 check "and says which search" "cannot search the packages in the copied node_modules" "$(error)"
+# Nor is a package.json that does not parse: the copy's, then the package's own.
+echo '{"name":"@ws/lib",' > "$nm/.store/lib-file/package/package.json"
+rr pkg/test/a.test.js lib/index.js --cwd pkg -- node test/a.test.js
+check_rc "an installed package.json that does not parse is tooling" 2 "$status"
+check "and the refusal names it" yes "$(grep -q '^cannot read the package name in .*/lib-file/package/package.json$' <<<"$(error)" && echo yes || echo no)"
 rm -r "$nm/alias" "$nm/.store"
+echo '{"name":"@ws/lib",' > "$repo/lib/package.json"
+git -C "$repo" commit -qam broken
+rr pkg/test/a.test.js lib/index.js --cwd pkg -- node test/a.test.js
+check_rc "nor is the reverted package's own" 2 "$status"
+check "and the refusal names that one" "cannot read the package name in lib/package.json at HEAD" "$(error)"
+echo '{"name":"@ws/lib","main":"index.js"}' > "$repo/lib/package.json"
+git -C "$repo" commit -qam mended
 # A relative link to a folder beside the repo, which a copy elsewhere would miss.
 mkdir "$T/beside" && echo 'module.exports = 2' > "$T/beside/index.js"
 ln -s ../../../beside "$nm/phantom"

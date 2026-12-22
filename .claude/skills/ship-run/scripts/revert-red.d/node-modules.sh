@@ -10,7 +10,7 @@
 # script naming the checkout, is rewritten to the worktree, and what a link
 # reaches outside both is copied beside it. A function that can refuse sets
 # globals rather than printing, so its refusal ends the mechanic.
-# shellcheck disable=SC2154,SC2034 # root, wt and tmp are revert-red.sh's, and it reads copy
+# shellcheck disable=SC2154 # root, wt and tmp are revert-red.sh's
 
 # The copies, and each path to rewrite, old_paths[i] to new_paths[i].
 trees=() old_paths=() new_paths=()
@@ -154,12 +154,14 @@ copy_node_modules() {
 # any folder name and at any depth, since each store lays its packages out its own
 # way, or a package a link reached outside the repo.
 second_copy() {
-  local d=$1 name="" list f from_path
+  local d=$1 name="" found list f from_path
   copy=""
   [ ${#trees[@]} -gt 0 ] || return 0
   while [ -z "$name" ] && [ -n "$d" ]; do
     case $d in */*) d=${d%/*} ;; *) d="" ;; esac
-    name=$(git show "HEAD:${d:+$d/}package.json" 2>/dev/null | jq -r '.name // empty' 2>/dev/null)
+    f=${d:+$d/}package.json
+    git cat-file -e "HEAD:$f" 2>/dev/null || continue
+    name=$(git show "HEAD:$f" | jq -r '.name // empty') || ship_tooling "cannot read the package name in $f at HEAD"
   done
   [ -n "$name" ] || return 0
   find "${trees[@]}" -name package.json -type f > "$tmp/files" || ship_tooling "cannot list the packages in the copied node_modules"
@@ -168,8 +170,10 @@ second_copy() {
   list=$(files_naming "$tmp/files") || ship_tooling "cannot search the packages in the copied node_modules"
   while IFS= read -r f; do
     [ -f "$f" ] || continue
-    [ "$(jq -r '.name // empty' "$f" 2>/dev/null)" = "$name" ] || continue
+    found=$(jq -r '.name // empty' "$f") || ship_tooling "cannot read the package name in $f"
+    [ "$found" = "$name" ] || continue
     original "${f%/package.json}"
+    # shellcheck disable=SC2034 # revert-red.sh reads it
     copy=${from_path#"$root"/}
     return 0
   done <<<"$list"
