@@ -83,5 +83,49 @@ rf=$(bash "$m" init 11 --scratchpad "$T/sp" | jq -r .run_file)
 note Criteria 'first of its kind' --file "$rf"
 check "a record with no Criteria section starts at 1" $'- 1: first of its kind\nAdded: 1' "$(section Criteria | grep -v -e '^$' -e '^## ')"
 
-check "--help documents the verb and its answer" "2" "$(bash "$m" --help | grep -c -e 'note <section> <line>' -e 'note: {run_file, section, line}')"
+# Several `<section> <line>` pairs are one write: each lands in its own section,
+# in the order given, and one invalid pair leaves the record byte for byte.
+rf=$(printf '%s\n' '- [ ] a' | bash "$m" init 12 --scratchpad "$T/sp" --criteria - | jq -r .run_file)
+note Evidence 'Round: codex 1: 1 fixed; no change' 'Ship notes' 'Ship-note: b' Evidence 'Stop: codex: cap' --file "$rf"
+check_rc "three notes in one call are accepted" 0 "$status"
+check "the answer lists every note in order" \
+  '[["Evidence","Round: codex 1: 1 fixed; no change"],["Ship notes","Ship-note: b"],["Evidence","Stop: codex: cap"]]' \
+  "$(jq -c '[.notes[] | [.section, .line]]' <<<"$out")"
+check "the answer names the record, not the working copy" "$rf" "$(jq -r .run_file <<<"$out")"
+check "both Evidence lines land in order" $'Round: codex 1: 1 fixed; no change\nStop: codex: cap' "$(section Evidence | grep -v -e '^$' -e '^## ')"
+check "the other section takes its own line" 'Ship-note: b' "$(section 'Ship notes' | grep -v -e '^$' -e '^## ')"
+note Criteria 'second' Criteria 'third' Evidence 'Criterion 3: met: a test' --issue 12 --scratchpad "$T/sp"
+check "criteria noted together are numbered in turn" $'- 1: a\n- 2: second\nAdded: 2\n- 3: third\nAdded: 3' "$(section Criteria | grep -v -e '^$' -e '^## ')"
+
+before=$(cat "$rf"; echo x)
+# refused <want rc> <what> <pair>...: the call fails and the record is unchanged.
+refused() {
+  local want=$1 what=$2; shift 2
+  note "$@" --file "$rf"
+  check_rc "$what is refused" "$want" "$status"
+  check "$what writes nothing" "$before" "$(cat "$rf"; echo x)"
+}
+refused 1 "an off-form Criterion last" Evidence 'fine' Criteria 'fourth' Evidence 'Criterion 1: done'
+error=$(jq -r .error <<<"$out")
+check "the refusal names the invalid line" yes "$(grep -q 'Criterion 1: done$' <<<"$error" && echo yes || echo no)"
+refused 1 "an off-form Criterion first" Evidence 'Criterion 1: done' Evidence 'fine'
+refused 1 "a hand-written Suite line in the middle" Evidence 'fine' Verification 'Suite: e2e: pass at abc1234' Evidence 'also fine'
+refused 1 "a Past-cap line whose Report file is missing" Evidence 'fine' Evidence "Past-cap: codex: tree unchanged at abc1234: local review $T/none.md: clean"
+refused 2 "a pair with no line" Evidence 'fine' Evidence
+refused 2 "an empty line among valid ones" Evidence 'fine' Evidence ''
+refused 2 "a line opening on a dash" Evidence 'fine' Evidence '- x'
+refused 2 "a two-line note among valid ones" Evidence $'two\nlines' Evidence 'fine'
+refused 2 "a heading as section" Evidence 'fine' '## Evidence' 'x'
+refused 2 "a pair after the flags" Evidence 'fine' --scratchpad "$T/sp" Evidence 'late'
+# Another call's write landing while the pairs are checked is kept, not renamed over.
+mkdir -p "$T/bin"
+printf '#!/bin/sh\n[ -e "%s/hit" ] || { : > "%s/hit"; echo "Ship-note: concurrent" >> "%s"; }\nexec "%s" "$@"\n' \
+  "$T" "$T" "$rf" "$(command -v jq)" > "$T/bin/jq"
+chmod +x "$T/bin/jq"
+out=$(PATH=$T/bin:$PATH bash "$m" note Evidence 'mine' --file "$rf" 2>/dev/null); status=$?
+check_rc "a record changed meanwhile refuses the note" 1 "$status"
+check "and keeps the other call's line, not this one" 'Ship-note: concurrent' "$(tail -n 1 "$rf")"
+check "no working copy is left beside the record" run.md "$(ls "$(dirname "$rf")")"
+
+check "--help documents the verb and both its answers" "2" "$(bash "$m" --help | grep -c -e 'note <section> <line> \[<section> <line>\]' -e 'note: {run_file, section, line}, or {run_file, notes\[\]}')"
 finish

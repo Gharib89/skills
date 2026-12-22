@@ -24,10 +24,10 @@ clone.
    is already in it.
 3. `manage-issue <issue> take`, bare: the run holds the claim already.
 4. No `isolate` and no `run-file init`. Read the Run file at `resume.run_file`,
-   rebuild the task mirror from its checklist, then continue from the open
-   phase's step and the `read` its last flip printed, as SKILL.md says for
+   set the task list from `run-file tasks --issue <issue>`, then continue from
+   the open phase's step and the `read` in that answer, as SKILL.md says for
    after a context summary. `resume.pr` names the run's open PR, null before
    phase 6.
 
 **Done when:** the session is in `resume.worktree`, `take` answered `claim:
-held`, and the task mirror matches the Run file.
+held`, and the task list matches `run-file tasks`.

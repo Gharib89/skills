@@ -13,8 +13,7 @@ Docs first. **Docs-sync fires only
 when the public surface or observable behavior changed**: bring the profile's
 `Targets:` in line, folding the edits into this change, a tracker issue's as a
 [drafted section](tracker-targets.md). Skip it for internal refactors, a bugfix
-restoring documented behavior, test-only or tooling changes, and comments, and
-say so in one line at the merge gate.
+restoring documented behavior, test-only or tooling changes, and comments.
 
 **The `writing-for-agents` pass has a trigger of its own**, firing even where
 docs-sync is skipped: the diff touches a target on the profile's
@@ -26,18 +25,18 @@ pass with [round 1](#the-self-review-loop) in one turn.
 
 **Auto-triage** every finding: harden rather than rip out capability, verify
 nits against the pinned versions, reject known non-issues, fix the valid ones,
-and record a one-line disposition per finding. A finding that amounts to another
-approach, a rare case or a small cost is a nit whatever severity the reviewer
-wrote, and rarity alone never demotes a consequential defect. A decline whose
-reason asserts how the code behaves ("the caller already guards it") is worth a
-probe before it stands: `run-file probe <ref> --issue <issue> -- <command>...`,
-`<ref>` naming the finding (no `: ` in it), runs the command at the checkout top
-and writes what it printed as a `Probe:` line under `## Evidence`, and output
-that does not bear the claim out turns the decline into a fix. Two rails on
-rejecting: an assertion about **what exists in the repo** is checked against
-`origin/HEAD` rather than the worktree, which may predate a merge; and a
-finding's **evidence and its claim are separate**, so a reviewer citing the
-wrong commit for a real primitive is still right.
+and note a one-line disposition per finding under `Evidence`. A finding that
+amounts to another approach, a rare case or a small cost is a nit whatever
+severity the reviewer wrote, and rarity alone never demotes a consequential
+defect. A decline whose reason asserts how the code behaves ("the caller already
+guards it") is worth a probe before it stands: `run-file probe <ref> --issue
+<issue> -- <command>...`, `<ref>` naming the finding (no `: ` in it), runs the
+command at the checkout top and writes what it printed as a `Probe:` line under
+`## Evidence`, and output that does not bear the claim out turns the decline
+into a fix. Two rails on rejecting: an assertion about **what exists in the
+repo** is checked against `origin/HEAD` rather than the worktree, which may
+predate a merge; and a finding's **evidence and its claim are separate**, so a
+reviewer citing the wrong commit for a real primitive is still right.
 
 Then read the diff against the depth checks in the coding-standards
 file the Standards axis reads, and the sub-files it routes to, by their leading

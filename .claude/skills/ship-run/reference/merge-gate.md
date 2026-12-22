@@ -15,25 +15,29 @@ the repo may be public.
 ## The summary
 
 No layout is fixed: head it with the issue number, its title and `ship
-<version>`. What it carries is fixed; other references use the names below:
+<version>`. What it carries is fixed; other references use the names below.
+**`run-file summary --issue <issue>` answers what the record holds.** The items
+marked † take their recorded facts from its fields, never from your account of
+the run: dispositions, denied calls and `Correction:` lines are in `evidence`,
+linked issues in `deviations`. Report paths are in the Run file's `## Design
+and plan`, a reviewer's trigger in the profile:
 
 - **PR and lane**: the PR URL with its branch and base, what was asked in a
   line, and the lane, with any revocation and why.
 - **Implementation**: what was built, the tests added or changed, and any
   tripwire that fired.
-- **Deviations from plan**: the phase-2 deviations log verbatim, or that the
-  plan held.
+- **Deviations from plan** †: `deviations` verbatim, or that the plan held.
 - **Unmet criteria**: `gate summary`'s `unmet_criteria_line` (a run with no
   `## Criteria` lists them from the issue), each with its reason; with any
   listed, read [Unmet criteria](merge-gate-branches.md#unmet-criteria) before
   merging.
-- **Verification**: each applicable verification's recorded result and what
+- **Verification** †: each applicable verification's recorded result and what
   ran, or the reason the PR body gives for none applying.
-- **Self-review**: its rounds and stop, each phase-4 report with its path, and
+- **Self-review** †: its rounds and stop, each phase-4 report with its path, and
   each finding with its disposition.
-- **Review**: each reviewer's trigger, exit and rounds, any calls it was denied
-  with each run's link, each finding with its disposition (fixed in a commit,
-  declined with the reason, filed), the reason a fallback ran, and any
+- **Review** †: each reviewer's trigger, exit and rounds, any calls it was
+  denied with each run's link, each finding with its disposition (fixed in a
+  commit, declined with the reason, filed), the reason a fallback ran, and any
   `Gating: yes` reviewer's declined finding as an override the human decides
   on, with its evidence.
 - **Screenshots**: pruned first, per
@@ -45,12 +49,12 @@ No layout is fixed: head it with the issue number, its title and `ship
   [tracker-targets.md](tracker-targets.md).
 - **CI**: each `Legs:` leg's state, any red check outside the legs and any
   check missing from `Legs:`.
-- **Issues filed**, each by number, title and link, **linked**, each by number
+- **Issues filed** †, each by number, title and link, **linked**, each by number
   and title, and each **noted** adjacent find.
-- **Ship defects**, each with the phase it was met in and its draft's title
-  and path (or its number, filed here), **Ship notes** and **Direct calls**,
+- **Ship defects** †, each with the phase it was met in and its draft's title
+  and path (or its number, filed here), **Ship notes** † and **Direct calls** †,
   below.
-- **Timing**: `run-file timing`'s `row`, verbatim.
+- **Timing** †: `timing`, verbatim.
 - **Host protections**: `protections <pr>`'s `line`, verbatim, for the human
   alone: `unknown` or `no` adds no stop and no prompt.
 - **Clean gate held by**: `gate summary`'s `clean_gate_held_by_line`, `none`
@@ -78,35 +82,31 @@ output, `Issues filed` is this run's `file-issue` return values (filed numbers
 on one side, the candidates it answered with instead on the other), and
 `Verification` and the tests are the Run file's and phase 2's results. A value
 you cannot point to a tool result for is written `unverified`: a find the run
-reports filed or refused with no `file-issue` answer behind it is one.
-A **tally of the run's own work** has no tool to re-run, so it is **written to
-the Run file at the moment it happens** and read back from there: a `file-issue`
-result when the call answers, a Ship defect (`Ship-defect: <detail>`, even one
-fixed or filed during the run), Ship note or `Noted:` find when it is met, and a
-reviewer's round when it is dispositioned ([review-loop.md](review-loop.md)).
-`Ship defects` lists every gap in Ship that broke or misled the run: a gating
-call no mechanic performs, or a mechanic or prose whose wrong answer the run
-acted on. Friction the run worked around by judgment (a rule that did not fit
-the case, prose that left it guessing) goes under `Ship notes` instead, one line
-each and no draft, and so does a direct call made in two runs where this run can
-see the other, per [mechanics.md](mechanics.md#which-calls-need-a-mechanic);
-record `Ship-note: <what>` in the Run file when it is met. Every direct call
-goes under `Direct calls`, read from the Run file's `## Direct calls`. Each
-defect carries a **drafted issue** for the source repo, `Gharib89/skills`,
-written to `defect-<k>.md` beside the Run file when it is met: a title, then a
-body naming Ship's version, the mechanic or prose at fault and what the run did
-instead, and no organization identifier, credential or client context, because
-the source repo is public. A gap in the ship profile rather than in Ship is a
-**profile defect**: an adjacent find of this repo, filed here through phase 2's
-dispositions and listed under `Issues filed`, not under `Ship defects`.
+reports filed or refused with no `file-issue` answer behind it is one. A † item
+reads only what was noted, so **note each when it happens**: a `file-issue`
+result, a Ship defect (`Ship-defect: phase <n>: <title>: <draft path>`, even one
+fixed or filed during the run), a Ship note, a `Noted:` find. `Ship defects`
+lists every gap in Ship that broke or misled the run: a gating call no mechanic
+performs, or a mechanic or prose whose wrong answer the run acted on. Friction
+the run worked around by judgment (a rule that did not fit the case, prose that
+left it guessing) goes under `Ship notes` instead, one line each and no draft,
+and so does a direct call made in two runs where this run can see the other, per
+[mechanics.md](mechanics.md#which-calls-need-a-mechanic); record `Ship-note:
+<what>` in the Run file when it is met. Every direct call goes under `Direct
+calls`. Each defect carries a **drafted issue** for the source repo,
+`Gharib89/skills`, written to `defect-<k>.md` beside the Run file when it is
+met: a title, then a body naming Ship's version, the mechanic or prose at fault
+and what the run did instead, and no organization identifier, credential or
+client context, because the source repo is public. A gap in the ship profile
+rather than in Ship is a **profile defect**: an adjacent find of this repo,
+filed here through phase 2's dispositions and listed under `Issues filed`, not
+under `Ship defects`.
 
 **The body is the short form of this record** ([pr-body.md](pr-body.md)): each
-body section is written from the same result as its summary item. The
-`Self-review` rounds and stop are read from the Run file's `Round: self-review`
-and `Stop: self-review:` lines, and its reports from the phase-4 Report files; a
-report whose file is no longer on disk is `unverified`. A Ship defect or Ship
-note met after phase 7's body rewrite is written into `## Needs attention` with
-`update-pr-body` before the summary.
+body section is written from the same result as its summary item, so the two
+cannot disagree. A `Self-review` report whose file is no longer on disk is
+`unverified`. A Ship defect or Ship note met after phase 7's body rewrite is
+written into `## Needs attention` with `update-pr-body` before the summary.
 
 **A wrong title is fixed**, with `update-pr-title`, before the summary is
 posted: the merge freezes it as the squash subject.

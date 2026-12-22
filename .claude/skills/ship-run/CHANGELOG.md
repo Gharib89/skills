@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.115.0 (2026-12-22)
+
+### Features
+
+- **ship-run**: Related run file notes go in one call, and displays come from the record
+  ([#1675](https://github.com/Gharib89/skills/pull/1675),
+  [`80416c9`](https://github.com/Gharib89/skills/commit/80416c9a098023926c61faed1269e0e65be38802))
+
+
 ## v0.114.0 (2026-12-22)
 
 ### Features
