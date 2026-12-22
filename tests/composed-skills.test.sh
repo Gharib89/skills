@@ -30,6 +30,8 @@ reasons() { ship_missing_skill_reasons "$root" "$composes"; }
 
 install tdd; install find-docs; lock tdd "$A" find-docs "$B"
 check "every composed skill present at its pin" '' "$(reasons)"
+# jq on Windows ends each line in CRLF, which put every pinned copy off its pin.
+check "a ref a CRLF-writing jq reads is still at its pin" '' "$(crlf_jq; reasons)"
 
 # The lock's ref is what the copy was installed at: a copy from another commit,
 # or from upstream HEAD (no ref), is not the one the source repo tested.
