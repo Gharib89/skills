@@ -4,7 +4,7 @@
 # reference material, and a reference file long enough to scroll needs a map at
 # the top rather than at the point a reader gives up. The thresholds and the
 # paths, whole: `skills/*/SKILL.md` at most 3500 words (super-agent's 2197), ship's always-read set at
-# most 14000 words in sum, and every `skills/*/reference/*.md` over 100 lines
+# most 13998 words in sum, and every `skills/*/reference/*.md` over 100 lines
 # opening with a `## Contents` heading inside its first 15 lines whose list
 # matches the file's `## ` headings.
 # `scripts/check.sh full` runs this as its `prose-budget` row, which
@@ -25,14 +25,16 @@
 # of the pinned thread reads it, and each later slice that deletes its prose lowers
 # the cap to its after-count, never raising it.
 #
-# Ship's always-read set has a word budget of its own, 14000: `skills/ship-run/SKILL.md`
+# Ship's always-read set has a word budget of its own, 13998: `skills/ship-run/SKILL.md`
 # plus every `skills/ship-run/reference/*.md` but the files a run reads only on their
 # branch (the case list below). A full-lane run reads that whole set, so a rule
 # moved out of SKILL.md into a reference file still costs every run; the per-file
 # caps never bounded the sum. 16000 was the set after prose restating what a
-# script already refuses became a pointer at that refusal (#1256); 14000 is the
+# script already refuses became a pointer at that refusal (#1256); 14000 was the
 # set at 13,871 words after #1489 cut the rest of those restatements and kept one
-# copy of each rule stated twice, rounded up to the next 500, the same ratchet. A
+# copy of each rule stated twice, rounded up to the next 500, the same ratchet.
+# #1660 lowered it from 14000 to 13998, the set as measured after the last slice
+# of #1650, not rounded, so a word added to the set needs a word cut from it. A
 # reference file the list does not name counts, so a new file is in the sum
 # until it is declared branch-only here.
 #
@@ -186,8 +188,8 @@ if [ -f "$root/skills/ship-run/SKILL.md" ]; then
     n=$(words "$f") || { printf 'cannot read %s\n' "$f" >&2; exit 2; }
     sum=$((sum + n))
   done
-  [ "$sum" -le 14000 ] \
-    || { printf 'skills/ship-run: the always-read set is %s words, over the 14000-word budget\n' "$sum"; rc=1; }
+  [ "$sum" -le 13998 ] \
+    || { printf 'skills/ship-run: the always-read set is %s words, over the 13998-word budget\n' "$sum"; rc=1; }
 fi
 for f in "$root"/skills/*/reference/*.md; do
   n=$(lines "$f") || { printf 'cannot read %s\n' "$f" >&2; exit 2; }
