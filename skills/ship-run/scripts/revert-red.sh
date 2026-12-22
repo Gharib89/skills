@@ -80,7 +80,7 @@
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 # shellcheck source=revert-red.d/node-modules.sh
-source "$SHIP_SCRIPTS/revert-red.d/node-modules.sh"
+source "$SHIP_SCRIPTS/revert-red.d/node-modules.sh" || ship_tooling "cannot source revert-red.d/node-modules.sh"
 usage='usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [--cwd <dir>] [-- <command>...]'
 ship_help "$usage" "$@"
 ship_args "$usage" "arg arg" "$@"

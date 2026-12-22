@@ -255,6 +255,11 @@ mkdir "$T/bin" && printf '%s\n' '#!/bin/sh' 'exit 1' > "$T/bin/cp" && chmod +x "
 out=$(cd "$repo" && PATH="$T/bin:$PATH" bash "$script" pkg/test/a.test.js pkg/src.js -- node pkg/test/a.test.js 2>/dev/null); status=$?
 check_rc "a copy that fails is tooling" 2 "$status"
 check "and the refusal points at TMPDIR" yes "$(grep -q 'point TMPDIR at a disk with room for it' <<<"$(error)" && echo yes || echo no)"
+# A copy of the scripts without the piece that copies refuses, whatever the test.
+cp -R skills/ship-run/scripts "$T/partial" && rm "$T/partial/revert-red.d/node-modules.sh"
+out=$(cd "$repo" && bash "$T/partial/revert-red.sh" pkg/test/a.test.js pkg/src.js -- node pkg/test/a.test.js 2>/dev/null); status=$?
+check_rc "a missing revert-red.d piece is tooling" 2 "$status"
+check "and the refusal names it" "cannot source revert-red.d/node-modules.sh" "$(error)"
 # The test runs in its own process group, so the whole call is interrupted.
 set -m
 (cd "$repo" && exec bash "$script" pkg/test/hang.test.js pkg/src.js --cwd pkg -- node test/hang.test.js) >/dev/null 2>&1 &
