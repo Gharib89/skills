@@ -74,9 +74,9 @@ The lane keys, and the small lane's size, measure the rework's own diff,
 1. `open-pr <issue> --rework` pushes and answers with the open PR, creating
    none. Its `created_at` is null.
 2. Rewrite the title with `update-pr-title` when it no longer matches `Grade:`.
-3. Rewrite each body section the rework changed with
-   `update-pr-body --section --body-file`. The Change outline and Verification
-   sections always need it.
+3. Rewrite every body section the rework changed in one [`update-pr-body`
+   call](pr-body.md#writing-and-reading-it-back). The Change outline and
+   Verification sections always need it.
 4. Skip `reflect`, since the issue already links the PR.
 5. Answer each feedback thread with `reply-thread`, saying what changed or why
    it was declined, then `resolve-thread` each one fixed; a declined thread

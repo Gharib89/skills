@@ -72,9 +72,9 @@ are no section to `--section`, to `--preamble`'s boundary or to the `sections`
 list. A section write replaces the section's prose and, by default in both
 mechanics, carries every record in its old content through, verbatim and in
 order, below the new content. `update-pr-body --section <name> --drop-records
---body-file <file>` skips that carry, so the body file is all the section keeps;
-`update-issue-body` has none. A `## <name>` found only inside a record
-is an absent section, created at the end.
+--body-file <file>` skips that section's carry alone; `update-issue-body` has
+none. A `## <name>` found only inside a record is an absent section, created at
+the end.
 
 ## The vocabulary a read comes back in
 

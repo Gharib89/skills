@@ -130,11 +130,11 @@ notice the rule did not admit (cite it on the `## Review` line, never as its
   local gate waits for the [final head's
   gate](merge-gate.md#attended-post-then-wait), never run while a `code-review`
   is out.
-- **Re-read the body after each push**, against `git diff <head at the last
-  body write>..HEAD`: rewrite `"Change outline"` with `update-pr-body` when the
+- **Re-read the body after each push**, against `git diff <head at the last body
+  write>..HEAD`: rewrite `"Change outline"` with `update-pr-body` when the
   outline no longer shows the diff's calls, order or guards, and `"Special
   things to note"` when the push removed a sentence, moved a default or
-  consolidated code the body does not name.
+  consolidated code the body does not name; both in one call.
 - **Reply in the thread**: `reply-thread <pr> <thread> --body-file` for every
   `replied: false` thread, `fixed in <sha>` or the decline and its reason. Once
   every thread carries a reply, run the block's `Resolve:` per thread; `Resolve:
@@ -205,13 +205,12 @@ finding exits `reviewed` and leaves `Override: <reviewer>: <finding>,
 <evidence>` in the Run file: it holds `gate clean`, and the merge summary cites
 it.
 
-At exit, from the Run file, rewrite each grown section with `update-pr-body <pr>
---section <name> --body-file <path>`, rebuilt entire: `"Special things to
-note"` for a grown deviations log, `"Needs attention"` for an issue filed or
-linked or a Ship defect or note, `"Change outline"` where `read-pr`'s
-`outline_missing` is non-empty, and `Review` last,
-an entry past three lines of detail
-[folded](pr-body-collapse.md#collapsing-long-sections).
-Then fix a title type off the recorded `Grade:` with `update-pr-title`, settle
-each `owed` Verification ([verify.md](verify.md)), and `read-pr` reads
-everything back.
+Once every reviewer has stopped, rewrite every grown section from the Run file,
+rebuilt entire, in one
+[`update-pr-body` call](pr-body.md#writing-and-reading-it-back):
+`"Special things to note"` for a grown deviations log, `"Needs attention"` for
+an issue filed or linked or a Ship defect or note, `"Change outline"` where
+`read-pr`'s `outline_missing` is non-empty, and `Review`, an entry past three
+lines of detail [folded](pr-body-collapse.md#collapsing-long-sections). Then fix
+a title type off the recorded `Grade:` with `update-pr-title`, settle each
+`owed` Verification ([verify.md](verify.md)), then `read-pr`.
