@@ -86,6 +86,21 @@ ship_sandbox_merge() { # <profile-body>
   ship_profile_line "Cloud lane" "Sandbox merge" <<<"$1"
 }
 
+# ship_merge_handoff <profile-body>: succeeds where this run cannot merge from
+# where it runs, printing two lines, the stop reason and its remedy: a cloud
+# sandbox whose profile has no `Sandbox merge: yes`, or a Codex run. `merge`
+# refuses with them, and `gate summary` answers them first, so nobody is asked
+# for a merge word that cannot land.
+ship_merge_handoff() { # <profile-body>
+  if ship_cloud_sandbox && [ "$(ship_sandbox_merge "$1")" != yes ]; then
+    printf '%s\n' "cloud-sandbox: $SHIP_CLOUD_SANDBOX_MARKER and the profile's Cloud lane has no 'Sandbox merge: yes'; this lane does not merge" \
+      "post the summary and stop: a human merges"
+  elif ! ship_runtime_merges; then
+    printf '%s\n' "codex-runtime: a Codex run stops at the merge gate; the PR is ready to merge" \
+      "post the summary and stop: a human, or a Claude Code session the owner hands the PR to, merges"
+  else return 1; fi
+}
+
 # ship_disposable_patterns <profile-body>: the `Disposable:` patterns under
 # `## Worktree`, trimmed, one per line; nothing where the line is absent or
 # `None.`. ship_disposable_refused <pattern> succeeds for a pattern `cleanup`

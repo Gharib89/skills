@@ -71,8 +71,7 @@ Merged on a clean gate: <PR url>
 A posted message cannot be edited, so that line is posted last, after the
 merge. In an opted-in run the reply lines appear only on `clean: false` or a
 `merge` refusal, the refusal named under them. A step after the merge that
-fails (a tracker write, cleanup) is reported beneath the merged line; report a
-completed merge only after the mechanic confirms it.
+fails (a tracker write, cleanup) is reported beneath the merged line.
 
 **Every item is grounded in a result from this run**: `CI` is `ci-wait`'s
 output, `Issues filed` is this run's `file-issue` return values (filed numbers
@@ -82,7 +81,7 @@ you cannot point to a tool result for is written `unverified`: a find the run
 reports filed or refused with no `file-issue` answer behind it is one.
 A **tally of the run's own work** has no tool to
 re-run, so it is **written to the Run file at the moment it happens** and read
-back from there, which is what survives a compaction: a `file-issue` result
+back from there: a `file-issue` result
 when the call answers, a Ship defect (`Ship-defect: <detail>`, even one fixed
 or filed during the run), Ship note or `Noted:` find when it is met, and a
 reviewer's round when it is dispositioned
@@ -104,8 +103,7 @@ the source repo is public. A gap in the ship profile rather than in Ship is a
 dispositions and listed under `Issues filed`, not under `Ship defects`.
 
 **The body is the short form of this record** ([pr-body.md](pr-body.md)): each
-body section is written from the same result as its summary item, so the two
-cannot disagree. The
+body section is written from the same result as its summary item. The
 `Self-review` rounds and stop are read from the Run file's `Round: self-review`
 and `Stop: self-review:` lines, and its reports from the phase-4 Report files; a
 report whose file is no longer on disk is `unverified`. A Ship defect or Ship
@@ -131,30 +129,36 @@ option.
 never from its own account of the run. For an opted-in attended run that answer
 is the decision.
 
+**A non-null `handoff` in that answer comes first**: the run cannot merge from
+where it runs. Post the summary ending on its `remedy` in place of the reply
+line, ask for no "merge", record no admission, and stop with its `reason`.
+
 On `clean: true`, post the summary with no reply line, then run the merge
 sequence below without waiting for a reply. On `clean: false`, post it with the
 usual reply line, then wait for "merge". Exit 2 is an unreadable decision: name
-the error and wait. An auto-merge flag is never used: authorization is the
-recorded gate, after reviewers have finished.
+the error and wait. An auto-merge flag is never used: the recorded gate
+authorizes the merge.
 
 **The gate's verdict is cited, not re-run, while it still describes the PR.**
 Phase 5 records each verdict with `run-file gate record` against the head it ran
 on; here, `run-file gate read --head <head_sha>`, the head `read-pr` returns,
-answers `current`. On `current: true`, cite the recorded verdict: the
-`Local gate` item reads the `gates` object that answer returns, not a re-run. On
-`current: false`, re-run the gate from the worktree and record it again, because
-a commit the gate never saw is in the PR: this is the final head's gate, the
-one phase 7's round fixes wait for. Where the gate cannot run here, the item
-names the head the verdict ran on and how many commits behind the PR head it
-is, from that answer's `behind`, or that the distance is unknown when `behind`
-is `null`. `non_leg_failing` on the `CI` item is red the profile does not ask
-for, so it does not hold the merge, and an `unlisted` check is profile drift
+answers `current`. On `current: true`, the `Local gate` item reads that
+answer's `gates` object. On `current: false`, re-run the gate from the worktree
+and record it again: this is the final head's gate, the one phase 7's round
+fixes wait for. Where the gate cannot run here, the item names the head the
+verdict ran on and how many commits behind the PR head it is, from that answer's
+`behind`, or that the distance is unknown when `behind` is `null`.
+
+**A check outside the legs that is not green** holds nothing by itself, but it
+holds every local check `deferred-to-ci`: a deferral names no leg, so that check
+may be the one covering it. `clean_gate_held_by_line` groups those holds under
+the check, and `held_by` keeps each one. An `unlisted` check is profile drift
 for the human to add to `Legs:` or remove.
 
 **On explicit approval or a clean opted-in gate**: if an `update-pr-title` or
 `update-pr-body` ran after the settled `ci-wait` and answered anything but
 `changed: false`, first re-run `ci-wait <pr> --sha <head> --save <issue|slug>`:
-the edit re-fired the `edited` workflows. Either way, then record what
+the edit re-fired the `edited` workflows. Then record what
 admits the merge: `run-file gate admit clean <ci-file> --head <head> --issue
 <issue|slug>` on a clean gate (`<ci-file>`: that `ci-wait.json`'s full path); on
 a held gate, `human` in place of `clean <ci-file>` on the human's "merge", or
