@@ -24,6 +24,16 @@ A marker label says where an issue came from. It is not a triage role, so an iss
 
 A retro run files its issue with `needs-triage` and `retro`, and creates `retro` when the tracker lacks it. Later retro runs read every issue labelled `retro`, open or closed, to leave out a class already filed.
 
+## Lane label
+
+A lane label says where an issue can be shipped. It is not a triage role, so an issue carries it beside its role label.
+
+| Label | Color | Description |
+| --- | --- | --- |
+| `local-only` | `bfd4f2` | Ship from a local checkout: a cloud sandbox cannot verify the change |
+
+At triage, apply `local-only` beside the role label to an issue whose change is expected to edit Ship's prose: its `SKILL.md` or a reference file, as `ship-live-run`'s `Paths:` in [ship.md](ship.md) lists them. That Verification cannot run in a cloud sandbox, so a cloud fire would build the change and then hand the issue back. The profile's `Skip label:` names this label, so `select` passes over the issue there. Without the label, the fire still ends in that hand-off.
+
 ## Dimension labels
 
 Three dimensions beside the five triage roles. Triage stamps **at most one label per dimension**, at triage time, alongside the role label, so a maintainer glancing at the tracker reads off what kind of change an issue is, how big it is and how urgent it is without opening it.

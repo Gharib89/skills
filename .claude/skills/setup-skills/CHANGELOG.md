@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.53.0 (2026-12-22)
+
+### Features
+
+- **ship-run**: A cloud fire skips issues it cannot verify, by a profile Skip label
+  ([#1708](https://github.com/Gharib89/skills/pull/1708),
+  [`59cc917`](https://github.com/Gharib89/skills/commit/59cc9178fd9b8d6bc5685a47f2ee68bf84455294))
+
+
 ## v0.52.0 (2026-12-22)
 
 ### Features

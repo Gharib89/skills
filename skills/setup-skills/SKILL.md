@@ -3,7 +3,7 @@ name: setup-skills
 description: "Configure this repo for the Gharib89/skills engineering skills: draft its ship profile, local gate, PR template, coding-standards doc and reviewer scaffolding, and check the host tooling. Run once after /setup-matt-pocock-skills, before the first /ship-run."
 disable-model-invocation: true
 metadata:
-  version: 0.52.0
+  version: 0.53.0
   composes: mattpocock/skills#d81f3a183412e71a5b1e84ca21bc1a35eea03a60:triage
 ---
 
@@ -103,7 +103,7 @@ Walk order and the recommendation to lead with:
 - **Local gate, small node**: the runner's own node syntax with one example from the repo's tests, and the docs-class value, the path of the changed document, with one example.
 - **CI, push policy**: `one push per review round` on metered minutes (private repos, ADO parallel jobs); `Default.` otherwise.
 - **Reviewers**: walk as [reference/reviewers.md](./reference/reviewers.md#walk) says, which ends on `Self-review cap:` (recommend 3).
-- **PR**: `Body-check:`, the repo's own PR body checker, an executable path that takes the body file and exits 0 to pass or 1 to refuse. Offer it where a script under `scripts/` or the PR template names one; default `None.`, which publishes unchecked. `Merge:` and `Merge-gate ruler:` are not offered: each stays absent unless the human asks for it ([profile-schema.md](./profile-schema.md)).
+- **PR**: `Body-check:`, the repo's own PR body checker, an executable path that takes the body file and exits 0 to pass or 1 to refuse. Offer it where a script under `scripts/` or the PR template names one; default `None.`, unchecked. `Merge:`, `Merge-gate ruler:` and Cloud lane's `Skip label:` are not offered: each stays absent unless asked ([profile-schema.md](./profile-schema.md)).
 - **Verification**: one block per seed, or `None.` when nothing in the repo talks to a real system. Per block, offer `Timebox: <n> minutes` to bound a run that can hang (default: absent, no bound) and `Paths: <glob>[, <glob>...]`, the files its result depends on (default: absent, so a later head stays proven only through conflict-free merges of the base), and `Teardown:` (default: absent; [profile-schema.md](profile-schema.md)).
 - **Versioning**: what exploration found, then `In-PR requirement:`, the one line that changes what ship does.
 - **Public surface**: `Default.` unless the repo publishes more than an API (gate rules, palettes, bundle inputs).
