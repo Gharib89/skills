@@ -53,10 +53,10 @@ gate_summary() { # gate_summary <pr>, with file already parsed
     || summary_unavailable "cannot read the criteria entries"
   audit=$(gate_summary_audit "$lines") || summary_unavailable "cannot read the audit entries"
   # Named before anyone is asked for a merge word, from the main checkout's
-  # profile, as `merge` reads it. A merged PR hands nothing off: `merge` still
-  # finishes the steps after it from any runtime.
+  # profile, as `merge` reads it. Only an open PR is handed off: `merge` finishes
+  # the steps after a merged one from any runtime, and refuses a closed one first.
   handoff=""
-  if [ "$(jq -r .state <<<"$pull")" != merged ]; then
+  if [ "$(jq -r .state <<<"$pull")" = open ]; then
     main=$(ship_main_checkout) && profile=$(cat "$main/$SHIP_PROFILE_REL") \
       || summary_unavailable "cannot read the ship profile in the main checkout"
     handoff=$(ship_merge_handoff "$profile") || handoff=""

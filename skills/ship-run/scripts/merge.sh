@@ -42,8 +42,9 @@
 # marker (ship_cloud_sandbox) with no `Sandbox merge: yes` under the
 # profile's `## Cloud lane` is `cloud-sandbox`, and a Codex run
 # (ship_runtime_merges) is `codex-runtime`, both handing the ready PR to whoever
-# merges (#1510), from ship_merge_handoff, which `gate summary` names first; every profile line here is read
-# from the main checkout, not the feature branch under the gate. A head with no admission record
+# merges (#1510), from ship_merge_handoff, which `gate summary` names first;
+# every profile line here is read from the main checkout, not the feature
+# branch under the gate. A head with no admission record
 # in the Run file (`run-file gate admit`: `clean` when the clean gate read that
 # head, `human` when the human said "merge", `waiver` with the ruling text when
 # a standing waiver or delegated ruling waived the hold) is `no-gate-record`. The record

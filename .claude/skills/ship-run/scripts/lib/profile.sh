@@ -96,7 +96,7 @@ ship_merge_handoff() { # <profile-body>
     printf '%s\n' "cloud-sandbox: $SHIP_CLOUD_SANDBOX_MARKER and the profile's Cloud lane has no 'Sandbox merge: yes'; this lane does not merge" \
       "post the summary and stop: a human merges"
   elif ! ship_runtime_merges; then
-    printf '%s\n' "codex-runtime: a Codex run stops at the merge gate; the PR is ready to merge" \
+    printf '%s\n' "codex-runtime: a Codex run stops at the merge gate; this runtime does not merge" \
       "post the summary and stop: a human, or a Claude Code session the owner hands the PR to, merges"
   else return 1; fi
 }

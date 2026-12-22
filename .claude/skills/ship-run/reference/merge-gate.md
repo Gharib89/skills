@@ -79,13 +79,11 @@ on one side, the candidates it answered with instead on the other), and
 `Verification` and the tests are the Run file's and phase 2's results. A value
 you cannot point to a tool result for is written `unverified`: a find the run
 reports filed or refused with no `file-issue` answer behind it is one.
-A **tally of the run's own work** has no tool to
-re-run, so it is **written to the Run file at the moment it happens** and read
-back from there: a `file-issue` result
-when the call answers, a Ship defect (`Ship-defect: <detail>`, even one fixed
-or filed during the run), Ship note or `Noted:` find when it is met, and a
-reviewer's round when it is dispositioned
-([review-loop.md](review-loop.md)).
+A **tally of the run's own work** has no tool to re-run, so it is **written to
+the Run file at the moment it happens** and read back from there: a `file-issue`
+result when the call answers, a Ship defect (`Ship-defect: <detail>`, even one
+fixed or filed during the run), Ship note or `Noted:` find when it is met, and a
+reviewer's round when it is dispositioned ([review-loop.md](review-loop.md)).
 `Ship defects` lists every gap in Ship that broke or misled the run: a gating
 call no mechanic performs, or a mechanic or prose whose wrong answer the run
 acted on. Friction the run worked around by judgment (a rule that did not fit
@@ -129,9 +127,10 @@ option.
 never from its own account of the run. For an opted-in attended run that answer
 is the decision.
 
-**A non-null `handoff` in that answer comes first**: the run cannot merge from
-where it runs. Post the summary ending on its `remedy` in place of the reply
-line, ask for no "merge", record no admission, and stop with its `reason`.
+**Attended, a non-null `handoff` comes first**, whatever `clean` says: the run
+cannot merge from where it runs. Post the summary ending on the answer's
+`closing_line` and who merges, per its `remedy`, in place of the "merge" reply;
+record no admission, and stop with its `reason`.
 
 On `clean: true`, post the summary with no reply line, then run the merge
 sequence below without waiting for a reply. On `clean: false`, post it with the
@@ -149,19 +148,19 @@ fixes wait for. Where the gate cannot run here, the item names the head the
 verdict ran on and how many commits behind the PR head it is, from that answer's
 `behind`, or that the distance is unknown when `behind` is `null`.
 
-**A check outside the legs that is not green** holds nothing by itself, but it
-holds every local check `deferred-to-ci`: a deferral names no leg, so that check
-may be the one covering it. `clean_gate_held_by_line` groups those holds under
-the check, and `held_by` keeps each one. An `unlisted` check is profile drift
-for the human to add to `Legs:` or remove.
+**A check outside the legs that is not green** holds the gate only through local
+checks reported `deferred-to-ci`, each of them: a deferral names no leg, so that
+check may be its cover. `clean_gate_held_by_line` groups those holds by check;
+`held_by` keeps each. An `unlisted` check is profile drift for the human to add
+to `Legs:` or remove.
 
 **On explicit approval or a clean opted-in gate**: if an `update-pr-title` or
 `update-pr-body` ran after the settled `ci-wait` and answered anything but
 `changed: false`, first re-run `ci-wait <pr> --sha <head> --save <issue|slug>`:
-the edit re-fired the `edited` workflows. Then record what
-admits the merge: `run-file gate admit clean <ci-file> --head <head> --issue
-<issue|slug>` on a clean gate (`<ci-file>`: that `ci-wait.json`'s full path); on
-a held gate, `human` in place of `clean <ci-file>` on the human's "merge", or
+the edit re-fired the `edited` workflows. Either way, record what admits the
+merge: `run-file gate admit clean <ci-file> --head <head> --issue <issue|slug>`
+on a clean gate (`<ci-file>`: that `ci-wait.json`'s full path); on a held gate,
+`human` in place of `clean <ci-file>` on the human's "merge", or
 `waiver --ruling '<quote>'` quoting the
 [ruler's](merge-gate-branches.md#who-rules-on-a-hold) waiver or ruling, never
 `human`. A profile with no `Merge: on-clean-gate`, outside the inline lane,

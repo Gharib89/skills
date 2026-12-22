@@ -150,6 +150,12 @@ the owner `audit-ledger list --issue audit-pr-<pr>` and mark each entry they
 keep (a secret saved to an env file, say) with `audit-ledger keep <entry>
 --issue audit-pr-<pr>`: their "merge" approves removing the rest.
 
+On a non-null `handoff` in the `gate summary` answer, the summary ends on its
+`closing_line` and who merges, per its `remedy`, and says that the owner's word
+that the PR is merged approves removing the unkept ledger entries. Stop there
+with its `reason`, asking for no "merge"; on that word, run steps 2 to 5,
+`merge` finishing an already merged PR with no admission.
+
 A `stale-base` refusal from `merge` below takes the same catch-up before the
 owner is asked again. On the owner's "merge":
 
