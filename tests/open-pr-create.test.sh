@@ -161,6 +161,21 @@ fx host_pr_create_body "$(jq -n --arg b "$closes" '{body: $b}')"
 out=$(verify); rc=$?
 check_rc "verify on a CRLF body that closes the issue exits 0" 0 "$rc"
 
+# The fake answers without reading the body it is handed. A body past the pipe
+# buffer makes that a certain write to a closed pipe, not a race, were the body
+# handed over on one; with SIGPIPE ignored, as a parent process may leave it,
+# the writer then prints `Broken pipe` on a green call's stderr (#1653).
+reset
+fx host_pr_for_branch '{"number": 12, "state": "open", "head_sha": "x"}'
+long="$closes
+
+$(printf '%090000d' 0)"
+pr_get false main "$long"
+fx host_pr_create_body "$(jq -n --arg b "$long" '{body: $b}')"
+out=$(trap '' PIPE; verify); rc=$?
+check_rc "verify exits 0 when the adapter never reads a long body" 0 "$rc"
+check "and its stderr is empty" "" "$(cat "$work/err")"
+
 # The closing link is held by the host's own body rule: a body the host would
 # still add its closing link to does not carry it.
 reset

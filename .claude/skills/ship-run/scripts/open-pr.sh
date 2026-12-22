@@ -122,6 +122,8 @@ if [ -n "$num" ]; then
     '{number, url, created_at: (if $mode == "rework" then null else .created_at end), branch: $b, base: $base}' <<<"$pr")
 fi
 
+# The PR body under --verify, the push log otherwise.
+tmp=$(mktemp); trap 'rm -f "$tmp"' EXIT
 if [ "$mode" = verify ]; then
   [ -n "$num" ] || ship_fail "no open PR on $branch"
   [ "$(jq -r .draft <<<"$pr")" != true ] || ship_fail "PR #$num is a draft"
@@ -129,7 +131,11 @@ if [ "$mode" = verify ]; then
   [ "$pbase" = "$base" ] || ship_fail "PR #$num targets $pbase, not $base"
   if [ -n "$issue_arg" ]; then
     body=$(jq -r .body <<<"$pr")
-    want=$(host_pr_create_body <(printf '%s' "$body") "$issue_arg" | jq -er .body) \
+    # A file, not a process substitution: an adapter may answer without reading
+    # it to the end, and a writer still feeding a pipe then prints `Broken pipe`
+    # on the stderr a green call leaves empty.
+    printf '%s' "$body" > "$tmp" || ship_tooling "cannot write the PR body to a temp file"
+    want=$(host_pr_create_body "$tmp" "$issue_arg" | jq -er .body) \
       || ship_tooling "cannot read the host's create body"
     # `jq` on Windows reads the body back with CRLF line ends; the host's own
     # create body has LF, so the comparison ignores the carriage returns.
@@ -140,8 +146,7 @@ if [ "$mode" = verify ]; then
 fi
 [ "$mode" != rework ] || [ -n "$num" ] || ship_fail "no open PR on $branch to rework"
 
-log=$(mktemp); trap 'rm -f "$log"' EXIT
-git push -u origin "HEAD:refs/heads/$branch" >"$log" 2>&1 || { ship_tail40 "$log"; ship_fail "git push failed"; }
+git push -u origin "HEAD:refs/heads/$branch" >"$tmp" 2>&1 || { ship_tail40 "$tmp"; ship_fail "git push failed"; }
 if [ -n "$num" ]; then
   printf '%s\n' "$answer"
   exit 0

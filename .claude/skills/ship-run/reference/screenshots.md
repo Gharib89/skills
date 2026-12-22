@@ -32,7 +32,8 @@ answers with as `section_file`: the line's text, then each image under its file
 name, folded into a `<details>` block past three (always, where `Baselines:`
 is set). Write it with
 `update-pr-body <pr> --section Screenshots --drop-records --body-file
-<section_file>`, since a fold left by the previous set would otherwise stay.
+<section_file>`: without `--drop-records`, a fold left by the previous set would
+stay. Any other section ready by then goes in the same call.
 
 **Changed screens.** Where the block also carries `Baselines:`, pass its text
 as `--baselines`. The section then leads with the committed baselines those
@@ -54,7 +55,8 @@ changed screens where `Baselines:` is set. For an entry that never ran, write
 that line to a file and publish it with the same `update-pr-body` call; where
 `Baselines:` is set, run `push` with the empty folder instead, so the changed
 screens still lead, and name the real why below. Either way, add
-`- Screenshots not taken: <why>` to `## Needs attention`. The run carries on.
+`- Screenshots not taken: <why>` to `## Needs attention`, in the call that
+writes `## Screenshots`. The run carries on.
 
 ## Pruning them (phase 9)
 
