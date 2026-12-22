@@ -42,7 +42,8 @@
 # red for another test while the line credits this one.
 # `--cwd <dir>` runs the command in <dir>, a folder relative to the repo root that
 # holds <test>, for a runner that resolves paths against its package. The word
-# that names <test> is then its path relative to <dir>.
+# that names <test> is then its path relative to <dir>. `bun test` needs that word to
+# open on `./`, since it reads a bare path as a filter.
 # A red whose log names a file the fix added as missing, a `No such file`, a
 # `Cannot find module`, a `No module named` or a like missing-file phrase,
 # proves nothing about the fix: any test that reads the file goes red without
