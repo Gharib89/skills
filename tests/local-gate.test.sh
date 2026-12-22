@@ -2,11 +2,12 @@
 # scripts/local-gate.sh: what it runs itself and what it leaves to CI, rather
 # than what any one check does. Each fixture is a throwaway checkout carrying the
 # real gate and a stub for every script it calls, so the subject is the gate's
-# own wiring: in both lanes it runs `secrets` and `version-lines` (handed the
-# base) and nothing else, and reports every check `check.sh full` would report,
-# named from check.sh's configuration block, as `deferred-to-ci` unrun, so a
-# failing check no longer fails it while a failing `secrets` or `version-lines`
-# still does. The base cases sit apart: both this gate and the setup-skills
+# own wiring: in both lanes it runs `secrets`, `version-lines` (handed the
+# base), the runner on the branch's files and `contract` (its super-agent part
+# only when the diff reaches it) and nothing else, and reports every check
+# `check.sh full` would report, named from check.sh's configuration block, as
+# `deferred-to-ci` unless one it ran failed, so a check left to CI never fails
+# it. The base cases sit apart: both this gate and the setup-skills
 # template refuse a base that is not a commit, before any gate runs.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
@@ -18,13 +19,15 @@ git_() { git -c user.email=t@example.com -c user.name=t -C "$1" "${@:2}"; }
 # gitleaks, which the `secrets` gate calls by name, exiting $SECRETS_RC.
 mkdir -p "$fixture/bin"
 printf '#!/usr/bin/env bash\nexit "${SECRETS_RC:-0}"\n' > "$fixture/bin/gitleaks"; chmod +x "$fixture/bin/gitleaks"
+# prek, the runner check.sh's FULL_RUN names, logging its arguments and exiting $RUNNER_RC.
+printf '#!/usr/bin/env bash\necho "prek $*" >> "$CALLS"\necho runner log line\nexit "${RUNNER_RC:-0}"\n' > "$fixture/bin/prek"; chmod +x "$fixture/bin/prek"
 export PATH="$fixture/bin:$PATH"
 
 # A checkout whose base commit carries the gate and its stubs: a check.sh that
 # logs how it was called, prints $CHECK_OUT and carries a configuration block
 # (`alpha` has typecheck and tests on `full`, `beta` affected tests alone), and
 # the scripts those rows and the gate call, each logging its arguments and
-# exiting with $TESTS_RC, $DERIVED_RC or $VERSION_RC; prints its path.
+# exiting with $TESTS_RC, $DERIVED_RC, $CONTRACT_RC or $VERSION_RC; prints its path.
 repo() {
   local d="$fixture/$1"
   mkdir -p "$d/scripts" "$d/tests" || return 1
@@ -40,14 +43,14 @@ TURN_ROWS='a/|alpha|*.js|tsc|npm test|
 b/|beta|*.mjs|||run {files}'
 FULL_ROWS='tests|tests/run.sh
 derived-copies|scripts/derived-copies-check.sh
-contract|scripts/contract-check.sh a && scripts/contract-check.sh b
+contract|scripts/contract-check.sh a && scripts/contract-check.sh skills/super-agent/scripts skills/super-agent
 piped|echo "piped row" | cat >> "$CALLS"'
 # <<< setup-harness configuration
 STUB
   printf '#!/usr/bin/env bash\necho "run.sh${*:+ $*}" >> "$CALLS"\ncat >/dev/null\necho tests log line\nexit "${TESTS_RC:-0}"\n' > "$d/tests/run.sh"
   printf '#!/usr/bin/env bash\necho "version-line-check.sh $*" >> "$CALLS"\necho version log line\nexit "${VERSION_RC:-0}"\n' > "$d/scripts/version-line-check.sh"
   printf '#!/usr/bin/env bash\necho "derived-copies-check.sh" >> "$CALLS"\necho derived log line\nexit "${DERIVED_RC:-0}"\n' > "$d/scripts/derived-copies-check.sh"
-  printf '#!/usr/bin/env bash\necho "contract-check.sh $*" >> "$CALLS"\n' > "$d/scripts/contract-check.sh"
+  printf '#!/usr/bin/env bash\necho "contract-check.sh $*" >> "$CALLS"\necho contract log line\nexit "${CONTRACT_RC:-0}"\n' > "$d/scripts/contract-check.sh"
   # A warning, not a gate: its exit status, here a tooling 2, grades nothing.
   printf '#!/usr/bin/env bash\nexit 2\n' > "$d/scripts/glossary-warn.sh"
   # The same for the context report, which prints $CONTEXT_LINE when a case sets it.
@@ -67,16 +70,19 @@ gate() {
 }
 FAILING='{"rung":"full","verdict":"fail","checks":{"tests":"fail","runner":"fail"}}'
 DEFERRED='{"contract":"deferred-to-ci","derived-copies":"deferred-to-ci","piped":"deferred-to-ci","runner":"deferred-to-ci","secrets":"pass","tests":"deferred-to-ci","tests:alpha":"deferred-to-ci","typecheck:alpha":"deferred-to-ci","version-lines":"pass"}'
+RAN='prek run --from-ref base --to-ref HEAD
+contract-check.sh a
+version-line-check.sh base'
 sorted='.gates |= (to_entries | sort_by(.key) | from_entries)'
 
 d=$(repo full)
 for lane in full small; do
   flags=(); [ "$lane" = full ] || flags=(--small docs/note.md)
   CHECK_OUT=$FAILING CHECK_RC=1 TESTS_RC=1 DERIVED_RC=1 gate "$d" "${flags[@]}"
-  check_rc "$lane lane, every check.sh check failing: exit 0" 0 "$rc"
+  check_rc "$lane lane, every check left to CI failing: exit 0" 0 "$rc"
   check "$lane lane: each check check.sh full reports is deferred-to-ci, secrets and version-lines pass" \
     "{\"verdict\":\"pass\",\"base\":\"base\",\"lane\":\"$lane\",\"gates\":$DEFERRED}" "$(jq -c "$sorted" <<<"$out")"
-  check "$lane lane: version-lines is the only script it runs, handed the base" "version-line-check.sh base" "$calls"
+  check "$lane lane: it runs the runner on the branch's files, contract without super-agent, then version-lines, and nothing else" "$RAN" "$calls"
 
   SECRETS_RC=1 gate "$d" "${flags[@]}"
   check "$lane lane: a failing secrets fails the verdict" "1 fail fail" "$rc $(jq -r '"\(.verdict) \(.gates.secrets)"' <<<"$out")"
@@ -85,7 +91,35 @@ for lane in full small; do
   check_rc "$lane lane: a failing version-lines fails the verdict" 1 "$rc"
   check "$lane lane: version-lines failing is graded fail and its log reaches stderr" "fail version log line" \
     "$(jq -r '.gates["version-lines"]' <<<"$out") $err"
+
+  RUNNER_RC=1 gate "$d" "${flags[@]}"
+  check "$lane lane: a failing runner fails the verdict, its log reaches stderr, and contract still runs" \
+    "1 fail fail deferred-to-ci runner log line $RAN" "$rc $(jq -r '"\(.verdict) \(.gates.runner) \(.gates.contract)"' <<<"$out") $err $calls"
+  CONTRACT_RC=1 gate "$d" "${flags[@]}"
+  check "$lane lane: a failing contract fails the verdict and its log reaches stderr" \
+    "1 fail fail contract log line" "$rc $(jq -r '"\(.verdict) \(.gates.contract)"' <<<"$out") $err"
+  RUNNER_RC=127 gate "$d" "${flags[@]}"
+  check "$lane lane: a runner that is not installed is unavailable" \
+    "2 unavailable unavailable" "$rc $(jq -r '"\(.verdict) \(.gates.runner)"' <<<"$out")"
 done
+
+# contract's super-agent part runs when the diff reaches that skill, the check
+# itself or the host fake it drives, and the status stays CI's to settle.
+for f in skills/super-agent/scripts/x.sh scripts/contract-check.sh scripts/contract-check.d/usage.sh tests/host-fake.sh; do
+  d=$(repo "reach-${f//\//-}")
+  mkdir -p "$d/$(dirname "$f")"; echo '# changed' >> "$d/$f"
+  git_ "$d" add -A && git_ "$d" commit -qm change
+  gate "$d"
+  check "a diff changing $f runs contract's super-agent part too" \
+    "contract-check.sh a contract-check.sh skills/super-agent/scripts skills/super-agent deferred-to-ci" \
+    "$(grep '^contract' <<<"$calls" | tr '\n' ' ')$(jq -r .gates.contract <<<"$out")"
+done
+d=$(repo no-merge-base)
+git_ "$d" checkout -q --orphan other && git_ "$d" commit -qm other
+gate "$d"
+check "a diff that cannot be read runs contract whole" \
+  "contract-check.sh a contract-check.sh skills/super-agent/scripts skills/super-agent " "$(grep '^contract' <<<"$calls" | tr '\n' ' ')"
+d=$fixture/full
 
 CONTEXT_LINE='total: 1 chars' gate "$d"
 check_rc "the context report's tooling exit 2 grades nothing" 0 "$rc"
@@ -96,7 +130,7 @@ check "the report adds no gate status and leaves the verdict JSON as it was" \
 d=$(repo no-runner)
 sed -i.bak "s/^FULL_RUN=.*/FULL_RUN=''/" "$d/scripts/check.sh"
 gate "$d"
-check "a check.sh with no FULL_RUN defers no runner" "null pass" "$(jq -r '"\(.gates.runner) \(.verdict)"' <<<"$out")"
+check "a check.sh with no FULL_RUN runs and defers no runner" "null pass 0" "$(jq -r '"\(.gates.runner) \(.verdict)"' <<<"$out") $(grep -c prek <<<"$calls")"
 
 d=$(repo no-rows)
 sed -i.bak '/setup-harness configuration/d' "$d/scripts/check.sh"
