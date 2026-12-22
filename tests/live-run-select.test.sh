@@ -42,6 +42,13 @@ g reset -q --hard origin/main; echo new > "$src/$ref/untracked.md"
 check "an untracked reference file counts" "$full" "$(scripts/live-run-select.sh "$src")"
 g clean -qfd; g symbolic-ref --delete refs/remotes/origin/HEAD
 check "an unreadable base is tooling, never an empty answer" 'rc=2' "$(scripts/live-run-select.sh "$src" 2>/dev/null; echo "rc=$?")"
+check "no argument is a usage error" 'rc=2' "$(scripts/live-run-select.sh 2>/dev/null; echo "rc=$?")"
+g symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main; echo changed >> "$src/$ref/audit.md"
+check "a folder inside the checkout is refused, never read as no change" 'rc=2' \
+  "$(scripts/live-run-select.sh "$src/skills" 2>/dev/null; echo "rc=$?")"
+mkdir "$tmp/judge"; cp scripts/live-run-select.sh "$tmp/judge/"; echo 'paths=$(other)' > "$tmp/judge/live-run-ship.sh"
+check "a driver whose default set cannot be read is tooling" 'rc=2' \
+  "$("$tmp/judge/live-run-select.sh" "$src" 2>/dev/null; echo "rc=$?")"
 
 # The map itself, read from the script's heredoc.
 map=$(sed -n "/<<'MAP'/,/^MAP\$/p" scripts/live-run-select.sh | sed '1d;$d')
@@ -60,7 +67,7 @@ for t in gh claude npx; do printf '#!/bin/sh\nexit 1\n' > "$tmp/bin/$t"; chmod +
 unknown() { # <map>: each path the driver does not know
   local p out
   for p in $(awk '{ print $2 }' <<<"$1" | tr ',' '\n' | sort -u); do
-    out=$(PATH="$tmp/bin:$PATH" LIVE_RUN_PATHS=$p scripts/live-run-ship.sh . 2>/dev/null)
+    out=$(PATH="$tmp/bin:$PATH" LIVE_RUN_RUNTIME=claude LIVE_RUN_PATHS=$p scripts/live-run-ship.sh . 2>/dev/null)
     case $(jq -r .reason <<<"$out") in
       "unknown path in LIVE_RUN_PATHS: $p") echo "$p" ;;
       "no gh token"*|"cannot clone "*) ;;

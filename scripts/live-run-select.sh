@@ -16,8 +16,9 @@
 # exit:   0 paths printed · 1 the change touches no Ship prose, so no live run
 #         is needed · 2 tooling, or a usage error
 set -uo pipefail
-[ $# -eq 1 ] && [ -d "$1" ] || { echo 'usage: scripts/live-run-select.sh <ship-source>' >&2; exit 2; }
+[ $# -eq 1 ] || { echo 'usage: scripts/live-run-select.sh <ship-source>' >&2; exit 2; }
 skill=skills/ship-run
+[ -f "$1/$skill/SKILL.md" ] || { echo "not a ship source: $1 (no $skill/SKILL.md)" >&2; exit 2; }
 
 # <file under reference/> <paths>. The paths are those whose checks judge what
 # the file decides, set beside a count of which reference files 204 recorded
