@@ -19,7 +19,7 @@ set -uo pipefail
 [ $# -eq 1 ] || { echo 'usage: scripts/live-run-select.sh <ship-source>' >&2; exit 2; }
 skill=skills/ship-run
 # The pathspecs below are read from the checkout's root: in any other folder they
-# match nothing, which would answer "no change".
+# match nothing, or a derived copy, and the answer would be wrong.
 [ -f "$1/$skill/SKILL.md" ] && prefix=$(git -C "$1" rev-parse --show-prefix) && [ -z "$prefix" ] \
   || { echo "not the root of a ship source: $1" >&2; exit 2; }
 

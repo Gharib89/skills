@@ -21,10 +21,10 @@ select_paths() { # <changed file>...: the paths for a commit touching them, then
   g add -A; g commit -q --allow-empty -m change
   scripts/live-run-select.sh "$src" 2>/dev/null; echo "rc=$?"
 }
-refusal() { # <command>...: its last line of output, then the exit code
+refusal() { # <command>...: its stdout, which a refusal leaves empty, its last stderr line and exit code
   local out rc
-  out=$("$@" 2>&1); rc=$?
-  echo "${out##*$'\n'} rc=$rc"
+  out=$("$@" 2>"$tmp/err"); rc=$?
+  echo "$out$(tail -n1 "$tmp/err") rc=$rc"
 }
 check "an audit reference edit runs the audit path alone" 'audit
 rc=0' "$(select_paths $ref/audit.md)"
