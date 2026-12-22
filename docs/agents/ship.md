@@ -29,10 +29,10 @@ Gate notes (the test catalog, `prose-budget`, `version-lines`, `stray-files`, `s
 
 ## CI
 
-Legs: bump-guard: the PR title is a Conventional Commit of a type the release run reads, and a title implying a major bump carries the `major` label; the PR body carries every `##` heading of the PR template; its `## Change outline` holds a `diff` fence or a `Shape: none, mechanical (` line, the first `diff` fence is at most 15 lines, each root line in it carries a file path, and each call node one level under a root is a word of that root's file; a diff that changes a skill's `description`, or a mechanic's usage line or `stdout:` header under a non-`feat` title, carries a `Grade:` line under `## Special things to note`; a `fix`-titled PR touching `skills/` or `docs/agents/` carries a `Fix scope:` line naming `procedure` or `domain`
-Legs: check-static: `scripts/check.sh full --skip tests` exits 0 on the head
-Legs: check-tests: `scripts/check.sh full --only tests` exits 0 in every shard
-Legs: check-full: every job of those two succeeded
+Legs: flaky-a: probe
+Legs: flaky-b: probe
+Legs: slow: probe
+Legs: agg: probe
 No-checks legal: no, no leg is path-filtered
 Push policy: Default.
 

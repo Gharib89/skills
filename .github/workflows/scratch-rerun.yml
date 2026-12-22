@@ -1,0 +1,28 @@
+name: scratch-rerun
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  flaky-a:
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$GITHUB_RUN_ATTEMPT" -gt 1
+  flaky-b:
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$GITHUB_RUN_ATTEMPT" -gt 1
+  slow:
+    runs-on: ubuntu-latest
+    steps:
+      - run: sleep 200
+  agg:
+    needs: [flaky-a, flaky-b, slow]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -c 'map_values(.result)' <<<"$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<<"$NEEDS"
