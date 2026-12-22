@@ -20,20 +20,22 @@
 #                                           A name can answer more than one row (on GitHub a
 #                                           check run and a commit status): it is green only
 #                                           when every row of it is success.
-#   host_check_job <pr> <head_sha> <name>-> {job_id,attempt,log_tail} the latest check of that
+#   host_check_job <pr> <head_sha> <name>-> {run_id,attempt,log_tail} the latest check of that
 #                                           name on the head, as the host's re-runnable job.
-#                                           attempt: how many times the job has run on this head,
-#                                           so 1 is not yet re-run. log_tail: the job log's last 40
-#                                           lines as one string, null where the log could not be
-#                                           read. A check that is no job (a commit status, a
-#                                           third-party app) or whose latest run did not fail
-#                                           answers job_id, attempt and log_tail all null. Non-zero where the host could not answer or
+#                                           run_id: the workflow run holding it. attempt: that
+#                                           run's attempt on this head, so 1 is not yet re-run.
+#                                           log_tail: the job log's last 40 lines as one string,
+#                                           null where the log could not be read. A check that is no
+#                                           job (a commit status, a third-party app) or whose latest
+#                                           run did not fail
+#                                           answers run_id, attempt and log_tail all null. Non-zero where the host could not answer or
 #                                           has no job to re-run; always non-zero on Azure DevOps,
 #                                           which has no re-run of a policy evaluation here.
 #                                           ci-wait --rerun-failed reports that as "unavailable".
-#   host_check_rerun <job_id>            (fails with {status}) re-runs that one job and its
-#                                           dependents; ci-wait calls it once per failing leg check
-#                                           whose attempt is 1. Always non-zero on Azure DevOps.
+#   host_check_rerun <run_id>            (fails with {status}) re-runs that workflow run's failed
+#                                           jobs and their dependents, refused while any job of the
+#                                           run is in progress; ci-wait calls it once per run whose
+#                                           attempt is 1. Always non-zero on Azure DevOps.
 #   host_pr_reviews <pr> <head_sha> [<full-ids-json>]
 #                                        -> {on_head:[REVIEW],all:[REVIEW],total}
 #                                           REVIEW = {id,login,state,commit_id,submitted_at,body}

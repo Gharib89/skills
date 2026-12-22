@@ -185,9 +185,9 @@ ship_unsettled_checks() { # <checks-json> <profile-body>
 
 # ship_ci_answer <checks-json> <profile-body> <head>: the checks read just now,
 # in the shape `ci-wait` answers and `run-file gate clean` grades: `status`
-# `pending` while a leg check runs or a leg has no check the profile does not
-# excuse, `checks-failed` for a red leg, `green` with a leg check and all of
-# them passing, else `no-checks`. `merge` grades a clean admission with it.
+# `checks-failed` for a red leg, `pending` while a leg check runs or a leg has no
+# check the profile does not excuse, `green` with a leg check and all of them
+# passing, else `no-checks`. `merge` grades a clean admission with it.
 ship_ci_answer() { # <checks-json> <profile-body> <head>
   local legs legal=false
   legs=$(ship_legs_json "$2") || return 2
@@ -195,8 +195,8 @@ ship_ci_answer() { # <checks-json> <profile-body> <head>
   jq -c --argjson legs "$legs" --argjson legal "$legal" --arg h "$3" "$SHIP_LEGS"'
     . as $c | [$c[] | select(isleg($legs))] as $lc
     | (if $legal then [] else $c | missing($legs) end) as $missing
-    | {status: (if any($lc[]; .status == "pending") or $missing != [] then "pending"
-                elif any($lc[]; .status != "success") then "checks-failed"
+    | {status: (if any($lc[]; .status == "failure") then "checks-failed"
+                elif any($lc[]; .status == "pending") or $missing != [] then "pending"
                 elif $lc != [] then "green" else "no-checks" end),
        head_sha: $h, checks: $c}' <<<"$1"
 }

@@ -21,21 +21,21 @@ api() {
   for a; do case $a in repos/*) p=$a ;; esac; done
   case $p in
     repos/o/r/commits/abc/check-runs) [ -z "$RUN" ] || jq -cn --arg a "$APP" --arg f "$FAILED" '{id: 55, actions: ($a == "github-actions"), failed: ($f == "1")}' ;;
-    repos/o/r/actions/jobs/55) echo 2 ;;
+    repos/o/r/actions/jobs/55) echo '{"run_id":77,"attempt":2}' ;;
     repos/o/r/actions/jobs/55/logs)
       [ -z "$LOGFAIL" ] || return 1
       # The real endpoint refuses a log carrying escape sequences unless told.
       case " $* " in *' --allow-escape-sequences '*) ;; *) echo 'the response contains terminal escape sequences; pass --allow-escape-sequences' >&2; return 1 ;; esac
       if [ -n "$LOGBODY" ]; then printf '%b\n' "$LOGBODY"; else seq 1 100; fi ;;
-    repos/o/r/actions/jobs/55/rerun) ;;
+    repos/o/r/actions/runs/77/rerun-failed-jobs) ;;
     *) echo "unexpected api call: $*" >&2; return 1 ;;
   esac
 }
 
 RUN=1
 out=$(host_check_job 7 abc 'test (ubuntu-22.04)')
-check "an Actions check answers its job, attempt and the log's last 40 lines" '55 2 40 100' \
-  "$(jq -r '[.job_id, .attempt, (.log_tail | split("\n") | length), (.log_tail | split("\n") | last)] | join(" ")' <<<"$out")"
+check "an Actions check answers its workflow run, attempt and the log's last 40 lines" '77 2 40 100' \
+  "$(jq -r '[.run_id, .attempt, (.log_tail | split("\n") | length), (.log_tail | split("\n") | last)] | join(" ")' <<<"$out")"
 check "the check is looked up by name on the head" \
   'repos/o/r/commits/abc/check-runs -X GET -f check_name=test (ubuntu-22.04) -f per_page=100' \
   "$(grep check-runs "$reqs" | sed 's/ --jq.*//')"
@@ -49,24 +49,24 @@ check "escape sequences (CSI and OSC) are stripped from the log tail" 'red|green
 LOGBODY=''
 
 LOGFAIL=1
-check "a log that cannot be read is a null tail, not a failed call" '55 null' \
-  "$(host_check_job 7 abc test | jq -r '[.job_id, .log_tail] | map(tostring) | join(" ")')"
+check "a log that cannot be read is a null tail, not a failed call" '77 null' \
+  "$(host_check_job 7 abc test | jq -r '[.run_id, .log_tail] | map(tostring) | join(" ")')"
 
 # A name can fail on its commit status while its check run passed (#1343): the
 # passing job is nothing to re-run.
 FAILED=''; : > "$reqs"
-check "a check run that did not fail answers nulls" '{"job_id":null,"attempt":null,"log_tail":null}' "$(host_check_job 7 abc test | jq -c .)"
+check "a check run that did not fail answers nulls" '{"run_id":null,"attempt":null,"log_tail":null}' "$(host_check_job 7 abc test | jq -c .)"
 check "and reads no job" 1 "$(wc -l < "$reqs")"
 FAILED=1
 
 APP=some-ci; : > "$reqs"
-check "a check no Actions job wrote answers nulls" '{"job_id":null,"attempt":null,"log_tail":null}' "$(host_check_job 7 abc test | jq -c .)"
+check "a check no Actions job wrote answers nulls" '{"run_id":null,"attempt":null,"log_tail":null}' "$(host_check_job 7 abc test | jq -c .)"
 check "and reads no job" 1 "$(wc -l < "$reqs")"
 
 RUN=''
 host_check_job 7 abc test >/dev/null; check_rc "a name no check run carries is no job" 1 $?
 
-: > "$reqs"; host_check_rerun 55; check_rc "the re-run writes" 0 $?
-check "as a POST to that one job's rerun" '-X POST repos/o/r/actions/jobs/55/rerun' "$(cat "$reqs")"
+: > "$reqs"; host_check_rerun 77; check_rc "the re-run writes" 0 $?
+check "as a POST that re-runs the run's failed jobs" '-X POST repos/o/r/actions/runs/77/rerun-failed-jobs' "$(cat "$reqs")"
 
 finish

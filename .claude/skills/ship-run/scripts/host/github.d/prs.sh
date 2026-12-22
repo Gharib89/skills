@@ -99,7 +99,8 @@ host_pr_checks() { # <pr> <head_sha>
 
 # The re-runnable job behind a check: an Actions job's id is its check run's id,
 # so the latest check run of that name on the head names the job, and the job
-# says how many times it has run (run_attempt, 1 until a re-run). A check run
+# names its workflow run and that run's attempt (run_attempt, 1 until a re-run of
+# any job of the run: a re-run copies the others into the new attempt). A check run
 # some other app wrote is no Actions job, and its id would 404 on the jobs
 # routes, so it answers nulls rather than failing: there is nothing to re-run,
 # which is not the host being down. Nor is one that did not fail: its name can
@@ -107,17 +108,17 @@ host_pr_checks() { # <pr> <head_sha>
 # why the check failed, so a log that cannot be read (expired, still running)
 # leaves log_tail null and does not fail the call.
 host_check_job() { # <pr> <head_sha> <name>
-  local cr id attempt log esc bel
+  local cr id job log esc bel
   esc=$(printf '\033') bel=$(printf '\007')
   # paged: the check_name filter leaves that one check's reruns, and max_by(.id) wants the newest
   cr=$(api "$R/commits/$2/check-runs" -X GET -f "check_name=$3" -f per_page=100 \
     --jq '.check_runs | max_by(.id) // empty | {id, actions: (.app.slug == "github-actions"), failed: (.conclusion | IN(null, "success", "neutral", "skipped") | not)}') || return 1
   [ -n "$cr" ] || return 1
   if ! jq -e '.actions and .failed' <<<"$cr" >/dev/null; then
-    printf '{"job_id":null,"attempt":null,"log_tail":null}\n'; return 0
+    printf '{"run_id":null,"attempt":null,"log_tail":null}\n'; return 0
   fi
   id=$(jq -r .id <<<"$cr")
-  attempt=$(api "$R/actions/jobs/$id" --jq .run_attempt) || return 1
+  job=$(api "$R/actions/jobs/$id" --jq '{run_id, attempt: .run_attempt}') || return 1
   # A job log carries colour codes, which the endpoint refuses to hand over
   # unless asked; they are stripped (CSI, then OSC ended by BEL; the C locale,
   # since `[@-~]` is no byte range in a UTF-8 one) so the tail is
@@ -125,12 +126,14 @@ host_check_job() { # <pr> <head_sha> <name>
   if log=$(api "$R/actions/jobs/$id/logs" --allow-escape-sequences 2>/dev/null); then
     log=$(printf '%s\n' "$log" | tail -n 40 | LC_ALL=C sed -e "s/$esc\][^$bel]*$bel//g" -e "s/$esc\[[0-9;?]*[@-~]//g")
   else log=; fi
-  jq -n --argjson id "$id" --argjson a "$attempt" --arg l "$log" \
-    '{job_id: $id, attempt: $a, log_tail: (if $l == "" then null else $l end)}'
+  jq -n --argjson j "$job" --arg l "$log" \
+    '$j + {log_tail: (if $l == "" then null else $l end)}'
 }
-# Re-runs the one job, not the whole workflow run, so a leg's other jobs keep
-# their results. Nothing on success, the status on failure, like every write.
-host_check_rerun() { _gh_write -X POST "$R/actions/jobs/$1/rerun"; } # <job_id>
+# Re-runs the workflow run's failed jobs and the jobs that depend on them; the
+# rest keep their results. Not one job at a time: the first such re-run puts the
+# whole run in progress, and GitHub refuses the next with a 403. Nothing on
+# success, the status on failure, like every write.
+host_check_rerun() { _gh_write -X POST "$R/actions/runs/$1/rerun-failed-jobs"; } # <run_id>
 
 # `on_head` is keyed to the current head (a review on an older commit does not
 # count), which poll-pr's default head rule reads; `all` carries every round

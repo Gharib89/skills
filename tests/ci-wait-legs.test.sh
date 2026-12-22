@@ -80,6 +80,22 @@ check_rc "Legs: None. with a red unlisted check is no-checks" 0 "$rc"
 check "no-checks, the red check unlisted" 'no-checks ["codeql"]' \
   "$(jq -r '[.status, (.non_leg_failing | tojson)] | join(" ")' <<<"$out")"
 
+# --- the first failed leg answers (#1689) ---------------------------------------
+
+reset; ans 1 "$(rows "$(row test failure)" "$(row lint pending)" "$(row codeql pending)")"
+out=$(ci "$two" --timeout 5); rc=$?
+check_rc "a failed leg check ends the wait beside a pending one" 1 "$rc"
+check "checks-failed, naming the pending leg check and no other" 'checks-failed ["test"] ["lint"]' \
+  "$(jq -r '[.status, (.failing | tojson), (.pending_legs | tojson)] | join(" ")' <<<"$out")"
+check "after one read of the checks" 1 "$(count host_pr_checks)"
+
+reset; ans 1 "$(rows "$(row test pending)" "$(row lint success)" "$(row codeql failure)")"
+ans 2 "$(rows "$(row test success)" "$(row lint success)" "$(row codeql failure)")"
+out=$(ci "$two" --timeout 20); rc=$?
+check_rc "a failed check outside the legs ends no wait while a leg is pending" 0 "$rc"
+check "green, no leg pending, after the leg completed" 'green [] ["codeql"] 2' \
+  "$(jq -r '[.status, (.pending_legs | tojson), (.non_leg_failing | tojson)] | join(" ")' <<<"$out") $(count host_pr_checks)"
+
 # --- a leg no check names ------------------------------------------------------
 
 reset; ans 1 "$(rows "$(row test success)")"
@@ -212,14 +228,14 @@ check "refused after one read" 1 "$(count host_pr_get)"
 # --- --rerun-failed ------------------------------------------------------------
 
 reset; ans 1 "$(rows "$(row test failure)" "$(row lint success)")"
-echo '{"job_id":9,"attempt":1,"log_tail":"boom"}' > "$SHIP_FAKE/host_check_job.1.json"
+echo '{"run_id":9,"attempt":1,"log_tail":"boom"}' > "$SHIP_FAKE/host_check_job.1.json"
 out=$(ci "$two" --timeout 5 --rerun-failed); rc=$?
 check_rc "a failing leg stays exit 1 after its re-run" 1 "$rc"
 check "the first attempt is re-run once" '[{"name":"test","rerun":true,"attempt":1,"log_tail":"boom"}]' "$(jq -c .rerun <<<"$out")"
-check "with exactly one host write" "host_check_rerun	9" "$(grep '^host_check_rerun' "$SHIP_FAKE/calls")"
+check "with exactly one host write, naming the job's workflow run" "host_check_rerun	9" "$(grep '^host_check_rerun' "$SHIP_FAKE/calls")"
 check "the job was read for the failing leg on the head" "host_check_job	7	deadbee	test" "$(grep '^host_check_job' "$SHIP_FAKE/calls")"
 
-echo '{"job_id":9,"attempt":2,"log_tail":"boom again"}' > "$SHIP_FAKE/host_check_job.1.json"
+echo '{"run_id":9,"attempt":2,"log_tail":"boom again"}' > "$SHIP_FAKE/host_check_job.1.json"
 : > "$SHIP_FAKE/calls"
 out=$(ci "$two" --timeout 5 --rerun-failed)
 check "a second call on the same head does not re-run" '[{"name":"test","rerun":false,"attempt":2,"log_tail":"boom again"}]' "$(jq -c .rerun <<<"$out")"
@@ -234,6 +250,51 @@ out=$(ci "$two" --timeout 5 --rerun-failed); rc=$?
 check "a host that cannot read the job answers unavailable" '"unavailable" 1' "$(jq -c .rerun <<<"$out") $rc"
 check "and writes nothing then" 0 "$(count host_check_rerun)"
 
+# GitHub refuses a re-run while any job of the workflow run is in progress, and
+# one re-run gives every job of that run a new attempt (measured, #1689): so the
+# flag waits the pending legs out, then writes once per run.
+job() { printf '{"run_id":%s,"attempt":%s,"log_tail":"boom"}\n' "$2" "$3" > "$SHIP_FAKE/host_check_job.$1.json"; }
+reruns() { jq -r '[.rerun[] | .name + "=" + (.rerun | tostring)] | join(" ")' <<<"$1"; }
+reset; ans 1 "$(rows "$(row test failure)" "$(row lint pending)")"; ans 2 "$(rows "$(row test failure)" "$(row lint failure)")"
+job 1 9 1
+out=$(ci "$two" --timeout 20 --rerun-failed); rc=$?
+check_rc "--rerun-failed waits out a pending leg check before it answers" 1 "$rc"
+check "with no leg pending, two failed jobs of one run both re-run" 'checks-failed [] lint=true test=true' \
+  "$(jq -r '[.status, (.pending_legs | tojson)] | join(" ")' <<<"$out") $(reruns "$out")"
+check "in one write, after two reads of the checks" 'host_check_rerun	9 2' "$(grep '^host_check_rerun' "$SHIP_FAKE/calls") $(count host_pr_checks)"
+
+reset; ans 1 "$(rows "$(row test failure)" "$(row lint failure)")"; job 1 8 1; job 2 9 2
+out=$(ci "$two" --timeout 5 --rerun-failed)
+check "failed jobs of two runs are judged each by its own run's attempt" 'lint=true test=false host_check_rerun	8' \
+  "$(reruns "$out") $(grep '^host_check_rerun' "$SHIP_FAKE/calls")"
+
+reset; ans 1 "$(rows "$(row test failure)" "$(row lint failure)")"; job 1 9 1
+: > "$SHIP_FAKE/host_check_rerun.1.fail"; echo 403 > "$SHIP_FAKE/host_check_rerun.1.status"
+out=$( cd "$two" && SHIP_CI_WAIT_GRACE=1 bash "$mech" 7 --interval 1 --timeout 5 --rerun-failed 2>"$work/err" ); rc=$?
+check_rc "a re-run the host refuses leaves checks-failed" 1 "$rc"
+check "and says on stderr to call again" 1 "$(grep -c '^re-run refused for lint, test: .*call again with --rerun-failed' "$work/err")"
+check "no job of the run is reported re-run, after one write" 'lint=false test=false 1' "$(reruns "$out") $(count host_check_rerun)"
+check "each still on its first attempt" '[1,1]' "$(jq -c '[.rerun[].attempt]' <<<"$out")"
+echo '{}' > "$SHIP_FAKE/host_check_rerun.2.json"
+out=$(ci "$two" --timeout 5 --rerun-failed)
+check "so a later call still has the one re-run to make" 'lint=true test=true' "$(reruns "$out")"
+
+# Azure DevOps reads through the same wait: the early answer is the same, and
+# its adapter has no job to re-run, so the flag answers "unavailable". The two
+# re-run functions are the real adapter's, over the fake's reads.
+{ printf 'source %q\n' "$PWD/tests/host-fake.sh"; grep -E '^host_check_(job|rerun)\(\)' skills/ship-run/scripts/host/ado.d/threads-and-lists.sh; } > "$work/ado-host.sh"
+check "the Azure DevOps adapter defines both re-run functions" 3 "$(wc -l < "$work/ado-host.sh")"
+adoci() { SHIP_HOST_ADAPTER=$work/ado-host.sh ci "$ado" "$@"; }
+ado=$work/ado; repo "$ado" $'Legs:\ntest: npm test\nlint: ruff' no
+git -C "$ado" remote set-url origin https://dev.azure.com/org/proj/_git/repo
+reset; ans 1 "$(rows "$(row test failure)" "$(row lint pending)")"
+out=$(adoci --timeout 5)
+check "an Azure DevOps PR answers at the first failed leg check" 'checks-failed ["lint"]' \
+  "$(jq -r '[.status, (.pending_legs | tojson)] | join(" ")' <<<"$out")"
+reset; ans 1 "$(rows "$(row test failure)" "$(row lint pending)")"; ans 2 "$(rows "$(row test failure)" "$(row lint success)")"
+out=$(adoci --timeout 20 --rerun-failed)
+check "and has no re-run to make, once no leg is pending" '"unavailable"' "$(jq -c .rerun <<<"$out")"
+
 # --- a name the host answers twice (#1343) -------------------------------------
 
 # GitHub answers a check run and a commit status of one name as two rows: a red
@@ -244,7 +305,7 @@ out=$(ci "$two" --timeout 5); rc=$?
 check_rc "a red row beside a green row of its name fails the leg" 1 "$rc"
 check "checks-failed on that name" 'checks-failed ["test"]' "$(jq -r '[.status, (.failing | tojson)] | join(" ")' <<<"$out")"
 reset; ans 1 "$(rows "$(row test failure)" "$(row test failure)" "$(row lint success)")"
-echo '{"job_id":9,"attempt":1,"log_tail":"boom"}' > "$SHIP_FAKE/host_check_job.1.json"
+echo '{"run_id":9,"attempt":1,"log_tail":"boom"}' > "$SHIP_FAKE/host_check_job.1.json"
 out=$(ci "$two" --timeout 5 --rerun-failed)
 check "a name failing in both rows is listed and re-run once" '["test"] 1' "$(jq -c .failing <<<"$out") $(count host_check_rerun)"
 
