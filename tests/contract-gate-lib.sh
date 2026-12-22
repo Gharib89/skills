@@ -34,9 +34,13 @@ no_skills=$fixture/no-skills; mkdir -p "$no_skills"
 
 # Run the checker once and leave its exit code in `rc` and its stdout in `out`,
 # which is what every assertion below reads. A case about the real skills tree
-# names it. A fixture that failed to build is no directory, and the checker would
-# read an empty argument as the real mechanics and pass.
-run() { [ -d "$1" ] || { echo "no mechanics directory: '$1'" >&2; exit 2; }; out=$(bash scripts/contract-check.sh "$1" "${2:-$no_skills}" 2>/dev/null); rc=$?; }
+# names it. A fixture that failed to build leaves an empty argument, which the
+# checker would read as the real tree, and pass.
+run() { # <mechanics dir> [<skills dir>]
+  local sk=${2-$no_skills}
+  [ -n "$1" ] && [ -n "$sk" ] || { echo "a fixture was not built: mechanics '$1', skills '$sk'" >&2; exit 2; }
+  out=$(bash scripts/contract-check.sh "$1" "$sk" 2>/dev/null); rc=$?
+}
 
 # 0 when the last run's stdout contains this line, for a fixture that trips more
 # than one check and whose whole stdout is therefore not one assertion's
@@ -44,6 +48,6 @@ run() { [ -d "$1" ] || { echo "no mechanics directory: '$1'" >&2; exit 2; }; out
 named() { case $out in *"$1"*) printf 0 ;; *) printf 1 ;; esac; }
 
 # A mechanics directory with no mechanic in it: checks 1, 2, 4 and 5 have
-# nothing of their own to read, so the verdict is check 3's alone, which is the
-# only check a `small_skills` fixture mutates.
+# nothing of their own to read, so the verdict is that of the checks that scan the
+# skills tree.
 inert=$(copy_mechanics inert)

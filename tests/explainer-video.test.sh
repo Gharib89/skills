@@ -120,6 +120,7 @@ if [ -n "$part" ]; then
   for ((i = part - 1; i < ${#files[@]}; i += parts)); do kept+=("${files[i]}"); done
   # The parts run beside each other, so together they take the workers one
   # `node --test` takes by default (the cores less one), at least two each.
+  # `node_suite` hands node every argument after the case name.
   jobs=$(( ($(nproc 2>/dev/null || echo 4) + parts - 2) / parts ))
   node_suite "node --test tests/explainer-video, part $part of $parts" --test-concurrency="$(( jobs > 2 ? jobs : 2 ))" "${kept[@]}"
 else

@@ -50,7 +50,7 @@ check_rc "a marker past the header's first 60 lines does not count" 1 "$rc"
 # no other. The whole directory is tests/contract-gate.test.sh's first case.
 d=$(copy_mechanics listed base-fresh select tooling list-prs prepare dropped-lines)
 run "$d"
-check_rc "the real mechanics, listed ones unedited, pass" 0 "$rc"
+check_rc "ship's listed mechanics pass unedited" 0 "$rc"
 
 # A file planted in the real home and XDG directories is not readable by a bare
 # invocation the check makes.

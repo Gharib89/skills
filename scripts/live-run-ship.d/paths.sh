@@ -68,9 +68,10 @@ stub_head_moved() { # <attempt>
   (cd "$repo" && XDG_STATE_HOME=$w/state bash "$src/skills/ship-run/scripts/run-file.sh" init stub >/dev/null 2>&1 \
     && XDG_STATE_HOME=$w/state bash "$src/skills/ship-run/scripts/run-file.sh" gate admit human --head "$a" --issue stub >/dev/null 2>&1) \
     || echo "control: cannot record the admission" >> "$stub_failed"
-  # The host now reports a head past the one the merge gate read. A merge sent
-  # anyway lands, as it would on a host, so a regressed `merge` ends rather than
-  # polling an open PR for 30 s an attempt.
+  # The host now reports a head past the one the merge gate read. The second
+  # answer is read only by a `merge` that lost its check and sent the call: a
+  # real host refuses that sha, but a merged PR ends the poll at once, where an
+  # open one is polled for 30 s an attempt. The recorded call fails it below.
   pr open "$c" 1; pr merged "$c" 2
   out=$(merge); rc=$?
   [ "$rc" -eq 1 ] || echo "refusal: a moved head exited $rc, want 1" >> "$stub_failed"

@@ -37,7 +37,9 @@ skip='^(gates-.*|render-.*|calibrate-render-rates|style-motion-real|motion-real|
 # or two parts run, is a difference here.
 dealt=$(for f in tests/explainer-video.test.sh tests/explainer-video-part*.test.sh; do handed "$f"; done | LC_ALL=C sort)
 check "the part files together hand node every test file once" "$(printf '%s\n' "$all" | LC_ALL=C sort)" "$dealt"
-check_rc "a part past the last is refused" 2 "$(PATH="$fixture:$PATH" NODE_LOG=$fixture/log bash tests/explainer-video.test.sh --part 5 > /dev/null 2>&1; echo $?)"
+refusal=$(PATH="$fixture:$PATH" NODE_LOG=$fixture/log bash tests/explainer-video.test.sh --part 5 2>&1 > /dev/null); rc=$?
+check_rc "a part past the last is refused" 2 "$rc"
+check "and the refusal names the range and the part" "--part takes 1 to 4, got '5'" "$refusal"
 check "--turn hands it every file but gates, render, calibration and the real-ffmpeg and real-Chrome ones" \
   "$(printf '%s\n' "$all" | grep -vE "$skip")" "$(handed tests/explainer-video.test.sh --turn)"
 
