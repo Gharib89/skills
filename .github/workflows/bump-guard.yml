@@ -25,8 +25,8 @@ name: bump-guard
 # to a `Fix scope:` line in its body. `scripts/check-fix-scope.sh` is that rule,
 # driven by `tests/fix-scope.test.sh`.
 #
-# Not path-filtered, so it reports on every PR and is one of the profile's two
-# CI legs, beside `check-full`.
+# Not path-filtered, so it reports on every PR and is one of the profile's CI
+# legs, beside the three of `check-full.yml`.
 
 on:
   pull_request:

@@ -1,6 +1,6 @@
 # Copilot instructions
 
-This repo is the source of a set of shared agent skills written in Markdown, bash and JavaScript. The checks are `scripts/local-gate.sh`, the `check-full` workflow (`scripts/check.sh full` on the PR head), the `bump-guard` workflow over the PR title and body, and your review.
+This repo is the source of a set of shared agent skills written in Markdown, bash and JavaScript. The checks are `scripts/local-gate.sh`, the `check-full` workflow (`scripts/check.sh full` on the PR head, split into a static job and test shards), the `bump-guard` workflow over the PR title and body, and your review.
 
 Review against [docs/contributing/coding-standards.md](../docs/contributing/coding-standards.md), the one source of the rules here. Read its reviewer section whole, then the standards file it routes each path in the diff to; every rule a finding cites lives there, with its exceptions.
 

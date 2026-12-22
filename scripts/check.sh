@@ -5,6 +5,12 @@
 #   scripts/check.sh turn [<file>...] typecheck and affected tests; default
 #                                     file set: every uncommitted change
 #   scripts/check.sh full             the whole repo
+#   scripts/check.sh full --only <row>   that FULL_ROWS row alone
+#   scripts/check.sh full --skip <row>   everything `full` runs but that row
+#
+# CI's `check-full` workflow splits `full` with the last two: the test shards
+# take the `tests` row, and the static job everything else, so a check added to
+# the block below runs in CI with no edit there.
 #
 # stdout: one JSON line {"rung","verdict","checks":{<name>:<status>}}, status
 #         pass | fail | unavailable | skipped | over-budget
@@ -87,7 +93,7 @@ EXCLUDED='tests/fixtures/
 rung=${1:-}
 case $rung in
   edit | turn | full) shift ;;
-  *) printf 'usage: check.sh edit <file>... | turn [<file>...] | full\n' >&2; exit 2 ;;
+  *) printf 'usage: check.sh edit <file>... | turn [<file>...] | full [--only <row> | --skip <row>]\n' >&2; exit 2 ;;
 esac
 root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "check.sh: not in a git repo" >&2; exit 2; }
 cd "$root" || exit 2
@@ -353,12 +359,23 @@ collect() {
   done
 }
 
+# [--only <row> | --skip <row>]. An unknown row is refused: a renamed one would
+# otherwise leave a CI job passing over nothing.
 rung_full() {
-  local row name
+  local row name only='' skip='' known=''
+  if [ "$#" -gt 0 ]; then
+    case "$#:$1" in 2:--only) only=$2 ;; 2:--skip) skip=$2 ;; esac
+    while IFS= read -r row; do
+      [ "${row%%|*}" = "$only$skip" ] && known=$only$skip
+    done <<EOF
+$FULL_ROWS
+EOF
+    [ -n "$known" ] || { printf 'check.sh: full takes --only <row> or --skip <row>, a name in FULL_ROWS\n' >&2; exit 2; }
+  fi
   # The runner first and alone: a hook in fix mode rewrites files the rows read.
-  [ -n "$FULL_RUN" ] && { spawn runner check runner . "$FULL_RUN"; wait; }
+  [ -z "$only" ] && [ -n "$FULL_RUN" ] && { spawn runner check runner . "$FULL_RUN"; wait; }
   while IFS= read -r row; do
-    [ -n "$row" ] || continue
+    { [ -n "$row" ] && [ -z "$only" ]; } || continue
     name=${row#*|}
     spawn "${name%%|*}" run_row "$row"
   done <<EOF
@@ -367,6 +384,7 @@ EOF
   while IFS= read -r row; do
     [ -n "$row" ] || continue
     name=${row%%|*}
+    if [ "$name" = "$skip" ] || { [ -n "$only" ] && [ "$name" != "$only" ]; }; then continue; fi
     if [ "${CLAUDE_CODE_REMOTE:-}" = true ]; then
       case " $LOCAL_ONLY " in *" $name "*) spawn "$name" record "$name" skipped; continue ;; esac
     fi
