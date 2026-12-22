@@ -99,6 +99,20 @@ check "an other skill whose head differs from its old ref is offered at the head
   '[{"skill":"grilling","source":"o/r","old_ref":"'$A'","head":"'$D'","install":"npx skills@1.8.1 add o/r#'$D' --skill grilling --agent claude-code codex -y </dev/null"}]' \
   "$(jq -c .others <<<"$out")"
 
+# Any source-repo skill's composes line pins, not only Ship's and setup-skills',
+# and a skill gone at the upstream head is reported with no install line.
+d=$tmp/pins
+mkdir -p "$d" && git -C "$d" init -q && git -C "$d" config user.email t@t && git -C "$d" config user.name t
+skill "$d" setup-project 1.0.0 "o/r#$A:setup-x"
+lock "$d" '{"setup-project": {"source": "Gharib89/skills"}, "setup-x": {"source": "o/r", "ref": "'$A'"}, "gone": {"source": "o/r", "ref": "'$A'"}}'
+git -C "$d" add -A && git -C "$d" commit -qm old
+echo '{"heads": {"setup-x": "'$C'"}, "unreachable": [], "deleted": [{"skill": "gone", "head": "'$C'"}]}' > "$tmp/heads-pins.json"
+out2=$(bash "$plan" "$d" "$tmp/heads-pins.json")
+check "a skill setup-project pins is composed at its pin and never offered" '[["setup-x","'$A'"]] []' \
+  "$(jq -r '"\([.composed[] | [.skill, .pin]] | tojson) \(.others | tojson)"' <<<"$out2")"
+check "a skill deleted upstream is a deleted row with no install line" \
+  '[{"skill":"gone","source":"o/r","old_ref":"'$A'","head":"'$C'"}]' "$(jq -c .deleted <<<"$out2")"
+
 # The CLI's version 1 to 2 lock migration blanks the computedHash of every
 # entry it did not just install. Each blank entry with a ref, outside the
 # source repo and the composed set (step 4 re-installs those), is re-added at
