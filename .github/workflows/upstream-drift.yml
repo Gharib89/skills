@@ -34,7 +34,7 @@ jobs:
       # The issue's labels are only ever set when it is filed: a
       # `ready-for-human` on it is the owner's, after a run held a pin back.
       # Its Kind is the title type update-skills gives the run that ships it:
-      # `enhancement` where a skill ship composes drifted (`feat(ship-run)`),
+      # `enhancement` where a composed skill drifted (such as `feat(ship-run)`),
       # `chore` where only `others` rows moved (`chore(skills)`).
       # heads skips heygen-com/hyperframes (hyperframes, hyperframes-cli,
       # media-use): its header says why. Their pins move on a hand refresh.
@@ -53,6 +53,7 @@ jobs:
           rc=0
           "$U/heads.sh" . --skip-source heygen-com/hyperframes > "$t/heads.json" || rc=$?
           jq -r '.unreachable[]? | "- drift not checked: \(.skill): \(.error)"' "$t/heads.json" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.deleted[]? | "- deleted upstream: \(.skill), at \(.head)"' "$t/heads.json" >> "$GITHUB_STEP_SUMMARY"
           [ "$rc" -eq 0 ] || exit "$rc"
           "$U/plan.sh" . "$t/heads.json" > "$t/plan.json"
           n=$(gh api --paginate "repos/$REPO/issues?state=open&per_page=100" \
