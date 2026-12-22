@@ -185,23 +185,7 @@
 #   gate read: {run_file, verdict, head, gates, current, behind}; gates is null
 #     for a record made without one; behind is null where git cannot count the
 #     commits between the recorded head and <sha>
-#   gate summary: {clean, head, held_by[], criteria_recorded, unmet_criteria[],
-#     unmet_criteria_line (`unverified: ...` where no `## Criteria` was read),
-#     clean_gate_held_by_line, handoff, audit, closing_line}, `gate clean`'s
-#     evaluation (exit 0 clean, 1 held) of the head `read-pr <pr>` returns and
-#     the `ci-wait.json` `ci-wait --save` wrote beside the Run file; the merge
-#     summary's `Unmet criteria` and `Clean gate held by` lines are its two
-#     `_line` fields, the unattended hand-back's last line its `closing_line`.
-#     It refuses, naming the step to run, with exit 2 and {error, closing_line}
-#     where that answer, the head or the main checkout's ship profile cannot be
-#     read. held_by lists every hold; its `_line` reads the local checks one CI
-#     cause holds as one entry. handoff is {reason, remedy} on an open PR that
-#     `merge` would refuse this run `cloud-sandbox` or `codex-runtime`, else
-#     null. audit is null except on an audit's Run file (`ship-audit-pr-<pr>`),
-#     where it is the verdict's audit section: {blockers[], weigh[], stays[],
-#     blockers_line, weigh_line, stays_line}, from the `## Audit` lines
-#     `Blocker:`, `Weigh:` and `Stays:`, each suite flaky at the head added to
-#     weigh; a `_line` is `none` on an empty list.
+#   gate summary: lib/run-file-gate-summary.sh's header
 #   close 5 refuses while a `## Criteria` entry has no `Criterion <n>:` line or
 #     its last line is a `not met` whose reason is a placeholder (pending, todo,
 #     tbd, later, wip, open or unknown): one that settles later is written

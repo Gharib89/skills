@@ -2,6 +2,27 @@
 # Run-file mechanic: the merge-gate summary. Sourced by run-file-verbs-gate.sh for
 # `gate summary` alone, after ../run-file.sh has sourced gate_clean; never run.
 # shellcheck disable=SC2154 # shares the globals of run-file.sh (file, head)
+#
+#   run-file gate summary <pr> <where>
+#
+# `gate clean`'s evaluation of the head `read-pr <pr>` returns and the
+# `ci-wait.json` `ci-wait --save` wrote beside the Run file. The merge summary's
+# `Unmet criteria` and `Clean gate held by` lines are its two `_line` fields, the
+# unattended hand-back's last line its `closing_line`.
+#
+# stdout: {clean, head, held_by[], criteria_recorded, unmet_criteria[],
+#   unmet_criteria_line (`unverified: ...` where no `## Criteria` was read),
+#   clean_gate_held_by_line, handoff, audit, closing_line}; {error, closing_line}
+#   on exit 2. held_by lists every hold; its `_line` reads the local checks one
+#   CI cause holds as one entry. handoff is {reason, remedy} on an open PR that
+#   `merge` would refuse this run `cloud-sandbox` or `codex-runtime`, else null.
+#   audit is null except on an audit's Run file (`ship-audit-pr-<pr>`), where it
+#   is the verdict's audit section: {blockers[], weigh[], stays[], blockers_line,
+#   weigh_line, stays_line}, from the `## Audit` lines `Blocker:`, `Weigh:` and
+#   `Stays:`, each suite flaky at the head added to weigh; a `_line` is `none` on
+#   an empty list.
+# exit: 0 clean · 1 held · 2 the saved ci-wait answer, the head or the main
+#   checkout's ship profile cannot be read, the error naming the step to run
 
 # The merge-gate summary's two gate-derived lines, from the clean gate's own
 # evaluation of the PR's head: the final `ci-wait` JSON the run saved beside the
