@@ -8,12 +8,13 @@
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
+source skills/ship-run/scripts/_lib.sh
 
 wf=.github/workflows/check-full.yml
 d=$(mktemp -d) || exit 2
 trap 'rm -rf "$d"' EXIT
 
-jobs=$(awk '/^jobs:$/ { on = 1; next } on && /^  [a-z][a-z-]*:$/ { sub(/:$/, ""); print $1 }' "$wf")
+jobs=$(awk '/^jobs:$/ { on = 1; next } on && /^  [^ #]/ { sub(/:.*/, ""); print $1 }' "$wf")
 # <job>: the job's block, comments dropped.
 job() { awk -v j="  $1:" '$0 == j { on = 1; next } on && /^  [^ #]/ { exit } on && !/^ *#/' "$wf"; }
 
@@ -25,6 +26,9 @@ check "the aggregator needs every other job" \
   "$(job check-full | sed -n 's/^    needs: \[\(.*\)\]$/\1/p')"
 check "the aggregator runs whatever its jobs answered" 1 "$(job check-full | grep -cx '    if: always()')"
 check "one shard's failure stops no other" 1 "$(job check-tests | grep -cx '      fail-fast: false')"
+for j in check-static check-tests; do
+  check "$j is neither conditional nor allowed to fail" 0 "$(job "$j" | grep -cE '^ *(- )?(if|continue-on-error):')"
+done
 check "a newer push cancels the older run" 1 "$(grep -cx '  cancel-in-progress: true' "$wf")"
 check "no job renames itself, so its id is its check's name" 0 "$(grep -cE '^    name:' "$wf")"
 
@@ -36,7 +40,7 @@ check "the matrix numbers its shards from 1 with no gap" "$(seq 1 "$total" | pas
 check "a shard job takes its number from the matrix and the count from its size" 1 \
   "$(job check-tests | grep -cxF '          SHIP_TEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}')"
 
-legs=$(sed -n 's/^Legs: \([^:]*\): .*/\1/p' docs/agents/ship.md)
+legs=$(ship_profile_legs "$(cat docs/agents/ship.md)")
 for j in $jobs; do
   check "the ship profile names $j as a leg" 1 "$(grep -cx -- "$j" <<<"$legs")"
 done
@@ -89,7 +93,7 @@ for bad in 'full --only gone' 'full --skip gone' 'full --only' 'full tests' 'ful
 done
 
 # --- the aggregator over GitHub's answers ---------------------------------------
-job check-full | awk '/^        run: \|$/ { on = 1; next } on && !/^          / { on = 0 } on { print substr($0, 11) }' > "$d/verdict.sh"
+step_script "$wf" '- name: Fail unless every job this one needs succeeded' > "$d/verdict.sh"
 verdict() { # <check-static's result> <check-tests' result> -> the step's exit code
   NEEDS=$(jq -cn --arg s "$1" --arg t "$2" '{"check-static": {result: $s, outputs: {}}, "check-tests": {result: $t, outputs: {}}}') \
     bash -eo pipefail "$d/verdict.sh" >"$d/verdict.out" 2>&1
