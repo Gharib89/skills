@@ -51,12 +51,12 @@ which ship produced it.
   before `run-file init`, read [audit.md](reference/audit.md).
 
 Without `--unattended` the run is **attended**: any needed human action stops
-and asks, and the claim holds while it waits. **Preparation**, only in a **cloud
-sandbox** ([its marker](reference/runtime-map.md)) or an unattended run:
-`prepare` (`--unattended` in that lane), before `run-file init`, runs `tooling
---install` then the profile's `## Cloud lane` `Bootstrap:`. A `failed` step
-stops the run, no claim, with its tail: `tooling` as `host-unreachable`,
-`bootstrap` as `bootstrap-failed`.
+and asks, and the claim holds while it waits. **Preparation**, before
+`run-file init`, only in a **cloud sandbox** (`Cloud-sandbox marker` in
+[runtime-map.md](reference/runtime-map.md)) or with `--unattended`: `prepare`,
+plus that flag if given, runs `tooling --install` then the profile's `## Cloud
+lane` `Bootstrap:`. A `failed` step stops the run, no claim, with its tail:
+`tooling` as `host-unreachable`, `bootstrap` as `bootstrap-failed`.
 
 ## Compose, don't reinline
 
@@ -140,8 +140,8 @@ landed or is skipped in one line.
 **5 · Local gate.** `base-fresh`, any `carry-check`, then the gate, per
 [verify.md](reference/verify.md#phase-5-the-local-gate).
 **Done when:** `base-fresh` answered `fresh: true` and `fetched: true` (`false`:
-the fetch failed; re-run), any `carry-check` `ok: true`, and the recorded
-verdict reads `verdict: pass` with `gates.secrets` present.
+the fetch failed; re-run), `carry-check` `ok: true` where `Carry:` names
+files, and the recorded verdict reads `verdict: pass` with `gates.secrets` present.
 
 **6 · Open PR.** `open-pr`, then `reflect`, per
 [pr-body.md](reference/pr-body.md#opening-it).

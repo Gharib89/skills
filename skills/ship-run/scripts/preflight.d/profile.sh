@@ -34,18 +34,15 @@ else
   # The run-wide counts under `## Reviewers`: the phase-4 loop's bound and the
   # minutes a subagent call may run (#1458). A value that is not a count stops
   # the run here, its field null.
-  # reviewers_count <var> <label> <unit>: sets <var> to the count, or leaves it
-  # null and adds a reason.
+  # reviewers_count <var> <label>: sets <var> to the count, or leaves it null
+  # and adds a reason.
   reviewers_count() {
-    local value max
-    if value=$(ship_reviewers_count "$2" "$profile"); then printf -v "$1" '%s' "$value"
-    else
-      max=$(ship_reviewers_count_max "$2")
-      reasons+=("profile invalid: $2: $value is not a whole number of $3, 1 or more${max:+ and at most $max}")
-    fi
+    local answer
+    if answer=$(ship_reviewers_count "$2" "$profile"); then printf -v "$1" '%s' "$answer"
+    else reasons+=("profile invalid: $2: $answer"); fi
   }
-  reviewers_count self_review_cap "Self-review cap" rounds
-  reviewers_count subagent_limit "Subagent limit" minutes
+  reviewers_count self_review_cap "Self-review cap"
+  reviewers_count subagent_limit "Subagent limit"
 
   # The optional cloud-lane merge line, which `merge` reads as yes or no. Any
   # other word is refused rather than read as the default no: a typo there would

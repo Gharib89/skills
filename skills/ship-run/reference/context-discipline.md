@@ -125,10 +125,8 @@ all ten from init's `items` in one parallel turn, then set phase 0 to its
 `close` and `skip` flip one phase, each returning the `mirror` its task takes.
 `run-file tasks` answers all ten with their `mirror`, the open phase's `read`,
 and preflight's `self_review_cap` and `subagent_limit`: set the list from it
-after a context summary, a resume or a rebuilt
-record. A
-Verification whose `Applies when:` you judged false takes `close 3 --result
-<name>=n/a`. One the PR adds to the profile, at any phase, owes a result
+after a context summary, a resume or a rebuilt record. A Verification whose
+`Applies when:` you judged false takes `close 3 --result <name>=n/a`. One the PR adds to the profile, at any phase, owes a result
 too: `close 3` takes it even after phase 3 has closed or been skipped, never
 `skip 3`, which settles only those init named. A **small-lane** run keeps all
 ten items and `skip`s each collapsed phase; re-running `skip <n> "<reason>"`

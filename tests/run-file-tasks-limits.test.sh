@@ -46,6 +46,14 @@ for case in 'None.|[3,30]' 'Self-review cap: x|[null,30]' 'Subagent limit: 120|[
   check "preflight on '${case%%|*}'" "${case#*|}" "$(preflight | limits)"
 done
 
+# A profile that cannot be read is no count, never the default. Root reads it anyway.
+if [ "$(id -u)" -ne 0 ]; then
+  profile 'Self-review cap: 1'; chmod 000 "$repo/docs/agents/ship.md"
+  check "an unreadable profile: no cap and no limit" '[null,null]' "$(tasks | limits)"
+  check "preflight refuses it by name" "profile invalid: Self-review cap: the profile cannot be read" \
+    "$(preflight | jq -r '.reasons[] | select(startswith("profile invalid: Self-review cap"))')"
+else echo "skipped under root: the unreadable profile"; fi
+
 rm -f "$repo/docs/agents/ship.md"
 out=$(tasks); rc=$?
 check_rc "no profile: tasks still answers" 0 "$rc"

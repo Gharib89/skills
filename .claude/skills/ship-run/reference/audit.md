@@ -37,7 +37,7 @@ rounds read a head this audit changes. Where the PR closes an issue, its
 `preflight --audit <pr>` in place of `preflight <issue>`. On `ok`, its `audit`
 names `{pr, slug, branch, head_sha, base_ref, push, push_detail}`; a `not
 auditable: <detail>` reason stops the run before any change. Then `isolate
---audit <pr> <audit.branch>` with the profile's `Carry:` files: it checks the
+--audit <pr> <audit.branch>` with a `--carry` per profile `Carry:` file: it checks the
 PR's branch out into the worktree `audit-pr-<pr>`, reusing one that is clean at
 the PR's head. With `audit.push` false, a fork's head, the run is
 [report-only](#report-only-a-head-the-audit-cannot-push-to) and adds

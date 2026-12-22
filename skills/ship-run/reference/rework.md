@@ -44,7 +44,7 @@ before any change, the claim unchanged. On `ok`, preflight's `rework` names
 `{pr, branch, head_sha, worktree, threads, comments}`, each comment
 `{author, created_at, body}`.
 
-`isolate <issue> <type> <slug> --rework` with the profile's `Carry:` files,
+`isolate <issue> <type> <slug> --rework` with a `--carry` per profile `Carry:` file,
 where `<type>` and `<slug>` are split from `rework.branch`
 (`<type>/<slug>-<issue>`). It reuses the worktree an ended attended run left, if
 clean and at the PR's head (`reused: true`), and otherwise checks the PR branch
