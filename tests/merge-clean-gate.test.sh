@@ -85,7 +85,8 @@ check_rc "merge on an earlier clean admission refuses" 1 "$rc"
 check "in the saved answer's words" 'clean-gate-held: CI: checks-failed; CI build (a): failure; CI build (b): pending' "$(jq -r .error <<<"$out")"
 out=$(runas h 7 none "$H" 2>/dev/null); rc=$?
 check_rc "merge on a human admission refuses too" 1 "$rc"
-check "as unsettled checks" true "$(jq -r .error <<<"$out" | grep -q '^checks-unsettled: .*build (b): pending' && echo true)"
+err=$(jq -r .error <<<"$out")
+check "as unsettled checks" true "$(grep -q '^checks-unsettled: .*build (b): pending' <<<"$err" && echo true)"
 check "no merge call reaches the host" 0 "$(merges)"
 
 # A red check no leg names, with no local gate deferred to CI, does not hold it.
