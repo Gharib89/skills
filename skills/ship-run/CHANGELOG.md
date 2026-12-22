@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.112.0 (2026-12-22)
+
+### Features
+
+- **ship-run**: Update-pr-body reports changed and writes several sections in one edit
+  ([#1666](https://github.com/Gharib89/skills/pull/1666),
+  [`529f552`](https://github.com/Gharib89/skills/commit/529f5526a2d9cd7e6f528e2d3a8d1e593b21a012))
+
+
 ## v0.111.0 (2026-12-21)
 
 ### Features
