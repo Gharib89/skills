@@ -31,9 +31,6 @@ Gate notes (the test catalog, `prose-budget`, `version-lines`, `stray-files`, `s
 
 Legs: flaky-a: probe
 Legs: flaky-b: probe
-Legs: slow: probe
-Legs: timed: probe
-Legs: agg: probe
 No-checks legal: no, no leg is path-filtered
 Push policy: Default.
 
