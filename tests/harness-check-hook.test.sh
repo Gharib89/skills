@@ -101,12 +101,33 @@ STUB_RC=2 STUB_OUT='{"rung":"turn","verdict":"unavailable","checks":{"typecheck:
 STUB_RC=0 hook turn "$stop_in"
 check "an unavailable turn is re-checked on an unchanged tree, a tool may since be installed" 5 "$(calls)"
 
+# Over budget is recorded for the tree, and for HEAD too: the turn rung checks
+# what is uncommitted, and a commit changes that without changing any content.
+over='{"rung":"turn","verdict":"over-budget","checks":{"tests":"over-budget"}}'
+echo 'x = 4' > "$r/new.py"
+: > "$STUB_LOG"
+STUB_RC=3 STUB_OUT=$over hook turn "$stop_in"
+check "an over-budget turn names the check that ran over" \
+  '{"systemMessage":"harness: turn rung over its 60 s budget: tests"}' "$out"
+STUB_RC=0 hook turn "$stop_in"
+check "an over-budget turn is not re-checked on an unchanged tree" 1 "$(calls)"
+check_rc "a repeated over-budget stop never blocks" 0 "$rc"
+check "the human is told the turn is still over budget, not passed" \
+  '{"systemMessage":"harness: turn rung still over-budget, unchanged since the last check"}' "$out"
+echo 'x = 5' > "$r/new.py"
+STUB_RC=3 STUB_OUT=$over hook turn "$stop_in"
+check "a changed file re-checks after an over-budget turn" 2 "$(calls)"
+git -C "$r" add new.py
+git -C "$r" -c user.name=t -c user.email=t@example.invalid -c commit.gpgSign=false commit -qm new
+STUB_RC=0 hook turn "$stop_in"
+check "a commit re-checks after an over-budget turn, its content unchanged" 3 "$(calls)"
+check "a pass after an over-budget turn says nothing" "" "$out"
+
 STUB_RC=2 STUB_OUT='' hook edit "$edit_in"
 check "a tooling failure with no JSON line still says what happened" \
   '{"systemMessage":"harness: edit rung unavailable: check.sh exited 2"}' "$out"
 
-check "the real index is untouched by the fingerprint" "?? new.py
-?? scripts/" "$(git -C "$r" status --porcelain)"
+check "the real index is untouched by the fingerprint" "?? scripts/" "$(git -C "$r" status --porcelain)"
 
 # A second repo with no check.sh, such as one the shell has cd'd into: it has
 # no harness, so there is nothing to check and nothing to say.
