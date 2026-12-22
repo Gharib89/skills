@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Local gate over the harness: the gates only Ship needs, with every check of
-# the repo's `check.sh full` deferred to CI. Written by setup-skills where the
+# Local gate over the harness: the gates only Ship needs, and the two static
+# checks a push most often fails in CI, with every check of the repo's
+# `check.sh full` left to CI. Written by setup-skills where the
 # repo has a harness profile (docs/agents/harness.md); owned by the repo from
 # here.
 #
@@ -20,14 +21,18 @@
 #   verdict: pass | fail | unavailable; fail wins over unavailable
 #   `secrets` is required in every lane. Base defaults to origin/HEAD.
 #
-# This file runs only what CI cannot or must not: `secrets` over base..HEAD, so
-# a secret is caught before the push to this public repo, and `version-lines`,
+# This file runs what CI cannot or must not: `secrets` over base..HEAD, so a
+# secret is caught before the push to this public repo, and `version-lines`,
 # which needs the base. Every check `check.sh full` would report (its `runner`,
 # each TURN_ROWS member's typecheck and tests, each FULL_ROWS row) is CI's
 # `check-full` leg's, which runs `check.sh full` on every PR head, so each is a
-# gate of the same name here, `deferred-to-ci` and unrun. `--small` runs the
-# same two gates: with the rest deferred there is nothing left to trim. This
-# repo has no dependencies, so no `deps` gate.
+# gate of the same name here, `deferred-to-ci`. Two of them also run here first,
+# in part, because a push that fails one costs a CI round: `runner` on the files
+# the branch changed, and `contract`, whose super-agent part (more than half its
+# time) runs only when the diff reaches it. Each is `fail` or `unavailable` when
+# that part is, and stays `deferred-to-ci` when it passes: CI's whole run is
+# still owed. `--small` runs the same gates. This repo has no dependencies, so
+# no `deps` gate.
 # Bash 3.2 plus jq, so it runs on a stock macOS bash.
 set -uo pipefail
 
@@ -79,6 +84,22 @@ if [ -z "${FULL_ROWS:-}" ]; then
   mark check unavailable
   echo "check.sh carries no FULL_ROWS block between its setup-harness configuration markers" >&2
 fi
+# part <name> <command>: run part of a check CI owns. A pass writes nothing, so
+# the deferral below stands; a later deferral never masks what is written here.
+part() {
+  (eval "$2") </dev/null >"$log" 2>&1
+  case $? in 0) return ;; 127) mark "$1" unavailable ;; *) mark "$1" fail ;; esac
+  tail -n 40 "$log" >&2
+}
+# The runner first and alone: a hook in fix mode rewrites files contract reads.
+# shellcheck disable=SC2016 # part's eval expands $base
+branch_files='--from-ref "$base" --to-ref HEAD'
+[ -z "${FULL_RUN:-}" ] || part runner "${FULL_RUN/--all-files/$branch_files}"
+contract=$(sed -n 's/^contract|//p' <<<"${FULL_ROWS:-}")
+# A row reworded in check.sh no longer matches the text cut here, so it runs whole.
+git diff --name-only "$base...HEAD" | grep -E '^(skills/super-agent/|scripts/contract-check\.|tests/host-fake\.sh$)' >/dev/null \
+  || contract=${contract/ && scripts\/contract-check.sh skills\/super-agent\/scripts skills\/super-agent/}
+[ -z "$contract" ] || part contract "$contract"
 [ -z "${FULL_RUN:-}" ] || mark runner deferred-to-ci
 # `full` passes no files, so a member's affected tests never run there.
 while IFS='|' read -r _ member _ typecheck tests _; do
