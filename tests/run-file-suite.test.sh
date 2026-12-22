@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# skills/ship-run/scripts/run-file.sh `suite`: an audit run's local suite (the
-# full rung, an e2e leg CI skips) tells a flaky start from a real break. A
+# skills/ship-run/scripts/run-file.sh `suite`: an audit run's local suite (an
+# e2e leg CI skips) tells a flaky start from a real break. A
 # failing suite runs once more, the failed run having warmed what it needed; a
 # pass then is `flaky`, a second failure `break`. The seam is `run-file suite
 # <name> --file <run file> -- <command>...`: an exit code, one JSON answer, and

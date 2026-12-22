@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.118.1 (2026-12-22)
+
+### Bug Fixes
+
+- **ship-run**: Leave deferred checks to CI instead of running the full suite locally
+  ([#1695](https://github.com/Gharib89/skills/pull/1695),
+  [`57cec0e`](https://github.com/Gharib89/skills/commit/57cec0e1098b4b72351c24fb60c6ef1301032375))
+
+
 ## v0.118.0 (2026-12-22)
 
 ### Features
