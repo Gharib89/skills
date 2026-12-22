@@ -137,12 +137,12 @@ rm -r "$nm/alias" && mkdir -p "$nm/.store/lib-file" && cp -R "$repo/lib" "$nm/.s
 ln -s .store/lib-file/package "$nm/alias"
 rr pkg/test/alias.test.js lib/index.js --cwd pkg -- node test/alias.test.js
 check_rc "a green read from a copy in a store is refused" 2 "$status"
-rm -r "$nm/alias" "$nm/.store"
 # A search that fails is no answer, so never the green's verdict.
 mkdir "$T/nogrep" && printf '%s\n' '#!/bin/sh' 'case $* in *package.json*) exit 2 ;; esac' "exec $(command -v grep) \"\$@\"" > "$T/nogrep/grep" && chmod +x "$T/nogrep/grep"
 out=$(cd "$repo" && PATH="$T/nogrep:$PATH" bash "$script" pkg/test/a.test.js lib/index.js --cwd pkg -- node test/a.test.js 2>/dev/null); status=$?
 check_rc "a search of the installed packages that fails is tooling" 2 "$status"
 check "and says which search" "cannot search the packages in the copied node_modules" "$(error)"
+rm -r "$nm/alias" "$nm/.store"
 # A relative link to a folder beside the repo, which a copy elsewhere would miss.
 mkdir "$T/beside" && echo 'module.exports = 2' > "$T/beside/index.js"
 ln -s ../../../beside "$nm/phantom"
