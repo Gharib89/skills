@@ -18,6 +18,28 @@ ship_profile_path() {
   printf '%s/%s' "$here" "$SHIP_PROFILE_REL"
 }
 
+# ship_reviewers_count <label> <profile>: a run-wide count under `## Reviewers`,
+# above its first `###` block, which preflight and `run-file tasks` both answer:
+# `Self-review cap` or `Subagent limit`, its default where the line is absent, so
+# a profile without the line keeps running. A profile that cannot be read, or a
+# value that is not a count, prints why and returns 1, never the default: a typo
+# there would silently change how many rounds or minutes a run spends.
+ship_reviewers_count() { # <label> <profile>
+  local section line default unit max=""
+  case $1 in
+    "Self-review cap") default=3 unit=rounds ;;
+    # At most 119: the background shell call that times it runs 120 minutes at most.
+    "Subagent limit") default=30 unit=minutes max=119 ;;
+    *) echo "no such count"; return 1 ;;
+  esac
+  section=$(ship_section Reviewers "$2") || { echo "the profile cannot be read"; return 1; }
+  line=$(awk -v l="$1:" '/^### / { done = 1 }
+    !done && index($0, l) == 1 { v = substr($0, length(l) + 1); sub(/^[ \t]+/, "", v); sub(/[ \t\r]+$/, "", v); print "=" v; done = 1 }' <<<"$section")
+  if [ -z "$line" ]; then echo "$default"
+  elif [[ ${line#=} =~ ^[1-9][0-9]*$ ]] && { [ -z "$max" ] || { [ "${#line}" -le 4 ] && [ "${line#=}" -le "$max" ]; }; }; then echo "${line#=}"
+  else echo "${line#=} is not a whole number of $unit, 1 or more${max:+ and at most $max}"; return 1; fi
+}
+
 # ship_body_check_path: the repo's own body checker, the path from the checkout
 # root on the profile's `## PR` `Body-check:` line, which `open-pr` and
 # `update-pr-body` run through `ship_require_body_check` on the body they would

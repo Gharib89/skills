@@ -45,7 +45,7 @@ and `<slug>` come from the `read-issue` result. Attended,
 `origin/HEAD`, creates the worktree `<slug>-<issue>` in the main checkout's
 worktree container ([runtime-map.md](runtime-map.md)), lists the container
 once in the repo's shared exclude file (`<git common dir>/info/exclude`),
-copies each `--carry <file>` (the profile's `Carry:` files) in one way, and
+copies each `--carry <file>` (one per profile `Carry:` file) in one way, and
 prints the path. Unattended, `isolate ... --in-place` does the same fetch and
 branch in the sandbox clone, which is already isolation: no worktree, no carry.
 

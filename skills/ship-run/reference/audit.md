@@ -19,7 +19,7 @@ every mechanic that takes one is `none`, and its Run file is keyed by the slug
 `audit-pr-<pr>`, `<where>` being `--issue audit-pr-<pr>`. Given an issue number,
 free text or `--unattended` too, call `preflight <issue|none> --audit <pr>
 [--unattended]` as given: it refuses with an `audit refused: <why>` error, the
-stop, before `prepare`.
+stop, before any other call.
 
 The ten phases run as SKILL.md has them; this file lists only what changes, and
 a replacement step satisfies any `Done when:` naming the step it replaces.
@@ -37,9 +37,9 @@ rounds read a head this audit changes. Where the PR closes an issue, its
 `preflight --audit <pr>` in place of `preflight <issue>`. On `ok`, its `audit`
 names `{pr, slug, branch, head_sha, base_ref, push, push_detail}`; a `not
 auditable: <detail>` reason stops the run before any change. Then `isolate
---audit <pr> <audit.branch>` with the profile's `Carry:` files: it checks the
-PR's branch out into the worktree `audit-pr-<pr>`, reusing one that is clean at
-the PR's head. With `audit.push` false, a fork's head, the run is
+--audit <pr> <audit.branch>` with a `--carry` per profile `Carry:` file: it
+checks the PR's branch out into the worktree `audit-pr-<pr>`, reusing one that
+is clean at the PR's head. With `audit.push` false, a fork's head, the run is
 [report-only](#report-only-a-head-the-audit-cannot-push-to) and adds
 `--report-only`.
 

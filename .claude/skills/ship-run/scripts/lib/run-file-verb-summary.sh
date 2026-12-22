@@ -11,7 +11,10 @@
 # `tasks` is the ten checklist rows as the harness tasks that show them: `item`
 # the wording `init` returned, `mirror` the state its last flip returned, and on
 # an open phase `read`, the reference that flip named. A record missing a row is
-# refused as every flip refuses it.
+# refused as every flip refuses it. Beside them, `self_review_cap` and
+# `subagent_limit` are the counts preflight answered, read again from the
+# checkout's ship profile, so a compacted run recovers them from this one call;
+# each is null where preflight's is.
 #
 # `summary` is what the merge summary and the PR body restate from the record,
 # each value the text after its tag, tagged lines read anywhere in the file as
@@ -39,6 +42,11 @@
 parse_file "$@"
 no_extra
 if [ "$verb" = tasks ]; then
+  cap=null limit=null
+  if profile=$(ship_profile_path) && [ -f "$profile" ]; then
+    cap=$(ship_reviewers_count "Self-review cap" "$profile") || cap=null
+    limit=$(ship_reviewers_count "Subagent limit" "$profile") || limit=null
+  fi
   rows=""
   for n in 0 1 2 3 4 5 6 7 8 9; do
     take_row "$n"
@@ -48,7 +56,8 @@ if [ "$verb" = tasks ]; then
     text=$(item "$line" | sed -E 's/( \([0-9]{2}:[0-9]{2}→[0-9]{2}:[0-9]{2}(\+1d)?\))+$//')
     rows+="$n"$'\t'"$mirror"$'\t'"$rd"$'\t'"$text"$'\n'
   done
-  printf '%s' "$rows" | jq -cRn --arg f "$file" '{run_file: $f, tasks: [inputs | split("\t")
+  printf '%s' "$rows" | jq -cRn --arg f "$file" --argjson cap "$cap" --argjson limit "$limit" \
+    '{run_file: $f, self_review_cap: $cap, subagent_limit: $limit, tasks: [inputs | split("\t")
     | {phase: (.[0] | tonumber), item: (.[3:] | join("\t")), mirror: .[1]} + if .[2] == "" then {} else {read: .[2]} end]}'
   exit
 fi

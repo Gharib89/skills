@@ -56,7 +56,7 @@ when none applies, whatever the class.
 ## Phase 5: the local gate
 
 Run `base-fresh` first, since CI tests the merge ref and worktree answers
-predate it; behind, follow its advice and re-run. Run `carry-check` on the
+predate it; behind, follow its advice and re-run. Run `carry-check` on any
 `Carry:` files: one `differs` or `missing` is `carried file modified`. Run the
 gate at the profile's `Location:` from the worktree, inline, and `run-file gate
 record` its JSON, unparseable output or a missing `gates.secrets` reading as

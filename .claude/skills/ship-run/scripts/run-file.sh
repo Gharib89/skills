@@ -176,7 +176,7 @@
 #   retract: {run_file, retracted: "criterion", criterion, reason} or
 #     {run_file, retracted: "ran", name, head, reason}
 #   call: {run_file, command, why}
-#   tasks: {run_file, tasks: [{phase, item, mirror[, read]}]}
+#   tasks: {run_file, self_review_cap, subagent_limit, tasks: [{phase, item, mirror[, read]}]}
 #   summary: {run_file, ...}, the fields its lib header lists
 #   note: {run_file, section, line}, or {run_file, notes[]} of {section, line}
 #     for several pairs, written all or none; its lib header says which lines

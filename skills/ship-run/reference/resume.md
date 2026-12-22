@@ -15,7 +15,8 @@ clone.
 
 ## In place of phase 0
 
-1. `prepare`, then the canary, then `preflight <issue> --resume`. It admits the
+1. Any [Preparation](../SKILL.md#argument-and-flags), then the canary, then
+   `preflight <issue> --resume`. It admits the
    run only when the claim is yours alone, the issue's Run file exists, and one
    worktree of the repo is on a `<type>/<slug>-<issue>` branch, uncommitted
    work included; anything else is a `not resumable: <detail>` stop, the claim
