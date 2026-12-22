@@ -86,7 +86,6 @@ jobs:
         run: scripts/check.sh full --only tests
 
       - name: Timings
-        if: always()
         run: cat /tmp/timing.txt
 
   check-full:
