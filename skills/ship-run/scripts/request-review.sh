@@ -18,11 +18,12 @@
 #
 # `requested_at` is the ISO-8601 time of the review_requested event the
 # read-back found, or, under the comment transport, the host's own creation time
-# for that comment. Phase 7 passes it to `poll-pr --since` so the round counts on
-# whatever head it lands on. The host's clock wherever the host keeps one, because
-# a local clock running ahead would put `since` in the future and strand the round
-# it asked for; a host that records no time for the comment falls back to a wall
-# clock read before the post, which is at or before the comment it stands for.
+# for that comment. After a comment, and on Azure DevOps, phase 7 passes it to
+# `poll-pr --since` so the round counts on whatever head it lands on. The host's
+# clock wherever the host keeps one, because a local clock running ahead would
+# put `since` in the future and strand the round it asked for; a host that
+# records no time for the comment falls back to a wall clock read before the
+# post, which is at or before the comment it stands for.
 #
 # A block's optional `Quota-check: <command>` is run once before any post, from
 # the checkout's top, with the PR number as its last argument (stdout's last

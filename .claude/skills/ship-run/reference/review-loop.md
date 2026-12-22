@@ -21,13 +21,13 @@ Codex, other brands and Azure DevOps votes onto this loop.
 
 The block's `Trigger:` fixes how a round starts; the brand fixes nothing.
 
-- **`on-request`**: `request-review <pr> --reviewer <name>`, then poll with no
-  `--since`, since `poll-pr` asks the host when the request was made; on Azure
-  DevOps, which records none, pass `--since` its `requested_at`. The block's
-  `Request:` picks the transport (the host's own request call, or a PR comment
-  of the phrase for a reviewer a comment triggers), and `request-review`
-  confirms the request queued; one it cannot confirm exits 1 (`never-queued`),
-  a `Quota-check:` or `Unserved-reply:` decline exits 3 (`quota`, `unserved`;
+- **`on-request`**: `request-review <pr> --reviewer <name>`, then poll. The
+  block's `Request:` picks the transport: a PR comment of its phrase, or the
+  host's own request call. After a comment, or on Azure DevOps, poll `--since`
+  the answer's `requested_at`. On GitHub, omit `--since` after the request call,
+  whose `requested_at` can be a local clock, or with the value lost: `poll-pr`
+  asks the host. An unconfirmed request exits 1 (`never-queued`), a
+  `Quota-check:` or `Unserved-reply:` decline exits 3 (`quota`, `unserved`;
   nothing posted): `not reviewed`, no poll.
   Under the host's own request call, round 1 first polls `--since` `open-pr
   --verify`'s `created_at` at `--timeout 0`: a round the host opened unbidden
