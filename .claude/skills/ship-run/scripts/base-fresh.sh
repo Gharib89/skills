@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The one thing CI cannot answer: has this branch seen every commit on its base?
-# CI tests the merge ref, so a branch that predates a merge still goes green,
-# while every "does this already exist in the repo?" answer taken from this
-# worktree was pre-merge. Pure git, host-neutral, run inline before the local
-# gate and after every conflict resolution.
+# A leg that checks out the PR head never runs with the base's newer commits, so
+# a branch that predates a merge still goes green; and whatever ref CI tests,
+# every "does this already exist in the repo?" answer taken from this worktree
+# was pre-merge. Pure git, host-neutral, run inline before the local gate and
+# after every conflict resolution.
 #
 #   base-fresh [--base <ref>]
 #
