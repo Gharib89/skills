@@ -118,7 +118,7 @@ S=$LIVE_STUB
 # is logged with the turns it came after. Messages land in stream.log.
 if [ -z "${STUB_INNER:-}" ] && [[ " $* " == *" --input-format stream-json "* ]]; then
   printf '%s\n' "$*" >> "$S/claude.log"
-  cost=0 turns=0 pending="" cut=${LIVE_RUN_CUT_TURNS:-15}
+  cost=0 turns=0 pending="" cut=${LIVE_RUN_CUT_TURNS:-10}
   emit() { # <result json>
     cost=$(jq -n --argjson a "$cost" --argjson b "$(jq '.total_cost_usd // 0' <<<"$1")" '$a + $b')
     jq -c --argjson c "$cost" '. + {type: "result", total_cost_usd: $c}' <<<"$1"
@@ -156,7 +156,7 @@ if [ -z "${STUB_INNER:-}" ] && [[ " $* " == *" --input-format stream-json "* ]];
   exit 0
 fi
 printf '%s\n' "$*" >> "$S/claude.log"
-[ -z "${CODEX_THREAD_ID:-}${CODEX_CI:-}" ] || echo leaked >> "$S/claude-env"
+[ -z "${CODEX_THREAD_ID:-}${CODEX_CI:-}${CLAUDE_CODE_TASK_LIST_ID:-}" ] || echo leaked >> "$S/claude-env"
 # STUB_SLEEP=<s>: each session, /compact included, takes that long.
 sleep "${STUB_SLEEP:-0}"
 # What Ship's in-place isolation meets: the tree's status, untracked files shown

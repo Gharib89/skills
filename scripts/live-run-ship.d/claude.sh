@@ -15,7 +15,8 @@ subtype_of() { jq -r '.subtype? // empty' "$1" 2>/dev/null; }
 claude_exec() { # <co> <claude args...>
   # CODEX_THREAD_ID and CODEX_CI unset: ship's runtime detection refuses a
   # process carrying both runtimes' markers, and the driver may run inside Codex.
-  cd "$1" && XDG_STATE_HOME=$tmp/state exec env -u CODEX_THREAD_ID -u CODEX_CI \
+  # CLAUDE_CODE_TASK_LIST_ID unset: the child would write its tasks to the parent's list.
+  cd "$1" && XDG_STATE_HOME=$tmp/state exec env -u CODEX_THREAD_ID -u CODEX_CI -u CLAUDE_CODE_TASK_LIST_ID \
     timeout -k 60 "$wall_cap" claude -p --model sonnet --permission-mode auto "${@:2}"
 }
 
@@ -262,7 +263,8 @@ stream_end() { # <co> <stage>
 # (--max-turns would end the whole process), `/compact`, then "Continue the
 # run.". The stream goes to <co>.stream, and stream_end reads its result, so a
 # process that died after `/compact` is not judged on `/compact`'s result. A run
-# that ends before the cut leaves <co>.ended. A budget cap hit at
+# that ends before the cut, or pauses for a background agent (its result reads the
+# same), leaves <co>.ended. A budget cap hit at
 # any stage ends the run with its result last. A failed `/compact` is unavailable.
 compaction_run() { # <co> <budget> <failed-file>
   local co=$1 stage='run' turns=0 ids=" " line kind id in out pid run_file

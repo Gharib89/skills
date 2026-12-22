@@ -13,7 +13,7 @@ source tests/live-run-lib.sh
 
 export LIVE_RUN_RUNTIME=codex
 # Both runtimes' markers set, as when the driver runs inside one: each child must see only its own.
-export CLAUDECODE=1 CLAUDE_CODE_ENTRYPOINT=cli CODEX_THREAD_ID=t CODEX_CI=1
+export CLAUDECODE=1 CLAUDE_CODE_ENTRYPOINT=cli CODEX_THREAD_ID=t CODEX_CI=1 CLAUDE_CODE_TASK_LIST_ID=t
 # A table the driver must keep: only the trust entries its runs add go.
 mkdir -p "$CODEX_HOME" && printf '[projects."/kept"]\ntrust_level = "trusted"\n' > "$CODEX_HOME/config.toml"
 check "codex happy and ambiguous pass, the result naming its runtime" '["codex","pass"]' \
@@ -69,7 +69,7 @@ rc=2' "$(LIVE_RUN_RUNTIME=bogus drive happy ambiguous)"
 unset LIVE_RUN_RUNTIME
 check "a claude run records its runtime and null approvals and refused" '["claude",null,null]' \
   "$(DRIVE_KEEP='[.runtime, .runs[0].approvals, .runs[0].refused]' drive happy ambiguous | head -n 1)"
-check "the claude child sees none of Codex's markers" "0" "$(cat "$LIVE_STUB/claude-env" 2>/dev/null | wc -l)"
+check "the claude child sees none of Codex's markers and not the parent's task list" "0" "$(cat "$LIVE_STUB/claude-env" 2>/dev/null | wc -l)"
 check "claude installs for claude-code, not codex" "0" "$(grep -c -- '--agent codex' "$LIVE_STUB/npx.log")"
 
 finish
