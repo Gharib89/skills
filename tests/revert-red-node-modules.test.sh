@@ -132,8 +132,23 @@ cp -R "$repo/lib" "$nm/alias"
 rr pkg/test/alias.test.js lib/index.js --cwd pkg -- node test/alias.test.js
 check_rc "a green read from a copy under another folder name is refused" 2 "$status"
 check "and the refusal names that folder" yes "$(error | grep -q 'pkg/node_modules/alias is an installed copy' && echo yes || echo no)"
+# A fixture of that name inside another package is no installed copy.
+rm -r "$nm/alias" && mkdir "$nm/other" && cp -R "$repo/lib" "$nm/other/fixture"
+rr pkg/test/a.test.js lib/index.js --cwd pkg -- node test/a.test.js
+check_rc "a dependency's own fixture package does not refuse a green" 1 "$status"
+rm -r "$nm/other"
+# A search that fails is no answer, so never the green's verdict.
+mkdir "$T/nogrep" && printf '%s\n' '#!/bin/sh' 'case $1 in -lIF) exit 2 ;; esac' "exec $(command -v grep) \"\$@\"" > "$T/nogrep/grep" && chmod +x "$T/nogrep/grep"
+out=$(cd "$repo" && PATH="$T/nogrep:$PATH" bash "$script" pkg/test/a.test.js lib/index.js --cwd pkg -- node test/a.test.js 2>/dev/null); status=$?
+check_rc "a search of the installed packages that fails is tooling" 2 "$status"
+# A relative link to a folder beside the repo, which a copy elsewhere would miss.
+mkdir "$T/beside" && echo 'module.exports = 2' > "$T/beside/index.js"
+ln -s ../../../beside "$nm/phantom"
+rr pkg/test/phantom.test.js pkg/src.js --cwd pkg -- node test/phantom.test.js
+check_rc "a relative link out of the repo still resolves: green, so exit 1" 1 "$status"
+rm "$nm/phantom"
 # An absolute link to the checkout itself, under an alias.
-rm -r "$nm/alias" && ln -s "$repo" "$nm/alias"
+ln -s "$repo" "$nm/alias"
 rr pkg/test/top.test.js lib/index.js --cwd pkg -- node test/top.test.js
 check_rc "a link to the checkout's own top is read as the worktree's" 0 "$status"
 rm "$nm/alias"
@@ -154,10 +169,15 @@ for base in "$repo" "$T/byname"; do
 done
 ln -s ../../node_modules/.pnpm/dep@1/node_modules/dep "$nm/dep"
 # A read-only package folder is copied writable, or the temp tree would stay.
+if [ "$(id -u)" -ne 0 ]; then
 chmod 555 "$repo/node_modules/.pnpm/dep@1/node_modules/dep"
 rr pkg/test/a.test.js pkg/src.js --cwd pkg -- node test/a.test.js
 check_rc "a read-only package folder changes nothing" 0 "$status"
 chmod 755 "$repo/node_modules/.pnpm/dep@1/node_modules/dep"
+check "and leaves no temp directory" "" "$(ls -A "$TMPDIR")"
+else
+  skipped "a read-only package folder changes nothing: root removes one anyway"
+fi
 check "and the checkout's node_modules is unchanged after every run" "$before" "$(snapshot)"
 check "no temp directory remains" "" "$(ls -A "$TMPDIR")"
 # A checkout whose node_modules is a link, to a folder of another name.
@@ -169,6 +189,18 @@ check_rc "a linked node_modules is copied through its link" 0 "$status"
 check "and the folder it links to is unchanged" "$held" "$(git hash-object "$T/deps/.pnpm/dep@1/node_modules/dep/index.js")"
 rm "$repo/node_modules" "$nm/dep" && mv "$T/deps" "$repo/node_modules"
 ln -s ../../node_modules/.pnpm/dep@1/node_modules/dep "$nm/dep"
+# A worktree inside its checkout, whose top node_modules is the checkout's and
+# whose package's script names the worktree: the inner path wins.
+git -C "$repo" worktree add -q "$repo/wts/x" 2>/dev/null
+ln -s "$repo/node_modules" "$repo/wts/x/node_modules"
+cp -RP "$nm" "$repo/wts/x/pkg/node_modules"
+sed "s#$repo/#$repo/wts/x/#" "$nm/.bin/runner" > "$repo/wts/x/pkg/node_modules/.bin/runner"
+rm "$repo/wts/x/pkg/node_modules/@ws/lib" && ln -s "$repo/lib" "$repo/wts/x/pkg/node_modules/@ws/lib"
+for t in phantom.test.js ws.test.js; do
+  out=$(cd "$repo/wts/x" && bash "$script" "pkg/test/$t" lib/index.js --cwd pkg -- node_modules/.bin/runner "test/$t" 2>/dev/null); status=$?
+  check_rc "a worktree linking its checkout's node_modules reads its own code ($t)" 0 "$status"
+done
+git -C "$repo" worktree remove --force "$repo/wts/x"
 # A TMPDIR holding `&`, which Bash 5.2 reads as the match in a replacement.
 mkdir "$T/a&b"
 out=$(cd "$repo" && TMPDIR="$T/a&b" bash "$script" pkg/test/phantom.test.js lib/index.js --cwd pkg -- node_modules/.bin/runner test/phantom.test.js 2>/dev/null); status=$?

@@ -7,7 +7,8 @@
 # checkout's, and a package read through one would resolve a workspace package to
 # the checkout's unreverted source. A relative workspace link holds in the copy
 # as it is; a link that still leaves the worktree for the checkout, or a `.bin`
-# script naming the checkout, is rewritten to the worktree.
+# script naming the checkout, is rewritten to the worktree. Each function sets
+# globals rather than printing, so a refusal inside one ends the mechanic.
 # shellcheck disable=SC2154 # root, wt and tmp are revert-red.sh's
 
 # The copies; the links in them that leave the worktree for somewhere other than
@@ -30,7 +31,7 @@ link_target() {
 }
 
 # rewrite_link <link> <target>: the link to the worktree's own copy of <target>
-# where it lies in the checkout, else recorded in strays.
+# where it lies in the checkout, else to <target> itself and recorded in strays.
 rewrite_link() {
   local i old
   for i in "${!old_paths[@]}"; do
@@ -41,7 +42,15 @@ rewrite_link() {
         return ;;
     esac
   done
+  ln -sfn "$2" "$1" || ship_tooling "cannot rewrite the link $1"
   strays+=("$1")
+}
+
+# files_naming <list>: each file listed in <list> that holds a line of
+# $tmp/patterns. xargs answers 123 for grep's 1 and its 2 alike, so grep's own
+# status is read inside.
+files_naming() {
+  tr '\n' '\0' < "$1" | xargs -0 sh -c 'grep -lIF -f "$0" -- /dev/null "$@"; [ $? -le 1 ]' "$tmp/patterns"
 }
 
 # copy_node_modules: the top's node_modules and each committed folder's, into the
@@ -49,8 +58,10 @@ rewrite_link() {
 # worktree inside the checkout, is not HEAD's and is never looked at; one that
 # commits its own node_modules keeps what it commits.
 copy_node_modules() {
-  local dirs d src dst real list f i body old new target
+  local dirs d src dst real other list f i body old new target
   dirs=$(git ls-tree -r -d -z --name-only HEAD | tr '\0' '\n') || ship_tooling "cannot list the folders at HEAD"
+  # First, since this checkout may itself lie inside the other one below.
+  old_paths=("$root") new_paths=("$wt")
   while IFS= read -r d; do
     d=${d:+$d/}
     src=$root/${d}node_modules dst=$wt/${d}node_modules
@@ -65,36 +76,40 @@ copy_node_modules() {
       "$root"/*) ;;
       *)
         old_paths+=("$real") new_paths+=("$dst")
-        case $real in */"${d}node_modules") old_paths+=("${real%"/${d}node_modules"}") new_paths+=("$wt") ;; esac ;;
+        other=${real%"/${d}node_modules"}
+        # Empty for a node_modules at the filesystem's top, which names every path.
+        [ "$other" = "$real" ] || [ -z "$other" ] || { old_paths+=("$other"); new_paths+=("$wt"); } ;;
     esac
   done <<<$'\n'"$dirs"
   [ ${#trees[@]} -gt 0 ] || return 0
-  old_paths+=("$root") new_paths+=("$wt")
 
-  # A folder copied read-only could not be removed with the worktree.
-  find "${trees[@]}" -type d ! -perm -200 -exec chmod u+w {} + || ship_tooling "cannot make the copied node_modules writable"
+  # What is copied read-only could be neither rewritten nor, a folder, removed.
+  find "${trees[@]}" ! -type l ! -perm -200 -exec chmod u+w {} + || ship_tooling "cannot make the copied node_modules writable"
 
   list=$(find "${trees[@]}" -type l) || ship_tooling "cannot list the links in the copied node_modules"
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     link_target "$f"
+    # A relative link out of the repo dangles from here: read it in the checkout.
+    [ -n "$target" ] || link_target "$root/${f#"$wt"/}"
     case $target in '' | "$wt"/* | "$wt") ;; *) rewrite_link "$f" "$target" ;; esac
   done <<<"$list"
 
   # pnpm before 12 writes the checkout's absolute path into each script's
   # NODE_PATH.
-  list=$(find "${trees[@]}" -path '*/.bin/*' -type f) || ship_tooling "cannot list the scripts in the copied node_modules"
+  find "${trees[@]}" -path '*/.bin/*' -type f > "$tmp/files" || ship_tooling "cannot list the scripts in the copied node_modules"
+  printf '%s/\n' "${old_paths[@]}" > "$tmp/patterns" || ship_tooling "cannot write under $tmp"
+  list=$(files_naming "$tmp/files") || ship_tooling "cannot search the scripts in the copied node_modules"
   while IFS= read -r f; do
     [ -n "$f" ] || continue
+    body=$(cat "$f") || ship_tooling "cannot read $f"
     for i in "${!old_paths[@]}"; do
       old=${old_paths[i]}/ new=${new_paths[i]}/
-      grep -qIF -- "$old" "$f" || continue
       # An assignment with both sides quoted: Bash 3.2 keeps the quotes inside a
       # quoted word, and Bash 5.2 reads a bare `&` as the match.
-      body=$(cat "$f") || ship_tooling "cannot read $f"
       body=${body//"$old"/"$new"}
-      printf '%s\n' "$body" > "$f" || ship_tooling "cannot rewrite $f"
     done
+    printf '%s\n' "$body" > "$f" || ship_tooling "cannot rewrite $f"
   done <<<"$list"
 }
 
@@ -103,7 +118,7 @@ copy_node_modules() {
 # code, in place of the worktree's own: an injected or `file:` dependency, under
 # any folder name, or a link that leaves the repo.
 second_copy() {
-  local d=$1 name="" list f
+  local d=$1 name="" list f at
   copy=""
   [ ${#trees[@]} -gt 0 ] || return 0
   while [ -z "$name" ] && [ -n "$d" ]; do
@@ -111,12 +126,18 @@ second_copy() {
     name=$(git show "HEAD:${d:+$d/}package.json" 2>/dev/null | jq -r '.name // empty' 2>/dev/null)
   done
   [ -n "$name" ] || return 0
-  find "${trees[@]}" -name package.json -type f > "$tmp/packages" || ship_tooling "cannot list the packages in the copied node_modules"
+  find "${trees[@]}" -name package.json -type f > "$tmp/files" || ship_tooling "cannot list the packages in the copied node_modules"
   # grep narrows the list before jq reads each one left.
-  list=$({ tr '\n' '\0' < "$tmp/packages" | xargs -0 grep -lF -- "\"$name\"" /dev/null
-    for f in ${strays[@]+"${strays[@]}"}; do printf '%s\n' "$f/package.json"; done; })
+  printf '"%s"\n' "$name" > "$tmp/patterns" || ship_tooling "cannot write under $tmp"
+  list=$(files_naming "$tmp/files") || ship_tooling "cannot search the packages in the copied node_modules"
+  for f in ${strays[@]+"${strays[@]}"}; do list+=$'\n'$f/package.json; done
   while IFS= read -r f; do
     [ -f "$f" ] || continue
+    # An installed package sits in node_modules or a scope there; a deeper
+    # package.json is some package's own fixture.
+    at=${f%/*/package.json}
+    case ${at##*/} in @*) at=${at%/*} ;; esac
+    [ "${at##*/}" = node_modules ] || continue
     [ "$(jq -r '.name // empty' "$f" 2>/dev/null)" = "$name" ] || continue
     copy=${f%/package.json} copy=${copy#"$wt"/}
     return 0
