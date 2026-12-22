@@ -21,6 +21,11 @@ select_paths() { # <changed file>...: the paths for a commit touching them, then
   g add -A; g commit -q --allow-empty -m change
   scripts/live-run-select.sh "$src" 2>/dev/null; echo "rc=$?"
 }
+refusal() { # <command>...: its last line of output, then the exit code
+  local out rc
+  out=$("$@" 2>&1); rc=$?
+  echo "${out##*$'\n'} rc=$rc"
+}
 check "an audit reference edit runs the audit path alone" 'audit
 rc=0' "$(select_paths $ref/audit.md)"
 check "several mapped files run the union of their paths, each once" 'happy,defect,red,merge-policy
@@ -41,14 +46,18 @@ check "an uncommitted edit counts" stranger-thread "$(scripts/live-run-select.sh
 g reset -q --hard origin/main; echo new > "$src/$ref/untracked.md"
 check "an untracked reference file counts" "$full" "$(scripts/live-run-select.sh "$src")"
 g clean -qfd; g symbolic-ref --delete refs/remotes/origin/HEAD
-check "an unreadable base is tooling, never an empty answer" 'rc=2' "$(scripts/live-run-select.sh "$src" 2>/dev/null; echo "rc=$?")"
-check "no argument is a usage error" 'rc=2' "$(scripts/live-run-select.sh 2>/dev/null; echo "rc=$?")"
+check "an unreadable base is tooling, never an empty answer" \
+  "cannot read what $src changed since origin/HEAD rc=2" "$(refusal scripts/live-run-select.sh "$src")"
+check "no argument is a usage error" 'usage: scripts/live-run-select.sh <ship-source> rc=2' "$(refusal scripts/live-run-select.sh)"
 g symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main; echo changed >> "$src/$ref/audit.md"
-check "a folder inside the checkout is refused, never read as no change" 'rc=2' \
-  "$(scripts/live-run-select.sh "$src/skills" 2>/dev/null; echo "rc=$?")"
+check "a folder inside the checkout is refused, never read as no change" "not the root of a ship source: $src/skills rc=2" \
+  "$(refusal scripts/live-run-select.sh "$src/skills")"
+mkdir "$src/.agents"; ln -s ../skills "$src/.agents/skills"
+check "and so is one that reaches Ship through a link" "not the root of a ship source: $src/.agents rc=2" \
+  "$(refusal scripts/live-run-select.sh "$src/.agents")"
 mkdir "$tmp/judge"; cp scripts/live-run-select.sh "$tmp/judge/"; echo 'paths=$(other)' > "$tmp/judge/live-run-ship.sh"
-check "a driver whose default set cannot be read is tooling" 'rc=2' \
-  "$("$tmp/judge/live-run-select.sh" "$src" 2>/dev/null; echo "rc=$?")"
+check "a driver whose default set cannot be read is tooling" 'cannot read the default paths from live-run-ship.sh rc=2' \
+  "$(refusal "$tmp/judge/live-run-select.sh" "$src")"
 
 # The map itself, read from the script's heredoc.
 map=$(sed -n "/<<'MAP'/,/^MAP\$/p" scripts/live-run-select.sh | sed '1d;$d')

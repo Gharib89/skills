@@ -61,11 +61,12 @@ globs=$(for n in $names; do paths_of "$n"; done | paste -sd, -)
 unproven() { # <comma-separated globs>: the scripts none of them matches
   local specs=() p proven all
   while IFS= read -r p; do specs+=("$p"); done < <(ship_glob_specs glob "$1")
-  all=$(git ls-files -- "$s" skills/drive-session/scripts) && [ -n "$all" ] \
+  all=$(git ls-files -- "$s" skills/drive-session/scripts) && [ -n "$all" ] && [ "${#specs[@]}" -gt 0 ] \
     && proven=$(git ls-files -- "${specs[@]}") || { echo 'unreadable'; return; }
   grep -vxFf <(printf '%s\n' "$proven") <<<"$all"
 }
 check "every script of both skills is on some Verification's Paths:" "" "$(unproven "$globs")"
-check "and the scripts of a glob taken out are named, a trailing comma or not" "$(git ls-files -- skills/drive-session/scripts)" \
+check "and the scripts of a glob taken out are named, past a trailing comma" "$(git ls-files -- skills/drive-session/scripts)" \
   "$(unproven "$(paths_of github-mechanics), $(paths_of ado-mechanics),")"
+check "and an empty list of globs proves nothing" unreadable "$(unproven '')"
 finish

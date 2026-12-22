@@ -18,7 +18,10 @@
 set -uo pipefail
 [ $# -eq 1 ] || { echo 'usage: scripts/live-run-select.sh <ship-source>' >&2; exit 2; }
 skill=skills/ship-run
-[ -f "$1/$skill/SKILL.md" ] || { echo "not a ship source: $1 (no $skill/SKILL.md)" >&2; exit 2; }
+# The pathspecs below are read from the checkout's root: in any other folder they
+# match nothing, which would answer "no change".
+[ -f "$1/$skill/SKILL.md" ] && prefix=$(git -C "$1" rev-parse --show-prefix) && [ -z "$prefix" ] \
+  || { echo "not the root of a ship source: $1" >&2; exit 2; }
 
 # <file under reference/> <paths>. The paths are those whose checks judge what
 # the file decides, set beside a count of which reference files 204 recorded
