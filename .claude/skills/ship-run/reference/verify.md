@@ -4,10 +4,10 @@ You judged each `## Verification` entry's `Applies when:` at classification;
 here you run the applicable entries. Skip the phase (`run-file skip 3`) only
 when none applies, whatever the class.
 
-- **Run** its `Run:` line scoped to what you touched, the phase-2 regression
-  test in that run and the rest of the suite left to the local gate. Pass is
-  green for the touched scope on the named environment. Record each run as it
-  ends with `run-file ran <name>... --issue <issue>`.
+- **Run** its `Run:` line scoped to what you touched, with the phase-2
+  regression test but not the whole suite. Pass is green for that scope on the
+  named environment. Record each run as it ends with `run-file ran <name>...
+  --issue <issue>`.
 - **Screenshots.** Before running an entry carrying `Screenshots:`, read
   [screenshots.md](screenshots.md).
 - **Where.** On the environment the issue was reported against: a different
@@ -55,14 +55,18 @@ when none applies, whatever the class.
 
 ## Phase 5: the local gate
 
-Run `base-fresh` first, since CI tests the merge ref and worktree answers
-predate it; behind, follow its advice and re-run. Run `carry-check` on any
-`Carry:` files: one `differs` or `missing` is `carried file modified`. Run the
-gate at the profile's `Location:` from the worktree, inline, and `run-file gate
-record` its JSON, unparseable output or a missing `gates.secrets` reading as
-`unavailable`. The verdict is the gate's own, never the run's. `fail`: fix loop,
-even if the owner rules the check CI-proven. A `deferred-to-ci` check leaves
-`pass`: proceed, the merge summary naming each.
+**A `deferred-to-ci` check is CI's: never run it locally.** The verdict stays
+`pass`, the merge summary naming it. Before the push, run only the tests the
+diff selects, by the repo's selector if any. A suite the gate runs is run there
+alone.
+
+Run `base-fresh` first, since a CI leg on the PR head never meets the base's
+newer commits and worktree answers predate them; behind, follow its advice and
+re-run. Run `carry-check` on any `Carry:` files: one `differs` or `missing` is
+`carried file modified`. Run the gate at the profile's `Location:` from the
+worktree, inline, and `run-file gate record` its JSON, unparseable output or a
+missing `gates.secrets` reading as `unavailable`. The verdict is the gate's own,
+never the run's. `fail`: fix loop, even if the owner rules the check CI-proven.
 `unavailable`: stop `local gate unavailable`, no PR.
 
 ## Phase 8: CI

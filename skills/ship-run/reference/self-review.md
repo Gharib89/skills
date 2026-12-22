@@ -59,10 +59,10 @@ repeats while it finds work. The bound is preflight's `self_review_cap`.
 
 - **Round 1** is the phase's first dispatch: `code-review`'s two axes over the
   diff since `origin/HEAD`, Standards reading the profile's `## Coding
-  standards` path and Spec the issue, each prompt saying the local gate runs
-  the suite later; the `writing-for-agents` pass where it fired; and the depth
-  checks above. Every fix any of them leads to is round 1's. The Spec axis,
-  the pass and the depth checks run in round 1 only.
+  standards` path and Spec the issue, each prompt saying the local gate or CI
+  runs the suite later; the `writing-for-agents` pass where it fired; and the
+  depth checks above. Every fix any of them leads to is round 1's. The Spec
+  axis, the pass and the depth checks run in round 1 only.
 - **Round 2 and up** is one `code-review` subagent, Standards axis only, over
   the previous round's **fix-only diff**: write the head into the Run file
   before triaging round `<n>`, where a compaction cannot lose it, commit its
@@ -91,8 +91,9 @@ self-review judges what it says.
 
 - **The red line** is produced: `run-file prove <test> <path>... --issue
   <issue>` runs `revert-red` on committed state, so commit the test and the fix
-  first, and on its exit 0 writes the line under `## Evidence`. A later fix
-  means proving again.
+  first, and on its exit 0 writes the line under `## Evidence`. It stands until
+  its test or a listed path changes; a review-round fix still takes its own
+  `--fix` proof.
   - Exit 1 means the test proves nothing: it stayed green (fix the test), or
     its red only names a file the fix added as missing (its stderr gives the
     route out).

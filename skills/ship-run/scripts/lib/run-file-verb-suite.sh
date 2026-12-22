@@ -4,9 +4,9 @@
 #
 #   run-file suite <name> <where> -- <command>...
 #
-# An audit's local suite (the full rung, an e2e leg CI skips), told flaky from
-# broken (#1601). <command> runs as `probe` runs it, and once more when it
-# fails, the failed run being the warm-up (a cold bundle, a server). It appends
+# An audit's local suite (an e2e leg CI skips), told flaky from broken (#1601).
+# <command> runs as `probe` runs it, and once more when it fails, the failed run
+# being the warm-up (a cold bundle, a server). It appends
 # one line under `## Verification`: `Suite: <name>: pass at <sha>`, `flaky at
 # <sha>: exit <n> then 0: <first run's last line>` or `break at <sha>: exit <n>
 # then <m>: <re-run's last line>`, <sha> the HEAD it ran on. `gate clean` holds

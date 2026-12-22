@@ -76,4 +76,7 @@ profile: `docs/agents/harness.md`. Re-run `/setup-harness` after adding a stack,
 a member or a tool. Ship's gate, `scripts/local-gate.sh`, runs only `secrets`
 and `version-lines`, which need a base ref, and reports every `full` check
 `deferred-to-ci`: CI's `check-full` runs `full` on the PR head. Ship's phase 5
-runs that gate inline; outside Ship, `full` can run in the background.
+runs that gate inline. In Ship or outside it, leave `full` to CI: before a push,
+run only the tests the diff selects (`scripts/shell-turn-tests.sh <file>...`,
+with the video skills' in `docs/contributing/standards/gates.md`). The exception
+is `/update-skills` step 9, which needs `full`'s verdict before it opens a PR.
