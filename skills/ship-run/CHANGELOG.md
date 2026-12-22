@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.117.0 (2026-12-22)
+
+### Features
+
+- **ship-run**: Move code-review, setup-matt-pocock-skills and wayfinder to 6634aff
+  ([#1684](https://github.com/Gharib89/skills/pull/1684),
+  [`a912578`](https://github.com/Gharib89/skills/commit/a912578868c6e8533cc50fb642e56b23e2f51e9e))
+
+
 ## v0.116.0 (2026-12-22)
 
 ### Features
