@@ -130,7 +130,8 @@ is the decision.
 **Attended, a non-null `handoff` comes first**, whatever `clean` says: the run
 cannot merge from where it runs. Post the summary ending on the answer's
 `closing_line` and who merges, per its `remedy`, in place of the "merge" reply;
-record no admission, and stop with its `reason`.
+record no admission, and stop with its
+[`reason`](merge-gate-branches.md#merge-refusals).
 
 On `clean: true`, post the summary with no reply line, then run the merge
 sequence below without waiting for a reply. On `clean: false`, post it with the
