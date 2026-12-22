@@ -7,13 +7,13 @@
 # checkout's, and a package read through one would resolve a workspace package to
 # the checkout's unreverted source. A relative workspace link holds in the copy
 # as it is; a link that still leaves the worktree for the checkout, or a `.bin`
-# script naming the checkout, is rewritten to the worktree. A function that
-# can refuse sets globals rather than printing, so its refusal ends the mechanic.
-# shellcheck disable=SC2154 # root, wt and tmp are revert-red.sh's
+# script naming the checkout, is rewritten to the worktree, and what a link
+# reaches outside both is copied beside it. A function that can refuse sets
+# globals rather than printing, so its refusal ends the mechanic.
+# shellcheck disable=SC2154,SC2034 # root, wt and tmp are revert-red.sh's, and it reads copy
 
-# The copies; the links in them that leave the worktree for somewhere other than
-# the checkout; and each path to rewrite, old_paths[i] to new_paths[i].
-trees=() strays=() old_paths=() new_paths=()
+# The copies, and each path to rewrite, old_paths[i] to new_paths[i].
+trees=() old_paths=() new_paths=()
 
 # link_target <link>: where the link lands, as a physical path in $target; empty
 # for one that dangles. Forks nothing for a folder, since a store holds thousands.
@@ -23,17 +23,31 @@ link_target() {
   if [ -d "$1" ]; then
     cd -P "$1" 2>/dev/null && target=$PWD
   elif [ -e "$1" ]; then
-    t=$(readlink "$1")
-    case $t in /*) ;; *) t=${1%/*}/$t ;; esac
+    t=$1
+    while [ -L "$t" ]; do
+      target=$(readlink "$t")
+      case $target in /*) t=$target ;; *) t=${t%/*}/$target ;; esac
+    done
+    target=""
     cd -P "${t%/*}/" 2>/dev/null && target=${PWD%/}/${t##*/}
   fi
   cd "$root" || ship_tooling "cannot enter $root"
 }
 
-# rewrite_link <link> <target>: the link to the worktree's own copy of <target>
-# where it lies in the checkout, else to <target> itself and recorded in strays.
+# copy_tree <from> <to>: <to>, a new path, as a writable copy of <from>. What is
+# copied read-only could be neither rewritten nor, a folder, removed.
+copy_tree() {
+  { mkdir -p "${2%/*}" && cp -RPp "$1" "$2"; } \
+    || ship_tooling "cannot copy $1 into the temp worktree under $tmp: point TMPDIR at a disk with room for it"
+  trees+=("$2")
+  find "$2" ! -type l ! -perm -200 -exec chmod u+w {} + || ship_tooling "cannot make the copied $1 writable"
+}
+
+# rewrite_link <link> <target>: the link to the run's own copy of <target>. A
+# target outside the checkout is copied on its first link, with the packages
+# beside it where it sits in a node_modules, since it resolves its own there.
 rewrite_link() {
-  local i old
+  local i old unit
   for i in "${!old_paths[@]}"; do
     old=${old_paths[i]}
     case $2 in
@@ -42,8 +56,24 @@ rewrite_link() {
         return ;;
     esac
   done
-  ln -sfn "$2" "$1" || ship_tooling "cannot rewrite the link $1"
-  strays+=("$1")
+  unit=$2
+  case $unit in */node_modules/*) unit=${unit%/node_modules/*}/node_modules ;; esac
+  for i in "$root" "$tmp"; do
+    case $i in "${unit%/}"/*) ship_tooling "the installed link ${1#"$wt"/} reaches $unit, which holds $i, so it cannot be copied: remove that link" ;; esac
+  done
+  i=$tmp/outside/${#trees[@]}/${unit##*/}
+  copy_tree "$unit" "$i"
+  old_paths+=("$unit") new_paths+=("$i")
+  ln -sfn "$i${2#"$unit"}" "$1" || ship_tooling "cannot rewrite the link $1"
+}
+
+# original <copied path>: sets $from_path to the path it was copied from.
+original() {
+  local i
+  from_path=$1
+  for i in "${!new_paths[@]}"; do
+    case $1 in "${new_paths[i]}" | "${new_paths[i]}"/*) from_path=${old_paths[i]}${1#"${new_paths[i]}"}; return ;; esac
+  done
 }
 
 # files_naming <list>: each file listed in <list> that holds a line of
@@ -58,7 +88,7 @@ files_naming() {
 # worktree inside the checkout, is not HEAD's and is never looked at; one that
 # commits its own node_modules keeps what it commits.
 copy_node_modules() {
-  local dirs d src dst real other list f i body old new target
+  local dirs d src dst real other list f i n body old new target from_path
   dirs=$(git ls-tree -r -d -z --name-only HEAD | tr '\0' '\n') || ship_tooling "cannot list the folders at HEAD"
   # First, since this checkout may itself lie inside the other one below.
   old_paths=("$root") new_paths=("$wt")
@@ -66,12 +96,10 @@ copy_node_modules() {
     d=${d:+$d/}
     src=$root/${d}node_modules dst=$wt/${d}node_modules
     if [ ! -d "$src" ] || [ ! -d "$wt/$d" ] || [ -e "$dst" ] || [ -L "$dst" ]; then continue; fi
-    { mkdir "$dst" && cp -RPp "$src/." "$dst/"; } \
-      || ship_tooling "cannot copy $src into the temp worktree under $tmp: point TMPDIR at a disk with room for it"
-    trees+=("$dst")
     # The checkout may itself link its node_modules elsewhere, often to another
     # checkout's: a path naming that folder, or that checkout, is this one's too.
     real=$(cd -P "$src" && pwd) || ship_tooling "cannot enter $src"
+    copy_tree "$real" "$dst"
     case $real in
       "$root"/*) ;;
       *)
@@ -83,17 +111,21 @@ copy_node_modules() {
   done <<<$'\n'"$dirs"
   [ ${#trees[@]} -gt 0 ] || return 0
 
-  # What is copied read-only could be neither rewritten nor, a folder, removed.
-  find "${trees[@]}" ! -type l ! -perm -200 -exec chmod u+w {} + || ship_tooling "cannot make the copied node_modules writable"
-
-  list=$(find "${trees[@]}" -type l) || ship_tooling "cannot list the links in the copied node_modules"
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    link_target "$f"
-    # A relative link out of the repo dangles from here: read it in the checkout.
-    [ -n "$target" ] || link_target "$root/${f#"$wt"/}"
-    case $target in '' | "$wt"/* | "$wt") ;; *) rewrite_link "$f" "$target" ;; esac
-  done <<<"$list"
+  # A link may add a tree, whose own links are read in their turn.
+  n=0
+  while [ "$n" -lt "${#trees[@]}" ]; do
+    dst=${trees[n]} n=$((n + 1))
+    list=$(find "$dst" -type l) || ship_tooling "cannot list the links in the copied node_modules"
+    while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      target=""
+      case $dst in "$wt"/*) link_target "$f" ;; esac
+      # A relative link out of its tree dangles from here, or from a tree outside
+      # the worktree may land on another: read it where it was copied from.
+      if [ -z "$target" ]; then original "$f"; link_target "$from_path"; fi
+      case $target in '' | "$wt"/* | "$wt") ;; *) rewrite_link "$f" "$target" ;; esac
+    done <<<"$list"
+  done
 
   # pnpm before 12 writes the checkout's absolute path into each script's
   # NODE_PATH.
@@ -105,6 +137,9 @@ copy_node_modules() {
     body=$(cat "$f") || ship_tooling "cannot read $f"
     for i in "${!old_paths[@]}"; do
       old=${old_paths[i]}/ new=${new_paths[i]}/
+      case $body in *"$old"*) ;; *) continue ;; esac
+      # A script quotes the path its own way, which these would end or expand in.
+      case $new in *[\'\"\$\`\\]*) ship_tooling "the installed script $f names $old, and $new holds a quote, a \$, a backtick or a backslash that would break it: point TMPDIR at a path without one" ;; esac
       # An assignment with both sides quoted: Bash 3.2 keeps the quotes inside a
       # quoted word, and Bash 5.2 reads a bare `&` as the match.
       body=${body//"$old"/"$new"}
@@ -117,9 +152,9 @@ copy_node_modules() {
 # <path>, empty where there is none. A test may read that copy, still at HEAD's
 # code, in place of the worktree's own: an injected or `file:` dependency, under
 # any folder name and at any depth, since each store lays its packages out its own
-# way, or a link that leaves the repo.
+# way, or a package a link reached outside the repo.
 second_copy() {
-  local d=$1 name="" list f
+  local d=$1 name="" list f from_path
   copy=""
   [ ${#trees[@]} -gt 0 ] || return 0
   while [ -z "$name" ] && [ -n "$d" ]; do
@@ -131,11 +166,11 @@ second_copy() {
   # grep narrows the list before jq reads each one left.
   printf '"%s"\n' "$name" > "$tmp/patterns" || ship_tooling "cannot write under $tmp"
   list=$(files_naming "$tmp/files") || ship_tooling "cannot search the packages in the copied node_modules"
-  for f in ${strays[@]+"${strays[@]}"}; do list+=$'\n'$f/package.json; done
   while IFS= read -r f; do
     [ -f "$f" ] || continue
     [ "$(jq -r '.name // empty' "$f" 2>/dev/null)" = "$name" ] || continue
-    copy=${f%/package.json} copy=${copy#"$wt"/}
+    original "${f%/package.json}"
+    copy=${from_path#"$root"/}
     return 0
   done <<<"$list"
 }

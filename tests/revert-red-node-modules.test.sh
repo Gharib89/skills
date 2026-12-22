@@ -123,6 +123,7 @@ mkdir "$T/global" && cp -R "$repo/lib" "$T/global/lib"
 rm -r "$nm/@ws/lib" && ln -s "$T/global/lib" "$nm/@ws/lib"
 rr pkg/test/ws.test.js lib/index.js --cwd pkg -- node test/ws.test.js
 check_rc "and so is one read through a link that leaves the repo" 2 "$status"
+check "and the refusal names the folder the link reached" yes "$(grep -qF "$T/global/lib is an installed copy" <<<"$(error)" && echo yes || echo no)"
 rr pkg/test/ws.test.js pkg/src.js --cwd pkg -- node test/ws.test.js
 check_rc "a green with no copy of the reverted package is the verdict it was" 1 "$status"
 rm "$nm/@ws/lib" && ln -s ../../../lib "$nm/@ws/lib"
@@ -170,6 +171,27 @@ for base in "$repo" "$T/byname"; do
   rm "$nm/dep"
 done
 ln -s ../../node_modules/.pnpm/dep@1/node_modules/dep "$nm/dep"
+# A package outside the checkout, laid out as a store shared between checkouts:
+# dep reads a sibling, itself a link to another folder of the store.
+mkdir -p "$T/store/dep/node_modules/dep" "$T/store/sib/node_modules/sib"
+echo 'module.exports = require("sib")' > "$T/store/dep/node_modules/dep/index.js"
+echo 'module.exports = "sib"' > "$T/store/sib/node_modules/sib/index.js"
+ln -s ../../sib/node_modules/sib "$T/store/dep/node_modules/sib"
+stored=$(cat "$T/store/dep/node_modules/dep/index.js" "$T/store/sib/node_modules/sib/index.js")
+rm "$nm/dep" && ln -s "$T/store/dep/node_modules/dep" "$nm/dep"
+echo "for (const m of ['dep', require('fs').realpathSync(require.resolve('dep') + '/../../sib/index.js')]) { require(m); require('fs').appendFileSync(require.resolve(m), '//x') }; process.exit(require('../src.js') === 2 ? 0 : 1)" > "$repo/pkg/test/outside.test.js"
+git -C "$repo" add -A && git -C "$repo" commit -qm outside
+rr pkg/test/outside.test.js pkg/src.js --cwd pkg -- node test/outside.test.js
+check_rc "a package linked from outside the checkout resolves its own packages" 0 "$status"
+check "and a write into either is not made outside" "$stored" \
+  "$(cat "$T/store/dep/node_modules/dep/index.js" "$T/store/sib/node_modules/sib/index.js")"
+rm "$nm/dep" && ln -s ../../node_modules/.pnpm/dep@1/node_modules/dep "$nm/dep"
+# A link to a folder that holds the checkout would copy it into itself.
+ln -s "$T" "$nm/above"
+rr pkg/test/a.test.js pkg/src.js --cwd pkg -- node test/a.test.js
+check_rc "a link to a folder that holds the checkout is refused" 2 "$status"
+check "and the refusal names the link" yes "$(grep -q '^the installed link pkg/node_modules/above reaches ' <<<"$(error)" && echo yes || echo no)"
+rm "$nm/above"
 # A read-only package folder is copied writable, or the temp tree would stay.
 if [ "$(id -u)" -ne 0 ]; then
 chmod 555 "$repo/node_modules/.pnpm/dep@1/node_modules/dep"
@@ -211,6 +233,11 @@ git -C "$repo" worktree remove --force "$repo/wts/x"
 mkdir "$T/a&b"
 out=$(cd "$repo" && TMPDIR="$T/a&b" bash "$script" pkg/test/phantom.test.js lib/index.js --cwd pkg -- node_modules/.bin/runner test/phantom.test.js 2>/dev/null); status=$?
 check_rc "a temp path holding & is written into the scripts as it is" 0 "$status"
+# One holding a quote would end the script's own quoting.
+mkdir "$T/a'b"
+out=$(cd "$repo" && TMPDIR="$T/a'b" bash "$script" pkg/test/phantom.test.js lib/index.js --cwd pkg -- node_modules/.bin/runner test/phantom.test.js 2>/dev/null); status=$?
+check_rc "a temp path holding a quote is refused where a script needs it" 2 "$status"
+check "and the refusal says what to change" yes "$(grep -q 'point TMPDIR at a path without one$' <<<"$(error)" && echo yes || echo no)"
 # A copy that fails is tooling, never a run without its packages.
 mkdir "$T/bin" && printf '%s\n' '#!/bin/sh' 'exit 1' > "$T/bin/cp" && chmod +x "$T/bin/cp"
 out=$(cd "$repo" && PATH="$T/bin:$PATH" bash "$script" pkg/test/a.test.js pkg/src.js -- node pkg/test/a.test.js 2>/dev/null); status=$?

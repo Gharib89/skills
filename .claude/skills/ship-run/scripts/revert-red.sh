@@ -25,7 +25,8 @@
 #
 # The checkout's installed `node_modules`, the top's and each committed folder's,
 # are copied into the temp worktree, so a JavaScript test finds its packages with
-# no install (revert-red.d/node-modules.sh says why a copy). The copy lands under
+# no install (revert-red.d/node-modules.sh says why a copy), and so is any package
+# a link in them reaches outside the checkout. The copy lands under
 # $TMPDIR, so point that at a disk where /tmp is too small for it.
 #
 # <test> and each <path> are files relative to the repo root; a directory is refused.
@@ -73,7 +74,9 @@
 #       touches the test or leaves a <path> alone, a `--cwd`
 #       that is no folder holding the test, a green test where `node_modules`
 #       holds a second copy of a reverted path's package (the test may have read
-#       that copy), or a tree that reached a host, none of which is a verdict
+#       that copy), an installed link to a folder that holds the checkout, a
+#       $TMPDIR whose quote or `$` would break an installed script naming the
+#       checkout, or a tree that reached a host, none of which is a verdict
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 # shellcheck source=revert-red.d/node-modules.sh
