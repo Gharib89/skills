@@ -46,8 +46,10 @@ d=$(scanner late-marker '')
 run "$d"
 check_rc "a marker past the header's first 60 lines does not count" 1 "$rc"
 
-# The hardcoded list keeps working unedited.
-run skills/ship-run/scripts
+# The hardcoded list keeps working unedited: ship's mechanics it names, beside
+# no other. The whole directory is tests/contract-gate.test.sh's first case.
+d=$(copy_mechanics listed base-fresh select tooling list-prs prepare dropped-lines)
+run "$d"
 check_rc "the real mechanics, listed ones unedited, pass" 0 "$rc"
 
 # A file planted in the real home and XDG directories is not readable by a bare
@@ -57,7 +59,7 @@ home=$fixture/home; mkdir -p "$home/config" "$home/state"
 : > "$home/planted"; : > "$home/config/planted"; : > "$home/state/planted"
 log=$fixture/scan.log; : > "$log"
 HOME=$home XDG_CONFIG_HOME=$home/config XDG_STATE_HOME=$home/state SCAN_LOG=$log \
-  bash scripts/contract-check.sh "$d" skills >/dev/null 2>&1
+  bash scripts/contract-check.sh "$d" "$no_skills" >/dev/null 2>&1
 check "the check ran the mechanic bare" 1 "$([ -s "$log" ] && echo 1 || echo 0)"
 check "none of its runs saw the planted file" 0 "$(grep -c 'planted=yes' "$log")"
 check "none ran in the real home" 0 "$(grep -c "home=$home" "$log")"

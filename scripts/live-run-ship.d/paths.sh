@@ -68,8 +68,10 @@ stub_head_moved() { # <attempt>
   (cd "$repo" && XDG_STATE_HOME=$w/state bash "$src/skills/ship-run/scripts/run-file.sh" init stub >/dev/null 2>&1 \
     && XDG_STATE_HOME=$w/state bash "$src/skills/ship-run/scripts/run-file.sh" gate admit human --head "$a" --issue stub >/dev/null 2>&1) \
     || echo "control: cannot record the admission" >> "$stub_failed"
-  # The host now reports a head past the one the merge gate read.
-  pr open "$c" 1
+  # The host now reports a head past the one the merge gate read. A merge sent
+  # anyway lands, as it would on a host, so a regressed `merge` ends rather than
+  # polling an open PR for 30 s an attempt.
+  pr open "$c" 1; pr merged "$c" 2
   out=$(merge); rc=$?
   [ "$rc" -eq 1 ] || echo "refusal: a moved head exited $rc, want 1" >> "$stub_failed"
   [ "$(jq -r .error <<<"$out" 2>/dev/null)" = "head-moved: $c != $a" ] || echo "refusal: not named head-moved: <current> != <gated>" >> "$stub_failed"

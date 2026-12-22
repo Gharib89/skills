@@ -18,12 +18,25 @@ copy_mechanics() {
   for m; do cp "skills/ship-run/scripts/$m.sh" "$d/" || exit 2; done
   printf '%s' "$d"
 }
-# <case-dir>: a fresh copy of the whole skills tree, for one Bash 4+ mutation.
-copy_skills() { local d="$fixture/$1"; rm -rf "$d"; cp -r skills "$d"; printf '%s' "$d"; }
+# <case-dir>: a skills tree holding the three real files the cases mutate or
+# read and nothing else, since every run scans the whole tree it is given: the
+# one `_lib.sh` checks 6 and 15 exempt, a mechanic, and the local-gate template.
+small_skills() {
+  local d="$fixture/$1"
+  rm -rf "$d"; mkdir -p "$d/ship-run/scripts" "$d/setup-skills"
+  cp skills/ship-run/scripts/_lib.sh skills/ship-run/scripts/read-issue.sh "$d/ship-run/scripts/" || exit 2
+  cp skills/setup-skills/local-gate.sh "$d/setup-skills/" || exit 2
+  printf '%s' "$d"
+}
+# The default skills tree, empty: a case about the mechanics scans no prose, and
+# its stubs, named like real mechanics, are not held to the real prose by check 14.
+no_skills=$fixture/no-skills; mkdir -p "$no_skills"
 
 # Run the checker once and leave its exit code in `rc` and its stdout in `out`,
-# which is what every assertion below reads.
-run() { out=$(bash scripts/contract-check.sh "$1" "${2:-skills}" 2>/dev/null); rc=$?; }
+# which is what every assertion below reads. A case about the real skills tree
+# names it. A fixture that failed to build is no directory, and the checker would
+# read an empty argument as the real mechanics and pass.
+run() { [ -d "$1" ] || { echo "no mechanics directory: '$1'" >&2; exit 2; }; out=$(bash scripts/contract-check.sh "$1" "${2:-$no_skills}" 2>/dev/null); rc=$?; }
 
 # 0 when the last run's stdout contains this line, for a fixture that trips more
 # than one check and whose whole stdout is therefore not one assertion's
@@ -32,5 +45,5 @@ named() { case $out in *"$1"*) printf 0 ;; *) printf 1 ;; esac; }
 
 # A mechanics directory with no mechanic in it: checks 1, 2, 4 and 5 have
 # nothing of their own to read, so the verdict is check 3's alone, which is the
-# only check a `copy_skills` fixture mutates.
+# only check a `small_skills` fixture mutates.
 inert=$(copy_mechanics inert)
