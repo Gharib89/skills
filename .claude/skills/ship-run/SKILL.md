@@ -147,8 +147,8 @@ reads `verdict: pass` with `gates.secrets` present.
 
 **6 · Open PR.** `open-pr`, then `reflect`, per
 [pr-body.md](reference/pr-body.md#opening-it).
-**Done when:** `read-pr` shows an open, non-draft PR carrying the headings the
-body owes, and `reflect` posted.
+**Done when:** `open-pr --verify` exited 0 with the headings the body owes, and
+`reflect` answered `reflected: true`.
 
 **7 · Reviewers.** A bounded round loop per reviewer under `## Reviewers`, per
 [review-loop.md](reference/review-loop.md).

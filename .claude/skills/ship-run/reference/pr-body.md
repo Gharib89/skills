@@ -19,23 +19,24 @@ record, so nothing the body leaves out is lost.
 `open-pr <issue> --title --body-file` pushes and prints a `create`, none where a
 PR is open; run it as printed, as its own shell call, since a runtime can count
 a PR only when the create is the whole call ([runtime-map.md](runtime-map.md));
-then `open-pr <issue> --verify`. The title is a Conventional-Commit subject
-stating the outcome the change delivers, honouring `Subject constraints:`, fixed
-later with `update-pr-title`. Then `reflect <issue> <pr>`.
+then `open-pr <issue> --verify`, whose answer is also the `read-pr`
+[read-back](#writing-and-reading-it-back). Then `reflect <issue> <url>`, with
+that answer's `url`. The title is a Conventional-Commit subject stating the
+outcome the change delivers, honouring `Subject constraints:`, fixed later with
+`update-pr-title`.
 
 ## What the body carries
 
 The repo's template per the profile's `## PR`, filled through its own headings,
 each kept verbatim; **with no template, the run writes the headings below
-itself**, because
-`open-pr` synthesizes none and a body that skips one is a body phase 7 cannot
-write into. Every variant carries:
+itself**, since phase 7 cannot write into a section the body lacks. Every
+variant carries:
 
 - **`Closes #<issue>` on its own line above the first `## ` heading**, where no
-  section rewrite reaches it. The mechanic translates it for the host, and puts
-  it there itself when the body arrives without one.
+  section rewrite reaches it. `open-pr` adds it, in the host's form, to a body
+  without one.
 - **`## Why the change`**: the problem and what becomes possible now.
-- **`## Change outline`**: the behavioural fence below.
+- **`## Change outline`**: the behavioural fence [below](#the-change-outline).
 - **`## Special things to note`**: the Door line first, so it is never
   `None.` ([below](#special-things-to-note-the-folded-deviations)).
 - **`## Needs attention`**: what the run left for someone
@@ -54,10 +55,9 @@ write into. Every variant carries:
   with it, under a `## ` heading of its own that ship adds where no template
   carries one (`## Attribution`), after every section a later phase rewrites.
 
-The Change outline keeps the shape [below](#the-change-outline), and `Needs
-attention`, `Verification` and `Review` keep one line per entry, with `None.` or
-`None applicable: <reason>` when there is none; past those, what a section says,
-and at what length, is written for its reader.
+`Needs attention`, `Verification` and `Review` keep one line per entry, with
+`None.` or `None applicable: <reason>` when there is none; past those, what a
+section says, and at what length, is written for its reader.
 
 ## The Change outline
 
@@ -125,8 +125,8 @@ not the deviations log.
 
 ## Writing and reading it back
 
-**Every title or body write to an open PR ends with `read-pr <pr>`**, its `## `
-headings checked against the ones the body owes.
+**Every title or body write to an open PR ends with `read-pr <pr>`**, its
+`headings` checked against the ones the body owes.
 `update-pr-body <pr> --section <name> --body-file <path>` replaces one section
 and writes its `## <name>` line itself, so the file holds the content alone.
 **Sections ready together go in one call**, that flag pair repeated per section:

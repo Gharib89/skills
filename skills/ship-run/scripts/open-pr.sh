@@ -29,7 +29,8 @@
 # closing link (the host's create body leaves it unchanged). On Azure DevOps the
 # work item links the PR and the body carries nothing, so no link is checked. No open PR there,
 # or one failing a check, is exit 1. It pushes nothing and takes no title or
-# body file.
+# body file. Its answer is the whole read-back `read-pr` gives, off the one PR
+# read it checked, so phase 6 needs no `read-pr` after it.
 #
 # `--rework` is the Rework run's form: the PR is already open on the branch, so
 # the mechanic finds it before pushing, refuses where there is none, pushes, and
@@ -68,7 +69,7 @@
 # stderr is empty on a green call: the push logs to a file shown only when it
 # fails, so anything on stderr from this mechanic is a failure.
 #
-# stdout: pre-create {create, body_file, branch, base}, or {number, url, created_at, branch, base} for the PR already open on the branch; --verify and --rework {number, url, created_at, branch, base}
+# stdout: pre-create {create, body_file, branch, base}, or {number, url, created_at, branch, base} for the PR already open on the branch; --rework the same; --verify {number, url, created_at, branch, base} with every other field read-pr answers
 # exit: 0 · 1 title grades below the recorded Grade, body lacks a template heading, the body checker refused the body, push failed, or for --rework or --verify no open PR on the branch, or for --verify a draft, another base or no closing link · 2 usage, wrong branch, the recorded grade, the profile or its PR template, the branch's PR or the host's create body or command could not be read, or the body checker could not answer
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
@@ -141,7 +142,7 @@ if [ "$mode" = verify ]; then
     # create body has LF, so the comparison ignores the carriage returns.
     [ "${want//$'\r'/}" = "${body//$'\r'/}" ] || ship_fail "PR #$num body does not close #$n"
   fi
-  printf '%s\n' "$answer"
+  ship_pr_readback "$pr" | jq -ce --argjson a "$answer" '. + $a' || ship_tooling "cannot read back PR #$num"
   exit 0
 fi
 [ "$mode" != rework ] || [ -n "$num" ] || ship_fail "no open PR on $branch to rework"
