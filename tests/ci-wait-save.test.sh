@@ -45,6 +45,8 @@ reset; ans 1 "$(rows "$(row test success)")"
 out=$(ci --timeout 5 --save 5); rc=$?
 check_rc "green with --save exits as without it" 0 "$rc"
 check "the saved file is the answer printed" "$out" "$(cat "$saved" 2>/dev/null)"
+check "stamped with when it settled, for run-file timing" true \
+  "$(jq '(now - (.settled_at | fromdateiso8601)) as $age | $age >= 0 and $age < 60' "$saved")"
 
 reset; ans 1 "$(rows "$(row test failure)")"
 out=$(ci --timeout 5 --save 5); rc=$?
@@ -67,6 +69,7 @@ check_rc "--scratchpad with no --save: exits 2" 2 "$rc"
 reset; rm -f "$saved"; ans 1 "$(rows "$(row test pending)")"; ans 2 "$(rows "$(row test success)")"
 out=$( cd "$repo" && SHIP_CALL_CAP=1 SHIP_CI_WAIT_GRACE=1 bash "$mech" 7 --interval 5 --timeout 30 --save 5 2>/dev/null ); rc=$?
 check "a call past its cap answers pending" pending "$(jq -r .status <<<"$out")"
+check "and has not settled" false "$(jq 'has("settled_at")' <<<"$out")"
 check "and saves nothing" no "$([ -f "$saved" ] && echo yes || echo no)"
 cursor=$(jq -r .cursor <<<"$out")
 out=$(ci --cursor "$cursor"); rc=$?

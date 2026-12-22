@@ -40,7 +40,7 @@
 #          head_sha, checks: [{name, status}], legs: [names] | null,
 #          missing_legs: [leg names no check matches],
 #          failing: [leg check names], non_leg_failing: [names], unlisted: [names],
-#          waited_s, cursor (pending only), rerun (--rerun-failed on checks-failed)}
+#          waited_s, settled_at (UTC, every answer but pending), cursor (pending only), rerun (--rerun-failed on checks-failed)}
 #   rerun: [{name, rerun: bool, attempt, log_tail}] or "unavailable". A leg check
 #   whose job ran once (attempt 1) is re-run, once; a later attempt is the re-run
 #   already made on this head, so it is not repeated and the run reads log_tail.
@@ -138,9 +138,9 @@ view() {
 }
 emit() { # <status> [<cursor>]
   local out
-  out=$(jq -cn --arg s "$1" --arg sha "$sha" --argjson v "$view" --argjson w "$waited" --arg cur "${2:-}" --arg rr "$rerun_json" '
+  out=$(jq -cn --arg s "$1" --arg sha "$sha" --argjson v "$view" --argjson w "$waited" --argjson st "$start" --arg cur "${2:-}" --arg rr "$rerun_json" '
     {status: $s, head_sha: $sha} + ($v | del(.leg_n, .leg_pending)) + {waited_s: $w}
-    + (if $cur != "" then {cursor: $cur} else {} end)
+    + (if $s == "pending" then {cursor: $cur} else {settled_at: ($st + $w | todateiso8601)} end)
     + (if $rr != "" then {rerun: ($rr | fromjson)} else {} end)')
   # A temp file of its own beside the target, so two waits on one run never
   # share it, renamed into place last; the EXIT trap removes one a failed

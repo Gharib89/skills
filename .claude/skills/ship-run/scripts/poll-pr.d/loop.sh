@@ -233,7 +233,7 @@ while :; do
   fi
   done=false
   if [ "$mergeable" = conflict ]; then done=true
-  elif [ "$pending" -eq 0 ] && [ "$landed" = true ]; then done=true
+  elif { [ "$pending" -eq 0 ] || $ci_pending_ok; } && [ "$landed" = true ]; then done=true
   fi
   # A window that closed on the previous head answered nothing on this one.
   ! $stale || done=false

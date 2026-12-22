@@ -113,6 +113,64 @@ check_rc "a landed round with a check still pending at --timeout is exit 1" 1 "$
 check "and the brief names the pending check, the head current" \
   '{"done":false,"pending_checks":["lint"],"stale":false,"not_reviewed":null}' "$(cause "$out")"
 
+# --ci-pending-ok, phase 7's flag: a landed round ends the poll whatever the
+# checks say (#1655). Two pending passes, then green: the flag reads the settled
+# round once, and the same fixture without it reads it on every pass.
+n() { cat "$SHIP_FAKE/$1.n" 2>/dev/null || echo 0; }
+ci_settles_on_pass_3() {
+  echo '[{"name":"lint","status":"pending"}]' > "$SHIP_FAKE/host_pr_checks.1.json"
+  echo '[{"name":"lint","status":"success"}]' > "$SHIP_FAKE/host_pr_checks.3.json"
+}
+reset 'claude[bot]'; ci_settles_on_pass_3
+out=$(poll --reviewer claude --since "$since" --brief --ci-pending-ok); rc=$?
+check_rc "--ci-pending-ok: a landed round beside a pending check is exit 0" 0 "$rc"
+check "and the brief still names the pending check, the head and the run" \
+  '{"done":true,"pending_checks":["lint"],"stale":false,"not_reviewed":null} completed' \
+  "$(cause "$out") $(jq -r .reviewer_run.status <<<"$out")"
+check "the settled round is read once" 1 "$(n host_pr_reviews)"
+[ -z "${SHOW_CALLS:-}" ] || printf 'with the flag: %s adapter calls\n' "$(wc -l < "$SHIP_FAKE/calls")"
+reset 'claude[bot]'; ci_settles_on_pass_3
+out=$(poll --reviewer claude --since "$since" --brief); rc=$?
+check "without it the poll waits the checks out" '0 [] 3' \
+  "$rc $(jq -c .pending_checks <<<"$out") $(n host_pr_reviews)"
+[ -z "${SHOW_CALLS:-}" ] || printf 'without it: %s adapter calls\n' "$(wc -l < "$SHIP_FAKE/calls")"
+
+# The flag drops the wait on checks and nothing else.
+lint_pending() { echo '[{"name":"lint","status":"pending"}]' > "$SHIP_FAKE/host_pr_checks.1.json"; }
+reset 'claude[bot]'; lint_pending
+out=$(poll --reviewer claude --since "$since" --brief --ci-pending-ok --timeout 2 --sha 0ther); rc=$?
+check "--ci-pending-ok on a stale head still waits, then is not done" \
+  '1 {"done":false,"pending_checks":["lint"],"stale":true,"not_reviewed":null}' "$rc $(cause "$out")"
+
+reset 'claude[bot]'; lint_pending
+run() { jq -cn --arg s "$1" --argjson c "$2" '[{status: $s, conclusion: $c, created_at: "2026-09-17T11:59:00Z",
+  url: "https://example.invalid/runs/10", title: "t"}]'; }
+jq -cn '{number: 7, url: "u", title: "t", body: "", head_sha: "deadbee", head_ref: "fix/x-7",
+  base_ref: "main", state: "open", mergeable: "clean"}' > "$SHIP_FAKE/host_pr_get.1.json"
+run in_progress null > "$SHIP_FAKE/host_workflow_runs.1.json"
+run completed '"success"' > "$SHIP_FAKE/host_workflow_runs.2.json"
+echo '{"denied":3}' > "$SHIP_FAKE/host_run_denials.1.json"
+# The ceiling counts from the request, so this one is recent.
+recent=$(jq -nr 'now - 60 | floor | todateiso8601')
+jq -cn --arg t "$(jq -nr 'now | floor | todateiso8601')" '{on_head: [], total: 1, all: [{id: "1", login: "claude[bot]",
+  state: "comment", substantive: true, submitted_at: $t, body: "- a finding"}]}' > "$SHIP_FAKE/host_pr_reviews.1.json"
+out=$(poll --reviewer claude --since "$recent" --brief --ci-pending-ok); rc=$?
+check "--ci-pending-ok still waits out the round's own run, for its denial count" '0 completed 3 2' \
+  "$rc $(jq -r '"\(.reviewer_run.status) \(.reviewer_run.denied)"' <<<"$out") $(n host_pr_reviews)"
+
+reset 'claude[bot]'; lint_pending
+echo '{"on_head":[],"all":[],"total":0}' > "$SHIP_FAKE/host_pr_reviews.1.json"
+out=$(poll --reviewer claude --since "$since" --brief --ci-pending-ok --timeout 2); rc=$?
+check "--ci-pending-ok with no round waits the window out" '1 null' "$rc $(jq -c .landed_by <<<"$out")"
+
+reset 'claude[bot]'; lint_pending
+echo '{"on_head":[],"all":[],"total":0}' > "$SHIP_FAKE/host_pr_reviews.1.json"
+jq -cn --argjson r "$(round 'claude[bot]')" '{on_head: [], all: [$r], total: 1}' > "$SHIP_FAKE/host_pr_reviews.4.json"
+cur=$(SHIP_CALL_CAP=1 poll --reviewer claude --since "$since" --brief --ci-pending-ok | jq -r .cursor)
+out=$(poll --reviewer claude --brief --ci-pending-ok --cursor "$cur"); rc=$?
+check "--ci-pending-ok lands across a cursor" '0 since ["lint"]' \
+  "$rc $(jq -r '"\(.landed_by) \(.pending_checks | tojson)"' <<<"$out")"
+
 reset 'claude[bot]'
 out=$(poll --reviewer claude --since "$since" --brief --timeout 2 --sha 0ther); rc=$?
 check_rc "a since-landed round with the host on another head is exit 1" 1 "$rc"
@@ -139,6 +197,8 @@ refuse() { # <case> <expected-error> <flags...>
 refuse "a name no block carries lists the names the profile carries" \
   'no ## Reviewers block is named nobody; the profile names: copilot, claude, pusher' \
   --reviewer nobody --since "$since"
+refuse "--ci-pending-ok with no reviewer has no round to end on" \
+  '--ci-pending-ok needs --reviewer' --ci-pending-ok
 refuse "--since with an on-push reviewer is refused" \
   'pusher is on-push, whose rounds land on the head: --since does not apply' \
   --reviewer pusher --since "$since"

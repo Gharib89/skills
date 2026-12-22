@@ -158,8 +158,12 @@
 #   grade: {run_file, grade}
 #   next: {run_file, closed: {phase, line, mirror}, opened: {phase, line, mirror, read}};
 #     closed is null where no phase was open
-#   timing: {run_file, start_to_pr, pr_to_gate, phases{}, row}; a skipped phase
-#     reads `skipped` and a phase with no range `unverified`
+#   timing: {run_file, start_to_pr, pr_to_gate, phases{}, ci_overlap, row}; a
+#     skipped phase reads `skipped` and a phase with no range `unverified`.
+#     Phase 8 opens only once phase 7 closes, so its minutes are the wait left
+#     after review; ci_overlap is the minutes of the last `ci-wait --save`
+#     window that ran inside phase 7, `skipped` with phase 7, else
+#     `unverified` without that answer or a phase 7 range
 #   prove: {test, paths, red, command[, fix | mutant, mutant_copy], run_file, head}, revert-red's verdict plus the
 #     record and the head, its paths as typed where the line normalises them;
 #     on a refusal revert-red's own answer. <test> must be one of the words of

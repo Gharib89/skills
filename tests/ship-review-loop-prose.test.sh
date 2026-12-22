@@ -35,7 +35,8 @@ rules=(
   "the re-read diffs from the last body write|triage|\`git diff <head at the last body write>..HEAD\`|\`git diff <head the round read>..HEAD\`"
   "an outline the diff's calls, order or guards outgrew rewrites the body|triage|when the outline no longer shows the diff's calls, order or guards|when the outline still shows the diff's calls, order or guards"
   "an unnamed removal, default move or consolidation rewrites it|triage|the push removed a sentence, moved a default or consolidated code the body does not name|the push removed a sentence, moved a default or consolidated code the body names"
-  "the host's head is read through poll-pr --sha|reading|\`poll-pr <pr> --reviewer <name> --brief --full <ids> --sha <head_sha>\`|\`poll-pr <pr> --reviewer <name> --brief --full <ids>\`"
+  "a round's poll does not wait for CI|round|\`poll-pr <pr> --reviewer <name> [--since <iso>] --brief --ci-pending-ok\`|\`poll-pr <pr> --reviewer <name> [--since <iso>] --brief\`"
+  "the host's head is read through poll-pr --sha|reading|\`poll-pr <pr> --reviewer <name> --brief --ci-pending-ok --full <ids> --sha <head_sha>\`|\`poll-pr <pr> --reviewer <name> --brief --ci-pending-ok --full <ids>\`"
   "a host head other than local HEAD takes --sha before the poll|reading|is not local HEAD), pass it as \`--sha\` before polling|is not local HEAD), pass it as \`--sha\` once the window closes"
   "never a direct read of a round or thread|reading|Never read a round's body or a thread with a direct call|Read a round's body or a thread with a direct call"
 )
