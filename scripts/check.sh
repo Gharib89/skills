@@ -364,7 +364,7 @@ collect() {
 rung_full() {
   local row name only='' skip='' known=''
   if [ "$#" -gt 0 ]; then
-    case "$#$1" in 2--only) only=$2 ;; 2--skip) skip=$2 ;; esac
+    case "$#:$1" in 2:--only) only=$2 ;; 2:--skip) skip=$2 ;; esac
     while IFS= read -r row; do
       [ "${row%%|*}" = "$only$skip" ] && known=$only$skip
     done <<EOF
