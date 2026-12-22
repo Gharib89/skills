@@ -40,7 +40,7 @@ check "no rules under a CRLF-writing jq warn for both calls" \
 "no Claude Code allow rule matches $P/merge.sh: merge calls fall to the auto-mode classifier; add Bash($P/merge.sh:*) to your settings
 no Claude Code allow rule matches $P/run-file.sh gate admit: merge calls fall to the auto-mode classifier; add Bash($P/run-file.sh gate admit:*) to your settings" "$(crlf_jq; warn)"
 allow "$config/settings.json" "Bash(.claude/skills/ship/scripts/merge.sh:*)" "Bash($P/run-file.sh gate admit:*)"
-check "a CRLF-writing jq hides neither a wrong-path rule nor a matching one" \
+check "under a CRLF-writing jq only the call with a wrong-path rule warns" \
 "no Claude Code allow rule matches $P/merge.sh: merge calls fall to the auto-mode classifier; add Bash($P/merge.sh:*) to your settings" "$(crlf_jq; warn)"
 
 rm "$config/settings.json"
