@@ -19,6 +19,7 @@ worker_exit() { # <exit>
   IFS=$' \t\n'
   session_stop
   reset_host
+  reset_main # once more, where reset_host was refused
   echo "$1" > "$tmp/rc"
 }
 worker() { # <path> <attempt>
@@ -72,11 +73,13 @@ run_pool() { # <cap> <path>...
 # Ends this shell's background jobs and waits for them. Read from the shell's own
 # list: a signal can land between a launch and any variable that would hold its pid.
 stop_jobs() {
-  xargs -r kill <<<"$(jobs -p)" 2>/dev/null
+  local pids
+  mapfile -t pids <<<"$(jobs -p)" # one empty entry with no job, which kill refuses
+  kill "${pids[@]}" 2>/dev/null
   wait
 }
 # On the driver's exit: ends every running worker and waits until each has reset
-# its own issue, PRs and branches. A folder with no `rc` is a worker killed before
+# its own issue, PRs and branches. An `out` with no `rc` is a worker killed before
 # its cleanup was done, whose session may still run: the lock is then left to
 # expire, which outlasts any session, and the next driver sweeps.
 stop_workers() {
@@ -84,7 +87,7 @@ stop_workers() {
   stop_jobs
   for dir in "$tmp"/*-[12]; do
     name=${dir##*/}
-    [ -d "$dir" ] && [ ! -s "$dir/rc" ] && ! is_mechanic "${name%-*}" || continue
+    [ -e "$dir/out" ] && [ ! -s "$dir/rc" ] && ! is_mechanic "${name%-*}" || continue
     lock_sha=""
     echo "live-run: the fixture lock is left to expire; the ${name%-*} attempt did not finish its cleanup" >&2
   done

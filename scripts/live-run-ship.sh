@@ -43,11 +43,10 @@
 #                   A path named twice, or none named, is `unavailable`.
 #
 #   LIVE_RUN_PARALLEL: how many attempts run at once, 1 to 99, default 3; 1 runs the paths
-#                   one after another. Three at once peaked at load 6.8 on 12
-#                   cores and took about 0.7 GB of memory each (measured
-#                   2026-12-22). By the paths' median times, four at once end
-#                   about half a minute after the longest path alone would, and
-#                   that path is the floor for any cap.
+#                   one after another. The default set at three took 560 s,
+#                   load at most 4.4 on 12 cores, 1 GB of memory, against 993 s
+#                   one at a time; at four it took 443 s, but the load passed 12
+#                   (one set each, 2026-12-22). The longest path is the floor.
 #                   Always 1 on codex: `codex exec --trust` writes
 #                   the user's config.toml as each session starts, where no
 #                   lock of this script's can keep two apart.
@@ -57,8 +56,8 @@
 # alone after every other path's cleanup. Each attempt is a worker with its own
 # folder, record and cleanup (live-run-ship.d/pool.sh); this process alone holds
 # the lock. An `unavailable` from one worker, or an interrupt, stops the others,
-# waits for their cleanup and ends the driver; a worker killed past its cleanup
-# leaves the lock to expire and its issue to the next sweep.
+# waits for their cleanup and ends the driver; a worker killed before its cleanup
+# was done leaves the lock to expire and its issue to the next sweep.
 #
 # One live run on the fixture at a time: before it files anything, the driver
 # takes a lock held on GitHub, the ref refs/live-run/lock (live-run-ship.d/lock.sh

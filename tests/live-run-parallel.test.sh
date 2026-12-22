@@ -87,7 +87,7 @@ check "a second interrupt during the cleanup does not cut it" "rc=2
 $nothing" "$(TWICE=1 interrupted TERM; left)"
 
 plays happy-1=hang
-check "a worker killed past its cleanup is unavailable, the lock left to expire" \
+check "a worker killed before its cleanup is unavailable, the lock left to expire" \
   '{"result":"unavailable","reason":"the happy attempt ended with no result (exit none)"}
 rc=2
 1' "$(HUNG=1 WORKER=1 DRIVER_SIGNAL=KILL PATHS=happy drive; find "$LIVE_STUB/refs" -type f | wc -l)"
@@ -115,6 +115,8 @@ check "audit runs after the others, beside none" "open close 1 open close 2" \
   "$(PARALLEL=3 PATHS=audit,happy drive audit-gate audit-merges >/dev/null; order)"
 check "a reset of main the host refused once is tried again before the worker ends" "2" \
   "$(MAIN_RESET_FAILS=1 PATHS=audit drive audit-gate audit-merges >/dev/null; grep -c '^PATCH git/refs/heads/main$' "$LIVE_STUB/writes")"
+check "and where the audit ends unavailable" "2" \
+  "$(MAIN_RESET_FAILS=1 PATHS=audit drive audit-gate auth >/dev/null; grep -c '^PATCH git/refs/heads/main$' "$LIVE_STUB/writes")"
 check "one refused twice fails the run" '{"result":"fail","failed":["audit: cleanup: main not put back on the seed"]}
 rc=1' "$(MAIN_RESET_FAILS=2 PATHS=audit DRIVE_KEEP='{result, failed}' drive audit-gate audit-merges audit-gate audit-merges)"
 plays happy-1=happy no-issue-1=summarized
