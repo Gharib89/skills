@@ -108,6 +108,16 @@ ship_sandbox_merge() { # <profile-body>
   ship_profile_line "Cloud lane" "Sandbox merge" <<<"$1"
 }
 
+# ship_skip_label <profile-body>: the `Skip label:` value under `## Cloud lane`,
+# the label `select` passes over in a cloud sandbox, kept whole since a label
+# name can hold spaces, less the backticks an author may wrap it in; empty where
+# the line is absent or `None.`.
+ship_skip_label() { # <profile-body>
+  local label
+  label=$(ship_profile_line "Cloud lane" "Skip label" <<<"$1" | tr -d '`')
+  [ "$label" = None. ] || printf '%s\n' "$label"
+}
+
 # ship_merge_handoff <profile-body>: succeeds where this run cannot merge from
 # where it runs, printing two lines, the stop reason and its remedy: a cloud
 # sandbox whose profile has no `Sandbox merge: yes`, or a Codex run. `merge`

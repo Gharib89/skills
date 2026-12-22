@@ -116,3 +116,4 @@ Sandbox merge: <yes, or no; no is the default where the line is absent>
 Bootstrap: <path of a sandbox setup script, safe to rerun and on a workstation, or None.>
 
 <!-- The cloud bootstrap repairs the sandbox image; it runs at the start of every run in a cloud sandbox, attended or unattended, and of any `--unattended` run, local included, so it must be safe on a workstation. PR cap: is read by the unattended lane alone. Sandbox merge: is read by `merge`, which refuses with `cloud-sandbox` in a cloud sandbox (`CLAUDE_CODE_REMOTE=true`, attended or not) unless it says yes. -->
+<!-- Optional: `Skip label: <label>`, the label on issues `select` passes over in a cloud sandbox, per profile-schema.md's Optional lines. -->
