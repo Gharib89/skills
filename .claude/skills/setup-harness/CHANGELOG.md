@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.19.0 (2026-12-22)
+
+### Features
+
+- **setup-harness**: The Stop hook remembers an over-budget turn
+  ([#1678](https://github.com/Gharib89/skills/pull/1678),
+  [`f1dfd47`](https://github.com/Gharib89/skills/commit/f1dfd477f5ee96879f3f6865203083e7ac3243d7))
+
+
 ## v0.18.0 (2026-12-08)
 
 ### Features
