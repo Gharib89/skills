@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.19.1 (2026-12-22)
+
+### Bug Fixes
+
+- **setup-harness**: The Stop hook sees a same-size edit made in the second of its git add
+  ([#1710](https://github.com/Gharib89/skills/pull/1710),
+  [`edc4d73`](https://github.com/Gharib89/skills/commit/edc4d73e717591444915aeaf3d8579d9ea8a0027))
+
+
 ## v0.19.0 (2026-12-22)
 
 ### Features

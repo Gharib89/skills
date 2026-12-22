@@ -74,9 +74,11 @@ if [ "$rung" = turn ]; then
   # A throwaway index seeded from the real one, so the fingerprint costs
   # milliseconds and the real index is never touched. `git add` still writes
   # each changed file's blob to the object store, where gc reclaims it.
+  # `cp -p` keeps the index's mtime: git re-reads a file no older than its
+  # index, so a newer copy hides a same-size edit made in the second of its add.
   state=$(git rev-parse --git-path setup-harness-turn)
   tmp=$(mktemp) || exit 0
-  cp "$(git rev-parse --git-path index)" "$tmp" 2>/dev/null || rm -f "$tmp"
+  cp -p "$(git rev-parse --git-path index)" "$tmp" 2>/dev/null || rm -f "$tmp"
   fp=$(GIT_INDEX_FILE=$tmp git add -A 2>/dev/null && GIT_INDEX_FILE=$tmp git write-tree 2>/dev/null)
   head=$(git rev-parse -q --verify HEAD)
   last=$(cat "$state" 2>/dev/null)
