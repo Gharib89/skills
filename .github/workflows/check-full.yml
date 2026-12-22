@@ -16,7 +16,9 @@ name: check-full
 # `tests/check-full-jobs.test.sh` holds all of this.
 #
 # To change the number of shards, edit the matrix list, 1 to n with no gap; the
-# shards read n from its size.
+# shards read n from its size. Five, because the longest file alone is the floor:
+# `explainer-video.test.sh` took 274 s of a measured run, which more shards
+# cannot go under, and with four an added file could reshuffle a shard past it.
 #
 # The tools come from the harness cloud setup, `.claude/hooks/cloud-setup.sh`,
 # whose `STEPS` block is the one place their versions live: bumping a version
@@ -71,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - *checkout
       - *go
