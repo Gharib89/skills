@@ -255,9 +255,12 @@ mkdir "$T/bin" && printf '%s\n' '#!/bin/sh' 'exit 1' > "$T/bin/cp" && chmod +x "
 out=$(cd "$repo" && PATH="$T/bin:$PATH" bash "$script" pkg/test/a.test.js pkg/src.js -- node pkg/test/a.test.js 2>/dev/null); status=$?
 check_rc "a copy that fails is tooling" 2 "$status"
 check "and the refusal points at TMPDIR" yes "$(grep -q 'point TMPDIR at a disk with room for it' <<<"$(error)" && echo yes || echo no)"
-# A copy of the scripts without the piece that copies refuses, whatever the test.
+# A copy of the scripts without the piece that copies refuses, even for a test
+# that needs no package.
 cp -R skills/ship-run/scripts "$T/partial" && rm "$T/partial/revert-red.d/node-modules.sh"
-out=$(cd "$repo" && bash "$T/partial/revert-red.sh" pkg/test/a.test.js pkg/src.js -- node pkg/test/a.test.js 2>/dev/null); status=$?
+echo "process.exit(require('../src.js') === 2 ? 0 : 1)" > "$repo/pkg/test/bare.test.js"
+git -C "$repo" add -A && git -C "$repo" commit -qm bare
+out=$(cd "$repo" && bash "$T/partial/revert-red.sh" pkg/test/bare.test.js pkg/src.js -- node pkg/test/bare.test.js 2>/dev/null); status=$?
 check_rc "a missing revert-red.d piece is tooling" 2 "$status"
 check "and the refusal names it" "cannot source revert-red.d/node-modules.sh" "$(error)"
 # The test runs in its own process group, so the whole call is interrupted.
