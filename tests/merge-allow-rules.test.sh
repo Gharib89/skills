@@ -32,6 +32,14 @@ allow "$config/settings.json" "Bash(.claude/skills/ship/scripts/merge.sh:*)" "Ba
 check "a rule left on the pre-rename path warns for merge.sh" \
 "no Claude Code allow rule matches $P/merge.sh: merge calls fall to the auto-mode classifier; add Bash($P/merge.sh:*) to your settings" "$(warn)"
 
+# jq on Windows ends each line in CRLF, which hid every rule (#1662).
+allow "$config/settings.json" "Bash($P/merge.sh:*)" "Bash($P/run-file.sh gate admit:*)"
+check "rules a CRLF-writing jq reads still match" '' "$(crlf_jq; warn)"
+allow "$config/settings.json"
+check "no rules under a CRLF-writing jq warn for both calls" \
+"no Claude Code allow rule matches $P/merge.sh: merge calls fall to the auto-mode classifier; add Bash($P/merge.sh:*) to your settings
+no Claude Code allow rule matches $P/run-file.sh gate admit: merge calls fall to the auto-mode classifier; add Bash($P/run-file.sh gate admit:*) to your settings" "$(crlf_jq; warn)"
+
 rm "$config/settings.json"
 allow "$root/.claude/settings.json" "Bash($P/merge.sh *)"
 allow "$root/.claude/settings.local.json" "Bash($P/run-file.sh:*)"
