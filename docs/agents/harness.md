@@ -54,7 +54,7 @@ Root: None.
 
 Local-only: None.
 
-Ship's local gate rests on this: with no `full` check tied to this machine, it leaves every `full` check to CI's `check-full` and runs `secrets`, `version-lines` and part of `runner` and `contract` ([ship.md](ship.md#local-gate) says why).
+Ship's local gate rests on this: with no `full` check tied to this machine, it leaves every `full` check to CI's `check-full` workflow and runs `secrets`, `version-lines` and part of `runner` and `contract` ([ship.md](ship.md#local-gate) says why).
 
 ## Declined
 

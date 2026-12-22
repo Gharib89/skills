@@ -75,6 +75,11 @@ fix "repos/p/q/compare/$A...$H" '{"files": [{"filename": "README.md"}]}'
 fix "repos/w/w/commits/HEAD" '{"sha": "'$H'"}'
 fix "repos/w/w/compare/$A...$H" "$(jq -cn '{files: [range(300) | {filename: "other/\(.)"}]}')"
 
+# Each source with a skill about to move has its tree read once, for deletions.
+tree() { jq -cn --argjson t "$1" '{truncated: $t, tree: [$ARGS.positional[] | {path: .}]}' --args "${@:2}"; }
+fix "repos/o/r/git/trees/$H?recursive=1" "$(tree false skills/engineering/tdd/SKILL.md skills/research/SKILL.md)"
+fix "repos/w/w/git/trees/$H?recursive=1" "$(tree false skills/wide/SKILL.md)"
+
 out=$(bash "$heads" "$repo" 2>"$tmp/err"); rc=$?
 check_rc "heads exits 0 with one upstream unreachable" 0 "$rc"
 check "a skill whose folder changed since its base is at HEAD; one unchanged stays at its base; one with no base is at HEAD" \
@@ -84,14 +89,45 @@ check "an unreachable upstream is a row naming its skill and the request, not a 
 check "the first composes pin, not a later one or the lock's ref, is a composed skill's base; a source-repo or local entry is never asked for" \
   "https://api.github.com/repos/o/r/commits/HEAD
 https://api.github.com/repos/o/r/compare/$A...$H
+https://api.github.com/repos/o/r/git/trees/$H?recursive=1
 https://api.github.com/repos/p/q/commits/HEAD
 https://api.github.com/repos/p/q/compare/$A...$H
 https://api.github.com/repos/w/w/commits/HEAD
 https://api.github.com/repos/w/w/compare/$A...$H
+https://api.github.com/repos/w/w/git/trees/$H?recursive=1
 https://api.github.com/repos/z/z/commits/HEAD" "$(sort -u "$tmp/log")"
 check "every request is time-bounded, so a stalled upstream fails into an unreachable row rather than hanging" \
   0 "$(grep -vc -- '--connect-timeout 10 --max-time 30' "$tmp/log.args")"
 check "each upstream's HEAD is asked for once" 1 "$(grep -c 'repos/o/r/commits/HEAD' "$tmp/log")"
+
+check "a source's tree is read once for all its skills" 1 "$(grep -c 'repos/o/r/git/trees' "$tmp/log")"
+check "no folder gone, no deleted row" '[]' "$(jq -c .deleted <<<"$out")"
+
+# A skill whose folder is gone at HEAD is a deleted row with no head, whether it
+# had a base (dropped, renamed) or none (nobase); one moved under the same
+# folder name keeps its head, and so does one in a truncated tree (cut).
+# pinned is composed by a source-repo skill other than Ship and setup-skills.
+del=$tmp/del; mkdir -p "$del/.claude/skills/setup-project"
+printf -- '---\nname: setup-project\nmetadata:\n  composes: d/d#%s:pinned\n---\n' "$A" > "$del/.claude/skills/setup-project/SKILL.md"
+jq -n --arg a "$A" --arg x "$X" 'def e($s; $r; $p): {source: $s, ref: $r, sourceType: "github", skillPath: $p};
+  {version: 1, skills: {"setup-project": {source: "Gharib89/skills", sourceType: "github"},
+  dropped: e("d/d"; $a; "skills/dropped/SKILL.md"), renamed: e("d/d"; $a; "skills/renamed/SKILL.md"),
+  nobase: e("d/d"; null; "skills/nobase/SKILL.md"), moved: e("d/d"; $a; "skills/moved/SKILL.md"),
+  pinned: e("d/d"; $x; "skills/pinned/SKILL.md"), cut: e("t/t"; null; "skills/cut/SKILL.md")}}' > "$del/skills-lock.json"
+fix "repos/d/d/commits/HEAD" '{"sha": "'$H'"}'
+fix "repos/t/t/commits/HEAD" '{"sha": "'$H'"}'
+fix "repos/d/d/compare/$A...$H" '{"files": [{"filename": "skills/dropped/SKILL.md", "status": "removed"},
+  {"filename": "skills/other/SKILL.md", "previous_filename": "skills/renamed/SKILL.md", "status": "renamed"},
+  {"filename": "skills/eng/moved/SKILL.md", "previous_filename": "skills/moved/SKILL.md", "status": "renamed"}]}'
+fix "repos/d/d/git/trees/$H?recursive=1" "$(tree false skills/other/SKILL.md skills/eng/moved/SKILL.md skills/pinned/SKILL.md)"
+fix "repos/t/t/git/trees/$H?recursive=1" "$(tree true README.md)"
+out=$(bash "$heads" "$del" 2>/dev/null); rc=$?
+check_rc "a deleted skill exits 0" 0 "$rc"
+check "a folder gone at HEAD is a deleted row" \
+  '[{"skill":"dropped","head":"'$H'"},{"skill":"nobase","head":"'$H'"},{"skill":"renamed","head":"'$H'"}]' "$(jq -c .deleted <<<"$out")"
+check "a deleted skill has no head; a moved or uncheckable one keeps it; setup-project's pin is a base" \
+  '{"cut":"'$H'","moved":"'$H'","pinned":"'$A'"}' "$(jq -cS .heads <<<"$out")"
+rm -f "$tmp"/log*
 
 # The token is an Authorization header on curl's stdin as a config, never on
 # argv, where any user on the host reads it from /proc/<pid>/cmdline; with no
