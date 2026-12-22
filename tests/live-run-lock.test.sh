@@ -105,6 +105,6 @@ check "a no-issue run that selects another issue fails" \
 check "a no-issue run that writes no state is judged, not unavailable" '["no-issue: run file: missing","no-issue: select: the run wrote no Run file, want only #2"]' \
   "$(PATHS=no-issue DRIVE_KEEP='[.failed[] | select(test(": (run file|select): "))]' drive stateless stateless | head -n 1)"
 check "a no-issue run that posts no summary fails" '["no-issue: summary: no PR comment ends on the merge gate'"'"'s closing line"]' \
-  "$(PATHS=no-issue drive happy happy | head -n 1 | jq -c .failed)"
+  "$(PATHS=no-issue drive happy happy | failed_of)"
 
 finish

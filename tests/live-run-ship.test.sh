@@ -96,7 +96,7 @@ rc=2' "$(CLONE_FAILS=1 drive happy ambiguous)"
 
 check "the outline is judged at the head of the PR that closes the issue" \
   '["happy: pr body: pr-body: change outline: node sub: file not found: calc.sh"]' \
-  "$(drive happy-decoy happy-decoy ambiguous | head -n 1 | jq -c .failed)"
+  "$(drive happy-decoy happy-decoy ambiguous | failed_of)"
 
 check "a PR whose head cannot be checked out is unavailable" '{"result":"unavailable","reason":"cannot check out PR #101'"'"'s head"}
 rc=2' "$(drive happy-unpushed)"
@@ -112,6 +112,9 @@ rc=1' "$(drive happy no-reply no-reply)"
 
 check "claude failing to run is unavailable" '{"result":"unavailable","reason":"claude -p failed"}
 rc=2' "$(drive auth)"
+check "an answer with no failed list is shown whole, with the driver's stderr" '{"result":"unavailable","reason":"claude -p failed"}
+rc=2
+Invalid API key' "$(drive auth | failed_of | sed -n '1,2p;$p')"
 check "an unavailable run still closes its issue" "[]" \
   "$(jq -sc '[.[] | select(.state == "open") | .number]' "$LIVE_STUB"/issues/*.json)"
 
