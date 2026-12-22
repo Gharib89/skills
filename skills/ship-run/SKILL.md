@@ -53,10 +53,11 @@ which ship produced it.
 Without `--unattended` the run is **attended**: any needed human action stops
 and asks, and the claim holds while it waits. **Preparation**, before
 `run-file init`, only in a **cloud sandbox** (`Cloud-sandbox marker` in
-[runtime-map.md](reference/runtime-map.md)) or with `--unattended`: `prepare`,
-plus that flag if given, runs `tooling --install` then the profile's `## Cloud
-lane` `Bootstrap:`. A `failed` step stops the run, no claim, with its tail:
-`tooling` as `host-unreachable`, `bootstrap` as `bootstrap-failed`.
+[runtime-map.md](reference/runtime-map.md)) or with `--unattended`, the no-issue
+lane's inner run aside: `prepare [--unattended]` runs `tooling --install` then
+the profile's `## Cloud lane` `Bootstrap:`. A `failed` step stops the run, no
+claim, with its tail: `tooling` as `host-unreachable`, `bootstrap` as
+`bootstrap-failed`.
 
 ## Compose, don't reinline
 

@@ -85,7 +85,7 @@
 #   allows, read at column 0 under `## Reviewers` above its first `###` block
 #   and outside a fence, 3 when the line is absent, and null with a
 #   `profile invalid:` reason when its value is not a whole number of at least
-#   1, or when there is no profile to read. subagent_limit is the minutes a
+#   1, or when the profile is absent or cannot be read. subagent_limit is the minutes a
 #   subagent call may run before the run stops it and dispatches it once more,
 #   from the `Subagent limit:` line read the same way, 30 when it is absent,
 #   null on the same terms or above 119. merge_gate_ruler is who may rule on

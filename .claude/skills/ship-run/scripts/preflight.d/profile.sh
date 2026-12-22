@@ -32,8 +32,8 @@ else
   [ "$declared" = "$SHIP_HOST" ] || reasons+=("profile invalid: Host mismatch (profile says '${declared:-nothing}', remote is $SHIP_HOST)")
 
   # The run-wide counts under `## Reviewers`: the phase-4 loop's bound and the
-  # minutes a subagent call may run (#1458). A value that is not a count stops
-  # the run here, its field null.
+  # minutes a subagent call may run (#1458). A value that is not a count, or a
+  # profile that cannot be read, stops the run here, its field null.
   # reviewers_count <var> <label>: sets <var> to the count, or leaves it null
   # and adds a reason.
   reviewers_count() {
