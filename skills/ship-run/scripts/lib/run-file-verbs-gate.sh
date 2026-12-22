@@ -127,6 +127,9 @@ prove)
     elif [ "$1" = --mutant ]; then
       ship_flag_value "$usage" "${2:-}"
       proofarg+=(--mutant "$2"); how=mutating mutant=$2; shift 2
+    elif [ "$1" = --cwd ]; then
+      ship_flag_value "$usage" "${2:-}"
+      proofarg+=(--cwd "$2"); shift 2
     else
       where+=("$1"); shift
     fi

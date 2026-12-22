@@ -21,7 +21,16 @@
 # shell's "command not found". A run that reaches a host, at HEAD or reverted, is
 # exit 2, since the red it shows is the stub's 127.
 #
-#   revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [-- <command>...]
+#   revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [--cwd <dir>] [-- <command>...]
+#
+# The checkout's installed `node_modules`, the top's and each committed folder's,
+# are copied into the temp worktree, so a JavaScript test finds its packages with
+# no install. They are copied and never linked: a link would let a run write into
+# the checkout's, and a package read through one would resolve a workspace
+# package to the checkout's unreverted source. A relative workspace link holds
+# in the copy as it is; an absolute link or a `.bin` script naming the checkout
+# is rewritten to the worktree. The copy lands under $TMPDIR, so point that at a
+# disk where /tmp is too small for it.
 #
 # <test> and each <path> are files relative to the repo root; a directory is refused.
 # With no <command>, <test> runs under bash, so it is a `.sh` file and another
@@ -31,6 +40,9 @@
 # ignoring a leading `./` on either. That checks the command's words, not what
 # it runs: it refuses the command that names no word of <test>, which could go
 # red for another test while the line credits this one.
+# `--cwd <dir>` runs the command in <dir>, a folder relative to the repo root that
+# holds <test>, for a runner that resolves paths against its package. The word
+# that names <test> is then its path relative to <dir>.
 # A red whose log names a file the fix added as missing, a `No such file`, a
 # `Cannot find module`, a `No module named` or a like missing-file phrase,
 # proves nothing about the fix: any test that reads the file goes red without
@@ -47,10 +59,11 @@
 # must apply at HEAD and touch every <path>, and is refused with `--fix`. A red
 # naming a mutated file as missing is refused as above, so a patch that deletes
 # the file proves nothing.
-# stdout: {test, paths, red, command[, fix][, mutant]}   red: true when the test
+# stdout: {test, paths, red, command[, cwd][, fix][, mutant]}   red: true when the test
 #   failed on the reverted tree and its log names no file the fix added as
-#   missing; command: the argv that ran, `["bash", <test>]` by default; fix: the
-#   commit named, where one was given; mutant: the patch, as an absolute path
+#   missing; command: the argv that ran, `["bash", <test>]` by default; cwd: the
+#   folder it ran in under the repo root, where --cwd was given; fix: the commit
+#   named, where one was given; mutant: the patch, as an absolute path
 # stderr: the test's last 40 lines when it went red, the evidence it failed (or,
 #   exit 2, when it was already red at HEAD); on a green run, one line saying the
 #   test does not prove the fix
@@ -61,17 +74,18 @@
 #       test, a test already red at HEAD, a `--fix` path a later commit added
 #       or whose change does not reverse at HEAD, a `--mutant` patch that is
 #       missing, unreadable to git, given with `--fix`, does not apply at HEAD,
-#       touches the test or leaves a <path> alone, or a tree that reached a
-#       host, none of
-#       which is a verdict
+#       touches the test or leaves a <path> alone, a `--cwd`
+#       that is no folder holding the test, a green test where `node_modules`
+#       holds a second copy of a reverted path's package (the test may have read
+#       that copy), or a tree that reached a host, none of which is a verdict
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
-usage='usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [-- <command>...]'
+usage='usage: revert-red <test> <path>... [--fix <commit> | --mutant <patch>] [--cwd <dir>] [-- <command>...]'
 ship_help "$usage" "$@"
 ship_args "$usage" "arg arg" "$@"
 test_path=$1
 shift
-paths=() fix="" mutant=""
+paths=() fix="" mutant="" cwd=""
 while [ $# -gt 0 ] && [ "$1" != -- ]; do
   if [ "$1" = --fix ]; then
     ship_flag_value "$usage" "${2:-}"
@@ -79,11 +93,27 @@ while [ $# -gt 0 ] && [ "$1" != -- ]; do
   elif [ "$1" = --mutant ]; then
     ship_flag_value "$usage" "${2:-}"
     mutant=$2; shift 2
+  elif [ "$1" = --cwd ]; then
+    ship_flag_value "$usage" "${2:-}"
+    cwd=$2; shift 2
   else
     paths+=("$1"); shift
   fi
 done
-given=false command=(bash "$test_path")
+# undot <path>: the path with every leading `./` taken off.
+undot() { local p=$1; while [ "${p#./}" != "$p" ]; do p=${p#./}; done; printf '%s' "$p"; }
+cwd=$(undot "${cwd%/}")
+[ "$cwd" != . ] || cwd=""
+# The test's path as the command names it: from <dir> where --cwd gave one.
+named_test=$test_path
+if [ -n "$cwd" ]; then
+  named_test=$(undot "$test_path")
+  case $named_test in
+    "$cwd"/*) named_test=${named_test#"$cwd"/} ;;
+    *) ship_tooling "--cwd $cwd does not hold $test_path: name the folder under the repo root that the test's own path starts with" ;;
+  esac
+fi
+given=false command=(bash "$named_test")
 if [ $# -gt 0 ]; then
   shift
   # An empty first word runs nothing.
@@ -96,8 +126,8 @@ set -- "${paths[@]}"
 # so `--` keeps a word like `--test` or `-c` a word.
 verdict() {
   local red=$1; shift
-  jq -cn --arg t "$test_path" --argjson r "$red" --arg f "$fix" --arg m "$mutant" --argjson c "$(jq -nc '$ARGS.positional' --args -- "${command[@]}")" \
-    '{test: $t, paths: $ARGS.positional, red: $r, command: $c} + (if $f == "" then {} else {fix: $f} end) + (if $m == "" then {} else {mutant: $m} end)' --args -- "$@"
+  jq -cn --arg t "$test_path" --argjson r "$red" --arg f "$fix" --arg m "$mutant" --arg d "$cwd" --argjson c "$(jq -nc '$ARGS.positional' --args -- "${command[@]}")" \
+    '{test: $t, paths: $ARGS.positional, red: $r, command: $c} + (if $d == "" then {} else {cwd: $d} end) + (if $f == "" then {} else {fix: $f} end) + (if $m == "" then {} else {mutant: $m} end)' --args -- "$@"
 }
 
 # The patch is read from where the caller stands, so it is made absolute before
@@ -132,15 +162,13 @@ if ! $given; then
     *) ship_tooling "revert-red runs a .sh test under bash; for another runner pass its command after \`--\` (\`revert-red <test> <path>... -- <command>...\`); record \`Reverted-fix: <test>: n/a: <reason>\` only where no command can run it" ;;
   esac
 fi
-# undot <path>: the path with every leading `./` taken off.
-undot() { local p=$1; while [ "${p#./}" != "$p" ]; do p=${p#./}; done; printf '%s' "$p"; }
-want=$(undot "$test_path")
+want=$(undot "$named_test")
 named=false
 for w in "${command[@]}"; do
   w=$(undot "$w")
   case $w in "$want" | "$want"::*) named=true; break ;; esac
 done
-$named || ship_tooling "the command after -- must name $test_path as one of its words (or a node ID under it, $test_path::<name>), so its red is that test's"
+$named || ship_tooling "the command after -- must name $named_test as one of its words (or a node ID under it, $named_test::<name>), so its red is that test's"
 
 # A test bash cannot open exits non-zero and would read as red; a mistyped path
 # reverts nothing, so the test stays green and would read as vacuous.
@@ -160,6 +188,60 @@ wt=$tmp/tree
 log=$tmp/test.log
 trap 'git -C "$root" worktree remove --force "$wt" 2>/dev/null; rm -rf "$tmp"' EXIT
 git worktree add -q --detach "$wt" HEAD || ship_tooling "cannot create a worktree at HEAD"
+
+# copy_node_modules: the checkout's installed packages, into the temp worktree
+# beside each committed folder that has them; `trees` lists the copies. A folder
+# the worktree lacks, such as another worktree inside the checkout, is not HEAD's
+# and is never looked at.
+trees=()
+copy_node_modules() {
+  local dirs d src dst from l t f body
+  dirs=$(git ls-tree -r -d -z --name-only HEAD | tr '\0' '\n') || ship_tooling "cannot list the folders at HEAD"
+  while IFS= read -r d; do
+    d=${d:+$d/}
+    src=$root/${d}node_modules dst=$wt/${d}node_modules
+    [ -d "$src" ] && [ -d "$wt/$d" ] && [ ! -e "$dst" ] || continue
+    { mkdir "$dst" && cp -RPp "$src/." "$dst/"; } \
+      || ship_tooling "cannot copy $src into the temp worktree under $tmp: point TMPDIR at a disk with room for it"
+    trees+=("$dst")
+    # The checkout may itself link its node_modules to another checkout's, whose
+    # absolute paths then name that one.
+    from=$(cd "$src" && pwd -P) || ship_tooling "cannot enter $src"
+    from=${from%"/${d}node_modules"}
+    while IFS= read -r l; do
+      [ -n "$l" ] || continue
+      t=$(readlink "$l")
+      case $t in "$from"/*) ln -sfn "$wt/${t#"$from"/}" "$l" || ship_tooling "cannot rewrite the link $l" ;; esac
+    done <<<"$(find "$dst" -type l -lname '/*')"
+    # pnpm before 12 writes the checkout's absolute path into each script's
+    # NODE_PATH.
+    while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      body=$(cat "$f") && printf '%s\n' "${body//"$from/"/$wt/}" > "$f" || ship_tooling "cannot rewrite $f"
+    done <<<"$(find "$dst" -path '*/.bin/*' -type f -exec grep -lIF -- "$from/" {} +)"
+  done <<<$'\n'"$dirs"
+}
+copy_node_modules
+
+# second_copy <path>: the installed copy, where there is one, of the package that
+# holds <path>, which a test may read in place of the worktree's own: an injected
+# or `file:` dependency, or a link that leaves the worktree.
+second_copy() {
+  local d=$1 name="" own t hit at
+  while [ -z "$name" ] && [ -n "$d" ]; do
+    case $d in */*) d=${d%/*} ;; *) d="" ;; esac
+    name=$(git show "HEAD:${d:+$d/}package.json" 2>/dev/null | jq -r '.name // empty' 2>/dev/null)
+  done
+  [ -n "$name" ] || return 0
+  own=$(cd "$wt/$d" && pwd -P) || return 0
+  for t in ${trees[@]+"${trees[@]}"}; do
+    while IFS= read -r hit; do
+      at=$(cd "$hit" 2>/dev/null && pwd -P) || continue
+      [ "$at" = "$own" ] || { printf '%s' "${hit#"$wt"/}"; return 0; }
+    done <<<"$(find "$t" -path "*/node_modules/$name")"
+  done
+}
+
 mkdir "$tmp/stub" || ship_tooling "cannot create a temp directory"
 hostlog=$tmp/hostlog
 : > "$hostlog" || ship_tooling "cannot create the host log"
@@ -173,7 +255,7 @@ done
 # run_test <label>: the test in the temp worktree, its output in $log, its exit
 # status in $rc. A run that reached a host is exit 2 whatever the test answered.
 run_test() {
-  (cd "$wt" && PATH="$tmp/stub:$PATH" SHIP_REVERT_HOSTLOG="$hostlog" "${command[@]}") >"$log" 2>&1
+  (cd "$wt/$cwd" && PATH="$tmp/stub:$PATH" SHIP_REVERT_HOSTLOG="$hostlog" "${command[@]}") >"$log" 2>&1
   rc=$?
   if [ -s "$hostlog" ]; then
     ship_tooling "$(echo "revert-red: $test_path reached a host $1:"; head -n 20 "$hostlog" | sed 's/^/    /')"
@@ -229,6 +311,10 @@ run_test "with the fix reverted"
 list=$(printf '%s, ' "$@")
 list=${list%, }
 if [ "$rc" -eq 0 ]; then
+  for p in "$@"; do
+    copy=$(second_copy "$(undot "$p")")
+    [ -z "$copy" ] || ship_tooling "$test_path stays green, but $copy is an installed copy of the package that holds $p, still at HEAD's code, so the green says nothing: prove the fix with a test that imports the package's own files, or link the package as a workspace dependency"
+  done
   verdict false "$@"
   if [ -n "$mutant" ]; then
     echo "revert-red: $test_path stays green with the mutant applied to $list, so it does not prove their behaviour." >&2
