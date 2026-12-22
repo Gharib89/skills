@@ -8,8 +8,8 @@ description: >-
   to catch a repo up.
 disable-model-invocation: true
 metadata:
-  version: 0.15.0
-  composes: mattpocock/skills#7dd7987c1ed67ba8703b93955830fc755546ec21:setup-matt-pocock-skills
+  version: 0.16.0
+  composes: mattpocock/skills#6634aff3416b6cd9cc6ac825ab68349096ff35eb:setup-matt-pocock-skills
 ---
 
 # setup-project
@@ -196,8 +196,8 @@ is handed to another session.
   ```sh
   mkdir -p .claude/skills .agents && { [ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills; } && [ "$(readlink .agents/skills)" = ../.claude/skills ]
   npx skills@1.8.1 add Gharib89/skills --skill ship-run --skill cloud-ship --skill setup-skills --skill update-skills --skill setup-harness --agent claude-code codex -y
-  npx skills@1.8.1 add mattpocock/skills#7dd7987c1ed67ba8703b93955830fc755546ec21 --skill setup-matt-pocock-skills --agent claude-code codex -y
-  npx skills@1.8.1 add mattpocock/skills#58af1d77d729302e277e034758973e42561a63f8 --skill code-review --agent claude-code codex -y
+  npx skills@1.8.1 add mattpocock/skills#6634aff3416b6cd9cc6ac825ab68349096ff35eb --skill setup-matt-pocock-skills --agent claude-code codex -y
+  npx skills@1.8.1 add mattpocock/skills#6634aff3416b6cd9cc6ac825ab68349096ff35eb --skill code-review --agent claude-code codex -y
   npx skills@1.8.1 add mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa --skill codebase-design --agent claude-code codex -y
   npx skills@1.8.1 add mattpocock/skills#7dd7987c1ed67ba8703b93955830fc755546ec21 --skill tdd --agent claude-code codex -y
   npx skills@1.8.1 add mattpocock/skills#c55ee46073ed923f86ce59a5eb3b6d895095d1b7 --skill writing-for-agents --agent claude-code codex -y
