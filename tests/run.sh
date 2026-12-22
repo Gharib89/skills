@@ -24,7 +24,8 @@
 # ones an edit can break); the host stub and the report are the same.
 #
 # stdout: one line per test file, after any `skipped` lines it printed, then a
-#         count, then each failing file again
+#         count, then up to 20 stderr lines of each failing file, then each
+#         failing file again
 # stderr: each failing case, named, from the test file itself
 # exit: 0 every case passed · 1 a case failed · 2 no test files found or a bad
 #       $SHIP_TEST_JOBS
@@ -65,23 +66,36 @@ wait
 pass=0 fail=0 failed=()
 for n in "${!files[@]}"; do
   t=${files[n]}
-  cat "$stub/out.$n"; cat "$stub/err.$n" >&2
   rc=$(<"$stub/rc.$n")
   # Read per file, not once at the end, so the report names the file that made
-  # the call rather than the suite that contains it.
+  # the call rather than the suite that contains it. It joins the file's own
+  # stderr, so the end of the report repeats it too.
   if [ -s "$stub/log.$n" ]; then
     rc=1
     { printf 'FAIL %s: reached a host; no test here may:\n' "$t"
       sed 's/^/    /' "$stub/log.$n"
-    } >&2
+    } >> "$stub/err.$n"
   fi
+  cat "$stub/out.$n"; cat "$stub/err.$n" >&2
   if [ "$rc" -eq 0 ]; then
     pass=$((pass + 1)); printf 'ok   %s\n' "$t"
   else
-    fail=$((fail + 1)); failed+=("$t"); printf 'FAIL %s\n' "$t"
+    fail=$((fail + 1)); failed+=("$n"); printf 'FAIL %s\n' "$t"
   fi
 done
 printf '%d passed, %d failed\n' "$pass" "$fail"
-# Named again last: the local gate keeps only the report's last 40 lines.
-for t in ${failed[@]+"${failed[@]}"}; do printf 'FAIL %s\n' "$t"; done
+# What each failing file said, again: `scripts/check.sh` and the local gate keep
+# only the report's last 40 lines, and a file early in the order is cut from it.
+# At most 20 lines a file: past that, its first 5 `FAIL` or `not ok` lines (a Node
+# suite names its cases with the second) and its last 15, so a case whose diff is
+# long keeps its name. Several long files still overflow.
+for n in ${failed[@]+"${failed[@]}"}; do
+  printf -- '--- %s ---\n' "${files[n]}"
+  awk '{ line[NR] = substr($0, 1, 300) }
+    END { cut = NR > 20 ? NR - 15 : 0
+      for (i = 1; i <= cut && n < 5; i++) if (line[i] ~ /^(FAIL| *not ok) /) { print line[i]; n++ }
+      for (i = cut + 1; i <= NR; i++) print line[i] }' "$stub/err.$n"
+done
+# Named again last, so the names survive however much the files said.
+for n in ${failed[@]+"${failed[@]}"}; do printf 'FAIL %s\n' "${files[n]}"; done
 [ "$fail" -eq 0 ]

@@ -57,12 +57,17 @@ check "the refused call is listed under the file that made it" \
   '    gh pr view 9' "$(grep '^    ' "$t/stderr.4")"
 check "a failing case's own output reaches stderr" 'FAIL 03: a case' "$(grep '^FAIL 03' "$t/stderr.4")"
 check "no two files share a host log" 4 "$(sort -u "$t/logpaths" | wc -l | tr -d ' ')"
-check "results print in file order however the workers finish, then the count" \
+check "results print in file order, then the count, then what each failing file said" \
   'ok   tests/01-slow.test.sh
 FAIL tests/02-host.test.sh
 FAIL tests/03-fail.test.sh
 ok   tests/04-pass.test.sh
 2 passed, 2 failed
+--- tests/02-host.test.sh ---
+FAIL tests/02-host.test.sh: reached a host; no test here may:
+    gh pr view 9
+--- tests/03-fail.test.sh ---
+FAIL 03: a case
 FAIL tests/02-host.test.sh
 FAIL tests/03-fail.test.sh' "$(cat "$t/stdout.4")"
 check_rc "a failing file makes the exit non-zero" 1 "$(cat "$t/rc.4")"
@@ -73,11 +78,35 @@ check "one worker is the serial run: same exit code" "$(cat "$t/rc.4")" "$(cat "
 # The gate keeps only the last 40 lines of the report, so a failing file
 # reported first must still be named there.
 t=$(fixture early-fail)
-fx "$t" 00-fail 'exit 1'
+fx "$t" 00-fail 'echo "FAIL 00: a case" >&2; exit 1'
 for i in $(seq 10 50); do fx "$t" "$i-pass" 'true'; done
 SHIP_TEST_JOBS=4 LOGPATHS="$t/logpaths" timeout 60 bash "$t/tests/run.sh" >"$t/out" 2>&1
 check "a failing file reported first is named in the report's last 40 lines" \
   'FAIL tests/00-fail.test.sh' "$(tail -n 40 "$t/out" | grep '^FAIL tests/00')"
+check "and so is the case that failed in it" \
+  'FAIL 00: a case' "$(tail -n 40 "$t/out" | grep '^FAIL 00')"
+
+# A long diff follows its case's name, so the repeat keeps the name and the end.
+long() { # <lines>: the repeated section for a file whose stderr is that long
+  t=$(fixture "long-$1")
+  fx "$t" 00-long "echo 'FAIL 00: a long case' >&2; seq 2 $1 >&2; exit 1"
+  run_in "$t" 1
+  sed -n '/^---/,/^FAIL tests/p' "$t/stdout.1" | sed '1d;$d'
+}
+check "20 lines are repeated whole" "$(echo 'FAIL 00: a long case'; seq 2 20)" "$(long 20)"
+check "past 20, the case's name and the last 15 are" \
+  "$(echo 'FAIL 00: a long case'; seq 7 21)" "$(long 21)"
+
+# Seven names, one of them a Node test's, then 20 lines, the last 400 wide.
+t=$(fixture many)
+wide=$(printf '%0400d' 0)
+fx "$t" 00-many "{ printf 'FAIL 00: case %s\n' 1 2; echo '    not ok 1 - a Node test'
+  printf 'FAIL 00: case %s\n' 4 5 6 7; seq 19; echo $wide; } >&2; exit 1"
+run_in "$t" 1
+check "past 20, the first 5 names are kept, a Node test's among them, and a line is cut at 300" \
+  "$(printf 'FAIL 00: case %s\n' 1 2; echo '    not ok 1 - a Node test'
+     printf 'FAIL 00: case %s\n' 4 5; seq 6 19; echo "${wide:0:300}")" \
+  "$(sed -n '/^---/,/^FAIL tests/p' "$t/stdout.1" | sed '1d;$d')"
 
 t=$(fixture green)
 fx "$t" 01-pass 'true'

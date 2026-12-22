@@ -104,9 +104,6 @@ if [ -n "$list" ]; then printf '%s\n' "${files[@]}"; exit 0; fi
 
 command -v node >/dev/null || { echo "FAIL explainer-video: node not on PATH" >&2; exit 1; }
 
-out=$(node --test --test-timeout=180000 "${files[@]}" 2>&1)
-rc=$?
-[ "$rc" -eq 0 ] || printf '%s\n' "$out" | grep -E '^not ok|^# (pass|fail)|AssertionError|Error|expected|actual' | head -40 >&2
-check_rc "node --test tests/explainer-video" 0 "$rc"
+node_suite "node --test tests/explainer-video" "${files[@]}"
 
 finish
