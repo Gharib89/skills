@@ -4,10 +4,9 @@ You judged each `## Verification` entry's `Applies when:` at classification;
 here you run the applicable entries. Skip the phase (`run-file skip 3`) only
 when none applies, whatever the class.
 
-- **Run** its `Run:` line scoped to what you touched, with the phase-2
-  regression test but not the whole suite. Pass is green for that scope on the
-  named environment. Record each run as it ends with `run-file ran <name>...
-  --issue <issue>`.
+- **Run** its `Run:` line scoped to what you touched, the phase-2 regression
+  test included. Pass is green for that scope on the named environment. Record
+  each run as it ends with `run-file ran <name>... --issue <issue>`.
 - **Screenshots.** Before running an entry carrying `Screenshots:`, read
   [screenshots.md](screenshots.md).
 - **Where.** On the environment the issue was reported against: a different
@@ -55,10 +54,9 @@ when none applies, whatever the class.
 
 ## Phase 5: the local gate
 
-**A `deferred-to-ci` check is CI's: never run it locally.** The verdict stays
-`pass`, the merge summary naming it. Before the push, run only the tests the
-diff selects, by the repo's selector if any. A suite the gate runs is run there
-alone.
+**A `deferred-to-ci` check is CI's: never run it whole locally.** It cannot fail
+the gate; the merge summary names it. Before the push, run only tests the diff
+selects, by the repo's selector if any. The gate alone runs its own suite.
 
 Run `base-fresh` first, since a CI leg on the PR head never meets the base's
 newer commits and worktree answers predate them; behind, follow its advice and

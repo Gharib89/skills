@@ -95,14 +95,13 @@ The PR's change is the audit's subject, so every phase reads the three-dot diff
 each finding test-first on the PR's branch. Phase 3 runs every Verification
 whose `Applies when:` or `Paths:` matches that diff, the checks CI skips on a PR
 among them. Phase 5 runs the full local gate on the head. A check it reports
-`deferred-to-ci` is not run locally: the CI leg green on the same head proves
-it, and phase 8 reads that leg after the push. Run each CI leg the gate read
-found skipped under `No-checks legal:` (an e2e suite CI runs only off a PR)
-locally on the head, whatever the diff touches, as a **suite**, `run-file suite
-<name> --issue audit-pr-<pr> -- <command>`: a first pass records `pass`; a
-failure re-runs once, the failed run its warm-up: a re-run pass records `flaky`,
-a second failure `break`, which the stop table governs. Record each other result
-with `run-file note Verification`.
+`deferred-to-ci` waits for phase 8's `ci-wait`, unless CI skips its leg. Run
+each CI leg the gate read found skipped under `No-checks legal:` (an e2e suite
+CI runs only off a PR) locally on the head, whatever the diff touches, as a
+**suite**, `run-file suite <name> --issue audit-pr-<pr> -- <command>`: a first
+pass records `pass`; a failure re-runs once, the failed run its warm-up: a
+re-run pass records `flaky`, a second failure `break`, which the stop table
+governs. Record each other result with `run-file note Verification`.
 
 After each live check and each suite, `audit-ledger after --issue
 audit-pr-<pr>` adds what appeared since the baseline to the ledger, and an
@@ -126,18 +125,18 @@ reviewer exits `not reviewed: auto-once round spent by the contributor's run`.
 
 ## Phases 8 and 9: the gate and the merge
 
-`ci-wait <pr> --save audit-pr-<pr>`, whose `green` proves each `deferred-to-ci`
-check on that head. Then `base-fresh --base origin/<base_ref>`: a base that
-moved during the audit (a sibling PR merged) is caught up as phase 1 does, the
-local gate and every suite CI skips re-run on the new head, the suites in the
-`run-file suite` form above, and `ci-wait` re-run, until `base-fresh` answers
-`fresh` (each call passes the same base). Read `gate summary <pr>`: each
-`held_by` entry opening `verification <name>: pass at` or `verification <name>:
-owed` is a live check to run on this head and record with `close 3 --result
-<name>=<word> --issue audit-pr-<pr>`, and each opening `suite <name>` is a suite
-to re-run in that form. Post the summary with `comment-pr <pr> --body-file`,
-naming the gate read, each commit the audit pushed and each `flaky` suite, and
-stop at the gate.
+`ci-wait <pr> --save audit-pr-<pr>`, with `--rerun-failed` once on a red leg
+that looks flaky. Its `green`, with no other check on that head red or missing,
+proves the `deferred-to-ci` checks. Then `base-fresh --base origin/<base_ref>`:
+a base that moved during the audit (a sibling PR merged) is caught up as phase 1
+does; then re-run the local gate on the new head, each suite CI skips in the
+`run-file suite` form above, and `ci-wait`, until `base-fresh` answers `fresh`
+(each call passes the same base). Read `gate summary <pr>`: each `held_by` entry
+opening `verification <name>: pass at` or `verification <name>: owed` is a live
+check to run on this head and record with `close 3 --result <name>=<word>
+--issue audit-pr-<pr>`, and each opening `suite <name>` is a suite to re-run in
+that form. Post the summary with `comment-pr <pr> --body-file`, naming the gate
+read, each commit the audit pushed and each `flaky` suite, and stop at the gate.
 
 The summary carries an **audit section** after its Clean gate line, `gate
 summary`'s `audit` lines: **Blockers** (`blockers_line`), **To weigh before
@@ -193,9 +192,9 @@ the push and the `ci-wait` re-run, and the summary names no pushed commit.
   the proof. `merge` refuses a head behind its base `stale-base`, and only the
   contributor can merge the base in, so record `Blocker: behind <base> by <n>:
   the contributor merges the base in, then the audit reads the new head`. CI
-  never saw the local merge, so its `deferred-to-ci` checks are proven by the CI
-  legs on that new head. To read it, re-run the same `isolate`: it fast-forwards
-  the clean worktree to it.
+  never runs on that local merge: the CI legs on the contributor's new head
+  prove its `deferred-to-ci` checks. To read that new head, re-run the same
+  `isolate`: it fast-forwards the clean worktree to it.
 - Each finding that holds, the audit's own and a reviewer's, is not fixed: post
   it with `post-thread <pr> <path> <line> --body-file <file>`, one call per
   finding on a line the PR's diff shows, and record `Blocker: <finding>

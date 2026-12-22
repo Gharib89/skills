@@ -33,10 +33,10 @@ levers, in rough order of impact:
   say) in a section-scoped `awk` or `sed -n`, for the sections a phase uses,
   rather than the whole file.
 - **Investigate inside the worktree from the start**.
-- **Targeted test nodes during the loop; the full suite only in the local gate
-  or CI.** A failing test file is named on the full run's last lines: read it
-  there and re-run only that file, through the runner the full check calls. A
-  failure naming no file: read its check's tail.
+- **Targeted test nodes during the loop; the full suite is the local gate's or
+  CI's.** A failing test file is named on the full run's last lines: read it
+  there and re-run only that file through the runner the full check calls, never
+  the full run to find it. A failure naming no file: read its check's tail.
 - **Delegate noisy verification runs** to a cheap-tier subagent returning
   `pass | fail` plus the failing lines. Mechanics project their own output:
   run them inline.

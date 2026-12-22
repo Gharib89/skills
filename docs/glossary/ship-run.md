@@ -89,7 +89,7 @@ An audit run on a head the owner's run cannot push to, a fork's (preflight's `au
 _Avoid_: read-only audit, dry run
 
 **Flaky suite**:
-A local suite, one CI skips on a PR (an e2e leg, say), that an audit run ran on the head, which failed and then passed on its one re-run, the failed run having warmed what it needed. It is recorded with `run-file suite`, named in the merge-gate summary, and does not hold the clean gate at the head. A suite that fails its re-run too is a **break**, which holds the gate until a later run of that suite passes.
+A suite CI skips on a PR (an e2e leg, say) that an audit run ran locally on the head: it failed, then passed on its one re-run, the failed run having warmed what it needed. It is recorded with `run-file suite`, named in the merge-gate summary, and does not hold the clean gate at the head. A suite that fails its re-run too is a **break**, which holds the gate until a later run of that suite passes.
 _Avoid_: retry pass, intermittent failure
 
 **Resumed run**:
