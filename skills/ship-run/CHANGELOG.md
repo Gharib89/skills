@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.116.0 (2026-12-22)
+
+### Features
+
+- **ship-run**: The merge gate groups holds by cause and names a handoff first
+  ([#1681](https://github.com/Gharib89/skills/pull/1681),
+  [`252d0cf`](https://github.com/Gharib89/skills/commit/252d0cf126c9ac2ea43bcaece02c4edbdd8030e2))
+
+
 ## v0.115.0 (2026-12-22)
 
 ### Features
