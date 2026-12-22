@@ -81,7 +81,7 @@ jq -cn --arg f "$file" --arg text "$lines" --arg names "$(reviewer_names "$line"
      reviewers: [$names | entries[] | . as $n | {name: $n} + loop($n)
        + {local_review: [("Past-cap", "Docs-only") as $k | rests("\($k): \($n): ")[] | "\($k): " + .]}],
      evidence: [$section | entries[] | select((in_loop or test("^(Criterion [0-9]+|Reverted-fix|Ran|Ran-retracted|Probe|Override|Filed|Noted|Ship-defect|Ship-note|Lane|Grade): ")) | not)],
-     overrides: rests("Override: ") | map(select(. != "none" and . != "None.")), local_gate: $gate,
+     overrides: overrides, local_gate: $gate,
      filed: rests("Filed: "), noted: rests("Noted: "),
      ship_defects: rests("Ship-defect: "), ship_notes: rests("Ship-note: "),
      direct_calls: ($calls | entries), timing: $timing}' \

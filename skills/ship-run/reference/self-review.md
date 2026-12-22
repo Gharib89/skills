@@ -25,18 +25,18 @@ pass with [round 1](#the-self-review-loop) in one turn.
 
 **Auto-triage** every finding: harden rather than rip out capability, verify
 nits against the pinned versions, reject known non-issues, fix the valid ones,
-and note a one-line disposition per finding under `Evidence`. A finding that amounts to another
-approach, a rare case or a small cost is a nit whatever severity the reviewer
-wrote, and rarity alone never demotes a consequential defect. A decline whose
-reason asserts how the code behaves ("the caller already guards it") is worth a
-probe before it stands: `run-file probe <ref> --issue <issue> -- <command>...`,
-`<ref>` naming the finding (no `: ` in it), runs the command at the checkout top
-and writes what it printed as a `Probe:` line under `## Evidence`, and output
-that does not bear the claim out turns the decline into a fix. Two rails on
-rejecting: an assertion about **what exists in the repo** is checked against
-`origin/HEAD` rather than the worktree, which may predate a merge; and a
-finding's **evidence and its claim are separate**, so a reviewer citing the
-wrong commit for a real primitive is still right.
+and note a one-line disposition per finding under `Evidence`. A finding that
+amounts to another approach, a rare case or a small cost is a nit whatever
+severity the reviewer wrote, and rarity alone never demotes a consequential
+defect. A decline whose reason asserts how the code behaves ("the caller already
+guards it") is worth a probe before it stands: `run-file probe <ref> --issue
+<issue> -- <command>...`, `<ref>` naming the finding (no `: ` in it), runs the
+command at the checkout top and writes what it printed as a `Probe:` line under
+`## Evidence`, and output that does not bear the claim out turns the decline
+into a fix. Two rails on rejecting: an assertion about **what exists in the
+repo** is checked against `origin/HEAD` rather than the worktree, which may
+predate a merge; and a finding's **evidence and its claim are separate**, so a
+reviewer citing the wrong commit for a real primitive is still right.
 
 Then read the diff against the depth checks in the coding-standards
 file the Standards axis reads, and the sub-files it routes to, by their leading

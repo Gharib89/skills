@@ -3,8 +3,8 @@
 # profile's `## Reviewers` rows read, as jq defs, and how a `Suite:` line reads
 # (SHIP_SUITES, at the end). Sourced by _lib.sh, never run.
 #
-# `close 7` (gate_phase7) and `gate clean` (gate_clean) both splice
-# SHIP_REVIEW_GRAMMAR into their jq program, so the two cannot read one line two
+# `close 7` (gate_phase7), `gate clean` (gate_clean) and `summary` splice
+# SHIP_REVIEW_GRAMMAR into their jq program, so no two can read one line two
 # ways: a reading that differed would let a run close a phase the gate then holds
 # for the same evidence. The caller binds, before the defs:
 #   $evidence   the Run file's unfenced lines, each with a leading `- ` and its
@@ -13,9 +13,11 @@
 #   $round_re   the rest of a well-formed `Round: <name> ` line (run-file-readers.sh)
 # `settled` is not here: it needs the caller's coverage of each stamp ($cover).
 # No single quote may appear below: the string is spliced into a quoted program.
-# shellcheck disable=SC2034 # read by run-file-clean-gate.sh and run-file-phase-gates.sh
+# shellcheck disable=SC2034 # read by run-file-clean-gate.sh, run-file-phase-gates.sh and run-file-verb-summary.sh
 SHIP_REVIEW_GRAMMAR='
       def rests($prefix): [$evidence[] | select(startswith($prefix)) | ltrimstr($prefix)];
+      # The overrides a human weighs: every `Override: ` line but a `none`.
+      def overrides: rests("Override: ") | map(select(. != "" and . != "none" and . != "None."));
       # The last `Stop: <name>: ` rest as written, empty when the reviewer has none.
       def last_stop($name): rests("Stop: " + $name + ": ") | last // "";
       # `not reviewed: <cause>` is `not reviewed` with its cause attached.

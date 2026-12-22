@@ -33,7 +33,7 @@ no_extra
 record=$file notes='[]'
 file=$(mktemp "$record.XXXXXX") || ship_tooling "cannot write beside $record"
 trap 'rm -f "$file"' EXIT
-before=$(cat "$record") && printf '%s\n' "$before" > "$file" || ship_tooling "cannot write beside $record"
+cp -p -- "$record" "$file" && before=$(cat "$file") || ship_tooling "cannot write beside $record"
 # A Criterion line in any other form reads as unmet to `gate clean` (#853).
 crit='^Criterion [1-9][0-9]*: (met|not met): .*[^[:space:]]'
 # Under `## Criteria` any line but a `Criterion <n>: ` attestation is an entry

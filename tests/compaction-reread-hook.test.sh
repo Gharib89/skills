@@ -61,7 +61,7 @@ check_rc "and a git add of it passes" 0 "$(hook "$(transcript '[]')" "git add sk
 check_rc "a lone run-file tasks call passes: it only answers what to read" 0 \
   "$(hook "$(transcript '[]')" ".claude/skills/ship-run/scripts/run-file.sh tasks --issue 7")"
 for c in 'run-file.sh tasks --issue 7; run-file.sh next 5 --issue 7' 'run-file.sh tasks --issue 7 | run-file.sh next 5' \
-  $'run-file.sh tasks --issue 7\nrun-file.sh next 5' 'run-file.sh note tasks x --issue 7' \
+  $'run-file.sh tasks --issue 7\nrun-file.sh next 5' $'run-file.sh tasks\nrun-file.sh next 5' $'cat\nrun-file.sh next 5' 'run-file.sh tasks --issue 7 > x' 'run-file.sh note tasks x --issue 7' \
   'run-file.sh summary --issue 7' 'bash skills/ship-run/scripts/run-file.sh next 5 --issue 7' 'S=/x; R=$S/run-file.sh; $R next 5 --issue 7' \
   '"$S/run-file.sh" next 5' 'X=1 run-file.sh next 5' 'env A=1 x/run-file.sh next 5' 'cat x; run-file.sh next 5' \
   'ls x || run-file.sh next 5' 'cat x | bash run-file.sh next 5' 'cat $(run-file.sh next 5)' 'cat `run-file.sh next 5`' 'cat <(run-file.sh next 5)' 'cat x >(run-file.sh next 5)'; do

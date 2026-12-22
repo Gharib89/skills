@@ -106,6 +106,10 @@ check "a result noted under Verification follows the results" '["unit: pending",
 
 run summary --file "$T/none.md" >/dev/null; check_rc "summary of a missing record is refused" 1 "$?"
 run summary --file "$rf" --result unit=pass >/dev/null; check_rc "summary takes no --result" 2 "$?"
+# Past what one argument may hold, jq never starts: an error, never an empty answer.
+{ cat "$rf"; head -c 3000000 /dev/zero | tr '\0' x; echo; } > "$T/huge.md"
+out=$(run summary --file "$T/huge.md"); check_rc "a record too big to answer is tooling" 2 "$?"
+check "with no partial answer" '' "$(jq -r '.timing // empty' <<<"$out")"
 printf '\n```\nunclosed\n' >> "$rf"
 run summary --file "$rf" >/dev/null; check_rc "a record an open fence swallows is unreadable, not empty" 2 "$?"
 check "--help documents both verbs" 2 "$(run --help | grep -c -e '^ *tasks: {run_file' -e '^ *summary: {run_file')"
