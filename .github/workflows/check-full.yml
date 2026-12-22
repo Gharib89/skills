@@ -8,7 +8,7 @@ name: check-full
 #
 # Two jobs split the rung, and `check.sh`'s configuration block stays the one
 # list of checks: `check-static` runs everything but the `tests` row, so a lint
-# or prose failure shows without waiting for a test, and each `check-tests` shard
+# or prose failure shows without waiting for the suite, and each `check-tests` shard
 # runs its share of the test files. `check-full`, the name main's ruleset
 # requires, only reads their results. The job ids are the check names, and the
 # ship profile names each as a leg: ship counts a check called `check-full (...)`
