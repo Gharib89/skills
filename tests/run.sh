@@ -18,7 +18,12 @@
 # host check still names the file that made the call, and the report is printed
 # once every file has finished, in file order, whichever finished first.
 #
-#   tests/run.sh [<test file>...]
+#   tests/run.sh [--list] [<test file>...]
+#
+# --list prints the files that would run, one per line, and runs none.
+# SHIP_TEST_SHARD=<i>/<n> keeps every n-th of the files, from the i-th: CI's
+# `check-tests` matrix runs one shard a job. Taking them in turn, not in blocks,
+# spreads a family of slow files (the names sort together) over the shards.
 #
 # With test files named, only those run (the turn rung's shell row passes the
 # ones an edit can break); the host stub and the report are the same.
@@ -27,16 +32,30 @@
 #         count, then up to 20 stderr lines of each failing file, then each
 #         failing file again
 # stderr: each failing case, named, from the test file itself
-# exit: 0 every case passed · 1 a case failed · 2 no test files found or a bad
-#       $SHIP_TEST_JOBS
+# exit: 0 every case passed · 1 a case failed · 2 no test files found, a bad
+#       $SHIP_TEST_JOBS, or a bad $SHIP_TEST_SHARD or one that holds no file
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
+
+list=''
+[ "${1:-}" = --list ] && { list=1; shift; }
 
 shopt -s nullglob
 files=(tests/*.test.sh)
 # Test files named on the command line replace the whole suite.
 [ "$#" -eq 0 ] || files=("$@")
 [ "${#files[@]}" -gt 0 ] || { echo "no test files under tests/" >&2; exit 2; }
+if [ -n "${SHIP_TEST_SHARD:-}" ]; then
+  [[ $SHIP_TEST_SHARD =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] \
+    || { echo "SHIP_TEST_SHARD must be <i>/<n> with 1 <= i <= n, got '$SHIP_TEST_SHARD'" >&2; exit 2; }
+  shard=()
+  for ((n = BASH_REMATCH[1] - 1; n < ${#files[@]}; n += BASH_REMATCH[2])); do shard+=("${files[n]}"); done
+  [ "${#shard[@]}" -gt 0 ] || { echo "shard $SHIP_TEST_SHARD holds none of the ${#files[@]} test files" >&2; exit 2; }
+  files=("${shard[@]}")
+fi
+# A test that drives a copy of this runner means its own files, not the shard.
+unset SHIP_TEST_SHARD
+[ -z "$list" ] || { printf '%s\n' "${files[@]}"; exit 0; }
 
 source tests/host-stub.sh
 # `wait -n`, which the worker pool throttles on, arrived in Bash 4.3.
