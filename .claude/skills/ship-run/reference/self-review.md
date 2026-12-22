@@ -104,10 +104,10 @@ self-review judges what it says.
     confirm its recorded patch breaks behaviour, not loading (`exit`,
     syntax error).
   - A non-`.sh` test's command, after `--`, runs at a fresh worktree's top, or
-    in the test's package with `--cwd`: `run-file prove pkg/test/a.test.js
-    pkg/src.js --cwd pkg --issue 12 -- npx vitest run test/a.test.js`. Only
-    `node_modules` comes along; install the rest first: `bash -c '<install> &&
-    <runner> "$0"' <test>`.
+    in its package with `--cwd`: `run-file prove pkg/test/a.test.js pkg/src.js
+    --cwd pkg --issue 12 -- npx vitest run test/a.test.js`. Only `node_modules`
+    comes along; install the rest: `bash -c '<install> && <runner> "./$0"'
+    <test>` (`bun test` reads a bare path as a filter).
 - **The `n/a` line**, `Reverted-fix: <test>: n/a: <reason>`, is attested,
   where there is no fix to revert, the test needs a
   database or service a fresh checkout cannot start, its runner cannot run that

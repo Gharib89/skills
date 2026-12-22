@@ -35,9 +35,11 @@ echo 'module.exports = 2' > "$repo/lib/index.js"
 git -C "$repo" add -A && git -C "$repo" commit -qm fix
 # a: the package's own source and an installed package. ws: another workspace
 # package through node_modules. phantom: that package through NODE_PATH alone.
-# writes: a run that edits an installed package's file.
+# alias, top: the same through an alias folder. writes: a run that edits an installed package's file.
 echo "require('dep'); process.exit(require('../src.js') === 2 ? 0 : 1)" > "$repo/pkg/test/a.test.js"
 echo "process.exit(require('@ws/lib') === 2 ? 0 : 1)" > "$repo/pkg/test/ws.test.js"
+echo "process.exit(require('alias') === 2 ? 0 : 1)" > "$repo/pkg/test/alias.test.js"
+echo "process.exit(require('alias/lib/index.js') === 2 ? 0 : 1)" > "$repo/pkg/test/top.test.js"
 echo "process.exit(require('phantom') === 2 ? 0 : 1)" > "$repo/pkg/test/phantom.test.js"
 echo "require('fs').appendFileSync(require.resolve('dep'), '//x'); process.exit(require('../src.js') === 2 ? 0 : 1)" > "$repo/pkg/test/writes.test.js"
 echo "require('fs').writeFileSync('$T/started', ''); setTimeout(() => {}, 60000)" > "$repo/pkg/test/hang.test.js"
@@ -90,6 +92,9 @@ check_rc "a folder that does not hold the test is refused" 2 "$status"
 check "and the refusal says so" \
   "--cwd lib does not hold pkg/test/a.test.js: name the folder under the repo root that the test's own path starts with" "$(error)"
 
+rr pkg/test/a.test.js pkg/src.js --cwd / -- node pkg/test/a.test.js
+check_rc "an absolute folder is refused" 2 "$status"
+
 rf=$(cd "$repo" && bash "$runfile" init 7 --scratchpad "$T/sp" --state 4=open | jq -r .run_file)
 out=$(cd "$repo" && bash "$runfile" prove pkg/test/a.test.js pkg/src.js --cwd pkg --file "$rf" -- node test/a.test.js 2>/dev/null); status=$?
 check_rc "prove takes --cwd" 0 "$status"
@@ -122,12 +127,57 @@ rr pkg/test/ws.test.js pkg/src.js --cwd pkg -- node test/ws.test.js
 check_rc "a green with no copy of the reverted package is the verdict it was" 1 "$status"
 rm "$nm/@ws/lib" && ln -s ../../../lib "$nm/@ws/lib"
 
+# The same copy under an alias, which the test imports by that name.
+cp -R "$repo/lib" "$nm/alias"
+rr pkg/test/alias.test.js lib/index.js --cwd pkg -- node test/alias.test.js
+check_rc "a green read from a copy under another folder name is refused" 2 "$status"
+check "and the refusal names that folder" yes "$(error | grep -q 'pkg/node_modules/alias is an installed copy' && echo yes || echo no)"
+# An absolute link to the checkout itself, under an alias.
+rm -r "$nm/alias" && ln -s "$repo" "$nm/alias"
+rr pkg/test/top.test.js lib/index.js --cwd pkg -- node test/top.test.js
+check_rc "a link to the checkout's own top is read as the worktree's" 0 "$status"
+rm "$nm/alias"
+
 # --- the checkout's node_modules is never written ------------------------------
 
 rr pkg/test/writes.test.js pkg/src.js --cwd pkg -- node test/writes.test.js
 check_rc "a test that writes into an installed package still proves its fix" 0 "$status"
+# The same write through links into the checkout: spelled plainly, and through a
+# second name for the repo.
+ln -s "$repo" "$T/byname"
+rm "$nm/dep"
+for base in "$repo" "$T/byname"; do
+  ln -s "$base/node_modules/.pnpm/dep@1/node_modules/dep" "$nm/dep"
+  rr pkg/test/writes.test.js pkg/src.js --cwd pkg -- node test/writes.test.js
+  check_rc "a write through an absolute link still proves the fix (${base##*/})" 0 "$status"
+  rm "$nm/dep"
+done
+ln -s ../../node_modules/.pnpm/dep@1/node_modules/dep "$nm/dep"
+# A read-only package folder is copied writable, or the temp tree would stay.
+chmod 555 "$repo/node_modules/.pnpm/dep@1/node_modules/dep"
+rr pkg/test/a.test.js pkg/src.js --cwd pkg -- node test/a.test.js
+check_rc "a read-only package folder changes nothing" 0 "$status"
+chmod 755 "$repo/node_modules/.pnpm/dep@1/node_modules/dep"
 check "and the checkout's node_modules is unchanged after every run" "$before" "$(snapshot)"
 check "no temp directory remains" "" "$(ls -A "$TMPDIR")"
+# A checkout whose node_modules is a link, to a folder of another name.
+mv "$repo/node_modules" "$T/deps" && ln -s "$T/deps" "$repo/node_modules"
+rm "$nm/dep" && ln -s "$T/deps/.pnpm/dep@1/node_modules/dep" "$nm/dep"
+held=$(git hash-object "$T/deps/.pnpm/dep@1/node_modules/dep/index.js")
+rr pkg/test/writes.test.js pkg/src.js --cwd pkg -- node test/writes.test.js
+check_rc "a linked node_modules is copied through its link" 0 "$status"
+check "and the folder it links to is unchanged" "$held" "$(git hash-object "$T/deps/.pnpm/dep@1/node_modules/dep/index.js")"
+rm "$repo/node_modules" "$nm/dep" && mv "$T/deps" "$repo/node_modules"
+ln -s ../../node_modules/.pnpm/dep@1/node_modules/dep "$nm/dep"
+# A TMPDIR holding `&`, which Bash 5.2 reads as the match in a replacement.
+mkdir "$T/a&b"
+out=$(cd "$repo" && TMPDIR="$T/a&b" bash "$script" pkg/test/phantom.test.js lib/index.js --cwd pkg -- node_modules/.bin/runner test/phantom.test.js 2>/dev/null); status=$?
+check_rc "a temp path holding & is written into the scripts as it is" 0 "$status"
+# A copy that fails is tooling, never a run without its packages.
+mkdir "$T/bin" && printf '%s\n' '#!/bin/sh' 'exit 1' > "$T/bin/cp" && chmod +x "$T/bin/cp"
+out=$(cd "$repo" && PATH="$T/bin:$PATH" bash "$script" pkg/test/a.test.js pkg/src.js -- node pkg/test/a.test.js 2>/dev/null); status=$?
+check_rc "a copy that fails is tooling" 2 "$status"
+check "and the refusal points at TMPDIR" yes "$(error | grep -q 'point TMPDIR at a disk with room for it' && echo yes || echo no)"
 # The test runs in its own process group, so the whole call is interrupted.
 set -m
 (cd "$repo" && exec bash "$script" pkg/test/hang.test.js pkg/src.js --cwd pkg -- node test/hang.test.js) >/dev/null 2>&1 &
