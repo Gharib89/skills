@@ -7,6 +7,14 @@ released version. See
 
 <!-- version list -->
 
+## v0.114.0 (2026-12-22)
+
+### Features
+
+- **ship-run**: Phase 6 reads the PR once ([#1674](https://github.com/Gharib89/skills/pull/1674),
+  [`a482520`](https://github.com/Gharib89/skills/commit/a482520bb9707610bab8e3b08b5f6d503be75fa5))
+
+
 ## v0.113.0 (2026-12-22)
 
 ### Features
