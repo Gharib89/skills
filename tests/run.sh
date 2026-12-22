@@ -63,31 +63,32 @@ for n in "${!files[@]}"; do
 done
 wait
 
-pass=0 fail=0 failed=() bad=()
+pass=0 fail=0 failed=()
 for n in "${!files[@]}"; do
   t=${files[n]}
-  cat "$stub/out.$n"; cat "$stub/err.$n" >&2
   rc=$(<"$stub/rc.$n")
   # Read per file, not once at the end, so the report names the file that made
-  # the call rather than the suite that contains it.
+  # the call rather than the suite that contains it. It joins the file's own
+  # stderr, so the end of the report repeats it too.
   if [ -s "$stub/log.$n" ]; then
     rc=1
     { printf 'FAIL %s: reached a host; no test here may:\n' "$t"
       sed 's/^/    /' "$stub/log.$n"
-    } >&2
+    } >> "$stub/err.$n"
   fi
+  cat "$stub/out.$n"; cat "$stub/err.$n" >&2
   if [ "$rc" -eq 0 ]; then
     pass=$((pass + 1)); printf 'ok   %s\n' "$t"
   else
-    fail=$((fail + 1)); failed+=("$t") bad+=("$n"); printf 'FAIL %s\n' "$t"
+    fail=$((fail + 1)); failed+=("$n"); printf 'FAIL %s\n' "$t"
   fi
 done
 printf '%d passed, %d failed\n' "$pass" "$fail"
 # What each failing file said, again: `scripts/check.sh` and the local gate keep
 # only the report's last 40 lines, and a file early in the order is cut from it.
-for n in ${bad[@]+"${bad[@]}"}; do
+for n in ${failed[@]+"${failed[@]}"}; do
   printf -- '--- %s ---\n' "${files[n]}"; tail -n 20 "$stub/err.$n" | cut -c1-300
 done
 # Named again last, so the names survive however much the files said.
-for t in ${failed[@]+"${failed[@]}"}; do printf 'FAIL %s\n' "$t"; done
+for n in ${failed[@]+"${failed[@]}"}; do printf 'FAIL %s\n' "${files[n]}"; done
 [ "$fail" -eq 0 ]

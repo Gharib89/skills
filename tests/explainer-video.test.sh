@@ -104,14 +104,6 @@ if [ -n "$list" ]; then printf '%s\n' "${files[@]}"; exit 0; fi
 
 command -v node >/dev/null || { echo "FAIL explainer-video: node not on PATH" >&2; exit 1; }
 
-out=$(node --test --test-timeout=180000 "${files[@]}" 2>&1)
-rc=$?
-# Each failing test by name, then the first one's detail: short enough that all
-# of it is inside the 20 lines tests/run.sh repeats at the end of its report.
-if [ "$rc" -ne 0 ]; then
-  { printf '%s\n' "$out" | grep -E '^ *not ok' | head -5
-    printf '%s\n' "$out" | grep -m1 -A10 -E '^ *not ok' | tail -n +2; } >&2
-fi
-check_rc "node --test tests/explainer-video" 0 "$rc"
+node_suite "node --test tests/explainer-video" "${files[@]}"
 
 finish

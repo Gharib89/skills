@@ -5,6 +5,7 @@
 #   check     "<case>" "<expected>" "<actual>"
 #   check_rc  "<case>" <expected-rc> <actual-rc>
 #   skipped   "<case>"           # a case this runner cannot prove, named on stdout
+#   node_suite "<case>" <test.mjs>...  # `node --test` over the files, as one case
 #   finish                      # exits 0 all cases passed, 1 otherwise
 #   ceiling_copy <dir> <since> <s>  # a copy of ship's scripts whose poll-pr
 #                                   # ceiling ends <s> seconds after the call
@@ -38,6 +39,24 @@ check_rc() { # <case> <expected-rc> <actual-rc>
   [ "$2" = "$3" ] && return 0
   _failed=1
   printf 'FAIL %s: %s (expected exit %s, got %s)\n' "$TEST_NAME" "$1" "$2" "$3" >&2
+}
+
+# On a failure: up to 5 failing tests by name, the first one's detail under it,
+# and the error of a file that did not load. All of it fits the 20 lines
+# tests/run.sh repeats at the end of its report. TAP is asked for by name:
+# Node's default reporter is `spec`, whose text Node says not to parse.
+node_suite() { # <case> <test.mjs>...
+  local out rc
+  out=$(node --test --test-reporter=tap --test-timeout=180000 "${@:2}" 2>&1); rc=$?
+  [ "$rc" -eq 0 ] || awk '
+    { last = $0 }
+    /^# [A-Za-z]*Error/ && !loaderr++ { print; next }
+    /^ *not ok / { if (++n <= 5) print; if (n == 1) detail = 12; else detail = 0; next }
+    /^ *\.\.\.$/ { detail = 0 }
+    /^ *(---|duration_ms: .*|type: .*)$/ { next }
+    detail > 0 { print; detail-- }
+    END { if (!n) print last }' <<<"$out" >&2
+  check_rc "$1" 0 "$rc"
 }
 
 skipped() { printf 'skipped %s: %s\n' "$TEST_NAME" "$1"; }

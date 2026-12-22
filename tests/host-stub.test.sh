@@ -64,6 +64,8 @@ FAIL tests/03-fail.test.sh
 ok   tests/04-pass.test.sh
 2 passed, 2 failed
 --- tests/02-host.test.sh ---
+FAIL tests/02-host.test.sh: reached a host; no test here may:
+    gh pr view 9
 --- tests/03-fail.test.sh ---
 FAIL 03: a case
 FAIL tests/02-host.test.sh
@@ -79,10 +81,10 @@ t=$(fixture early-fail)
 fx "$t" 00-fail 'echo "FAIL 00: a case" >&2; exit 1'
 for i in $(seq 10 50); do fx "$t" "$i-pass" 'true'; done
 SHIP_TEST_JOBS=4 LOGPATHS="$t/logpaths" timeout 60 bash "$t/tests/run.sh" >"$t/out" 2>&1
-check "and so is the case that failed in it" \
-  'FAIL 00: a case' "$(tail -n 40 "$t/out" | grep '^FAIL 00')"
 check "a failing file reported first is named in the report's last 40 lines" \
   'FAIL tests/00-fail.test.sh' "$(tail -n 40 "$t/out" | grep '^FAIL tests/00')"
+check "and so is the case that failed in it" \
+  'FAIL 00: a case' "$(tail -n 40 "$t/out" | grep '^FAIL 00')"
 
 t=$(fixture green)
 fx "$t" 01-pass 'true'
