@@ -141,11 +141,9 @@ local_review_ok() { # local_review_ok <line>: 0 in that form with its Report fil
 stop_shapes="cap at <sha>|cap|tree unchanged at <sha>|small lane|inline lane|auto-once|not landed|not reviewed|no reviewed commit|not invoked: <primary> reviewed"
 stop_reasons=${stop_shapes//|/, }
 gate_phase7() { # gate_phase7 <phase 7 row>
-  local list names profile reviewers lines out nm k r found
-  case $1 in *", one bounded pass each"*) ;; *) return 0 ;; esac
-  list=${1#*"Reviewers: "}; list=${list%%", one bounded pass each"*}
-  case $list in "" | None | None. | none | none.) return 0 ;; esac
-  names=$(printf '%s\n' "$list" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+  local names profile reviewers lines out nm k r found
+  names=$(reviewer_names "$1")
+  [ -n "$names" ] || return 0
   # The profile's fallbacks, for the local review's skip; none without a profile.
   reviewers='[]'
   profile=$(ship_profile_path) && [ -f "$profile" ] && { reviewers=$(ship_reviewers "$(cat "$profile")") \

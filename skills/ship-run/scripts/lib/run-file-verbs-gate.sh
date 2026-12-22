@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run-file mechanic: the gate, prove, probe, call and note verbs. Sourced by ../run-file.sh, never run.
+# Run-file mechanic: the gate, prove, ran, probe and call verbs, and the way to the verbs with a file each. Sourced by ../run-file.sh, never run.
 # shellcheck disable=SC2154,SC2034 # shares the globals of run-file.sh (file, head, verb, usage)
 
 case $verb in
@@ -259,50 +259,12 @@ call)
   jq -cn --arg f "$file" --arg c "$cmd" --arg w "$why" '{run_file: $f, command: $c, why: $w}'
   ;;
 note)
-  # `note`
-  # appends <line> under `## <section>`, creating the section at the end of the
-  # file when the record has none: the one way a run writes its `Round:`, `Stop:`,
-  # `Criterion` and evidence lines, since a heredoc edit of the record from a
-  # worktree-isolated session is refused (#787). <section> is the heading's name
-  # without its `## `, and <line> is one line that opens on neither `-` nor `#`,
-  # so it is never a flag and never a heading. A <line> opening on `Criterion`
-  # that is not `Criterion <n>: met: <proof>` or `Criterion <n>: not met:
-  # <reason>` is refused (exit 1) naming both forms, since `gate clean` reads any
-  # other as unmet (#853: `met at <sha>:`). Under `Criteria`, a <line> not opening
-  # on `Criterion <n>: ` is written `- <n>: <line>`, <n> the number after the
-  # highest entry, the new criterion a phase-1 rewrite owes (#863).
-  # `note Criteria` also writes `Added: <n>`, the mark `retract criterion` needs.
-  sect=${1:-}; text=${2:-}
-  case $sect in '' | -* | '#'* | *$'\n'*) ship_tooling "$usage" ;; esac
-  case $text in '' | -* | '#'* | *$'\n'*) ship_tooling "$usage" ;; esac
-  shift 2
-  parse_file "$@"
-  no_extra
-  # A Criterion line in any other form reads as unmet to `gate clean` (#853).
-  crit='^Criterion [1-9][0-9]*: (met|not met): .*[^[:space:]]'
-  # Under `## Criteria` any line but a `Criterion <n>: ` attestation is an entry
-  # the gate holds, so it takes the number after the highest entry (#863); its
-  # text may itself open on the word `Criterion`.
-  attest='^Criterion [1-9][0-9]*: '
-  if [ "$sect" = Criteria ] && ! [[ $text =~ $attest ]]; then
-    n=$(ship_section Criteria "$file" | awk '/^- [1-9][0-9]*: / { v = substr($0, 3) + 0; if (v > m) m = v } END { print m + 1 }')
-    text="- $n: $text"
-    added=$n
-  fi
-  case $text in Criterion*) [[ $text =~ $crit ]] || ship_fail "a Criterion line is \`Criterion <n>: met: <proof>\` or \`Criterion <n>: not met: <reason>\`, the form gate clean reads: $text" ;; esac
-  # The local review a run takes past a reviewer's cap, or after a docs-only end
-  # before it: a line of its own, so the reviewer's `Round:` lines still read
-  # 1..Cap (#880, #1034), naming the review that ran (#1248).
-  # A Suite line is a measurement: only `suite`, which ran it, writes one (#1601).
-  case $text in Suite:*) ship_fail "a Suite line is written by run-file suite, which runs the suite: $text" ;; esac
-  case $text in Past-cap:* | Docs-only:*)
-    kind=${text%%:*}
-    local_review_ok "$text" || ship_fail "a $kind line is \`$kind: <reviewer>: tree unchanged at <sha>: local review <report file>: <result>\`, its Report file non-empty, the form close 7 and gate clean read: $text" ;;
-  esac
-  append_to_section "## $sect" "$text"
-  # Marks the entry as one a run added, the only kind `retract` withdraws.
-  [ -z "${added:-}" ] || append_to_section "## Criteria" "Added: $added"
-  jq -cn --arg f "$file" --arg s "$sect" --arg l "$text" '{run_file: $f, section: $s, line: $l}'
+  # shellcheck source=run-file-verb-note.sh
+  source "$SHIP_SCRIPTS/lib/run-file-verb-note.sh"
+  ;;
+tasks | summary)
+  # shellcheck source=run-file-verb-summary.sh
+  source "$SHIP_SCRIPTS/lib/run-file-verb-summary.sh"
   ;;
 retract)
   # shellcheck source=run-file-verb-retract.sh
