@@ -17,7 +17,9 @@
 # opens on neither `-` nor `#`, so it is never a flag and never a heading. A
 # <line> opening on `Criterion` that is not `Criterion <n>: met: <proof>` or
 # `Criterion <n>: not met: <reason>` is refused (exit 1) naming both forms, since
-# `gate clean` reads any other as unmet (#853: `met at <sha>:`). Under
+# `gate clean` reads any other as unmet (#853: `met at <sha>:`). A `Past-cap` or
+# `Docs-only` line is refused unless in the form close 7 and `gate clean` read,
+# its Report file non-empty, and a `Suite` line always. Under
 # `Criteria`, a <line> not opening on `Criterion <n>: ` is written `- <n>:
 # <line>`, <n> the number after the highest entry, the new criterion a phase-1
 # rewrite owes (#863), with `Added: <n>`, the mark `retract criterion` needs.
@@ -31,8 +33,9 @@ done
 parse_file "$@"
 no_extra
 record=$file notes='[]'
-file=$(mktemp "$record.XXXXXX") || ship_tooling "cannot write beside $record"
-trap 'rm -f "$file"' EXIT
+work=$(mktemp "$record.XXXXXX") || ship_tooling "cannot write beside $record"
+trap 'rm -f "$work"' EXIT
+file=$work
 cp -p -- "$record" "$file" && before=$(cat "$file") || ship_tooling "cannot write beside $record"
 # A Criterion line in any other form reads as unmet to `gate clean` (#853).
 crit='^Criterion [1-9][0-9]*: (met|not met): .*[^[:space:]]'
@@ -63,7 +66,6 @@ for ((i = 0; i < ${#pairs[@]}; i += 2)); do
   notes=$(jq -c --arg s "$sect" --arg l "$text" '. + [{section: $s, line: $l}]' <<<"$notes") || ship_tooling "cannot build note's answer"
 done
 [ "$(cat "$record")" = "$before" ] || ship_fail "$record changed while this note was checked, so nothing was written: send it again, one run-file call at a time"
-mv -- "$file" "$record" || ship_tooling "cannot write $record"
-trap - EXIT
+mv -- "$work" "$record" || ship_tooling "cannot write $record"
 file=$record
 jq -c --arg f "$file" '{run_file: $f} + if length == 1 then .[0] else {notes: .} end' <<<"$notes"

@@ -47,7 +47,8 @@ check "tasks agrees with the flip's own mirrors" "$(jq -c '[.closed.mirror, .ope
 
 printf 'overwritten\n' > "$T/bad.md"
 bad=$(run tasks --file "$T/bad.md"); check_rc "an overwritten record is refused" 1 "$?"
-check "the refusal carries the rebuild" yes "$(jq -r .error <<<"$bad" | grep -q -- '--rebuild' && echo yes || echo no)"
+error=$(jq -r .error <<<"$bad")
+check "the refusal carries the rebuild" yes "$(grep -q -- '--rebuild' <<<"$error" && echo yes || echo no)"
 run tasks >/dev/null; check_rc "tasks with no record named is tooling" 2 "$?"
 run tasks --file "$rf" --head abcdef0 >/dev/null; check_rc "tasks takes no --head" 2 "$?"
 

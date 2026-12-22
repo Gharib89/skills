@@ -176,19 +176,11 @@
 #   retract: {run_file, retracted: "criterion", criterion, reason} or
 #     {run_file, retracted: "ran", name, head, reason}
 #   call: {run_file, command, why}
-#   tasks: {run_file, tasks: [{phase, item, mirror[, read]}]}, the ten checklist
-#     rows as harness tasks, read on an open one
-#   summary: {run_file, grade, lane, deviations[], verification[],
-#     self_review: {rounds[], stop}, reviewers: [{name, rounds[], stop,
-#     local_review[]}], evidence[], overrides[], local_gate: {head, verdict,
-#     gates} or null, filed[], noted[], ship_defects[], ship_notes[],
-#     direct_calls[], timing}, what the merge summary and the PR body restate
-#     from the record, read from its lines
+#   tasks: {run_file, tasks: [{phase, item, mirror[, read]}]}
+#   summary: {run_file, ...}, the fields its lib header lists
 #   note: {run_file, section, line}, or {run_file, notes[]} of {section, line}
-#     for several pairs, all written or, where one is refused, none; a
-#     `Criterion` line is refused unless in the form close 5 and `gate clean`
-#     read, a `Past-cap` or `Docs-only` line
-#     unless in the form close 7 and `gate clean` read, its Report file non-empty
+#     for several pairs, written all or none; its lib header says which lines
+#     it refuses
 #   gate record: {run_file, head, verdict}
 #   gate read: {run_file, verdict, head, gates, current, behind}; gates is null
 #     for a record made without one; behind is null where git cannot count the

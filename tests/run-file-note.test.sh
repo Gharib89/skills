@@ -106,7 +106,8 @@ refused() {
   check "$what writes nothing" "$before" "$(cat "$rf"; echo x)"
 }
 refused 1 "an off-form Criterion last" Evidence 'fine' Criteria 'fourth' Evidence 'Criterion 1: done'
-check "the refusal names the invalid line" yes "$(jq -r .error <<<"$out" | grep -q 'Criterion 1: done$' && echo yes || echo no)"
+error=$(jq -r .error <<<"$out")
+check "the refusal names the invalid line" yes "$(grep -q 'Criterion 1: done$' <<<"$error" && echo yes || echo no)"
 refused 1 "an off-form Criterion first" Evidence 'Criterion 1: done' Evidence 'fine'
 refused 1 "a hand-written Suite line in the middle" Evidence 'fine' Verification 'Suite: e2e: pass at abc1234' Evidence 'also fine'
 refused 1 "a Past-cap line whose Report file is missing" Evidence 'fine' Evidence "Past-cap: codex: tree unchanged at abc1234: local review $T/none.md: clean"
