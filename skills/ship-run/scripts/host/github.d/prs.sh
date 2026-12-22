@@ -143,8 +143,12 @@ _gh_reviews_projection="$SHIP_REVIEW_CLIP"'
       state: (if .state == "APPROVED" then "approved" elif .state == "CHANGES_REQUESTED" then "changes" else "comment" end),
       commit_id: (.commit_id // null), submitted_at, body: ((.body // "") | clip($r.id))};
     {on_head: [.[] | select(.commit_id == $sha) | row], all: [.[] | row], total: length}'
+# The two paged collections a poll pass reads more than once, one raw object per
+# line: each reader projects its own fields.
+_gh_pr_reviews_raw()  { ship_pass_read reviews api "$R/pulls/$1/reviews" --paginate --jq '.[]'; }
+_gh_pr_comments_raw() { ship_pass_read comments api "$R/issues/$1/comments?per_page=100" --paginate --jq '.[]'; }
 host_pr_reviews() { # <pr> <head_sha> [<full-ids-json>]
-  api "$R/pulls/$1/reviews" --paginate --jq '.[]' \
+  _gh_pr_reviews_raw "$1" \
     | jq -s --arg sha "$2" --argjson full "${3:-[]}" "$_gh_reviews_projection"
 }
 
@@ -201,7 +205,7 @@ _gh_threads_ccr() { # <pr>
           ship_last: ($by[.comment_ids | max | tostring] // {} | .login == $me and (.body // "" | contains($m))),
           author: $root.login, writer: null, body: $root.body, url: $root.url}]'
 }
-host_pr_threads() {
+host_pr_threads() { # <pr> [ungraded]
   local out rc
   out=$(_gh_threads_gql "$1"); rc=$?
   case $rc in
@@ -209,7 +213,7 @@ host_pr_threads() {
     3) out=$(_gh_threads_ccr "$1") || return 1 ;;
     *) return 1 ;;
   esac
-  _gh_writers <<<"$out"
+  if [ "${2:-}" = ungraded ]; then printf '%s\n' "$out"; else _gh_writers <<<"$out"; fi
 }
 
 # The awaited login's own account of a round it has not delivered. A reviewer
@@ -239,9 +243,8 @@ host_pr_pushed_at() { # <pr> <head_ref> <head_sha>
 }
 
 host_pr_reviewer_blocked() { # <pr> <login>
-  { api "$R/issues/$1/comments" --paginate --jq '.[] | {login: .user.login, body, at: .created_at}'
-    api "$R/pulls/$1/reviews"   --paginate --jq '.[] | {login: .user.login, body, at: .submitted_at}'
-  } | jq -s --arg l "$2" "$_gh_blocked_select"
+  { _gh_pr_comments_raw "$1"; _gh_pr_reviews_raw "$1"; } \
+    | jq -s --arg l "$2" 'map({login: .user.login, body, at: (.submitted_at // .created_at)}) | '"$_gh_blocked_select"
 }
 
 # What GitHub itself enforces on <branch>, read-only. Two sources, both needed:

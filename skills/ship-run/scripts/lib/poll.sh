@@ -55,6 +55,19 @@ ship_poll_read() {
   return 3
 }
 
+# ship_pass_read <name> <fn> <args...>: a raw collection two readers of one poll
+# pass share, read from the host once (#1654). The answer is kept in
+# $SHIP_PASS_DIR/<name>, a file because each read runs in its own subshell, until
+# the caller empties the folder for its next pass. Only a read that succeeded is
+# kept, so a failed one is asked again by the next reader. Without the folder,
+# which only a poll loop sets, it is the plain read.
+ship_pass_read() {
+  local f=${SHIP_PASS_DIR:+$SHIP_PASS_DIR/$1}; shift
+  [ -n "$f" ] || { "$@"; return; }
+  [ -e "$f" ] || { "$@" > "$f.new" && mv "$f.new" "$f"; } || return
+  cat "$f"
+}
+
 # ship_checks_valid <checks-json>: true when a `host_pr_checks` answer holds the
 # rows its contract in lib/host-pr.sh names, each a string name and a status of
 # pending, success or failure. A row outside it is no verdict, and a grade that counts only the

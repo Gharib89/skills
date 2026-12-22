@@ -23,10 +23,10 @@ _gh_writers() {
   done < <(jq -r '[.[].author | strings] | unique[]' <<<"$c")
   jq --argjson p "$perms" 'map(. + {writer: ({"true": true, "false": false}[$p[.author // ""] // ""])})' <<<"$c"
 }
-host_issue_comments() {
+host_issue_comments() { # <n> [ungraded]
   local c
   c=$(api "$R/issues/$1/comments" --paginate --jq '.[] | {author: .user.login, body, created_at}' | jq -s .) || return 1
-  _gh_writers <<<"$c"
+  if [ "${2:-}" = ungraded ]; then printf '%s\n' "$c"; else _gh_writers <<<"$c"; fi
 }
 host_repo_recent_comments() {
   # paged: the newest 100 comments of the repository, newest first, are all the evidence wanted
