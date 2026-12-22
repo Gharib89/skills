@@ -188,4 +188,21 @@ STUB_RC=1 STUB_ERR="cat: tests/data.txt: No such file or directory" STUB_OUT='' 
 check_rc "a failing edit with no JSON line still blocks" 2 "$rc"
 check "a failing check with no JSON line still prints a line" "harness: edit rung failed" "$out"
 
+# An edit that keeps a file's size, made in the second the file was added: git
+# sees it only because the index is no newer than the file. `touch` puts the
+# file and the index in one second, and `core.trustctime` drops the ctime, which
+# `touch` cannot set.
+git -C "$r" config core.trustctime false
+echo 'x = 6' > "$r/new.py"
+touch -t 202001010000.00 "$r/new.py"
+git -C "$r" add new.py
+STUB_RC=0 hook turn "$stop_in"
+check_rc "a passing turn on a just-added file lets the stop through" 0 "$rc"
+echo 'x = 7' > "$r/new.py"
+touch -t 202001010000.00 "$r/new.py" "$r/.git/index"
+: > "$STUB_LOG"
+STUB_RC=1 hook turn "$stop_in"
+check "a same-size edit in the second of its add is checked again" 1 "$(calls)"
+check_rc "a same-size edit in the second of its add still blocks" 2 "$rc"
+
 finish
