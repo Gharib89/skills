@@ -54,8 +54,10 @@ export PATH="$stub:$PATH"
 run_one() {
   local n=$1 t=$2
   : > "$stub/log.$n"
+  local t0=${EPOCHREALTIME/./}
   SHIP_TEST_HOSTLOG="$stub/log.$n" bash "$t" > "$stub/out.$n" 2> "$stub/err.$n"
   echo $? > "$stub/rc.$n"
+  echo "TIMING $(( (${EPOCHREALTIME/./} - t0) / 1000 )) $t" >> "$stub/timing"
 }
 for n in "${!files[@]}"; do
   while [ "$(jobs -rp | wc -l)" -ge "$workers" ]; do wait -n; done
@@ -84,6 +86,7 @@ for n in "${!files[@]}"; do
   fi
 done
 printf '%d passed, %d failed\n' "$pass" "$fail"
+cp "$stub/timing" "${GITHUB_STEP_SUMMARY:-/dev/null}.timing" 2>/dev/null; cat "$stub/timing" > /tmp/timing.txt
 # What each failing file said, again: `scripts/check.sh` and the local gate keep
 # only the report's last 40 lines, and a file early in the order is cut from it.
 # At most 20 lines a file: past that, its first 5 `FAIL` or `not ok` lines (a Node
