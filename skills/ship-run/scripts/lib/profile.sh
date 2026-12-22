@@ -110,10 +110,11 @@ ship_sandbox_merge() { # <profile-body>
 
 # ship_skip_label <profile-body>: the `Skip label:` value under `## Cloud lane`,
 # the label `select` passes over in a cloud sandbox, kept whole since a label
-# name can hold spaces; empty where the line is absent or `None.`.
+# name can hold spaces, less the backticks an author may wrap it in; empty where
+# the line is absent or `None.`.
 ship_skip_label() { # <profile-body>
   local label
-  label=$(ship_profile_line "Cloud lane" "Skip label" <<<"$1")
+  label=$(ship_profile_line "Cloud lane" "Skip label" <<<"$1" | tr -d '`')
   [ "$label" = None. ] || printf '%s\n' "$label"
 }
 

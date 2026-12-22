@@ -32,7 +32,7 @@ A lane label says where an issue can be shipped. It is not a triage role, so an 
 | --- | --- | --- |
 | `local-only` | `bfd4f2` | Ship from a local checkout: a cloud sandbox cannot verify the change |
 
-At triage, apply `local-only` beside the state role to an issue whose change is expected to edit Ship's prose: `skills/ship-run/SKILL.md` or a file under `skills/ship-run/reference/`, the files `ship-live-run`'s `Applies when:` names in [ship.md](ship.md). That Verification cannot run in a cloud sandbox, so a cloud fire would build the change and then hand the issue back; with the label, `select` passes over it there. An issue triage missed still ends in that Verification's `hand-off`.
+At triage, apply `local-only` beside the role label to an issue whose change is expected to edit Ship's prose: its `SKILL.md` or a reference file, as `ship-live-run`'s `Paths:` in [ship.md](ship.md) lists them. That Verification cannot run in a cloud sandbox, so a cloud fire would build the change and then hand the issue back. The profile's `Skip label:` names this label, so `select` passes over the issue there. Without the label, the fire still ends in that hand-off.
 
 ## Dimension labels
 

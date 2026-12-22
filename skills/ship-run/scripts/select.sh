@@ -30,7 +30,7 @@ if ship_cloud_sandbox && profile=$(ship_profile_path) && [ -f "$profile" ]; then
   skip=$(ship_skip_label "$body")
 fi
 if [ -n "$skip" ]; then
-  # Any casing: a GitHub label name and an Azure DevOps tag each compare so.
+  # Any casing, as GitHub compares label names.
   candidates=$(jq --arg l "$skip" '($l | ascii_downcase) as $l
     | map(select(any(.labels[]; ascii_downcase == $l) | not))' <<<"$candidates") || ship_tooling "cannot read the ready issues' labels"
 fi

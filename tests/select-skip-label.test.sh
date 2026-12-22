@@ -43,7 +43,7 @@ check "and the host was asked nothing about the issue passed over" $'host_issue_
 ready '["ready-for-agent","not-local-only","local-only-2"]' "$plain"
 check "a label that only contains the name is not skipped" "10 0" "$(sel true)"
 ready '["Local-Only"]' "$plain"
-check "the name matches in any casing, as both hosts compare labels" "11 0" "$(sel true)"
+check "the name matches in any casing, as GitHub compares label names" "11 0" "$(sel true)"
 
 for line in 'Bootstrap: None.' 'Skip label: None.' 'Skip label:'; do
   profile "$line"; ready '["ready-for-agent","None."]' "$plain"
@@ -57,6 +57,11 @@ ready '["ready-for-agent","needs","laptop"]' "$plain"
 check "a name with a space is one label, not its words" "10 0" "$(sel true)"
 ready '["ready-for-agent","needs a laptop"]' "$plain"
 check "a name with a space is skipped" "11 0" "$(sel true)"
+
+profile 'Skip label: `local-only`'; ready "$labelled" "$plain"
+check "a value in backticks names the same label" "11 0" "$(sel true)"
+jq 'map(del(.labels))' "$SHIP_FAKE/host_issues_ready.1.json" > "$work/bare"; mv "$work/bare" "$SHIP_FAKE/host_issues_ready.1.json"
+check "a ready list with no labels to read stops, it never reads as unlabelled" "cannot read the ready issues' labels 2" "$(sel true)"
 
 # Each adapter's ready list carries the labels the skip reads.
 github=$(

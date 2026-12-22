@@ -43,8 +43,7 @@ leave no trace on any issue.
    assignee, no open blocker and no open sub-issue (a spec parent is never
    shipped as one PR). In a cloud sandbox it also passes over an issue carrying
    the profile's `Skip label:` (`## Cloud lane`), whose change a run there
-   cannot verify; an issue named explicitly is not checked for it.
-   No candidate: stop `nothing-ready`, the one clean no-op.
+   cannot verify. No candidate: stop `nothing-ready`, the one clean no-op.
    The host's blocker or sub-issue query exists and failed: stop
    `blockers-unavailable`.
 4. **Run** phases 0 to 9 on the selected issue as
