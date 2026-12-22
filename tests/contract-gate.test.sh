@@ -10,8 +10,10 @@
 # 2, 4 and 5 spawn each mechanic in the directory up to six times, which is
 # nearly all of what a full-tree run costs, and on a fixture it is spent
 # re-asserting what the first case asserts once against the real tree. The
-# guards a fixture does share are the real ones, copied in. Keep both: a case
-# that runs against a full copy of the mechanics pays that cost again.
+# guards a fixture does share are the real ones, copied in. The skills tree is
+# cut the same way: empty by default, `small_skills` for a case that mutates it.
+# Keep all three: a case that runs against a full copy of either pays that cost
+# again.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
@@ -21,7 +23,7 @@ source tests/contract-gate-lib.sh
 # The real mechanics and the real skills tree, so this case holds every check
 # against the directory that ships, check 3 included: the tree carries no
 # Bash 4+ construct.
-run skills/ship-run/scripts
+run skills/ship-run/scripts skills
 check_rc "the current tree holds the contract" 0 "$rc"
 
 # A mechanic written with the pre-#62 idiom: bash's own diagnostic on stderr and
@@ -173,7 +175,7 @@ EOF
 origin=$fixture/github-origin
 git init -q "$origin" && git -C "$origin" remote add origin https://github.com/example/repo.git || exit 2
 root=$PWD
-out=$(cd "$origin" && bash "$root/scripts/contract-check.sh" "$d" "$root/skills" 2>/dev/null); rc=$?
+out=$(cd "$origin" && bash "$root/scripts/contract-check.sh" "$d" "$no_skills" 2>/dev/null); rc=$?
 check "a guard after the adapter load is named" \
   'read-issue: --help wrote to stderr
 read-issue: --help exited 2, expected 0' "$out"
@@ -228,76 +230,76 @@ check_rc "a usage error with a second line fails the check" 1 "$rc"
 # branch of the pattern. The mechanics directory is `inert`.
 mechanics=ship-run/scripts/read-issue.sh
 
-d=$(copy_skills bash4-mapfile)
+d=$(small_skills bash4-mapfile)
 printf '\nmapfile -t lines < /dev/null\n' >> "$d/$mechanics"
 run "$inert" "$d"
 check_rc "a mapfile under skills/ fails the check" 1 "$rc"
 
 # A command name ends at any character a name cannot carry, not at whitespace
 # alone: `mapfile<f` and `mapfile;` are the same builtin.
-d=$(copy_skills bash4-redirect)
+d=$(small_skills bash4-redirect)
 printf '\nmapfile</dev/null\n' >> "$d/$mechanics"
 run "$inert" "$d"
 check_rc "a mapfile delimited by a redirect fails the check" 1 "$rc"
 
-d=$(copy_skills bash4-readarray)
+d=$(small_skills bash4-readarray)
 printf '\nreadarray -t lines < /dev/null\n' >> "$d/$mechanics"
 run "$inert" "$d"
 check_rc "a readarray under skills/ fails the check" 1 "$rc"
 
-d=$(copy_skills bash4-assoc)
+d=$(small_skills bash4-assoc)
 printf '\ndeclare -A seen\n' >> "$d/$mechanics"
 run "$inert" "$d"
 check_rc "a declare -A under skills/ fails the check" 1 "$rc"
 
 # `-A` need not stand alone or come first: every spelling is the same array.
 for form in '-r -A' '-A -r' '-Ar'; do
-  d=$(copy_skills "bash4-assoc-$(printf '%s' "$form" | tr -d ' -')")
+  d=$(small_skills "bash4-assoc-$(printf '%s' "$form" | tr -d ' -')")
   printf '\ndeclare %s seen\n' "$form" >> "$d/$mechanics"
   run "$inert" "$d"
   check_rc "a declare $form under skills/ fails the check" 1 "$rc"
 done
 
 # The lowercase options are Bash 3.2's own and must not be flagged.
-d=$(copy_skills bash3-indexed-array)
+d=$(small_skills bash3-indexed-array)
 printf '\ndeclare -ar plain\n' >> "$d/$mechanics"
 run "$inert" "$d"
 check_rc "a declare -ar does not fail the check" 0 "$rc"
 
-d=$(copy_skills bash4-lowercase)
+d=$(small_skills bash4-lowercase)
 printf '\nx=${reason,,}\n' >> "$d/$mechanics"
 run "$inert" "$d"
 check_rc "a \${var,,} under skills/ fails the check" 1 "$rc"
 
 # A positional or `$@` takes the same case modifier, and the pattern covers it:
 # `${1,,}` is as absent from Bash 3.2 as `${reason,,}` is.
-d=$(copy_skills bash4-positional)
+d=$(small_skills bash4-positional)
 printf '\nx=${1,,}\n' >> "$d/$mechanics"
 run "$inert" "$d"
 check_rc "a \${1,,} under skills/ fails the check" 1 "$rc"
 
-d=$(copy_skills bash4-uppercase)
+d=$(small_skills bash4-uppercase)
 printf '\nx=${reason^^}\n' >> "$d/$mechanics"
 run "$inert" "$d"
 check_rc "a \${var^^} under skills/ fails the check" 1 "$rc"
 
 # A construct named in a comment is prose, not a call: preflight.sh explains in
 # one why it uses a read loop instead of mapfile, and that comment must survive.
-d=$(copy_skills bash4-comment)
+d=$(small_skills bash4-comment)
 printf '\n# a read loop, not mapfile: the mechanics target Bash 3.2\n' >> "$d/$mechanics"
 run "$inert" "$d"
 check_rc "a construct named in a comment does not fail the check" 0 "$rc"
 
 # The setup-skills local-gate template is written into consumer repos like the
 # rest of skills/, so it is held to Bash 3.2 too, with no exemption.
-d=$(copy_skills bash4-template)
+d=$(small_skills bash4-template)
 printf '\nmapfile -t lines < /dev/null\n' >> "$d/setup-skills/local-gate.sh"
 run "$inert" "$d"
 check_rc "a Bash 4 construct in the setup-skills local-gate template fails the check" 1 "$rc"
 
 # The comment exclusion reads a field, not the whole line. A violation whose own
 # content carries `:N: #` is still a violation.
-d=$(copy_skills bash4-shadowed-comment)
+d=$(small_skills bash4-shadowed-comment)
 printf '\ndeclare -A seen # path:12: # a note\n' >> "$d/$mechanics"
 run "$inert" "$d"
 check_rc "a violation carrying :N: # in its content still fails" 1 "$rc"
@@ -305,11 +307,11 @@ check_rc "a violation carrying :N: # in its content still fails" 1 "$rc"
 # SHIP_HOST_ADAPTER swaps the host adapter for the test suite's Host fake, so
 # `ship_load_host` in `_lib.sh` is its one reader. The untouched copy carries
 # that reader and passes; a mechanic that reads it fails, named.
-d=$(copy_skills host-adapter-lib)
+d=$(small_skills host-adapter-lib)
 run "$inert" "$d"
 check_rc "the one reader in _lib.sh passes" 0 "$rc"
 
-d=$(copy_skills host-adapter-mechanic)
+d=$(small_skills host-adapter-mechanic)
 printf '\nadapter=${SHIP_HOST_ADAPTER:-}\n' >> "$d/ship-run/scripts/read-issue.sh"
 run "$inert" "$d"
 check_rc "a mechanic reading SHIP_HOST_ADAPTER fails" 1 "$rc"

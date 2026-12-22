@@ -33,30 +33,24 @@ unguarded='while [ $# -gt 0 ]; do case $1 in --title) [ -n "${2:-}" ] || fail; s
 title_usage='usage: read-issue <issue> --title "<t>"'
 title_header='#   read-issue <issue> --title "<t>"'
 
-# Their stubs are named like the real read-issue, so the real prose that
-# invokes `read-issue <issue>` would be held to the stubs' flags by check 14; an
-# empty skills tree keeps these cases to the check under test.
-nodocs=$fixture/nodocs; mkdir -p "$nodocs"
-runs() { run "$1" "$nodocs"; }
-
 # 11. The header synopsis and the --help usage line are two spellings of one
 # interface; the run reads the second, a maintainer the first.
-runs "$(flag_stub synopsis-agrees "$title_header" "$title_usage" "$guarded")"
+run "$(flag_stub synopsis-agrees "$title_header" "$title_usage" "$guarded")"
 check_rc "a header and a usage line that agree pass checks 11 and 12" 0 "$rc"
 check "and print nothing" "" "$out"
 
-runs "$(flag_stub synopsis-flag '#   read-issue <issue> [--since <iso>]' 'usage: read-issue <issue>' 'exit 0')"
+run "$(flag_stub synopsis-flag '#   read-issue <issue> [--since <iso>]' 'usage: read-issue <issue>' 'exit 0')"
 check_rc "a header flag the usage line lacks fails" 1 "$rc"
 check "and the violation names the flags" \
   'read-issue: header synopsis and --help usage line disagree: flags (header: --since; usage: none)' "$out"
 
-runs "$(flag_stub synopsis-slot '#   read-issue <issue>' 'usage: read-issue <issue|none>' 'exit 0')"
+run "$(flag_stub synopsis-slot '#   read-issue <issue>' 'usage: read-issue <issue|none>' 'exit 0')"
 check "a leading slot spelled differently is named" \
   'read-issue: header synopsis and --help usage line disagree: leading slots (header: <issue>; usage: <issue|none>)' "$out"
 
 # The block runs to the next line that is exactly `#`, so a second synopsis line
 # and a flag in it count; prose after the blank does not.
-runs "$(flag_stub synopsis-block '#   read-issue <issue> --title "<t>"
+run "$(flag_stub synopsis-block '#   read-issue <issue> --title "<t>"
 #   read-issue <issue> --title "<t>" [--since <iso>]
 #
 # a note that mentions --other' "$title_usage" "$guarded")"
@@ -65,12 +59,12 @@ check "a flag on a second synopsis line is read and prose after the block is not
 
 # 12. A flag that takes a value refuses a leading-dash one with the usage line:
 # `--title --x` reads the next flag as the title otherwise.
-runs "$(flag_stub dash-value "$title_header" "$title_usage" "$unguarded")"
+run "$(flag_stub dash-value "$title_header" "$title_usage" "$unguarded")"
 check_rc "a flag that reads a leading-dash value as its value fails" 1 "$rc"
 check "and the violation names the flag" \
   'read-issue: --title took a leading-dash value; guard it with ship_flag_value so it answers the usage line and exit 2' "$out"
 
-runs "$(flag_stub dash-value-optional '#   read-issue <issue> [--title "<t>"]' 'usage: read-issue <issue> [--title "<t>"]' "$unguarded")"
+run "$(flag_stub dash-value-optional '#   read-issue <issue> [--title "<t>"]' 'usage: read-issue <issue> [--title "<t>"]' "$unguarded")"
 check "an optional flag is held to the same rule" \
   'read-issue: --title took a leading-dash value; guard it with ship_flag_value so it answers the usage line and exit 2' "$out"
 
@@ -92,20 +86,20 @@ $2
 EOF
   printf '%s' "$d"
 }
-runs "$(host_stub host-failure-json 'host_issue_get "$1" || ship_fail "cannot read issue $1"')"
+run "$(host_stub host-failure-json 'host_issue_get "$1" || ship_fail "cannot read issue $1"')"
 check_rc "a host failure that prints one JSON object passes" 0 "$rc"
 check "and prints nothing" "" "$out"
 
-runs "$(host_stub host-failure-bare 'host_issue_get "$1" || exit 1')"
+run "$(host_stub host-failure-bare 'host_issue_get "$1" || exit 1')"
 check_rc "a host failure that prints nothing fails" 1 "$rc"
 check "and the violation gives the count and the call" \
   'read-issue: with every host_* failing in the Host fake, `read-issue 1` printed 0 JSON values on stdout; want exactly one object' "$out"
 
-runs "$(host_stub host-failure-two 'host_issue_get "$1" || { echo "{\"note\":1}"; ship_fail "cannot read issue $1"; }')"
+run "$(host_stub host-failure-two 'host_issue_get "$1" || { echo "{\"note\":1}"; ship_fail "cannot read issue $1"; }')"
 check "a host failure that prints two objects is counted" \
   'read-issue: with every host_* failing in the Host fake, `read-issue 1` printed 2 JSON values on stdout; want exactly one object' "$out"
 
-runs "$(host_stub host-failure-garbage 'host_issue_get "$1" || { echo "{not json"; exit 1; }')"
+run "$(host_stub host-failure-garbage 'host_issue_get "$1" || { echo "{not json"; exit 1; }')"
 check "a host failure that prints unparseable output says so" \
   'read-issue: with every host_* failing in the Host fake, `read-issue 1` printed unparseable output on stdout; want exactly one object' "$out"
 
@@ -125,7 +119,7 @@ ship_load_host
 [ -z "${SHIP_FAKE:-}" ] || printf '%s\n' "$*" > "$ARGS_LOG"
 ship_fail "cannot read issue $1"
 EOF
-ARGS_LOG=$fixture/host-interval.args runs "$d"
+ARGS_LOG=$fixture/host-interval.args run "$d"
 check "a mechanic that takes --interval is driven at --interval 1" \
   '1 --interval 1' "$(cat "$fixture/host-interval.args" 2>/dev/null)"
 
@@ -140,13 +134,13 @@ stage_root() { # <case> <fake-sed>: a root with the checker and a Host fake, no 
 }
 d=$(host_stub host-setup 'host_issue_get "$1" || ship_fail "cannot read issue $1"')
 r=$(stage_root host-fake-empty 's/^for _fn in/for _fx in/')
-out=$(bash "$r/scripts/contract-check.sh" "$d" "$nodocs" 2>/dev/null); rc=$?
+out=$(bash "$r/scripts/contract-check.sh" "$d" "$no_skills" 2>/dev/null); rc=$?
 check_rc "a Host fake that lists no host function fails" 1 "$rc"
 check "and the violation names the fake" \
   "$r/tests/host-fake.sh: no host_* function on its \`for _fn in\` line; check 13 has nothing to fail" "$out"
 
 r=$(stage_root host-profile-missing 's/^//')
-out=$(bash "$r/scripts/contract-check.sh" "$d" "$nodocs" 2>/dev/null); rc=$?
+out=$(bash "$r/scripts/contract-check.sh" "$d" "$no_skills" 2>/dev/null); rc=$?
 check_rc "a root with no ship profile to copy fails" 1 "$rc"
 check "and the violation names the step" \
   'read-issue: check 13 setup failed: cannot copy docs/agents/ship.md' "$out"
@@ -156,7 +150,7 @@ check "and the violation names the step" \
 # alone.
 docmech=$(copy_mechanics doc-flag comment-issue update-pr-body)
 doc_run() { # <case> <doc>: leaves the doc's path in `zz`
-  local sk; sk=$(copy_skills "doc-$1"); mkdir -p "$sk/zz"
+  local sk; sk=$(small_skills "doc-$1"); mkdir -p "$sk/zz"
   printf '%s\n' "$2" > "$sk/zz/zz.md"; zz=$sk/zz/zz.md
   run "$docmech" "$sk"
 }
@@ -187,7 +181,7 @@ check "and print nothing" "" "$out"
 # the exit code and the one printed reason, and a passing fixture of near misses
 # alone.
 shell_run() { # <case> <file-content>: leaves the fixture's path in `sk`
-  sk=$(copy_skills "shell-$1"); mkdir -p "$sk/zz"
+  sk=$(small_skills "shell-$1"); mkdir -p "$sk/zz"
   printf '%s\n' "$2" > "$sk/zz/bad.sh"
   run "$inert" "$sk"
 }
@@ -344,10 +338,10 @@ pipes '#!/usr/bin/env bash
 set -uo pipefail
 printf x PIPE grep -q x
 ' > "$d/gate.sh"
-out=$(bash scripts/contract-check.sh "$inert" skills "$d" 2>/dev/null); rc=$?
+out=$(bash scripts/contract-check.sh "$inert" "$no_skills" "$d" 2>/dev/null); rc=$?
 check_rc "a pipe into grep -q under an extra directory fails" 1 "$rc"
 check "and is named at its line" "$d/gate.sh:3: $pipe_msg" "$out"
-out=$(bash scripts/contract-check.sh "$inert" skills "$fixture/absent" 2>/dev/null); rc=$?
+out=$(bash scripts/contract-check.sh "$inert" "$no_skills" "$fixture/absent" 2>/dev/null); rc=$?
 check_rc "an absent extra directory is tooling, not a pass" 2 "$rc"
 # An awk that fails on the scan leaves the file looking clean, so it is tooling
 # too: a stub awk refuses the check-16 program (the one naming --silent).
@@ -355,11 +349,11 @@ real_awk=$(command -v awk)
 mkdir -p "$fixture/bin"
 printf '#!/bin/sh\ncase "$*" in *--silent*) exit 2 ;; esac\nexec %s "$@"\n' "$real_awk" > "$fixture/bin/awk"
 chmod +x "$fixture/bin/awk"
-out=$(PATH="$fixture/bin:$PATH" bash scripts/contract-check.sh "$inert" skills "$d" 2>/dev/null); rc=$?
+out=$(PATH="$fixture/bin:$PATH" bash scripts/contract-check.sh "$inert" "$no_skills" "$d" 2>/dev/null); rc=$?
 check_rc "a scan awk fails on is tooling, not a pass" 2 "$rc"
 if [ "$(id -u)" -ne 0 ]; then
   mkdir -p "$d/sealed"; chmod 000 "$d/sealed"
-  out=$(bash scripts/contract-check.sh "$inert" skills "$d" 2>/dev/null); rc=$?
+  out=$(bash scripts/contract-check.sh "$inert" "$no_skills" "$d" 2>/dev/null); rc=$?
   chmod 755 "$d/sealed"
   check_rc "an extra directory the search cannot read is tooling, not a pass" 2 "$rc"
 else
@@ -375,7 +369,7 @@ check_rc "an absent skills tree is tooling, not a pass" 2 "$rc"
 # Root reads through a 000 directory, so there the search would succeed and the
 # case would assert the wrong thing.
 if [ "$(id -u)" -ne 0 ]; then
-  d=$(copy_skills grep-failure)
+  d=$(small_skills grep-failure)
   chmod 000 "$d/ship-run"
   run "$inert" "$d"
   chmod 755 "$d/ship-run"
