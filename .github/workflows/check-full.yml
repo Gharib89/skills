@@ -18,7 +18,7 @@ name: check-full
 # To change the number of shards, edit the matrix list, 1 to n with no gap; the
 # shards read n from its size. Five, because the longest file alone is the floor:
 # `explainer-video.test.sh` took 274 s of a measured run, which more shards
-# cannot go under, and with four an added file could reshuffle a shard past it.
+# cannot go under, and with four an added file could make another shard longest.
 #
 # The tools come from the harness cloud setup, `.claude/hooks/cloud-setup.sh`,
 # whose `STEPS` block is the one place their versions live: bumping a version
