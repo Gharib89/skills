@@ -11,7 +11,7 @@ hooks:
 metadata:
   version: 0.116.0
   profile-schema: "5"
-  composes: mattpocock/skills#7dd7987c1ed67ba8703b93955830fc755546ec21:tdd mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa:codebase-design mattpocock/skills#c55ee46073ed923f86ce59a5eb3b6d895095d1b7:writing-for-agents mattpocock/skills#58af1d77d729302e277e034758973e42561a63f8:code-review upstash/context7#9169e8b29fd744758e1fe2d3a2e826177b61b7a9:find-docs humanlayer/skills#ca7c8088db69e315a8b2deea43820270457f8f3c:show-me
+  composes: mattpocock/skills#7dd7987c1ed67ba8703b93955830fc755546ec21:tdd mattpocock/skills#a496f5513d4a4cf889bc48e189e579f4b0bdf6aa:codebase-design mattpocock/skills#c55ee46073ed923f86ce59a5eb3b6d895095d1b7:writing-for-agents mattpocock/skills#6634aff3416b6cd9cc6ac825ab68349096ff35eb:code-review upstash/context7#9169e8b29fd744758e1fe2d3a2e826177b61b7a9:find-docs humanlayer/skills#ca7c8088db69e315a8b2deea43820270457f8f3c:show-me
 ---
 
 # ship-run
