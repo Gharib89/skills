@@ -20,7 +20,12 @@ cat > "$SHIP_HOST_ADAPTER" <<ADAPTER
 source $PWD/tests/host-fake.sh
 host_identity() { printf 'me@contoso.com'; }
 host_issue_get() { jq -n --slurpfile a "\$ST/assignees" '{number: 7, state: "open", assignees: \$a, labels: []}'; }
-host_issue_assign() { sleep 1; [ -s "\$ST/assignees" ] || printf '"Me@Contoso.com"\n' > "\$ST/assignees"; }
+# Renamed into place: a redirect empties the file before it writes, and the other
+# run's read-back in that gap is a claim that "did not land".
+host_issue_assign() {
+  sleep 1
+  printf '"Me@Contoso.com"\n' > "\$ST/assignees.\$BASHPID" && mv "\$ST/assignees.\$BASHPID" "\$ST/assignees"
+}
 host_issue_unassign() { : > "\$ST/assignees"; }
 host_issue_comments() { jq -s . "\$ST/comments"; }
 host_issue_comment() {
