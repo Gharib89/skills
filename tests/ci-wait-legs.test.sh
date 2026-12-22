@@ -270,8 +270,9 @@ check "failed jobs of two runs are judged each by its own run's attempt" 'lint=t
 
 reset; ans 1 "$(rows "$(row test failure)" "$(row lint failure)")"; job 1 9 1
 : > "$SHIP_FAKE/host_check_rerun.1.fail"; echo 403 > "$SHIP_FAKE/host_check_rerun.1.status"
-out=$(ci "$two" --timeout 5 --rerun-failed); rc=$?
+out=$( cd "$two" && SHIP_CI_WAIT_GRACE=1 bash "$mech" 7 --interval 1 --timeout 5 --rerun-failed 2>"$work/err" ); rc=$?
 check_rc "a re-run the host refuses leaves checks-failed" 1 "$rc"
+check "and says on stderr to call again" 1 "$(grep -c '^re-run refused for lint, test: .*call again with --rerun-failed' "$work/err")"
 check "no job of the run is reported re-run, after one write" 'lint=false test=false 1' "$(reruns "$out") $(count host_check_rerun)"
 check "each still on its first attempt" '[1,1]' "$(jq -c '[.rerun[].attempt]' <<<"$out")"
 echo '{}' > "$SHIP_FAKE/host_check_rerun.2.json"
@@ -279,17 +280,20 @@ out=$(ci "$two" --timeout 5 --rerun-failed)
 check "so a later call still has the one re-run to make" 'lint=true test=true' "$(reruns "$out")"
 
 # Azure DevOps reads through the same wait: the early answer is the same, and
-# its adapter has no job to re-run, so the flag answers "unavailable".
+# its adapter has no job to re-run, so the flag answers "unavailable". The two
+# re-run functions are the real adapter's, over the fake's reads.
+{ printf 'source %q\n' "$PWD/tests/host-fake.sh"; grep -E '^host_check_(job|rerun)\(\)' skills/ship-run/scripts/host/ado.d/threads-and-lists.sh; } > "$work/ado-host.sh"
+check "the Azure DevOps adapter defines both re-run functions" 3 "$(wc -l < "$work/ado-host.sh")"
+adoci() { SHIP_HOST_ADAPTER=$work/ado-host.sh ci "$ado" "$@"; }
 ado=$work/ado; repo "$ado" $'Legs:\ntest: npm test\nlint: ruff' no
 git -C "$ado" remote set-url origin https://dev.azure.com/org/proj/_git/repo
 reset; ans 1 "$(rows "$(row test failure)" "$(row lint pending)")"
-out=$(ci "$ado" --timeout 5)
+out=$(adoci --timeout 5)
 check "an Azure DevOps PR answers at the first failed leg check" 'checks-failed ["lint"]' \
   "$(jq -r '[.status, (.pending_legs | tojson)] | join(" ")' <<<"$out")"
 reset; ans 1 "$(rows "$(row test failure)" "$(row lint pending)")"; ans 2 "$(rows "$(row test failure)" "$(row lint success)")"
-: > "$SHIP_FAKE/host_check_job.1.fail"
-out=$(ci "$ado" --timeout 20 --rerun-failed)
-check "and has no re-run to make, once no leg is pending" '"unavailable" 0' "$(jq -c .rerun <<<"$out") $(count host_check_rerun)"
+out=$(adoci --timeout 20 --rerun-failed)
+check "and has no re-run to make, once no leg is pending" '"unavailable"' "$(jq -c .rerun <<<"$out")"
 
 # --- a name the host answers twice (#1343) -------------------------------------
 

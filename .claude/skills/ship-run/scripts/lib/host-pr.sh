@@ -24,9 +24,10 @@
 #                                           name on the head, as the host's re-runnable job.
 #                                           run_id: the workflow run holding it. attempt: that
 #                                           run's attempt on this head, so 1 is not yet re-run.
-#                                           log_tail: the job log's last 40 lines as one string, null where the log could not be
-#                                           read. A check that is no job (a commit status, a
-#                                           third-party app) or whose latest run did not fail
+#                                           log_tail: the job log's last 40 lines as one string,
+#                                           null where the log could not be read. A check that is no
+#                                           job (a commit status, a third-party app) or whose latest
+#                                           run did not fail
 #                                           answers run_id, attempt and log_tail all null. Non-zero where the host could not answer or
 #                                           has no job to re-run; always non-zero on Azure DevOps,
 #                                           which has no re-run of a policy evaluation here.

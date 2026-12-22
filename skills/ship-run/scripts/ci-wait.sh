@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # ship phase 8: the expected head, then the conflict check (a conflicted PR has
 # no merge ref, so its checks sit pending forever), then a wait until one leg
-# check on the head has failed or every one has completed. The wait is bounded twice: by --timeout, the
-# window, and by SHIP_CALL_CAP seconds (540), the longest one call holds the
-# tool. A window longer than the cap is a chain of calls: the call that would
-# pass the cap answers `pending` with a cursor, and `--cursor` resumes it. The
-# cursor carries the window's deadline, the expected head only where --sha fixed
-# it, and the no-checks grace's clock with the head it started for: a resumed
-# call, like any pass, that finds another head starts that clock over. Each host
-# read is cut off at the time left in the window and in the call, so a slow host
-# cannot carry a call past either: a read cut at the window's deadline is
-# `timeout`, one cut at the call cap is `pending`, and a cursor whose window has
-# closed is `timeout` with no read.
+# check on the head has failed or every one has completed. The wait is bounded
+# twice: by --timeout, the window, and by SHIP_CALL_CAP seconds (540), the
+# longest one call holds the tool. A window longer than the cap is a chain of
+# calls: the call that would pass the cap answers `pending` with a cursor, and
+# `--cursor` resumes it. The cursor carries the window's deadline, the expected
+# head only where --sha fixed it, and the no-checks grace's clock with the head
+# it started for: a resumed call, like any pass, that finds another head starts
+# that clock over. Each host read is cut off at the time left in the window and
+# in the call, so a slow host cannot carry a call past either: a read cut at the
+# window's deadline is `timeout`, one cut at the call cap is `pending`, and a
+# cursor whose window has closed is `timeout` with no read.
 #
 #   ci-wait <pr> [--sha <sha>] [--timeout <s>, at least the no-checks grace the
 #           profile leaves standing] [--interval <s>] [--rerun-failed]
@@ -49,7 +49,9 @@
 #   workflow run holding a failing leg check on its first attempt has its failed
 #   jobs re-run, once; a later attempt is the re-run already made on this head, so
 #   it is not repeated and the run reads log_tail. rerun false on attempt 1 is a
-#   re-run the host refused: it is not spent, and a later call makes it.
+#   re-run the host refused, as while a job no leg names, or a leg job with no
+#   check yet, still holds the workflow run open: it is not spent, and stderr
+#   says to call again.
 #   no-checks is legal only where the profile's No-checks legal: says so.
 # exit: 0 green or no-checks · 1 conflict, a failed check, the window closed, or
 #       pending (resume with the cursor) · 2 tooling
@@ -226,6 +228,8 @@ rerun_failed() {
   done < <(jq -r '[.[] | select(.attempt == 1 and .run_id != null) | .run_id] | unique[]' <<<"$jobs")
   rerun_json=$(jq -c --argjson d "$done_runs" \
     'map({name, rerun: (.attempt == 1 and (.run_id | IN($d[]))), attempt, log_tail})' <<<"$jobs")
+  jq -r '[.[] | select(.attempt == 1 and (.rerun | not)) | .name] | select(. != [])
+    | "re-run refused for " + join(", ") + ": the workflow run may still be in progress; call again with --rerun-failed once it ends."' <<<"$rerun_json" >&2
 }
 # A resumed cursor whose window has closed is `timeout` without a read, naming
 # the head its last call saw.

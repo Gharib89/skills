@@ -32,8 +32,8 @@ whatever the class.
   - `defer-to-ci`: continue; legal only because `Also proven by CI:` names a
     leg, which the merge summary names. The only unattended-safe
     disposition.
-  - `blocked`: unverifiable without it. Stop `blocked-verification`.
-- **A scratch issue**: `manage-issue <issue> close` it before the phase closes.
+  - `blocked`: unverifiable anywhere without it. Stop `blocked-verification`.
+- **A scratch issue**: `manage-issue <scratch issue> close` before phase end.
 - **`unexercised`**: `Needs:` held, but every applicable path lacked a
   **subject** another actor creates (a reviewer's thread on this run's PR),
   which `<what ran>` names. The human weighs it at the merge gate; an
@@ -66,12 +66,11 @@ unavailable`, no PR.
 
 ## Phase 8: CI
 
-CI runs from PR-open and overlaps phase 7; `ci-wait <pr> --save <issue|slug>`
-covers it. On `conflict`, its stderr carries the recovery. `checks-failed`
-answers at the first failed leg check, those in `pending_legs` still running:
-fix at once, and before pushing the committed fix run `ci-wait` again with
-`--sha <failed head>`, so later failures join that push. A red leg on a
-verification's `Also proven by CI:` line is that verification failing: back to
-phase 2. Red after the reviewers exited: fix, push, proceed on green. Honour
-`Push policy:`: a push spends CI minutes and review quota, so push when the tree
-changed.
+`ci-wait <pr> --save <issue|slug>` covers CI. On `conflict`, its stderr carries
+the recovery. `checks-failed` answers at the first failed leg check, those in
+`pending_legs` still running: fix at once; before pushing the committed fix read
+`ci-wait` once more with `--sha <failed head>`, while that is the PR head, so
+later failures join that push. A red leg on a verification's `Also proven by
+CI:` line is that verification failing: back to phase 2. Red after the reviewers
+exited: fix, push, proceed on green. Honour `Push policy:`: a push spends CI
+minutes and review quota, so push when the tree changed.

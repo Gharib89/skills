@@ -82,7 +82,7 @@ check_rc "the clean gate refuses the saved early answer" 1 "$rc"
 check "holding on the failed and on the pending check" '["CI: checks-failed","CI build (a): failure","CI build (b): pending"]' "$(jq -c .held_by <<<"$out")"
 out=$(runas e 7 none "$H" 2>/dev/null); rc=$?
 check_rc "merge on an earlier clean admission refuses" 1 "$rc"
-check "naming the pending check" true "$(jq -r .error <<<"$out" | grep -q '^clean-gate-held: .*CI build (b): pending' && echo true)"
+check "in the saved answer's words" 'clean-gate-held: CI: checks-failed; CI build (a): failure; CI build (b): pending' "$(jq -r .error <<<"$out")"
 out=$(runas h 7 none "$H" 2>/dev/null); rc=$?
 check_rc "merge on a human admission refuses too" 1 "$rc"
 check "as unsettled checks" true "$(jq -r .error <<<"$out" | grep -q '^checks-unsettled: .*build (b): pending' && echo true)"
