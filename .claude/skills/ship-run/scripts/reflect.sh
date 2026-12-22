@@ -13,7 +13,7 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 usage='usage: reflect <issue> <pr|url>'
 ship_help "$usage" "$@"
-ship_args "$usage" "issue url" "$@"
+ship_args "$usage" "issue arg" "$@"
 n=$1; pr=$2; url=""
 [ $# -eq 2 ] || ship_tooling "unknown flag: $3"
 if [[ $pr =~ ^https://[^[:space:]]+/(pull|pullrequest)/([0-9]+)$ ]]; then

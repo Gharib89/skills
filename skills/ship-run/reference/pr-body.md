@@ -19,22 +19,22 @@ record, so nothing the body leaves out is lost.
 `open-pr <issue> --title --body-file` pushes and prints a `create`, none where a
 PR is open; run it as printed, as its own shell call, since a runtime can count
 a PR only when the create is the whole call ([runtime-map.md](runtime-map.md));
-then `open-pr <issue> --verify`, whose answer is also the `read-pr`
-[read-back](#writing-and-reading-it-back). Then `reflect <issue> <url>`, with
-that answer's `url`. The title is a Conventional-Commit subject stating the
-outcome the change delivers, honouring `Subject constraints:`, fixed later with
-`update-pr-title`.
+then `open-pr <issue> --verify`, whose answer you check as the
+[read-back](#writing-and-reading-it-back) in place of a `read-pr`. Then
+`reflect <issue> <url>`, the `url` it answered. The title is a
+Conventional-Commit subject stating the outcome the change delivers, honouring
+`Subject constraints:`, fixed later with `update-pr-title`.
 
 ## What the body carries
 
 The repo's template per the profile's `## PR`, filled through its own headings,
 each kept verbatim; **with no template, the run writes the headings below
-itself**, since phase 7 cannot write into a section the body lacks. Every
-variant carries:
+itself**, since a section added later lands after the footer. Every variant
+carries:
 
 - **`Closes #<issue>` on its own line above the first `## ` heading**, where no
-  section rewrite reaches it. `open-pr` adds it, in the host's form, to a body
-  without one.
+  section rewrite reaches it. `open-pr` links the issue on the host even when
+  the body lacks the line.
 - **`## Why the change`**: the problem and what becomes possible now.
 - **`## Change outline`**: the behavioural fence [below](#the-change-outline).
 - **`## Special things to note`**: the Door line first, so it is never
@@ -62,9 +62,9 @@ section says, and at what length, is written for its reader.
 ## The Change outline
 
 Draw it from the diff at phase 6, not from phase 2's design; a redraw is not a
-deviation. `read-pr`'s `outline_missing` lists the changed paths the outline
-does not mention, and is the read-back check for it. A vendored skill's files
-count as mentioned by their folder, `<name>/` in the project skill folder.
+deviation. The read-back's `outline_missing` lists the changed paths it does not
+mention. A vendored skill's files count as mentioned by their folder, `<name>/`
+in the project skill folder.
 
 It is a `diff` fence over a call tree, control flow, pseudocode or component
 tree, showing what the change **does**. Text forms only: Azure DevOps renders
@@ -126,7 +126,8 @@ not the deviations log.
 ## Writing and reading it back
 
 **Every title or body write to an open PR ends with `read-pr <pr>`**, its
-`headings` checked against the ones the body owes.
+`headings` checked against the ones the body owes; `update-pr-body` adds a
+missing one.
 `update-pr-body <pr> --section <name> --body-file <path>` replaces one section
 and writes its `## <name>` line itself, so the file holds the content alone.
 **Sections ready together go in one call**, that flag pair repeated per section:

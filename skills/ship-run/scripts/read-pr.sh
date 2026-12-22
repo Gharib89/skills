@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # ship phases 6 and 7: the PR in one normalized payload, the read-back after a
-# title or body write. After the create, `open-pr --verify` answers with the same
-# fields off its own read.
+# title or body write.
 #
 #   read-pr <pr>
 #

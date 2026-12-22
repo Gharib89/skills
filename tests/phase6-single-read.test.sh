@@ -83,8 +83,9 @@ check "an Azure DevOps PR URL is taken" "12 $ado" "$(mech reflect 7 "$ado" | jq 
 for bad in "https://github.com/owner/repo/pull/" "https://github.com/owner/repo/issues/12" \
   "$url#issuecomment-1" "pull/12" "$url x" "none"; do
   reset
-  mech reflect 7 "$bad" >/dev/null; rc=$?
+  out=$(mech reflect 7 "$bad"); rc=$?
   check_rc "refused: $bad" 2 "$rc"
+  check "for its shape: $bad" "usage: reflect <issue> <pr|url>" "$(jq -r .error <<<"$out")"
   check "and nothing posted" 0 "$(calls host_issue_comment)"
 done
 

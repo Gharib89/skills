@@ -140,7 +140,7 @@
     "ship-run": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "ad7de68553f31645d5b0c04fcb22c82a5376253cc10bd06f6a5eecc7e99d49fa"
+      "computedHash": "ccd3f70000004fd2f57c62573eaeec925fa48094df9259db022a4bd6e5680b0a"
     },
     "show-me": {
       "source": "humanlayer/skills",

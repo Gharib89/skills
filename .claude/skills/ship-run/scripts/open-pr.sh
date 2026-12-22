@@ -29,8 +29,7 @@
 # closing link (the host's create body leaves it unchanged). On Azure DevOps the
 # work item links the PR and the body carries nothing, so no link is checked. No open PR there,
 # or one failing a check, is exit 1. It pushes nothing and takes no title or
-# body file. Its answer is the whole read-back `read-pr` gives, off the one PR
-# read it checked, so phase 6 needs no `read-pr` after it.
+# body file.
 #
 # `--rework` is the Rework run's form: the PR is already open on the branch, so
 # the mechanic finds it before pushing, refuses where there is none, pushes, and
@@ -70,7 +69,7 @@
 # fails, so anything on stderr from this mechanic is a failure.
 #
 # stdout: pre-create {create, body_file, branch, base}, or {number, url, created_at, branch, base} for the PR already open on the branch; --rework the same; --verify {number, url, created_at, branch, base} with every other field read-pr answers
-# exit: 0 · 1 title grades below the recorded Grade, body lacks a template heading, the body checker refused the body, push failed, or for --rework or --verify no open PR on the branch, or for --verify a draft, another base or no closing link · 2 usage, wrong branch, the recorded grade, the profile or its PR template, the branch's PR or the host's create body or command could not be read, or the body checker could not answer
+# exit: 0 · 1 title grades below the recorded Grade, body lacks a template heading, the body checker refused the body, push failed, or for --rework or --verify no open PR on the branch, or for --verify a draft, another base or no closing link · 2 usage, wrong branch, the recorded grade, the profile or its PR template, the branch's PR, its read-back or the host's create body or command could not be read, or the body checker could not answer
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 usage='usage: open-pr <issue|none> --title "<subject>" --body-file <path> | open-pr <issue|none> --verify | open-pr <issue|none> --rework'
