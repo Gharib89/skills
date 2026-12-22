@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # compaction-reread: ship-run's PreToolUse check on shell calls, run by
 # hooks/merge-form-guard.sh before its own. After a context summary,
-# SKILL.md has a run read its Run file, take `run-file tasks` and read the
-# reference that answer names in `read`, the last flip's; with that prose alone, a run compacted in-process skipped one of
-# the two in 2 of 4 live attempts (#1537). So once the session transcript holds
+# SKILL.md has a run read its Run file, call `run-file tasks`, then read the
+# reference `read` names there, the one its last flip printed. With that prose
+# alone, a run compacted in-process skipped the Run file or the reference in 2
+# of 4 live attempts (#1537). So once the session transcript holds
 # a compact boundary, a `run-file.sh` call is refused until the Run file and
 # that reference are each read after the last compact boundary, by a tool call
 # or the compaction re-attaching the Run file (hooks/reread.jq says what
