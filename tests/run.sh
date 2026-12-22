@@ -86,13 +86,14 @@ done
 printf '%d passed, %d failed\n' "$pass" "$fail"
 # What each failing file said, again: `scripts/check.sh` and the local gate keep
 # only the report's last 40 lines, and a file early in the order is cut from it.
-# At most 20 lines a file: past that, its first 5 FAIL lines and its last 15, so
-# a case whose diff is long keeps its name. Several long files still overflow.
+# At most 20 lines a file: past that, its first 5 `FAIL` or `not ok` lines (a Node
+# suite names its cases with the second) and its last 15, so a case whose diff is
+# long keeps its name. Several long files still overflow.
 for n in ${failed[@]+"${failed[@]}"}; do
   printf -- '--- %s ---\n' "${files[n]}"
   awk '{ line[NR] = substr($0, 1, 300) }
     END { cut = NR > 20 ? NR - 15 : 0
-      for (i = 1; i <= cut && n < 5; i++) if (line[i] ~ /^FAIL /) { print line[i]; n++ }
+      for (i = 1; i <= cut && n < 5; i++) if (line[i] ~ /^(FAIL| *not ok) /) { print line[i]; n++ }
       for (i = cut + 1; i <= NR; i++) print line[i] }' "$stub/err.$n"
 done
 # Named again last, so the names survive however much the files said.

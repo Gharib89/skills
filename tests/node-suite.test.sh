@@ -29,7 +29,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 test('expected to fail', { todo: true }, () => assert.fail('later'))
 test('the real failure', () => assert.fail('x'))
+test('reads a # TODO marker', () => assert.fail('x'))
 JS
+cat > "$d/exit-code.test.mjs" <<'JS'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+console.error('Error: logged on purpose')
+test('compares exit codes', () => assert.deepEqual({ exitCode: 1, out: 'a' }, { exitCode: 1, out: 'b' }))
+JS
+echo "process.exit(3)" > "$d/exits.test.mjs"
 echo "import test from 'node:test'; test('noisy', () => console.error('Error: harmless'))" > "$d/a-noisy.test.mjs"
 echo "import './nope.mjs'" > "$d/load.test.mjs"
 echo "import test from 'node:test'; test('passes', () => {})" > "$d/green.test.mjs"
@@ -63,6 +71,15 @@ check "nor hide the next failure" yes "$(has 'not ok 2 - the second failure')"
 suite todo.test.mjs
 check "a todo test's failure is not listed" no "$(has 'expected to fail')"
 check "the real one is" yes "$(has 'the real failure')"
+check "and so is one whose name says TODO" yes "$(has 'TODO marker')"
+
+suite exit-code.test.mjs
+check "a compared exitCode key is in the detail" yes "$(has 'exitCode: 1')"
+check "and draws no logged error into it" no "$(has 'logged on purpose')"
+
+suite a-noisy.test.mjs exits.test.mjs
+check "a file that exits non-zero is named" yes "$(has 'exits.test.mjs')"
+check "and is not given an earlier file's error" no "$(has 'harmless')"
 
 suite gone.test.mjs
 check_rc "a missing file fails the suite" 1 "$rc"

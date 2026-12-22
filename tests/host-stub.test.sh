@@ -97,6 +97,17 @@ check "20 lines are repeated whole" "$(echo 'FAIL 00: a long case'; seq 2 20)" "
 check "past 20, the case's name and the last 15 are" \
   "$(echo 'FAIL 00: a long case'; seq 7 21)" "$(long 21)"
 
+# Seven names, one of them a Node test's, then 20 lines, the last 400 wide.
+t=$(fixture many)
+wide=$(printf '%0400d' 0)
+fx "$t" 00-many "{ printf 'FAIL 00: case %s\n' 1 2; echo '    not ok 1 - a Node test'
+  printf 'FAIL 00: case %s\n' 4 5 6 7; seq 19; echo $wide; } >&2; exit 1"
+run_in "$t" 1
+check "past 20, the first 5 names are kept, a Node test's among them, and a line is cut at 300" \
+  "$(printf 'FAIL 00: case %s\n' 1 2; echo '    not ok 1 - a Node test'
+     printf 'FAIL 00: case %s\n' 4 5; seq 6 19; echo "${wide:0:300}")" \
+  "$(sed -n '/^---/,/^FAIL tests/p' "$t/stdout.1" | sed '1d;$d')"
+
 t=$(fixture green)
 fx "$t" 01-pass 'true'
 fx "$t" 02-pass 'true'

@@ -46,18 +46,19 @@ check_rc() { # <case> <expected-rc> <actual-rc>
 # All of it fits the 20 lines tests/run.sh repeats at the end of its report. TAP
 # is asked for by name: Node's default reporter is `spec`, whose text Node says
 # not to parse. A test's message sits in a YAML block that only a `...` at the
-# block's own indent ends, so TAP quoted inside one is not read as a result.
+# block's own indent ends, so TAP quoted inside one is not read as a result. Node
+# writes a `#` in a test's name as `\#`, so only a real directive follows a space.
 node_suite() { # <case> <test.mjs>...
   local out rc
   out=$(node --test --test-reporter=tap --test-timeout=180000 "${@:2}" 2>&1); rc=$?
   [ "$rc" -eq 0 ] || awk '
     { last = $0 }
-    inside && $0 == indent "..." { inside = left = 0; next }
-    inside && left > 0 && /^ *exitCode: / && error != "" { print error; left-- }
+    inside && $0 == indent "..." { inside = left = 0; error = ""; next }
+    inside && left > 0 && index($0, indent "exitCode: ") == 1 && error != "" { print error; left-- }
     inside { if (left > 0 && !/^ *(duration_ms|type): /) { print; left-- } next }
     /^ *---$/ { inside = 1; indent = substr($0, 1, length($0) - 3); next }
     /^# [A-Za-z]*Error/ { error = $0 }
-    /^ *not ok / && !/# TODO/ { if (++n <= 5) print; if (n == 1) left = 12 }
+    /^ *not ok / && !/ # TODO/ { if (++n <= 5) print; if (n == 1) left = 12 }
     END { if (!n) print last }' <<<"$out" >&2
   check_rc "$1" 0 "$rc"
 }
