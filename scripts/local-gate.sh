@@ -24,9 +24,11 @@
 # This file runs what CI cannot or must not: `secrets` over base..HEAD, so a
 # secret is caught before the push to this public repo, and `version-lines`,
 # which needs the base. Every check `check.sh full` would report (its `runner`,
-# each TURN_ROWS member's typecheck and tests, each FULL_ROWS row) is CI's
-# `check-full` leg's, which runs `check.sh full` on every PR head, so each is a
-# gate of the same name here, `deferred-to-ci`. Two of them also run here first,
+# each TURN_ROWS member's typecheck and tests, each FULL_ROWS row) is CI's: the
+# `check-full` workflow runs `full` on every PR head as three legs, `check-static`
+# for all but the `tests` row, the `check-tests` shards for that row, and
+# `check-full`, which passes only when both do. So each is a gate of the same
+# name here, `deferred-to-ci`. Two of them also run here first,
 # in part, because a push that fails one costs a CI round: `runner` on the files
 # the branch changed, and `contract`, whose super-agent part (more than half its
 # time) runs only when the diff reaches it. Each is `fail` or `unavailable` when
