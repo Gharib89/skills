@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.112.2 (2026-12-22)
+
+### Bug Fixes
+
+- **ship-run**: The Change outline says child lines are indented
+  ([#1671](https://github.com/Gharib89/skills/pull/1671),
+  [`e3fcab9`](https://github.com/Gharib89/skills/commit/e3fcab9549893131361d34e2b214e81bb8a2ec1f))
+
+
 ## v0.112.1 (2026-12-22)
 
 ### Performance Improvements
