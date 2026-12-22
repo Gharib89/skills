@@ -13,8 +13,7 @@ Docs first. **Docs-sync fires only
 when the public surface or observable behavior changed**: bring the profile's
 `Targets:` in line, folding the edits into this change, a tracker issue's as a
 [drafted section](tracker-targets.md). Skip it for internal refactors, a bugfix
-restoring documented behavior, test-only or tooling changes, and comments, and
-say so in one line at the merge gate.
+restoring documented behavior, test-only or tooling changes, and comments.
 
 **The `writing-for-agents` pass has a trigger of its own**, firing even where
 docs-sync is skipped: the diff touches a target on the profile's

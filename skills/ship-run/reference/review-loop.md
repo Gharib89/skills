@@ -153,7 +153,7 @@ notice the rule did not admit (cite it on the `## Review` line, never as its
   the thread reply and the `## Review` line name the issue from the call's
   answer.
 - **Write each round to the Run file as you disposition it**
-  (`run-file note Evidence "<line>" --issue <issue>`, one call per line), one
+  (one `run-file note Evidence "<line>" Evidence "<line>" --issue <issue>`), one
   line per finding with its disposition, one per round whose
   `reviewer_run.denied` is numeric, with the run URL, and, after the push, the
   round's `Round:` line (formats under [The exit](#the-exit)): the `## Review`
@@ -203,8 +203,8 @@ finding exits `reviewed` and leaves `Override: <reviewer>: <finding>,
 <evidence>` in the Run file: it holds `gate clean`, and the merge summary cites
 it.
 
-Once every reviewer has stopped, rewrite every grown section from the Run file,
-rebuilt entire, in one
+Once every reviewer has stopped, rewrite every grown section from `run-file
+summary`, rebuilt entire, in one
 [`update-pr-body` call](pr-body.md#writing-and-reading-it-back):
 `"Special things to note"` for a grown deviations log, `"Needs attention"` for
 an issue filed or linked or a Ship defect or note, `"Change outline"` where
