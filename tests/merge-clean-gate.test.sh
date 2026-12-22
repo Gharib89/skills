@@ -70,6 +70,24 @@ err=$(jq -r .error <<<"$out")
 check "the refusal names the check" true "$(grep -qF 'CI build: failure' <<<"$err" && echo true)"
 check "no merge call reaches the host" 0 "$(merges)"
 
+# ci-wait answers at the first failed leg check (#1689): the answer it saves
+# holds the clean gate, and neither admission merges past the pending check.
+reset; push_at "$H"; pr 1 open "$H"; clean_run e; admit_clean e; admit h "$H"
+printf '[{"name":"build (a)","status":"failure"},{"name":"build (b)","status":"pending"}]\n' > "$SHIP_FAKE/host_pr_checks.1.json"
+out=$(cd "$repo" && bash "${mech%/*}/ci-wait.sh" 7 --timeout 120 --save e 2>/dev/null)
+check "the early answer is saved with its pending leg check" 'checks-failed ["build (b)"]' \
+  "$(jq -r '[.status, (.pending_legs | tojson)] | join(" ")' "$rr/ship-e/ci-wait.json")"
+out=$(cd "$repo" && bash "$runfm" gate admit clean "$rr/ship-e/ci-wait.json" --head "$H" --issue e 2>/dev/null); rc=$?
+check_rc "the clean gate refuses the saved early answer" 1 "$rc"
+check "holding on the failed and on the pending check" '["CI: checks-failed","CI build (a): failure","CI build (b): pending"]' "$(jq -c .held_by <<<"$out")"
+out=$(runas e 7 none "$H" 2>/dev/null); rc=$?
+check_rc "merge on an earlier clean admission refuses" 1 "$rc"
+check "naming the pending check" true "$(jq -r .error <<<"$out" | grep -q '^clean-gate-held: .*CI build (b): pending' && echo true)"
+out=$(runas h 7 none "$H" 2>/dev/null); rc=$?
+check_rc "merge on a human admission refuses too" 1 "$rc"
+check "as unsettled checks" true "$(jq -r .error <<<"$out" | grep -q '^checks-unsettled: .*build (b): pending' && echo true)"
+check "no merge call reaches the host" 0 "$(merges)"
+
 # A red check no leg names, with no local gate deferred to CI, does not hold it.
 reset; push_at "$H"; pr 1 open "$H"; pr 2 merged "$H"
 printf '[{"name":"build","status":"success"},{"name":"unlisted","status":"failure"}]\n' > "$SHIP_FAKE/host_pr_checks.1.json"

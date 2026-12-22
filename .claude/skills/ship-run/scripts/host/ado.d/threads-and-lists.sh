@@ -138,7 +138,7 @@ host_pr_native_activity() { return 1; } # <pr> <since-iso> <phrase>
 # A policy evaluation here is no job this adapter can re-run yet, so `ci-wait
 # --rerun-failed` reports "unavailable" and the run reads the failure by hand.
 host_check_job() { return 1; } # <pr> <head_sha> <name>
-host_check_rerun() { return 1; } # <job_id>
+host_check_rerun() { return 1; } # <run_id>
 
 # Azure DevOps has no Copilot-review ruleset, so there is nothing to contradict
 # a profile with. Non-zero and silent is "not checked", the same answer the
