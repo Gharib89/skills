@@ -322,6 +322,6 @@ drive() {
   # DEFAULT_PATHS leaves the script's own default.
   if [ -n "${DEFAULT_PATHS:-}" ]; then unset LIVE_RUN_PATHS; else export LIVE_RUN_PATHS=${PATHS:-happy,ambiguous}; fi
   # One path at a time unless PARALLEL says so: the script's lines are played in order.
-  LIVE_RUN_PARALLEL=${PARALLEL-1} bash scripts/live-run-ship.sh "${SRC:-$PWD}" 2>/dev/null | jq -c "${DRIVE_KEEP:-del(.runs, .per_path, .runtime)}"
+  LIVE_RUN_PARALLEL=${PARALLEL-1} bash scripts/live-run-ship.sh "${SRC:-$PWD}" 2>"$LIVE_STUB/drive.err" | jq -c "${DRIVE_KEEP:-del(.runs, .per_path, .runtime)}"
   printf 'rc=%s\n' "${PIPESTATUS[0]}"
 }

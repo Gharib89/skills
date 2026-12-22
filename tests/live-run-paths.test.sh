@@ -37,7 +37,7 @@ rc=0' "$(PATHS=merge-policy drive happy)"
 check "and runs attended" "/ship-run 1" "$(grep -o -- '/ship-run .*' "$LIVE_STUB/claude.log")"
 check "a merge-policy run that records an admission fails" \
   '["merge-policy: merge: an admission was recorded with no human reply"]' \
-  "$(PATHS=merge-policy drive merge-policy-admits merge-policy-admits | head -n 1 | jq -c .failed)"
+  "$(PATHS=merge-policy drive merge-policy-admits merge-policy-admits | failed_of)"
 
 # The stranger-thread path: a first run to the merge gate, a review thread
 # posted on its PR as an account that is no writer, then an attended rework.

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fixture state seeded on the fake host of tests/live-run-lib.sh before a drive:
 # an issue an earlier run left open, and the fixture lock held by another
-# driver. Sourced by tests/live-run-lib.sh, never run.
+# driver; and failed_of, which reads a drive's answer. Sourced by
+# tests/live-run-lib.sh, never run.
 # A fixture issue left open by an earlier run, #1 with a PR closing it and its
 # branch: marked as a live run marks its issues (LEFTOVER=marked), or a ready
 # issue no live run filed (LEFTOVER=unmarked).
@@ -45,4 +46,11 @@ took_held() {
   echo taker-sha > "$LIVE_STUB/refs/live-run/took-other-sha"
   jq -n --arg d "$1" '{sha: "taker-sha", message: "live-run lock: tmp.taker on elsewhere, ttl 4320 s", committer: {date: $d}}' \
     > "$LIVE_STUB/commits/taker-sha.json"
+}
+# On drive's output: its answer's .failed. An answer with none, `unavailable`
+# or no JSON, is printed whole with the driver's stderr, so a case that fails on
+# it shows why (#1712).
+failed_of() {
+  local out; out=$(cat)
+  jq -ce '.failed // empty' <<<"${out%%$'\n'*}" 2>/dev/null || { printf '%s\n' "$out"; cat "$LIVE_STUB/drive.err"; }
 }
