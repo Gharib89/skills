@@ -2,8 +2,8 @@
 # The explainer-video member's turn budget. The turn rung has 60 s and the
 # member's whole suite takes longer, so `tests/explainer-video.test.sh --turn` leaves
 # out the render-heavy and real-ffmpeg files and every turn row passes it, with
-# the changed files, so the rung runs only the tests they reach; the bare call, which
-# `tests/run.sh` makes for the full rung and the local gate, keeps every file.
+# the changed files, so the rung runs only the tests they reach; the four part files,
+# which `tests/run.sh` runs for the full rung, together keep every file.
 # A stub `node` records the files it is handed, so the case runs none.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
@@ -17,10 +17,12 @@ trap 'rm -rf "$fixture" "$unnamed"' EXIT
 printf '#!/bin/sh\nshift; printf "%%s\\n" "$@" > "$NODE_LOG"\n' > "$fixture/node"
 chmod +x "$fixture/node"
 
-# <flag...>: the test files the suite hands `node --test`, one basename per line.
+# <suite file> [<flag...>]: the test files it hands `node --test`, one basename
+# per line.
 handed() {
   export NODE_LOG=$fixture/log PATH="$fixture:$PATH"
-  bash tests/explainer-video.test.sh "$@" > /dev/null 2>&1
+  : > "$fixture/log"
+  bash "$@" > /dev/null 2>&1
   sed 's|.*/||' "$fixture/log" | grep '\.test\.mjs$'
 }
 all=$(for f in tests/explainer-video/*.test.mjs; do printf '%s\n' "${f##*/}"; done)
@@ -31,9 +33,15 @@ all=$(for f in tests/explainer-video/*.test.mjs; do printf '%s\n' "${f##*/}"; do
 # quiet window.
 skip='^(gates-.*|render-.*|calibrate-render-rates|style-motion-real|motion-real|backend-concat|layout-real)\.test\.mjs$'
 
-check "the bare call hands node every test file" "$all" "$(handed)"
+# The files `tests/run.sh` picks up by name, this one aside: a file no part runs,
+# or two parts run, is a difference here.
+dealt=$(for f in tests/explainer-video.test.sh tests/explainer-video-part*.test.sh; do handed "$f"; done | LC_ALL=C sort)
+check "the part files together hand node every test file once" "$(printf '%s\n' "$all" | LC_ALL=C sort)" "$dealt"
+refusal=$(PATH="$fixture:$PATH" NODE_LOG=$fixture/log bash tests/explainer-video.test.sh --part 5 2>&1 > /dev/null); rc=$?
+check_rc "a part past the last is refused" 2 "$rc"
+check "and the refusal names the range and the part" "--part takes 1 to 4, got '5'" "$refusal"
 check "--turn hands it every file but gates, render, calibration and the real-ffmpeg and real-Chrome ones" \
-  "$(printf '%s\n' "$all" | grep -vE "$skip")" "$(handed --turn)"
+  "$(printf '%s\n' "$all" | grep -vE "$skip")" "$(handed tests/explainer-video.test.sh --turn)"
 
 # Every name in the skip exists, or a rename would put one back on the rung.
 for f in 'gates-*' 'render-*' calibrate-render-rates style-motion-real motion-real backend-concat layout-real; do

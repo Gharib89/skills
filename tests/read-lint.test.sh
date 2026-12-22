@@ -277,16 +277,13 @@ ok m-ok-zero "signal 0"
 
 check_rc "a missing file is a tooling error" 2 "$(bash scripts/read-lint.sh paging "$fixture/none.sh" >/dev/null 2>&1; echo $?)"
 
-# --- wiring
+# --- wiring: the rows below hold the repo's own tree to each lint on `full`
 check "full runs the verdict lint as its own row" 1 \
   "$(grep -c '^read-verdict|scripts/read-lint.sh verdict$' scripts/check.sh)"
 check "full runs the paging lint as its own row" 1 \
   "$(grep -c '^list-paging|scripts/read-lint.sh paging$' scripts/check.sh)"
-check "the repo's own scripts pass the verdict lint" "0" "$(bash scripts/read-lint.sh verdict >/dev/null 2>&1; echo $?)"
-check "the repo's own scripts pass the paging lint" "0" "$(bash scripts/read-lint.sh paging >/dev/null 2>&1; echo $?)"
 check "full runs the mktemp lint as its own row" 1 \
   "$(grep -c '^mktemp-trap|scripts/read-lint.sh mktemp$' scripts/check.sh)"
-check "the repo's own skills pass the mktemp lint" "0" "$(bash scripts/read-lint.sh mktemp >/dev/null 2>&1; echo $?)"
 
 if ! command -v prek >/dev/null; then
   skipped "read lints at the edit rung: prek is not on PATH"
