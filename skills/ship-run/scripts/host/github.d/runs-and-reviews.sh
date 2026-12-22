@@ -301,5 +301,5 @@ host_issues_open() {
 # Oldest first, unassigned, issues only (the issues endpoint also lists PRs).
 host_issues_ready() { # <label>
   api "$R/issues?state=open&assignee=none&sort=created&direction=asc&per_page=100&labels=$(jq -rn --arg l "$1" '$l | @uri')" \
-    --paginate --jq '.[] | select(.pull_request == null) | {number, title, created_at}' | jq -s .
+    --paginate --jq '.[] | select(.pull_request == null) | {number, title, created_at, labels: [.labels[].name]}' | jq -s .
 }

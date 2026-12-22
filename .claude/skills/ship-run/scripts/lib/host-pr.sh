@@ -192,4 +192,4 @@
 #                                           that is not "not protected") is unknown, never none;
 #                                           the answer itself is always exit 0.
 #   host_prs_open                        -> [{number,title,head_ref,author,url,created_at}]
-#   host_issues_ready <label>            -> [{number,title,created_at}] oldest first, unassigned, not PRs
+#   host_issues_ready <label>            -> [{number,title,created_at,labels[]}] oldest first, unassigned, not PRs
