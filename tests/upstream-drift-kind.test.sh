@@ -10,14 +10,7 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
 
-script=$(awk '
-  /^ *- name: File or update the drift issue$/ { s = 1; next }
-  s && !r && /^ *run: \|$/ { r = 1; next }
-  r { if ($0 == "") { print; next }
-      match($0, /^ */)
-      if (!ind) ind = RLENGTH
-      if (RLENGTH < ind) exit
-      print substr($0, ind + 1) }' .github/workflows/upstream-drift.yml)
+script=$(step_script .github/workflows/upstream-drift.yml '- name: File or update the drift issue')
 check "the workflow carries the step" yes "$([ -n "$script" ] && echo yes || echo no)"
 
 work=$(mktemp -d) || exit 2

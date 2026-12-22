@@ -4,7 +4,13 @@
 # tool cache, with the canned backend `fake-backend.mjs` selected through
 # EXPLAINER_VIDEO_BACKEND, so none reaches the network or installs a thing.
 #
-#   tests/explainer-video.test.sh [--turn [--list] [<file>...]]
+#   tests/explainer-video.test.sh [--part <k> | --turn [--list] [<file>...]]
+#
+# The set takes minutes of CPU, so `tests/run.sh` runs it as four files, each a
+# quarter: this one with no flag is part 1, and `explainer-video-part<k>.test.sh`
+# passes `--part <k>`. The files are dealt out in turn, which spreads the slow
+# `gates-*` and `render-*` families. All of it: `tests/run.sh
+# tests/explainer-video*.test.sh`.
 #
 # `--turn` is the harness's turn rung, which has 60 s: it leaves out the files
 # that run the render and gates pipeline once per case, `gates-*` and
@@ -23,10 +29,8 @@
 # no --turn file selects the whole --turn set rather than nothing; changed
 # skipped tests alone select nothing here, the full rung running them.
 # `--list` prints the selection instead of running it.
-# The full rung and the local gate run `tests/run.sh`, which passes no flag and
-# so runs every file.
-#
-# exit: 0 pass · 1 fail · 2 the skill's or its tests' files cannot be read
+# exit: 0 pass · 1 fail · 2 a bad --part, or the skill's or its tests' files
+#       cannot be read
 set -uo pipefail
 caller=$(pwd -P)
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
@@ -60,6 +64,12 @@ EOF
 }
 
 files=(tests/explainer-video/*.test.mjs)
+parts=4 part=1
+if [ "${1:-}" = --part ]; then
+  part=${2:-}
+  [[ $part =~ ^[1-9]$ ]] && [ "$part" -le "$parts" ] || { echo "--part takes 1 to $parts, got '$part'" >&2; exit 2; }
+  shift 2
+fi
 list=''
 if [ "${1:-}" = --turn ]; then
   shift
@@ -99,11 +109,22 @@ if [ "${1:-}" = --turn ]; then
     [ "${#kept[@]}" -gt 0 ] || exit 0
     files=("${kept[@]}")
   fi
+  part=''
 fi
 if [ -n "$list" ]; then printf '%s\n' "${files[@]}"; exit 0; fi
 
 command -v node >/dev/null || { echo "FAIL explainer-video: node not on PATH" >&2; exit 1; }
 
-node_suite "node --test tests/explainer-video" "${files[@]}"
+if [ -n "$part" ]; then
+  kept=()
+  for ((i = part - 1; i < ${#files[@]}; i += parts)); do kept+=("${files[i]}"); done
+  # The parts run beside each other, so together they take the workers one
+  # `node --test` takes by default (the cores less one), at least two each.
+  # `node_suite` hands node every argument after the case name.
+  jobs=$(( ($(nproc 2>/dev/null || echo 4) + parts - 2) / parts ))
+  node_suite "node --test tests/explainer-video, part $part of $parts" --test-concurrency="$(( jobs > 2 ? jobs : 2 ))" "${kept[@]}"
+else
+  node_suite "node --test tests/explainer-video" "${files[@]}"
+fi
 
 finish

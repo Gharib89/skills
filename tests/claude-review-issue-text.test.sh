@@ -14,23 +14,12 @@ source tests/lib.sh
 tpl=skills/setup-skills/reviewers/github-claude-review.md
 tpl_push=skills/setup-skills/reviewers/github-claude-review-on-push.md
 own=.github/workflows/claude-review.yml
+step='- id: issue'
 
-# <file> [<nth>]: the `run:` body of the nth `id: issue` step, dedented.
-step_script() {
-  awk -v want="${2:-1}" '
-    /^ *- id: issue$/ { if (++seen == want) s = 1; next }
-    s && !r && /^ *run: \|$/ { r = 1; next }
-    r { if ($0 == "") { print; next }
-        match($0, /^ */)
-        if (!ind) ind = RLENGTH
-        if (RLENGTH < ind) exit
-        print substr($0, ind + 1) }' "$1"
-}
-
-script=$(step_script "$tpl_push" 1)
+script=$(step_script "$tpl_push" "$step")
 check "the on-push shape carries the step" "yes" "$([ -n "$script" ] && echo yes || echo no)"
-check "the on-request shape carries the same step" "$script" "$(step_script "$tpl" 1)"
-check "this repo's workflow carries the same step" "$script" "$(step_script "$own")"
+check "the on-request shape carries the same step" "$script" "$(step_script "$tpl" "$step")"
+check "this repo's workflow carries the same step" "$script" "$(step_script "$own" "$step")"
 
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin" "$work/fix" "$work/tmp" "$work/cwd"

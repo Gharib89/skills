@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.118.2 (2026-12-22)
+
+### Bug Fixes
+
+- **ship-run**: Find a present allow rule when jq writes CRLF
+  ([#1701](https://github.com/Gharib89/skills/pull/1701),
+  [`abda76a`](https://github.com/Gharib89/skills/commit/abda76a439d7de2f519307862b6d8e799328d193))
+
+
 ## v0.118.1 (2026-12-22)
 
 ### Bug Fixes

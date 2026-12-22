@@ -23,18 +23,20 @@ Location: scripts/local-gate.sh
 Small node: the path of the changed script, e.g. `skills/ship-run/scripts/merge.sh`; for a `docs`-class change, the path of the changed document, e.g. `skills/ship-run/SKILL.md`
 Tripwires: None.
 
-Two CI legs report on a PR head: `bump-guard` reads the PR title and body rather than the diff, and `check-full` runs `scripts/check.sh full` on the head. The repo is public, so CI minutes cost nothing, and this script runs only what CI cannot or must not: `secrets` over the base range, so a secret is caught before the push, and `version-lines`, which needs the base `check-full` lacks. Every check `full` would report (its `runner`, a `TURN_ROWS` member's `typecheck:` and `tests:` checks, and each `FULL_ROWS` row: `tests`, `derived-copies`, the prose checks, `contract`) is a gate of the same name, `deferred-to-ci` and unrun, its names read from `check.sh`'s configuration block so they cannot drift. Ship's clean gate admits a `deferred-to-ci` gate only while every CI check on the head is green. No `full` check needs this machine. The small lane is this gate: `--small <node>` only sets `lane`, the node unused; `check-full` and any phase-2 test prove the change.
+On a PR head, `bump-guard` reads the PR title and body, and the `check-full` workflow runs `scripts/check.sh full` on the head. The repo is public, so CI minutes cost nothing, and this script runs what CI cannot or must not: `secrets` over the base range, so a secret is caught before the push, and `version-lines`, which needs the base `check-full` lacks. It also runs part of `runner` and `contract`: see the gate notes. Every check `full` would report (its `runner`, a `TURN_ROWS` member's `typecheck:` and `tests:` checks, and each `FULL_ROWS` row: `tests`, `derived-copies`, the prose checks, `contract`) is a gate of the same name, `deferred-to-ci`, its name read from `check.sh`'s configuration block. Ship's clean gate admits a `deferred-to-ci` gate only while every CI check on the head is green. No `full` check needs this machine. `--small <node>` only sets `lane`, the node unused; `check-full` and any phase-2 test prove the change.
 
 Gate notes (the test catalog, `prose-budget`, `version-lines`, `stray-files`, `self-contained`, `contract`, `derived-copies`, the local gate's stderr reports): [ship-gates.md](ship-gates.md). Read it when a gate fails or a new test or check needs placing; a run needs nothing in it at start.
 
 ## CI
 
 Legs: bump-guard: the PR title is a Conventional Commit of a type the release run reads, and a title implying a major bump carries the `major` label; the PR body carries every `##` heading of the PR template; its `## Change outline` holds a `diff` fence or a `Shape: none, mechanical (` line, the first `diff` fence is at most 15 lines, each root line in it carries a file path, and each call node one level under a root is a word of that root's file; a diff that changes a skill's `description`, or a mechanic's usage line or `stdout:` header under a non-`feat` title, carries a `Grade:` line under `## Special things to note`; a `fix`-titled PR touching `skills/` or `docs/agents/` carries a `Fix scope:` line naming `procedure` or `domain`
-Legs: check-full: `scripts/check.sh full` exits 0 on the PR head
-No-checks legal: no, neither leg is path-filtered and both report on every PR
+Legs: check-static: `scripts/check.sh full --skip tests` exits 0 on the head
+Legs: check-tests: `scripts/check.sh full --only tests` exits 0 in every shard
+Legs: check-full: every job of those two succeeded
+No-checks legal: no, no leg is path-filtered
 Push policy: Default.
 
-Each leg's triggers, what a red run means, and the two workflows that are not legs are in [ship-gates.md](ship-gates.md): a red `check-full` is a failing test or check on the head, fixed on the branch; `bump-guard` adds the rule for a breaking change (titled `feat(<skill>):` while 0.x, the `major` label asked for at the merge gate).
+Each leg's triggers and red runs, and the two workflows that are not legs: [ship-gates.md](ship-gates.md). A red `check-static` or `check-tests` turns `check-full` red too; a breaking change has its own rule there.
 
 ## Reviewers
 

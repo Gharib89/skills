@@ -6,9 +6,11 @@
 #   check_rc  "<case>" <expected-rc> <actual-rc>
 #   skipped   "<case>"           # a case this runner cannot prove, named on stdout
 #   node_suite "<case>" <test.mjs>...  # `node --test` over the files, as one case
+#   step_script <file> <step line>  # a workflow step's `run: |` body
 #   finish                      # exits 0 all cases passed, 1 otherwise
 #   ceiling_copy <dir> <since> <s>  # a copy of ship's scripts whose poll-pr
 #                                   # ceiling ends <s> seconds after the call
+#   crlf_jq                     # from here in this subshell, jq writes CRLF
 #   git_shim <file> <real git> <url> [<line>]  # a preflight fixture's git,
 #                                   # answering origin's URL as <url>
 #
@@ -41,6 +43,21 @@ check_rc() { # <case> <expected-rc> <actual-rc>
   printf 'FAIL %s: %s (expected exit %s, got %s)\n' "$TEST_NAME" "$1" "$2" "$3" >&2
 }
 
+# The `run: |` body, dedented, of the first step whose opening line, indent aside,
+# is <step line> (`- id: issue`); nothing when there is none. The file is a
+# workflow or a Markdown template that carries one.
+step_script() { # <file> <step line>
+  awk -v step="$2" '
+    { line = $0; sub(/^ */, "", line) }
+    line == step { s = 1; next }
+    s && !r && line == "run: |" { r = 1; next }
+    r { if ($0 == "") { print; next }
+        match($0, /^ */)
+        if (!ind) ind = RLENGTH
+        if (RLENGTH < ind) exit
+        print substr($0, ind + 1) }' "$1"
+}
+
 # On a failure: up to 5 failing tests by name (a failing group counts as one),
 # the first one's detail under it, led by the error where its file did not load.
 # All of it fits the 20 lines tests/run.sh repeats at the end of its report. TAP
@@ -66,6 +83,11 @@ node_suite() { # <case> <test.mjs>...
 skipped() { printf 'skipped %s: %s\n' "$TEST_NAME" "$1"; }
 
 finish() { exit "$_failed"; }
+
+# jq as it runs on Windows, where stdout is in text mode and each line it writes
+# ends in CRLF. Call it inside the `$( )` that drives the code under test, so the
+# case's own fixtures keep the real jq.
+crlf_jq() { jq() { command jq "$@" | sed $'s/$/\r/'; }; }
 
 # A preflight fixture's origin is a bare path, so a `git` at <file> answers
 # `remote get-url origin` with the <url> host detection needs, runs <line> (a

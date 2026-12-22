@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fixture shared by tests/live-run-ship.test.sh and tests/live-run-paths.test.sh, sourced
+# Fixture shared by the tests/live-run-*.test.sh files that name it, sourced
 # after tests/lib.sh from the repo root: the fake gh and claude (the fake codex in tests/live-run-codex-lib.sh, npx and the audit path's pieces in tests/live-run-stub-lib.sh), the seed, and drive.
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
