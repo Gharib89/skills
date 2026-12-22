@@ -9,8 +9,7 @@
 
 The review gate is phase 4's self-review plus green CI; the reviewers under the
 profile's `## Reviewers` are a second pair of eyes on top of it. So phase 7 is
-best-effort. A reviewer that answers nothing costs
-one bounded wait, not an investigation. Zero reviewers: skip the phase. Every
+best-effort. Zero reviewers: skip the phase. Every
 reviewer whose `Fallback-for:` reads `None.` goes first, and a fallback is
 driven per [Fallbacks](review-unconverged.md#fallbacks). A reviewer
 re-reads the **whole PR** each round: treat each round as a fresh read of the
@@ -38,8 +37,9 @@ The block's `Trigger:` fixes how a round starts; the brand fixes nothing.
 - **`on-push`**: every push earns a round; poll with no `--since`, which counts
   a round only on the current head.
 
-Per round: start it, `poll-pr <pr> --reviewer <name> [--since <iso>] --brief`,
-inline or in the background, triage what landed, push the fixes once, reply
+Per round: start it, `poll-pr <pr> --reviewer <name> [--since <iso>] --brief
+--ci-pending-ok`, inline or in the background: the flag ends the poll on a landed
+round while checks are pending, which phase 8 waits out. Triage what landed, push the fixes once, reply
 (a `status: pending` answer resumes per
 [mechanics.md](mechanics.md#waits-past-540-s)). The next round
 starts only while the latest round's fixes changed the tree, the **fix-only
@@ -51,7 +51,7 @@ touching a file an agent executes as instructions (a skill's `SKILL.md` or its
 reference files, `CLAUDE.md`, `AGENTS.md`, a rules file) is `code`, though phase
 2 files it under `docs`: a fix to it changes behaviour. Any other `docs`
 fix-only diff is **docs-only** and ends the host loop, because another round
-would buy wording nits. The poll takes its bound from the block; a window that
+would buy wording nits. A window that
 closes with `not_reviewed` set is read per [A window that closes with no
 round](review-unconverged.md#a-window-that-closes-with-no-round).
 
@@ -108,10 +108,8 @@ notice the rule did not admit (cite it on the `## Review` line, never as its
   the run's shape. Run no `update-pr-title` between a workflow request and its
   poll: the run is matched by the PR's title. A clean Codex round is a landed
   round with no threads.
-- **Exit 1 beside a landed round is still the answer.** A non-null
-  `landed_by` with `done: false` and no `status` is triaged like any other,
-  even with `pending_checks` or a since-rule round's
-  `stale: true`.
+- **Exit 1 beside a landed round is still the answer**: with no `status`, a
+  `stale: true` round is triaged like any other.
 
 ## Triage, fix, reply
 
