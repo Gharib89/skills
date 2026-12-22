@@ -10,6 +10,7 @@
 #   finish                      # exits 0 all cases passed, 1 otherwise
 #   ceiling_copy <dir> <since> <s>  # a copy of ship's scripts whose poll-pr
 #                                   # ceiling ends <s> seconds after the call
+#   crlf_jq                     # from here in this subshell, jq writes CRLF
 #   git_shim <file> <real git> <url> [<line>]  # a preflight fixture's git,
 #                                   # answering origin's URL as <url>
 #
@@ -82,6 +83,11 @@ node_suite() { # <case> <test.mjs>...
 skipped() { printf 'skipped %s: %s\n' "$TEST_NAME" "$1"; }
 
 finish() { exit "$_failed"; }
+
+# jq as it runs on Windows, where stdout is in text mode and each line it writes
+# ends in CRLF. Call it inside the `$( )` that drives the code under test, so the
+# case's own fixtures keep the real jq.
+crlf_jq() { jq() { command jq "$@" | sed $'s/$/\r/'; }; }
 
 # A preflight fixture's origin is a bare path, so a `git` at <file> answers
 # `remote get-url origin` with the <url> host detection needs, runs <line> (a
