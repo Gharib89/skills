@@ -80,8 +80,8 @@ file holding the ten-item checklist; an issue's run adds `--criteria -`,
 per [implement.md](reference/implement.md#phase-1-criteria-the-run-owes). Each
 phase below flips it with `run-file next`, `open`, `close` or `skip`, and closes
 once its `Done when:` holds, not before. After a context summary,
-read the Run file, set the task list from `run-file tasks`, then take the open
-phase's step and the `read` its task names.
+read the Run file, set the task list from `run-file tasks --issue <issue>`, then
+take the open phase's step and the `read` in that answer.
 
 **A turn never ends on a plan line.** It ends on a stop from the table below
 (the merge gate included) or on a wait its last line names: a background job or

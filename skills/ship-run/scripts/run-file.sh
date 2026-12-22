@@ -185,8 +185,9 @@
 #     direct_calls[], timing}, what the merge summary and the PR body restate
 #     from the record, read from its lines
 #   note: {run_file, section, line}, or {run_file, notes[]} of {section, line}
-#     for several pairs, all written or, where one is refused, none; a `Criterion` line is refused unless in
-#     the form close 5 and `gate clean` read, a `Past-cap` or `Docs-only` line
+#     for several pairs, all written or, where one is refused, none; a
+#     `Criterion` line is refused unless in the form close 5 and `gate clean`
+#     read, a `Past-cap` or `Docs-only` line
 #     unless in the form close 7 and `gate clean` read, its Report file non-empty
 #   gate record: {run_file, head, verdict}
 #   gate read: {run_file, verdict, head, gates, current, behind}; gates is null

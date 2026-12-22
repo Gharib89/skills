@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # compaction-reread: ship-run's PreToolUse check on shell calls, run by
 # hooks/merge-form-guard.sh before its own. After a context summary,
-# SKILL.md has a run read its Run file and the reference named in `read` by its
-# last flip; with that prose alone, a run compacted in-process skipped one of
+# SKILL.md has a run read its Run file, take `run-file tasks` and read the
+# reference its `read` names, the one the last flip printed; with that prose alone, a run compacted in-process skipped one of
 # the two in 2 of 4 live attempts (#1537). So once the session transcript holds
 # a compact boundary, a `run-file.sh` call is refused until the Run file and
 # that reference are each read after the last compact boundary, by a tool call
@@ -27,6 +27,10 @@ cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null) || exit 0
 # `<(`, `>(`) could hide a call, so their presence holds.
 inspect=$'^[[:space:]]*(sed|cat|head|tail|grep|rg|less|wc|diff|ls|git|shellcheck)[[:space:]][^;&|`(\n]*$'
 [[ $cmd =~ $inspect ]] && exit 0
+# `tasks` alone writes nothing and answers the reference to read, so a lone
+# call of it passes, the first step after a summary (#1657).
+tasks=$'^[[:space:]]*(bash[[:space:]]+)?[^[:space:];&|`(\n]*run-file\\.sh[[:space:]]+tasks[[:space:]][^;&|`(\n]*$'
+[[ $cmd =~ $tasks ]] && exit 0
 transcript=$(jq -r '.transcript_path // empty' <<<"$input" 2>/dev/null) || exit 0
 [ -f "$transcript" ] && grep -q compact_boundary "$transcript" || exit 0
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 0

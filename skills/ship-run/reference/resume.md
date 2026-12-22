@@ -24,9 +24,9 @@ clone.
    is already in it.
 3. `manage-issue <issue> take`, bare: the run holds the claim already.
 4. No `isolate` and no `run-file init`. Read the Run file at `resume.run_file`,
-   set the task list from `run-file tasks`, then continue from the open phase's
-   step and the `read` its task names, as SKILL.md says for after a context
-   summary. `resume.pr` names the run's open PR, null before
+   set the task list from `run-file tasks --issue <issue>`, then continue from
+   the open phase's step and the `read` in that answer, as SKILL.md says for
+   after a context summary. `resume.pr` names the run's open PR, null before
    phase 6.
 
 **Done when:** the session is in `resume.worktree`, `take` answered `claim:

@@ -17,15 +17,17 @@
 # each value the text after its tag, tagged lines read anywhere in the file as
 # the gates read them, fenced lines left out:
 #   grade, lane     the last `Grade:` and `Lane:` word, null with none
-#   deviations      `## Deviations log`, verbatim
-#   verification    `## Verification results`, one `<name>: <result>` each
+#   deviations      `## Deviations log`, one entry per line
+#   verification    `## Verification results`, one `<name>: <result>` each, then
+#                   `## Verification`: suites, and an audit's noted results
 #   self_review     {rounds[], stop}, the last `Stop:` deciding
 #   reviewers       [{name, rounds[], stop, local_review[]}], one per name on
 #                   the phase 7 row; local_review its `Past-cap:` and
 #                   `Docs-only:` lines, the name dropped
 #   evidence        the `## Evidence` lines no other field carries and no verb
-#                   produced: the findings' dispositions, denied calls and
-#                   `Correction:` lines
+#                   produced: the findings' dispositions, denied calls,
+#                   `Correction:` lines, and a review line no gate reads (off
+#                   form, or naming a reviewer not on the phase 7 row)
 #   overrides, filed, noted, ship_defects, ship_notes
 #                   the `Override:`, `Filed:`, `Noted:`, `Ship-defect:` and
 #                   `Ship-note:` lines
@@ -62,18 +64,25 @@ esac
 timing=$(source "$SHIP_SCRIPTS/lib/run-file-verb-timing.sh" --file "$file" | jq -r .row) || ship_tooling "cannot read the timing of $file"
 jq -cn --arg f "$file" --arg text "$lines" --arg names "$(reviewer_names "$line")" --argjson gate "$gate" --arg timing "$timing" \
   --arg deviations "$(ship_section "Deviations log" <<<"$lines")" --arg verification "$(ship_section "Verification results" <<<"$lines")" \
-  --arg evidence "$(ship_section Evidence <<<"$lines")" --arg calls "$(ship_section "Direct calls" <<<"$lines")" '
+  --arg suites "$(ship_section Verification <<<"$lines")" --arg round_re "$round_re" --argjson reviewers '[]' \
+  --arg section "$(ship_section Evidence <<<"$lines")" --arg calls "$(ship_section "Direct calls" <<<"$lines")" '
   def entries: split("\n") | map(sub("^- "; "") | sub("[ \\t\\r]+$"; "") | select(. != "" and . != "(none yet)"));
-  ($text | entries) as $all
-  | def rests($p): [$all[] | select(startswith($p)) | ltrimstr($p)];
-    def loop($n): {rounds: rests("Round: " + $n + " ") | map(select(test("^[0-9]+: "))), stop: (rests("Stop: " + $n + ": ") | last)};
+  ($text | entries) as $evidence | ["self-review", ($names | entries[])] as $loops
+  | '"$SHIP_REVIEW_GRAMMAR"'
+    def loop($n): {rounds: rests("Round: " + $n + " ") | map(select(test($round_re))),
+      stop: (last_stop($n) | if . == "" then null else . end)};
+    def in_loop: . as $l | any($loops[]; . as $n
+      | ($l | startswith("Round: \($n) ") and (ltrimstr("Round: \($n) ") | test($round_re)))
+        or ($l | startswith("Stop: \($n): "))
+        or ($n != "self-review" and ($l | startswith("Past-cap: \($n): ") or startswith("Docs-only: \($n): "))));
     {run_file: $f, grade: (rests("Grade: ") | last), lane: (rests("Lane: ") | last),
-     deviations: ($deviations | entries), verification: ($verification | entries),
+     deviations: ($deviations | entries), verification: ($verification + "\n" + $suites | entries),
      self_review: loop("self-review"),
      reviewers: [$names | entries[] | . as $n | {name: $n} + loop($n)
        + {local_review: [("Past-cap", "Docs-only") as $k | rests("\($k): \($n): ")[] | "\($k): " + .]}],
-     evidence: [$evidence | entries[] | select(test("^(Round|Stop|Past-cap|Docs-only|Criterion [0-9]+|Reverted-fix|Ran|Ran-retracted|Probe|Override|Filed|Noted|Ship-defect|Ship-note|Lane|Grade): ") | not)],
-     overrides: rests("Override: "), local_gate: $gate,
+     evidence: [$section | entries[] | select((in_loop or test("^(Criterion [0-9]+|Reverted-fix|Ran|Ran-retracted|Probe|Override|Filed|Noted|Ship-defect|Ship-note|Lane|Grade): ")) | not)],
+     overrides: rests("Override: ") | map(select(. != "none" and . != "None.")), local_gate: $gate,
      filed: rests("Filed: "), noted: rests("Noted: "),
      ship_defects: rests("Ship-defect: "), ship_notes: rests("Ship-note: "),
-     direct_calls: ($calls | entries), timing: $timing}'
+     direct_calls: ($calls | entries), timing: $timing}' \
+  || ship_tooling "cannot build the summary of $file"

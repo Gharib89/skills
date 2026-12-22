@@ -116,6 +116,14 @@ refused 2 "a line opening on a dash" Evidence 'fine' Evidence '- x'
 refused 2 "a two-line note among valid ones" Evidence $'two\nlines' Evidence 'fine'
 refused 2 "a heading as section" Evidence 'fine' '## Evidence' 'x'
 refused 2 "a pair after the flags" Evidence 'fine' --scratchpad "$T/sp" Evidence 'late'
+# Another call's write landing while the pairs are checked is kept, not renamed over.
+mkdir -p "$T/bin"
+printf '#!/bin/sh\n[ -e "%s/hit" ] || { : > "%s/hit"; echo "Ship-note: concurrent" >> "%s"; }\nexec "%s" "$@"\n' \
+  "$T" "$T" "$rf" "$(command -v jq)" > "$T/bin/jq"
+chmod +x "$T/bin/jq"
+out=$(PATH=$T/bin:$PATH bash "$m" note Evidence 'mine' --file "$rf" 2>/dev/null); status=$?
+check_rc "a record changed meanwhile refuses the note" 1 "$status"
+check "and keeps the other call's line, not this one" 'Ship-note: concurrent' "$(tail -n 1 "$rf")"
 check "no working copy is left beside the record" run.md "$(ls "$(dirname "$rf")")"
 
 check "--help documents the verb and both its answers" "2" "$(bash "$m" --help | grep -c -e 'note <section> <line> \[<section> <line>\]' -e 'note: {run_file, section, line}, or {run_file, notes\[\]}')"

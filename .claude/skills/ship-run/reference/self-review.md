@@ -25,7 +25,7 @@ pass with [round 1](#the-self-review-loop) in one turn.
 
 **Auto-triage** every finding: harden rather than rip out capability, verify
 nits against the pinned versions, reject known non-issues, fix the valid ones,
-and record a one-line disposition per finding. A finding that amounts to another
+and note a one-line disposition per finding under `Evidence`. A finding that amounts to another
 approach, a rare case or a small cost is a nit whatever severity the reviewer
 wrote, and rarity alone never demotes a consequential defect. A decline whose
 reason asserts how the code behaves ("the caller already guards it") is worth a

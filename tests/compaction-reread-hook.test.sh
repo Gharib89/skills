@@ -58,7 +58,11 @@ check_rc "a command that is not run-file passes" 0 "$(hook "$(transcript '[]')" 
 check_rc "a command that only names run-file.sh as an argument passes" 0 \
   "$(hook "$(transcript '[]')" "sed -n 1,80p skills/ship-run/scripts/run-file.sh")"
 check_rc "and a git add of it passes" 0 "$(hook "$(transcript '[]')" "git add skills/ship-run/scripts/run-file.sh")"
-for c in 'bash skills/ship-run/scripts/run-file.sh next 5 --issue 7' 'S=/x; R=$S/run-file.sh; $R next 5 --issue 7' \
+check_rc "a lone run-file tasks call passes: it only answers what to read" 0 \
+  "$(hook "$(transcript '[]')" ".claude/skills/ship-run/scripts/run-file.sh tasks --issue 7")"
+for c in 'run-file.sh tasks --issue 7; run-file.sh next 5 --issue 7' 'run-file.sh tasks --issue 7 | run-file.sh next 5' \
+  $'run-file.sh tasks --issue 7\nrun-file.sh next 5' 'run-file.sh note tasks x --issue 7' \
+  'run-file.sh summary --issue 7' 'bash skills/ship-run/scripts/run-file.sh next 5 --issue 7' 'S=/x; R=$S/run-file.sh; $R next 5 --issue 7' \
   '"$S/run-file.sh" next 5' 'X=1 run-file.sh next 5' 'env A=1 x/run-file.sh next 5' 'cat x; run-file.sh next 5' \
   'ls x || run-file.sh next 5' 'cat x | bash run-file.sh next 5' 'cat $(run-file.sh next 5)' 'cat `run-file.sh next 5`' 'cat <(run-file.sh next 5)' 'cat x >(run-file.sh next 5)'; do
   check_rc "a run-file call held: $c" 2 "$(hook "$(transcript '[]')" "$c")"

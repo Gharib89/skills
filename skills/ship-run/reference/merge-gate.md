@@ -16,8 +16,11 @@ the repo may be public.
 
 No layout is fixed: head it with the issue number, its title and `ship
 <version>`. What it carries is fixed; other references use the names below.
-**`run-file summary --issue <issue>` answers what the record holds**, and the
-items marked † are its fields, not your account of the run:
+**`run-file summary --issue <issue>` answers what the record holds.** The items
+marked † take their recorded facts from its fields, never from your account of
+the run: dispositions, denied calls and `Correction:` lines are in `evidence`,
+linked issues in `deviations`. Report paths are in the Run file's `## Design
+and plan`, a reviewer's trigger in the profile:
 
 - **PR and lane**: the PR URL with its branch and base, what was asked in a
   line, and the lane, with any revocation and why.
@@ -80,25 +83,25 @@ output, `Issues filed` is this run's `file-issue` return values (filed numbers
 on one side, the candidates it answered with instead on the other), and
 `Verification` and the tests are the Run file's and phase 2's results. A value
 you cannot point to a tool result for is written `unverified`: a find the run
-reports filed or refused with no `file-issue` answer behind it is one.
-A † item reads only what was noted, so **note each when it happens**: a
-`file-issue` result, a Ship defect (`Ship-defect: <detail>`, even one fixed or
-filed during the run), a Ship note, a `Noted:` find.
-`Ship defects` lists every gap in Ship that broke or misled the run: a gating
-call no mechanic performs, or a mechanic or prose whose wrong answer the run
-acted on. Friction the run worked around by judgment (a rule that did not fit
-the case, prose that left it guessing) goes under `Ship notes` instead, one line
-each and no draft, and so does a direct call made in two runs where this run can
-see the other, per [mechanics.md](mechanics.md#which-calls-need-a-mechanic);
-record `Ship-note: <what>` in the Run file when it is met. Every direct call
-goes under `Direct calls`. Each
-defect carries a **drafted issue** for the source repo, `Gharib89/skills`,
-written to `defect-<k>.md` beside the Run file when it is met: a title, then a
-body naming Ship's version, the mechanic or prose at fault and what the run did
-instead, and no organization identifier, credential or client context, because
-the source repo is public. A gap in the ship profile rather than in Ship is a
-**profile defect**: an adjacent find of this repo, filed here through phase 2's
-dispositions and listed under `Issues filed`, not under `Ship defects`.
+reports filed or refused with no `file-issue` answer behind it is one. A † item
+reads only what was noted, so **note each when it happens**: a `file-issue`
+result, a Ship defect (`Ship-defect: phase <n>: <title>: <draft path>`, even one
+fixed or filed during the run), a Ship note, a `Noted:` find. `Ship defects`
+lists every gap in Ship that broke or misled the run: a gating call no mechanic
+performs, or a mechanic or prose whose wrong answer the run acted on. Friction
+the run worked around by judgment (a rule that did not fit the case, prose that
+left it guessing) goes under `Ship notes` instead, one line each and no draft,
+and so does a direct call made in two runs where this run can see the other, per
+[mechanics.md](mechanics.md#which-calls-need-a-mechanic); record `Ship-note:
+<what>` in the Run file when it is met. Every direct call goes under `Direct
+calls`. Each defect carries a **drafted issue** for the source repo,
+`Gharib89/skills`, written to `defect-<k>.md` beside the Run file when it is
+met: a title, then a body naming Ship's version, the mechanic or prose at fault
+and what the run did instead, and no organization identifier, credential or
+client context, because the source repo is public. A gap in the ship profile
+rather than in Ship is a **profile defect**: an adjacent find of this repo,
+filed here through phase 2's dispositions and listed under `Issues filed`, not
+under `Ship defects`.
 
 **The body is the short form of this record** ([pr-body.md](pr-body.md)): each
 body section is written from the same result as its summary item, so the two

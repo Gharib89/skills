@@ -10,7 +10,8 @@
 # from a worktree-isolated session is refused (#787). The pairs of one call are
 # one write (#1657): they are applied in order to a working copy beside the
 # record, renamed over it once every one is valid, so an invalid pair leaves the
-# record as it was.
+# record as it was. A record another call changed meanwhile is refused rather
+# than overwritten: that call answered success for the line this rename would drop.
 #
 # <section> is the heading's name without its `## `, and <line> is one line that
 # opens on neither `-` nor `#`, so it is never a flag and never a heading. A
@@ -29,9 +30,10 @@ for word in "${pairs[@]}"; do
 done
 parse_file "$@"
 no_extra
-record=$file file=$file.note.$$ notes='[]'
+record=$file notes='[]'
+file=$(mktemp "$record.XXXXXX") || ship_tooling "cannot write beside $record"
 trap 'rm -f "$file"' EXIT
-cp -- "$record" "$file" || ship_tooling "cannot write beside $record"
+before=$(cat "$record") && printf '%s\n' "$before" > "$file" || ship_tooling "cannot write beside $record"
 # A Criterion line in any other form reads as unmet to `gate clean` (#853).
 crit='^Criterion [1-9][0-9]*: (met|not met): .*[^[:space:]]'
 # Under `## Criteria` any line but a `Criterion <n>: ` attestation is an entry
@@ -60,6 +62,7 @@ for ((i = 0; i < ${#pairs[@]}; i += 2)); do
   [ -z "$added" ] || append_to_section "## Criteria" "Added: $added"
   notes=$(jq -c --arg s "$sect" --arg l "$text" '. + [{section: $s, line: $l}]' <<<"$notes") || ship_tooling "cannot build note's answer"
 done
+[ "$(cat "$record")" = "$before" ] || ship_fail "$record changed while this note was checked, so nothing was written: send it again, one run-file call at a time"
 mv -- "$file" "$record" || ship_tooling "cannot write $record"
 trap - EXIT
 file=$record

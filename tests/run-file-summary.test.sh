@@ -94,6 +94,16 @@ check "overrides, finds, defects and notes by their tags" \
 check "direct calls, the placeholder gone" '["gh api repos/o/r · no mechanic"]' "$(jq -c .direct_calls <<<"$s")"
 check "the last local gate record" '{"head":"abcdef0","verdict":"pass","gates":{"secrets":"pass"}}' "$(jq -c .local_gate <<<"$s")"
 
+# A line no gate reads is shown as evidence, never dropped or read as a round.
+run note Evidence 'Round: codex 0: all fixed' Evidence 'Round: other 1: 2 fixed; no change' Evidence 'Stop: other: cap at abcdef0' \
+  Evidence 'Override: none' Verification 'smoke: pass' --file "$rf" >/dev/null
+s=$(run summary --file "$rf")
+check "an off-form round and an unlisted reviewer's lines stay visible" \
+  '["codex r1: missing guard: fixed in abc1234","Round: codex 0: all fixed","Round: other 1: 2 fixed; no change","Stop: other: cap at abcdef0"]' "$(jq -c .evidence <<<"$s")"
+check "and are no round of a listed one" '["1: 1 fixed; 1 file changed"]' "$(jq -c '.reviewers[0].rounds' <<<"$s")"
+check "an override of none is none" '["codex: a finding, its evidence"]' "$(jq -c .overrides <<<"$s")"
+check "a result noted under Verification follows the results" '["unit: pending","e2e: pending","smoke: pass"]' "$(jq -c .verification <<<"$s")"
+
 run summary --file "$T/none.md" >/dev/null; check_rc "summary of a missing record is refused" 1 "$?"
 run summary --file "$rf" --result unit=pass >/dev/null; check_rc "summary takes no --result" 2 "$?"
 printf '\n```\nunclosed\n' >> "$rf"
