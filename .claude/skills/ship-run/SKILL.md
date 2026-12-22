@@ -40,7 +40,7 @@ which ship produced it.
 - `--unattended`: the **unattended run**, no human present, detailed in
   [reference/unattended.md](reference/unattended.md). With no `<issue>` it
   first runs the unattended lane: prepare, PR cap, select.
-- `--inline [--review]`: the **inline lane**; before `prepare`, read
+- `--inline [--review]`: the **inline lane**; before any call, read
   [small-lane.md](reference/small-lane.md#the-inline-lane) for its rules.
 - `--rework ["<feedback>"]`: the **rework run**, reworking the PR an earlier
   run left at the merge gate; before `run-file init`, read
@@ -51,12 +51,12 @@ which ship produced it.
   before `run-file init`, read [audit.md](reference/audit.md).
 
 Without `--unattended` the run is **attended**: any needed human action stops
-and asks, and the claim holds while it waits. **Preparation**, before `run-file
-init` in every run but the no-issue lane's inner one: `prepare` (`--unattended`
-in that lane). In a **cloud sandbox**, or with that
-flag, it runs `tooling --install` then the profile's `## Cloud lane`
-`Bootstrap:`, elsewhere a no-op. A `failed` step stops the run, no claim, with
-its tail: `tooling` as `host-unreachable`, `bootstrap` as `bootstrap-failed`.
+and asks, and the claim holds while it waits. **Preparation**, only in a **cloud
+sandbox** ([its marker](reference/runtime-map.md)) or an unattended run:
+`prepare` (`--unattended` in that lane), before `run-file init`, runs `tooling
+--install` then the profile's `## Cloud lane` `Bootstrap:`. A `failed` step
+stops the run, no claim, with its tail: `tooling` as `host-unreachable`,
+`bootstrap` as `bootstrap-failed`.
 
 ## Compose, don't reinline
 
@@ -74,7 +74,7 @@ Work the phases in order, keeping the main thread on orchestration and
 decisions. **First**, read
 [reference/context-discipline.md](reference/context-discipline.md): defaults
 that keep a long run from bloating the window, and what it still requires. Then
-the run's **first write**: after `prepare`, an issue's `read-issue` and
+the run's **first write**: after any `prepare`, an issue's `read-issue` and
 before phase 0, `run-file init <issue|slug> --from-profile` initializes the Run
 file holding the ten-item checklist; an issue's run adds `--criteria -`,
 per [implement.md](reference/implement.md#phase-1-criteria-the-run-owes). Each
@@ -137,11 +137,11 @@ in the Run file (a review agent cut twice at its time limit aside), every
 finding carries a disposition, `close 4` took the evidence lines, and docs-sync
 landed or is skipped in one line.
 
-**5 · Local gate.** `base-fresh`, `carry-check`, then the gate, per
+**5 · Local gate.** `base-fresh`, any `carry-check`, then the gate, per
 [verify.md](reference/verify.md#phase-5-the-local-gate).
 **Done when:** `base-fresh` answered `fresh: true` and `fetched: true` (`false`:
-the fetch failed; re-run), `carry-check` `ok: true`, and the recorded verdict
-reads `verdict: pass` with `gates.secrets` present.
+the fetch failed; re-run), any `carry-check` `ok: true`, and the recorded
+verdict reads `verdict: pass` with `gates.secrets` present.
 
 **6 · Open PR.** `open-pr`, then `reflect`, per
 [pr-body.md](reference/pr-body.md#opening-it).

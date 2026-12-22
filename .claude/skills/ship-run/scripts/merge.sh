@@ -257,8 +257,8 @@ else echo "screenshots: the PR's older sets on ship-screenshots were not pruned"
 # from the feature worktree would pull the base INTO the feature branch. A
 # transient index.lock from a concurrent `git status` is retried and left in
 # place (deleting one is only safe with no git process running, which this script
-# cannot prove). A diverged local base is reported and kept.
-git -C "$main" fetch origin >/dev/null 2>&1
+# cannot prove). A diverged local base is reported and kept. The pull or the ref
+# update fetches the base itself, so the merge is fetched once.
 holder=$(git -C "$main" worktree list --porcelain | awk -v b="refs/heads/$base" '$1=="worktree"{w=$2} $1=="branch" && $2==b {print w}' | head -1)
 if [ -n "$holder" ]; then
   fflog=$(mktemp); trap 'rm -f "$fflog"' EXIT
@@ -273,7 +273,9 @@ elif git -C "$main" show-ref --verify --quiet "refs/heads/$base"; then
   git -C "$main" fetch origin "$base:$base" >/dev/null 2>&1 && base_updated=true \
     || echo "local $base has diverged from origin/$base; left untouched" >&2
 else
-  base_updated=true  # no local base branch to update
+  # No local base branch to update: only origin's tracking ref moves.
+  git -C "$main" fetch origin "$base" >/dev/null 2>&1
+  base_updated=true
 fi
 
 # 5. Release the claim and strip ready-for-agent.

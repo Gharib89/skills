@@ -55,8 +55,7 @@ misses.
 ## The self-review loop
 
 Refactoring belongs to review, so it
-repeats while it finds work. The bound is preflight's `self_review_cap`; after a
-compaction, `preflight none` answers it again.
+repeats while it finds work. The bound is preflight's `self_review_cap`.
 
 - **Round 1** is the phase's first dispatch: `code-review`'s two axes over the
   diff since `origin/HEAD`, Standards reading the profile's `## Coding

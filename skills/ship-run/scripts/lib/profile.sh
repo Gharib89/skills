@@ -18,6 +18,28 @@ ship_profile_path() {
   printf '%s/%s' "$here" "$SHIP_PROFILE_REL"
 }
 
+# ship_reviewers_count_max <label>: the largest value a run-wide count takes,
+# nothing for no maximum. `Subagent limit` stops at 119: the background shell
+# call that times it runs 120 minutes at most.
+ship_reviewers_count_max() { if [ "$1" = "Subagent limit" ]; then echo 119; fi; }
+
+# ship_reviewers_count <label> <profile>: a run-wide count under `## Reviewers`,
+# above its first `###` block, which preflight and `run-file tasks` both answer:
+# `Self-review cap` (3 where the line is absent) or `Subagent limit` (30), so a
+# profile without the line keeps running. A value that is not a count is printed
+# as written and returns 1, never read as the default: a typo there would
+# silently change how many rounds or minutes a run spends.
+ship_reviewers_count() { # <label> <profile>
+  local line max default=3
+  [ "$1" != "Subagent limit" ] || default=30
+  max=$(ship_reviewers_count_max "$1")
+  line=$(ship_section Reviewers "$2" | awk -v l="$1:" '/^### / { done = 1 }
+    !done && index($0, l) == 1 { v = substr($0, length(l) + 1); sub(/^[ \t]+/, "", v); sub(/[ \t\r]+$/, "", v); print "=" v; done = 1 }')
+  [ -n "$line" ] || { echo "$default"; return 0; }
+  printf '%s\n' "${line#=}"
+  [[ ${line#=} =~ ^[1-9][0-9]*$ ]] && { [ -z "$max" ] || { [ "${#line}" -le 4 ] && [ "${line#=}" -le "$max" ]; }; }
+}
+
 # ship_body_check_path: the repo's own body checker, the path from the checkout
 # root on the profile's `## PR` `Body-check:` line, which `open-pr` and
 # `update-pr-body` run through `ship_require_body_check` on the body they would

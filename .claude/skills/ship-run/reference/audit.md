@@ -19,7 +19,7 @@ every mechanic that takes one is `none`, and its Run file is keyed by the slug
 `audit-pr-<pr>`, `<where>` being `--issue audit-pr-<pr>`. Given an issue number,
 free text or `--unattended` too, call `preflight <issue|none> --audit <pr>
 [--unattended]` as given: it refuses with an `audit refused: <why>` error, the
-stop, before `prepare`.
+stop, before any other call.
 
 The ten phases run as SKILL.md has them; this file lists only what changes, and
 a replacement step satisfies any `Done when:` naming the step it replaces.

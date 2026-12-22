@@ -123,8 +123,9 @@ took one. The task list is its **display**, one harness task per item: create
 all ten from init's `items` in one parallel turn, then set phase 0 to its
 `mirror`. `run-file next <n>` closes the open phase and opens `<n>`, and `open`,
 `close` and `skip` flip one phase, each returning the `mirror` its task takes.
-`run-file tasks` answers all ten with their `mirror`, and the open phase's
-`read`: set the list from it after a context summary, a resume or a rebuilt
+`run-file tasks` answers all ten with their `mirror`, the open phase's `read`,
+and preflight's `self_review_cap` and `subagent_limit`: set the list from it
+after a context summary, a resume or a rebuilt
 record. A
 Verification whose `Applies when:` you judged false takes `close 3 --result
 <name>=n/a`. One the PR adds to the profile, at any phase, owes a result

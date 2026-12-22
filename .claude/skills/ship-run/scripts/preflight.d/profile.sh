@@ -31,24 +31,21 @@ else
   declared=$(ship_profile_line Host Host "$profile" | tr -d ' `')
   [ "$declared" = "$SHIP_HOST" ] || reasons+=("profile invalid: Host mismatch (profile says '${declared:-nothing}', remote is $SHIP_HOST)")
 
-  # The run-wide counts under `## Reviewers`, above its first `###` block: the
-  # phase-4 loop's bound and the minutes a subagent call may run (#1458). Each
-  # is optional so a profile without the line keeps running. A value that is
-  # not a count is refused rather than read as the default: a typo there would
-  # silently change how many rounds or minutes a run spends.
-  # reviewers_count <var> <label> <default> <unit> [<max>]: sets <var> to the
-  # count, or leaves it null and adds a reason.
+  # The run-wide counts under `## Reviewers`: the phase-4 loop's bound and the
+  # minutes a subagent call may run (#1458). A value that is not a count stops
+  # the run here, its field null.
+  # reviewers_count <var> <label> <unit>: sets <var> to the count, or leaves it
+  # null and adds a reason.
   reviewers_count() {
-    local line
-    line=$(ship_section Reviewers "$profile" | awk -v l="$2:" '/^### / { done = 1 }
-      !done && index($0, l) == 1 { v = substr($0, length(l) + 1); sub(/^[ \t]+/, "", v); sub(/[ \t\r]+$/, "", v); print "=" v; done = 1 }')
-    if [ -z "$line" ]; then printf -v "$1" '%s' "$3"
-    elif [[ ${line#=} =~ ^[1-9][0-9]*$ ]] && { [ -z "${5:-}" ] || { [ "${#line}" -le 4 ] && [ "${line#=}" -le "$5" ]; }; }; then printf -v "$1" '%s' "${line#=}"
-    else reasons+=("profile invalid: $2: ${line#=} is not a whole number of $4, 1 or more${5:+ and at most $5}"); fi
+    local value max
+    if value=$(ship_reviewers_count "$2" "$profile"); then printf -v "$1" '%s' "$value"
+    else
+      max=$(ship_reviewers_count_max "$2")
+      reasons+=("profile invalid: $2: $value is not a whole number of $3, 1 or more${max:+ and at most $max}")
+    fi
   }
-  reviewers_count self_review_cap "Self-review cap" 3 rounds
-  # At most 119: the background shell call that times it runs 120 minutes at most.
-  reviewers_count subagent_limit "Subagent limit" 30 minutes 119
+  reviewers_count self_review_cap "Self-review cap" rounds
+  reviewers_count subagent_limit "Subagent limit" minutes
 
   # The optional cloud-lane merge line, which `merge` reads as yes or no. Any
   # other word is refused rather than read as the default no: a typo there would
