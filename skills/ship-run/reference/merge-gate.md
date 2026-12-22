@@ -75,8 +75,7 @@ Merged on a clean gate: <PR url>
 A posted message cannot be edited, so that line is posted last, after the
 merge. In an opted-in run the reply lines appear only on `clean: false` or a
 `merge` refusal, the refusal named under them. A step after the merge that
-fails (a tracker write, cleanup) is reported beneath the merged line; report a
-completed merge only after the mechanic confirms it.
+fails (a tracker write, cleanup) is reported beneath the merged line.
 
 **Every item is grounded in a result from this run**: `CI` is `ci-wait`'s
 output, `Issues filed` is this run's `file-issue` return values (filed numbers
@@ -128,33 +127,41 @@ option.
 never from its own account of the run. For an opted-in attended run that answer
 is the decision.
 
+**Attended, a non-null `handoff` comes first**, whatever `clean` says: the run
+cannot merge from where it runs. Post the summary ending on the answer's
+`closing_line` and who merges, per its `remedy`, in place of the "merge" reply;
+record no admission, and stop with its
+[`reason`](merge-gate-branches.md#merge-refusals).
+
 On `clean: true`, post the summary with no reply line, then run the merge
 sequence below without waiting for a reply. On `clean: false`, post it with the
 usual reply line, then wait for "merge". Exit 2 is an unreadable decision: name
-the error and wait. An auto-merge flag is never used: authorization is the
-recorded gate, after reviewers have finished.
+the error and wait. An auto-merge flag is never used: the recorded gate
+authorizes the merge.
 
 **The gate's verdict is cited, not re-run, while it still describes the PR.**
 Phase 5 records each verdict with `run-file gate record` against the head it ran
 on; here, `run-file gate read --head <head_sha>`, the head `read-pr` returns,
-answers `current`. On `current: true`, cite the recorded verdict: the
-`Local gate` item reads the `gates` object that answer returns, not a re-run. On
-`current: false`, re-run the gate from the worktree and record it again, because
-a commit the gate never saw is in the PR: this is the final head's gate, the
-one phase 7's round fixes wait for. Where the gate cannot run here, the item
-names the head the verdict ran on and how many commits behind the PR head it
-is, from that answer's `behind`, or that the distance is unknown when `behind`
-is `null`. `non_leg_failing` on the `CI` item is red the profile does not ask
-for, so it does not hold the merge, and an `unlisted` check is profile drift
-for the human to add to `Legs:` or remove.
+answers `current`. On `current: true`, the `Local gate` item reads that
+answer's `gates` object. On `current: false`, re-run the gate from the worktree
+and record it again: this is the final head's gate, the one phase 7's round
+fixes wait for. Where the gate cannot run here, the item names the head the
+verdict ran on and how many commits behind the PR head it is, from that answer's
+`behind`, or that the distance is unknown when `behind` is `null`.
+
+**A check outside the legs that is not green** holds the gate only through local
+checks reported `deferred-to-ci`, each of them: a deferral names no leg, so that
+check may be its cover. `clean_gate_held_by_line` groups those holds by check;
+`held_by` keeps each. An `unlisted` check is profile drift for the human to add
+to `Legs:` or remove.
 
 **On explicit approval or a clean opted-in gate**: if an `update-pr-title` or
 `update-pr-body` ran after the settled `ci-wait` and answered anything but
 `changed: false`, first re-run `ci-wait <pr> --sha <head> --save <issue|slug>`:
-the edit re-fired the `edited` workflows. Either way, then record what
-admits the merge: `run-file gate admit clean <ci-file> --head <head> --issue
-<issue|slug>` on a clean gate (`<ci-file>`: that `ci-wait.json`'s full path); on
-a held gate, `human` in place of `clean <ci-file>` on the human's "merge", or
+the edit re-fired the `edited` workflows. Either way, record what admits the
+merge: `run-file gate admit clean <ci-file> --head <head> --issue <issue|slug>`
+on a clean gate (`<ci-file>`: that `ci-wait.json`'s full path); on a held gate,
+`human` in place of `clean <ci-file>` on the human's "merge", or
 `waiver --ruling '<quote>'` quoting the
 [ruler's](merge-gate-branches.md#who-rules-on-a-hold) waiver or ruling, never
 `human`. A profile with no `Merge: on-clean-gate`, outside the inline lane,

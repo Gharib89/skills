@@ -41,9 +41,10 @@
 # after `ci-wait` re-fires a workflow on the same head (#1204). The sandbox
 # marker (ship_cloud_sandbox) with no `Sandbox merge: yes` under the
 # profile's `## Cloud lane` is `cloud-sandbox`, and a Codex run
-# (ship_runtime_merges) is `codex-runtime`, both handing the ready PR to whoever
-# merges (#1510); every profile line here is read
-# from the main checkout, not the feature branch under the gate. A head with no admission record
+# (ship_runtime_merges) is `codex-runtime`, both handing the open PR to whoever
+# merges (#1510), from ship_merge_handoff, which `gate summary` names first;
+# every profile line here is read from the main checkout, not the feature
+# branch under the gate. A head with no admission record
 # in the Run file (`run-file gate admit`: `clean` when the clean gate read that
 # head, `human` when the human said "merge", `waiver` with the ruling text when
 # a standing waiver or delegated ruling waived the hold) is `no-gate-record`. The record
@@ -169,10 +170,7 @@ else
   # The profile is the main checkout's, never the feature branch's: the PR under the
   # gate must not grant its own sandbox merge or drop a leg from `Legs:`.
   profile=""; [ -f "$main/docs/agents/ship.md" ] && profile=$(cat "$main/docs/agents/ship.md")
-  if ship_cloud_sandbox && [ "$(ship_sandbox_merge "$profile")" != yes ]; then
-    ship_refuse "cloud-sandbox: $SHIP_CLOUD_SANDBOX_MARKER and the profile's Cloud lane has no 'Sandbox merge: yes'; this lane does not merge" "post the summary and stop: a human merges"
-  fi
-  ship_runtime_merges || ship_refuse "codex-runtime: a Codex run stops at the merge gate; the PR is ready to merge" "post the summary and stop: a human, or a Claude Code session the owner hands the PR to, merges"
+  handoff=$(ship_merge_handoff "$profile") && ship_refuse "${handoff%%$'\n'*}" "${handoff#*$'\n'}"
   root=$(cd "${wt:-.}" && ship_record_root) || ship_tooling "cannot locate the Run file root"
   record=$(ship_admission_kind "$root/ship-$run_id/run.md" "$gated")
   [ -n "$record" ] || ship_refuse "no-gate-record: no clean gate verdict, merge word or waiver recorded for $gated in $root/ship-$run_id/run.md" "record what admits this head with run-file gate admit, then merge again"
@@ -194,7 +192,7 @@ else
     held=$(cd "${wt:-.}" && bash "$SHIP_SCRIPTS/run-file.sh" gate clean - --head "$gated" --file "$root/ship-$run_id/run.md" <<<"$answer" 2>/dev/null)
     case $? in
       0) ;;
-      1) ship_refuse "clean-gate-held: $(jq -r '.held_by | join("; ")' <<<"$held")" "settle each hold, re-run ci-wait $pr --sha $gated --save $run_id and gate admit clean, then merge again; under a Default merge policy the human's merge is recorded with gate admit human" ;;
+      1) ship_refuse "clean-gate-held: $(jq -r "$SHIP_HELD_LINE"'.held_by | held_line' <<<"$held")" "settle each hold, re-run ci-wait $pr --sha $gated --save $run_id and gate admit clean, then merge again; under a Default merge policy the human's merge is recorded with gate admit human" ;;
       *) ship_tooling "cannot evaluate the clean gate on $gated: $(jq -r '.error // empty' <<<"$held" 2>/dev/null)" ;;
     esac
   else

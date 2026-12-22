@@ -2,6 +2,27 @@
 # Run-file mechanic: the merge-gate summary. Sourced by run-file-verbs-gate.sh for
 # `gate summary` alone, after ../run-file.sh has sourced gate_clean; never run.
 # shellcheck disable=SC2154 # shares the globals of run-file.sh (file, head)
+#
+#   run-file gate summary <pr> <where>
+#
+# `gate clean`'s evaluation of the head `read-pr <pr>` returns and the
+# `ci-wait.json` `ci-wait --save` wrote beside the Run file. The merge summary's
+# `Unmet criteria` and `Clean gate held by` lines are its two `_line` fields, the
+# unattended hand-back's last line its `closing_line`.
+#
+# stdout: {clean, head, held_by[], criteria_recorded, unmet_criteria[],
+#   unmet_criteria_line (`unverified: ...` where no `## Criteria` was read),
+#   clean_gate_held_by_line, handoff, audit, closing_line}; {error, closing_line}
+#   on exit 2. held_by lists every hold; its `_line` reads the local checks one
+#   CI cause holds as one entry. handoff is {reason, remedy} on an open PR that
+#   `merge` would refuse this run `cloud-sandbox` or `codex-runtime`, else null.
+#   audit is null except on an audit's Run file (`ship-audit-pr-<pr>`), where it
+#   is the verdict's audit section: {blockers[], weigh[], stays[], blockers_line,
+#   weigh_line, stays_line}, from the `## Audit` lines `Blocker:`, `Weigh:` and
+#   `Stays:`, each suite flaky at the head added to weigh; a `_line` is `none` on
+#   an empty list.
+# exit: 0 clean · 1 held · 2 the saved ci-wait answer, the head or the main
+#   checkout's ship profile cannot be read, the error naming the step to run
 
 # The merge-gate summary's two gate-derived lines, from the clean gate's own
 # evaluation of the PR's head: the final `ci-wait` JSON the run saved beside the
@@ -32,7 +53,7 @@ gate_summary_audit() { # <unfenced Run file lines>, with head set
     | . + {blockers_line: (.blockers | line), weigh_line: (.weigh | line), stays_line: (.stays | line)}'
 }
 gate_summary() { # gate_summary <pr>, with file already parsed
-  local pr=$1 ci_file pull answer rc lines entries audit recorded=false
+  local pr=$1 ci_file pull answer rc lines entries audit recorded=false main profile handoff
   ci_file="$(dirname "$file")/ci-wait.json"
   # Exit 2, not the exit 1 of a held gate: a read that failed is no verdict.
   [ -f "$ci_file" ] || summary_unavailable "no saved ci-wait answer at $ci_file: run \`ci-wait $pr --save <issue|slug>\`, then re-run"
@@ -52,7 +73,16 @@ gate_summary() { # gate_summary <pr>, with file already parsed
       | {key: (sub("^- "; "") | sub(":.*"; "")), value: sub("^- [1-9][0-9]*: "; "")}] | from_entries') \
     || summary_unavailable "cannot read the criteria entries"
   audit=$(gate_summary_audit "$lines") || summary_unavailable "cannot read the audit entries"
-  jq -c --arg head "$head" --argjson recorded "$recorded" --argjson entries "$entries" --argjson audit "$audit" '
+  # Named before anyone is asked for a merge word, from the main checkout's
+  # profile, as `merge` reads it. Only an open PR is handed off: `merge` finishes
+  # the steps after a merged one from any runtime, and refuses a closed one first.
+  handoff=""
+  if [ "$(jq -r .state <<<"$pull")" = open ]; then
+    main=$(ship_main_checkout) && profile=$(cat "$main/$SHIP_PROFILE_REL") \
+      || summary_unavailable "cannot read the ship profile in the main checkout"
+    handoff=$(ship_merge_handoff "$profile") || handoff=""
+  fi
+  jq -c --arg handoff "$handoff" --arg head "$head" --argjson recorded "$recorded" --argjson entries "$entries" --argjson audit "$audit" "$SHIP_HELD_LINE"'
     ([.held_by[] | select(startswith("criterion "))
       | capture("^criterion (?<n>[0-9]+): (?<rest>.*)$") | "criterion " + .n + " (" + ($entries[.n] // "?") + "): " + .rest]) as $unmet
     | {clean, head: $head, held_by,
@@ -61,7 +91,8 @@ gate_summary() { # gate_summary <pr>, with file already parsed
        unmet_criteria_line: (if $unmet != [] then ($unmet | join("; "))
          elif $recorded then "none"
          else "unverified: the Run file has no ## Criteria, so the gate read none" end),
-       clean_gate_held_by_line: (if .clean then "none" else (.held_by | join("; ")) end),
+       clean_gate_held_by_line: (if .clean then "none" else (.held_by | held_line) end),
+       handoff: (if $handoff == "" then null else $handoff | split("\n") | {reason: .[0], remedy: .[1]} end),
        audit: $audit,
        # A hold on the merge policy alone leaves the evidence clean: the
        # human who merges is what that policy asks for.

@@ -3,7 +3,10 @@
 # clean gate's verdict, so merge re-reads it with `run-file gate clean` over the
 # checks read just now. A covering check turned red after the admission, or a
 # profile that leaves the merge to a human, holds the merge with no host merge
-# call; a red check outside Legs: does not.
+# call; a red check outside Legs: does not, unless a local check is deferred to
+# CI: then each deferred check is a raw hold, grouped by the red check in the
+# line a human reads (#1658). `gate summary` also names a merge this run cannot
+# make, a Codex run's or a cloud sandbox's, before anyone is asked for it.
 # Turn check: names merge.sh, run-file.sh and _lib.sh, whose fixture lives in tests/merge-lib.sh.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
@@ -72,6 +75,84 @@ reset; push_at "$H"; pr 1 open "$H"; pr 2 merged "$H"
 printf '[{"name":"build","status":"success"},{"name":"unlisted","status":"failure"}]\n' > "$SHIP_FAKE/host_pr_checks.1.json"
 runas o 7 none "$H" >/dev/null 2>&1; rc=$?
 check_rc "an unrelated unlisted red check does not hold the merge" 0 "$rc"
+
+# as <VAR=value>... <command>...: the command under those runtime markers alone.
+as() { env -u CLAUDECODE -u CLAUDE_CODE_REMOTE -u CODEX_THREAD_ID -u CODEX_CI "$@"; }
+# summary <slug> [<VAR=value>...]: `gate summary` on PR 7 as a Claude Code run,
+# or under the runtime markers given, with the call log cleared first.
+summary() {
+  local s=$1; shift; : > "$SHIP_FAKE/calls"
+  (cd "$repo" && as "${@:-CLAUDECODE=1}" bash "$runfm" gate summary 7 --issue "$s" 2>/dev/null)
+}
+ci_saved() { # ci_saved <slug> <checks json>: the answer `ci-wait --save` leaves beside the Run file
+  jq -n --arg h "$H" --argjson c "$2" '{status: "green", head_sha: $h, checks: $c}' > "$rr/ship-$1/ci-wait.json"
+}
+line() { jq -r .clean_gate_held_by_line <<<"$1"; }
+build='{"name":"build","status":"success"}' red='{"name":"extra: scan","status":"failure"}'
+
+# Fourteen local checks deferred to CI beside one red unlisted check: 14 raw
+# holds, one cause.
+clean_run many
+names=$(seq -f 'c%02g' 1 14)
+gates=$(jq -Rnc '[inputs | {key: ., value: "deferred-to-ci"}] | from_entries + {secrets: "pass"}' <<<"$names")
+sed "s/ pass {.*}/ pass $gates/" "$rr/ship-many/run.md" > "$work/many" && mv "$work/many" "$rr/ship-many/run.md"
+listed=$(paste -sd, - <<<"$names" | sed 's/,/, /g')
+grouped="14 local gate checks deferred-to-ci while CI extra: scan: failure ($listed)"
+reset; pr 1 open "$H"; ci_saved many "[$build,$red]"
+out=$(summary many)
+check "one red unlisted check reads as one cause" "$grouped" "$(line "$out")"
+check "and every raw hold stays in held_by" \
+  "$(jq -Rnc '[inputs | "local gate " + . + ": deferred-to-ci while CI extra: scan: failure"]' <<<"$names")" "$(jq -c .held_by <<<"$out")"
+ci_saved many "[$build,$red,{\"name\":\"slow\",\"status\":\"pending\"}]"
+check "a second check outside the legs is its own cause" "$grouped; 14 local gate checks deferred-to-ci while CI slow: pending ($listed)" "$(line "$(summary many)")"
+ci_saved many "[$build,$red,$red]"
+check "a check reported twice names each local check once" "$grouped" "$(line "$(summary many)")"
+ci_saved many '[]'
+check "deferred checks CI reported nothing for read as one cause too" true \
+  "$(grep -qF "14 local gate checks deferred-to-ci but CI reported no check to cover it ($listed)" <<<"$(line "$(summary many)")" && echo true)"
+printf 'Override: codex said no\n' >> "$rr/ship-many/run.md"; ci_saved many "[$build,$red]"
+check "a hold with another cause keeps its own words" "$grouped; override needed: codex said no" "$(line "$(summary many)")"
+sed 's/"c0[2-9]":"[^"]*",//g; s/"c1[0-4]":"[^"]*",//g; /^Override/d' "$rr/ship-many/run.md" > "$work/one"
+clean_run one; mv "$work/one" "$rr/ship-one/run.md"; ci_saved one "[$build,$red]"
+check "a single hold is left as written" "local gate c01: deferred-to-ci while CI extra: scan: failure" "$(line "$(summary one)")"
+
+# The merge's own re-read explains a late red the same way.
+sed '/^Override/d' "$rr/ship-many/run.md" > "$work/many"; mv "$work/many" "$rr/ship-many/run.md"
+printf '## Merge admission\n- 10:07 %s clean\n' "$H" >> "$rr/ship-many/run.md"
+reset; push_at "$H"; pr 1 open "$H"; printf '[%s,%s]\n' "$build" "$red" > "$SHIP_FAKE/host_pr_checks.1.json"
+out=$(runas many 7 none "$H" 2>/dev/null)
+check "a merge refused on it names the one cause" "clean-gate-held: $grouped" "$(jq -r .error <<<"$out")"
+
+# A merge this run cannot make is named with the summary, in the words `merge`
+# refuses with, and costs no host call.
+handoff() { jq -r '.handoff | if . == null then "null" else .reason + "|" + .remedy end' <<<"$1"; }
+refusal() { jq -r '.error + "|" + .remedy' <<<"$1"; }
+ci_saved o "[$build]"; reset; pr 1 open "$H"
+out=$(summary o); calls=$(wc -l < "$SHIP_FAKE/calls")
+check "a Claude Code run hands nothing off" null "$(handoff "$out")"
+for marker in CODEX_THREAD_ID=t CLAUDE_CODE_REMOTE=true; do
+  reset; push_at "$H"; pr 1 open "$H"
+  out=$(summary o "$marker"); rc=$?
+  check_rc "$marker: the clean gate still answers clean" 0 "$rc"
+  check "$marker: no extra host call" "$calls" "$(wc -l < "$SHIP_FAKE/calls")"
+  reset; push_at "$H"; pr 1 open "$H"; green
+  ref=$(cd "$repo" && as "$marker" bash "$mech" 7 none "$H" --run o 2>/dev/null)
+  check "$marker: the summary names the refusal merge would give" "$(refusal "$ref")" "$(handoff "$out")"
+  check "$marker: merge still makes no merge call" 0 "$(merges)"
+  reset; pr 1 open "$H"; ci_saved o "[{\"name\":\"build\",\"status\":\"failure\"}]"; out=$(summary o "$marker")
+  check "$marker: a held gate hands off too, never as ready" "true false" \
+    "$(jq -r '"\(.handoff != null and (.closing_line | startswith("Not ready: "))) \(.handoff.reason | test("ready"))"' <<<"$out")"
+  ci_saved o "[$build]"; reset; pr 1 closed "$H"
+  check "$marker: a closed PR hands nothing off" null "$(handoff "$(summary o "$marker")")"
+  reset; push_at "$H"; pr 1 merged "$H"
+  check "$marker: a merged PR hands nothing off" null "$(handoff "$(summary o "$marker")")"
+  (cd "$repo" && as "$marker" bash "$mech" 7 none "$H" --run o >/dev/null 2>&1); rc=$?
+  check_rc "$marker: and merge still finishes its recovery" 0 "$rc"
+done
+printf '\n## Cloud lane\n\nSandbox merge: yes\n' >> "$repo/docs/agents/ship.md"
+reset; pr 1 open "$H"
+check "a sandbox its profile lets merge hands nothing off" null "$(handoff "$(summary o CLAUDE_CODE_REMOTE=true)")"
+g checkout -q -- docs/agents/ship.md
 
 # A clean record retargeted off the default branch is still refused first (#1338).
 reset; push_at "$H"; pr 1 open "$H" release; green
