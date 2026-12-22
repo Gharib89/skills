@@ -73,11 +73,12 @@ by its next run.
 prints. Hooks in `.claude/settings.json` run `edit` after every Edit or Write
 and `turn` at every stop, and the pre-commit runner is the commit rung. Harness
 profile: `docs/agents/harness.md`. Re-run `/setup-harness` after adding a stack,
-a member or a tool. Ship's gate, `scripts/local-gate.sh`, runs only `secrets`
-and `version-lines`, which need a base ref, and reports every `full` check
-`deferred-to-ci`: CI's `check-full` workflow runs `full` on the PR head, split
-into a static job and test shards. Ship's phase 5 runs that gate inline. In Ship
-or outside it, leave `full` to CI: before a push, run only the tests the diff
-selects, by the selectors in `docs/contributing/standards/gates.md`. Two skills
+a member or a tool. Ship's gate, `scripts/local-gate.sh`, runs `secrets` and
+`version-lines`, which need a base ref, and part of `runner` and `contract`, and
+leaves every `full` check `deferred-to-ci` unless its part failed: CI's
+`check-full` workflow runs `full` on the PR head, split into a static job and
+test shards. Ship's phase 5 runs that gate inline. In Ship or outside it, leave
+`full` to CI: before a push, run only the tests the diff selects, by the
+selectors in `docs/contributing/standards/gates.md`. Two skills
 keep their own local `full`: `/update-skills` step 9, also when a Ship run
 follows it by hand, and `/setup-harness`, which proves the entry point itself.
