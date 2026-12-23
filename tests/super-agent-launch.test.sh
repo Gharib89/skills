@@ -39,13 +39,13 @@ check "it launches a ship of the labelled size, on a fresh claim" '{"launch":tru
 check "the title is the repo and the slug" "widgets#7 add-a-frobnicator-to-the" "$(jq -r .args.title <<<"$out")"
 check "the worktree strategy names the base and the branch /ship-run would" \
   '{"type":"worktree","baseRef":"main","branch":"fix/add-a-frobnicator-to-the-7","startFromOrigin":true}' "$(jq -c .args.workspaceStrategy <<<"$out")"
-check "L starts on the third rung, on route's instance, options an array" \
-  '{"instanceId":"claudeAgent","model":"claude-opus-5-5","options":[{"id":"effort","value":"high"}]}' "$(jq -c .args.modelSelection <<<"$out")"
+check "L starts on Opus medium, on route's instance, options an array" \
+  '{"instanceId":"claudeAgent","model":"claude-opus-5-6","options":[{"id":"effort","value":"medium"}]}' "$(jq -c .args.modelSelection <<<"$out")"
 check "a local launch carries no environment id" false "$(jq '.args | has("environmentId")' <<<"$out")"
 check "with --note the message is the invocation plus one Note: line, nothing else" "$(printf '/ship-run 7\nNote: Mind the flaky test.')" "$(jq -r .args.message <<<"$out")"
 check "the argument only an MCP read fills is named" '["projectId"]' "$(jq -c .needs <<<"$out")"
 check "the record block holds what the ledger will carry" \
-  '{"key":"acme/widgets#7","kind":"ship","machine":"home","environment_id":null,"instance_id":"claudeAgent","model":"claude-opus-5-5","effort":"high","areas":["skills/widgets"],"branch":"fix/add-a-frobnicator-to-the-7","job":"code","routed":"route"}' "$(jq -c .record <<<"$out")"
+  '{"key":"acme/widgets#7","kind":"ship","machine":"home","environment_id":null,"instance_id":"claudeAgent","model":"claude-opus-5-6","effort":"medium","areas":["skills/widgets"],"branch":"fix/add-a-frobnicator-to-the-7","job":"code","routed":"route"}' "$(jq -c .record <<<"$out")"
 check "--out wrote the same answer" "$(jq -c . <<<"$out")" "$(jq -c . "$out_f")"
 check "the claim comment was posted" 1 "$(grep -c -- '-X POST' "$SA_FAKE/calls")"
 check "and nothing was assigned" 0 "$(grep -c 'assignees' "$SA_FAKE/calls")"
@@ -150,7 +150,7 @@ check_rc "record exits 0" 0 "$rc"
 e=$(bash "$s/ledger.sh" --ledger "$led" get "$repo#7")
 check "the entry holds the thread, the worktree read from T3 and the branch" '["t-7","/wt/seven","fix/add-a-frobnicator-to-the-7"]' "$(jq -c '[.thread, .worktree, .branch]' <<<"$e")"
 check "the fleet's machine key, instance, kind and areas" '["home","claudeAgent","ship",["skills/widgets"]]' "$(jq -c '[.machine, .instance_id, .kind, .areas]' <<<"$e")"
-check "the routed tier's model and effort, one spelling" '["claude-opus-5-5","high"]' "$(jq -c '[.model, .effort]' <<<"$e")"
+check "the routed tier's model and effort, one spelling" '["claude-opus-5-6","medium"]' "$(jq -c '[.model, .effort]' <<<"$e")"
 check "the baseline reconcile ran: the entry is observed" '{"stage":"running","observed":true}' "$(jq -c '{stage, observed: (.observed != null)}' <<<"$e")"
 check "the answer reports the reconcile" '{"checked":1,"errors":[]}' "$(jq -c .reconcile <<<"$out")"
 out=$(bash "$s/launch.sh" record --launch "$out_f" --thread t-7 --ledger "$led"); rc=$?
@@ -185,10 +185,10 @@ sa_thread t-7 running 1 0 /wt/seven fix/add-a-frobnicator-to-the-7; sa_pr $repo 
 bash "$s/launch.sh" record --launch "$out_f" --thread t-7 --ledger "$led" >/dev/null
 sa_load 9 12288
 out=$(L 7 --raise 1 --out "$out_f"); rc=$?
-check "the open entry does not count against the repo or the cap for its own relaunch" '["env-box","claude-opus-5-5"]' "$(jq -c '[.args.environmentId, .args.modelSelection.model]' <<<"$out")"
+check "the open entry does not count against the repo or the cap for its own relaunch" '["env-box","claude-opus-5-6"]' "$(jq -c '[.args.environmentId, .args.modelSelection.model]' <<<"$out")"
 out=$(bash "$s/launch.sh" record --launch "$out_f" --thread t-8 --worktree /wt/eight --ledger "$led" --rethread); rc=$?
 check_rc "record --rethread exits 0" 0 "$rc"
-check "the one entry now holds the new thread, machine, environment and tier, back at launched" '["t-8","box","env-box","claude-opus-5-5"]' \
+check "the one entry now holds the new thread, machine, environment and tier, back at launched" '["t-8","box","env-box","claude-opus-5-6"]' \
   "$(bash "$s/ledger.sh" --ledger "$led" get "$repo#7" | jq -c '[.thread, .machine, .environment_id, .model]')"
 check "and the ledger still has one entry" 1 "$(bash "$s/ledger.sh" --ledger "$led" list | jq '.entries | length')"
 

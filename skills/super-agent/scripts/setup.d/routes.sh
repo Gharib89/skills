@@ -18,16 +18,16 @@ merge_routes() {
   # rows with default ones. One of another schema is what `route` refuses, so it is replaced.
   local routes_default stale w
   routes_default='{"schema": 1,
-    "code": {"XS": [{"driver": "claude", "model": "claude-sonnet-5-5", "effort": "medium"}],
-             "S": [{"driver": "claude", "model": "claude-sonnet-5-5", "effort": "medium"}],
-             "M": [{"driver": "claude", "model": "claude-opus-5-5", "effort": "medium"}],
-             "L": [{"driver": "claude", "model": "claude-opus-5-5", "effort": "high"}],
-             "XL": [{"driver": "claude", "model": "claude-opus-5-5", "effort": "high"}]},
-    "triage": [{"driver": "claude", "model": "claude-opus-5-5", "effort": "medium"}],
+    "code": {"XS": [{"driver": "claude", "model": "claude-sonnet-5-6", "effort": "medium"}],
+             "S": [{"driver": "claude", "model": "claude-sonnet-5-6", "effort": "medium"}],
+             "M": [{"driver": "claude", "model": "claude-opus-5-6", "effort": "medium"}],
+             "L": [{"driver": "claude", "model": "claude-opus-5-6", "effort": "medium"}],
+             "XL": [{"driver": "claude", "model": "claude-opus-5-6", "effort": "high"}]},
+    "triage": [{"driver": "claude", "model": "claude-opus-5-6", "effort": "medium"}],
     "research": [{"driver": "claude", "model": "claude-fable-5-2", "effort": "medium"}, {"driver": "codex", "model": "gpt-6.2-astra", "effort": null}],
-    "review": [{"driver": "codex", "model": "gpt-6.2-sol", "effort": null}, {"driver": "claude", "model": "claude-opus-5-5", "effort": "medium"}],
+    "review": [{"driver": "codex", "model": "gpt-6.2-sol", "effort": null}, {"driver": "claude", "model": "claude-opus-5-6", "effort": "medium"}],
     "text": [{"driver": "agy", "model": "gemini-3.8-flash-medium", "effort": null}, {"driver": "codex", "model": "gpt-6-luna", "effort": "low"}, {"driver": "claude", "model": "claude-haiku-5-5", "effort": null}],
-    "design": [{"driver": "claude", "model": "claude-opus-5-5", "effort": "high"}, {"driver": "codex", "model": "gpt-6.2-astra", "effort": null}]}'
+    "design": [{"driver": "claude", "model": "claude-opus-5-6", "effort": "high"}, {"driver": "codex", "model": "gpt-6.2-astra", "effort": null}]}'
   stale=$(jq -r 'if .routes != null and (.routes | type != "object" or .schema != 1) then (.routes.schema? // "none" | tostring) else empty end' <<<"$existing")
   [ -z "$stale" ] || warn "routes: the table's schema is $stale, not 1, so it was replaced by the defaults"
   merged=$(jq -c --argjson d "$routes_default" 'if (.routes | type) == "object" and .routes.schema == 1 then . else .routes = $d end' <<<"$merged")

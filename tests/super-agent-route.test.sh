@@ -72,18 +72,18 @@ routes_fleet
 
 # --- each job kind routes to its row's first entry when it is on or ahead of pace -----------------------
 quotas "$(inst claudeAgent claude 0.9 ok)" "$(inst codex codex 0.9 ok)" "$(inst agy agy 0.9 ok "$(bk "$(wk gemini-weekly 0.9 null 'Gemini Models')")")"
-check "code XS: Sonnet medium" 'claudeAgent claude-sonnet-5-5 [{"id":"effort","value":"medium"}]' "$(R --job code --size XS | pick)"
-check "code S: Sonnet medium" 'claudeAgent claude-sonnet-5-5 [{"id":"effort","value":"medium"}]' "$(R --job code --size S | pick)"
-check "code M: Opus medium" 'claudeAgent claude-opus-5-5 [{"id":"effort","value":"medium"}]' "$(R --job code --size M | pick)"
-check "code L: Opus high" 'claudeAgent claude-opus-5-5 [{"id":"effort","value":"high"}]' "$(R --job code --size L | pick)"
-check "code XL: Opus high" 'claudeAgent claude-opus-5-5 [{"id":"effort","value":"high"}]' "$(R --job code --size XL | pick)"
-check "triage: Opus medium" 'claudeAgent claude-opus-5-5 [{"id":"effort","value":"medium"}]' "$(R --job triage | pick)"
+check "code XS: Sonnet medium" 'claudeAgent claude-sonnet-5-6 [{"id":"effort","value":"medium"}]' "$(R --job code --size XS | pick)"
+check "code S: Sonnet medium" 'claudeAgent claude-sonnet-5-6 [{"id":"effort","value":"medium"}]' "$(R --job code --size S | pick)"
+check "code M: Opus medium" 'claudeAgent claude-opus-5-6 [{"id":"effort","value":"medium"}]' "$(R --job code --size M | pick)"
+check "code L: Opus medium" 'claudeAgent claude-opus-5-6 [{"id":"effort","value":"medium"}]' "$(R --job code --size L | pick)"
+check "code XL: Opus high" 'claudeAgent claude-opus-5-6 [{"id":"effort","value":"high"}]' "$(R --job code --size XL | pick)"
+check "triage: Opus medium" 'claudeAgent claude-opus-5-6 [{"id":"effort","value":"medium"}]' "$(R --job triage | pick)"
 check "research: Fable medium" 'claudeAgent claude-fable-5-2 [{"id":"effort","value":"medium"}]' "$(R --job research | pick)"
 check "review: Codex, its own default effort" 'codex gpt-6.2-sol null' "$(R --job review | pick)"
-check "design: Opus high" 'claudeAgent claude-opus-5-5 [{"id":"effort","value":"high"}]' "$(R --job design | pick)"
+check "design: Opus high" 'claudeAgent claude-opus-5-6 [{"id":"effort","value":"high"}]' "$(R --job design | pick)"
 check "text, every candidate on pace: the table's first" 'agy gemini-3.8-flash-medium null' "$(R --job text | pick)"
 res=$(R --job triage)
-check "a first-entry pick: on pace, no fallback, the tiers all the pick" '{"job":"triage","size":null,"raise":null,"pace":"on","fallback":null,"ask":false,"driver":"claude","tier":{"model":"claude-opus-5-5","effort":"medium"},"default":{"model":"claude-opus-5-5","effort":"medium"},"wanted":{"model":"claude-opus-5-5","effort":"medium"}}' \
+check "a first-entry pick: on pace, no fallback, the tiers all the pick" '{"job":"triage","size":null,"raise":null,"pace":"on","fallback":null,"ask":false,"driver":"claude","tier":{"model":"claude-opus-5-6","effort":"medium"},"default":{"model":"claude-opus-5-6","effort":"medium"},"wanted":{"model":"claude-opus-5-6","effort":"medium"}}' \
   "$(jq -c '{job, size, raise, pace, fallback, ask, driver, tier, default, wanted}' <<<"$res")"
 quotas "$(inst codex codex 0.6 ok "$(bk "$(wk week 0.6 0.5)")")" "$(inst claudeAgent claude 0.99 ok "$(bk "$(wk week 0.99 0.5)")")"
 res=$(R --job review)
@@ -110,10 +110,10 @@ check "a first entry with no instance at all says so" 'claude: no instance in th
 quotas "$(inst claudeAgent claude 0.1 ok "$(bk "$(wk week 0.1 null)")")" "$(inst codex codex 0.9 ok "$(bk "$(wk week 0.9 0.5)")")"
 res=$(R --job research)
 check "a null reset counts as on pace: the first entry keeps the job" 'claudeAgent on null' "$(jq -r '"\(.instance_id) \(.pace) \(.fallback)"' <<<"$res")"
-two='{"schema": 1, "code": {"XS": [{"driver": "claude", "model": "claude-sonnet-5-5", "effort": "medium"}, {"driver": "codex", "model": "gpt-x", "effort": null}],
-  "S": [{"driver": "claude", "model": "claude-sonnet-5-5", "effort": "medium"}, {"driver": "codex", "model": "gpt-x", "effort": null}],
-  "M": [{"driver": "claude", "model": "claude-opus-5-5", "effort": "medium"}, {"driver": "codex", "model": "gpt-x", "effort": null}],
-  "L": [{"driver": "claude", "model": "claude-opus-5-5", "effort": "high"}], "XL": [{"driver": "claude", "model": "claude-opus-5-5", "effort": "high"}]},
+two='{"schema": 1, "code": {"XS": [{"driver": "claude", "model": "claude-sonnet-5-6", "effort": "medium"}, {"driver": "codex", "model": "gpt-x", "effort": null}],
+  "S": [{"driver": "claude", "model": "claude-sonnet-5-6", "effort": "medium"}, {"driver": "codex", "model": "gpt-x", "effort": null}],
+  "M": [{"driver": "claude", "model": "claude-opus-5-6", "effort": "medium"}, {"driver": "codex", "model": "gpt-x", "effort": null}],
+  "L": [{"driver": "claude", "model": "claude-opus-5-6", "effort": "high"}], "XL": [{"driver": "claude", "model": "claude-opus-5-6", "effort": "high"}]},
   "triage": [{"driver": "claude", "model": "m", "effort": null}], "research": [{"driver": "claude", "model": "m", "effort": null}],
   "review": [{"driver": "claude", "model": "m", "effort": null}], "text": [{"driver": "claude", "model": "m", "effort": null}],
   "design": [{"driver": "claude", "model": "m", "effort": null}]}'
@@ -124,7 +124,7 @@ check "a Sonnet pick is paced on Claude's Sonnet bucket: behind, so Codex ahead 
 res=$(R --job code --size M)
 check "an Opus pick on the all-models week, ahead: Claude keeps it" 'claudeAgent week ahead' "$(jq -r '"\(.instance_id) \(.bucket.id) \(.pace)"' <<<"$res")"
 check "--model is paced on its own bucket: Sonnet on the Opus row reads week-sonnet, behind" 'claudeAgent week-sonnet behind' \
-  "$(R --job code --size M --model claude-sonnet-5-5 | jq -r '"\(.instance_id) \(.bucket.id) \(.pace)"')"
+  "$(R --job code --size M --model claude-sonnet-5-6 | jq -r '"\(.instance_id) \(.bucket.id) \(.pace)"')"
 quotas "$(inst claudeAgent claude 0 ok "$(bk "$(wk week 0 0.5)" "$(wk week-sonnet 0.9 0.5)")")" "$(inst codex codex 0.9 ok "$(bk "$(wk week 0.9 0.5)")")"
 check "a Sonnet pick is skipped when the all-models week is at 0, which bounds every model" 'codex claude: claudeAgent weekly at 0' "$(R --job code --size S | jq -r '"\(.instance_id) \(.fallback)"')"
 routes_fleet
@@ -148,7 +148,7 @@ quotas "$(inst claudeAgent claude 0.9 ok)" "$(inst grok grok null ok)"
 res=$(R --job triage --instance grok)
 check "named, grok launches on its own default model" 'grok null null owner named the instance' "$(jq -r '"\(.instance_id) \(.model) \(.options) \(.reason)"' <<<"$res")"
 check "named with a model, it launches on that model" 'grok grok-4.7' "$(R --job triage --instance grok --model grok-4.7 | jq -r '"\(.instance_id) \(.model)"')"
-check "a named Claude instance takes its driver's entry in the row" 'claudeAgent claude-opus-5-5 [{"id":"effort","value":"medium"}]' "$(R --job code --size M --instance claudeAgent | pick)"
+check "a named Claude instance takes its driver's entry in the row" 'claudeAgent claude-opus-5-6 [{"id":"effort","value":"medium"}]' "$(R --job code --size M --instance claudeAgent | pick)"
 check "a named instance the quota read lacks is a null instance with the reason" 'null no instance can launch: nope is not an instance in the quota read' \
   "$(R --job triage --instance nope | jq -r '"\(.instance_id) \(.reason)"')"
 quotas "$(inst claudeAgent claude 0.9 ok)" "$(inst grok grok null failed)"
@@ -168,8 +168,8 @@ check "a row with no instance of its drivers says so" 'no instance can launch: n
 quotas "$(inst claudeAgent claude 0.9 ok)"
 check "--model alone overrides the picked entry's model" 'claudeAgent claude-x claude-x medium' "$(R --job triage --model claude-x | jq -r '"\(.instance_id) \(.model) \(.tier.model) \(.tier.effort)"')"
 quotas "$(inst claudeAgent claude 0.9 ok "$(bk "$(wk week 0.9 0.5)")")" "$(inst codex codex 0.9 ok "$(bk "$(wk week 0.9 0.5)")")"
-check "--model alone stays on a driver serving it: a Claude model on the Codex-first review row goes to Claude" 'claudeAgent claude-opus-5-5' \
-  "$(R --job review --model claude-opus-5-5 | jq -r '"\(.instance_id) \(.model)"')"
+check "--model alone stays on a driver serving it: a Claude model on the Codex-first review row goes to Claude" 'claudeAgent claude-opus-5-6' \
+  "$(R --job review --model claude-opus-5-6 | jq -r '"\(.instance_id) \(.model)"')"
 quotas "$(inst claudeAgent claude 0.9 ok)"
 pi_t=$(jq -c '.triage = [{driver: "pi", model: "antigravity/claude-opus-4-6", effort: "high"}]' <<<"$sa_routes_default")
 routes_fleet "$pi_t"
@@ -188,7 +188,7 @@ check "an unknown auth is no reason to skip" claudeAgent "$(R --job triage | jq 
 quotas "$(inst claudeAgent claude null ok)" "$(inst claudeAgent_b claude 0.1 ok)"
 check "a measured bucket beats an unmeasured one, both on pace" claudeAgent_b "$(R --job triage | jq -r .instance_id)"
 jq -cn '{providers: {claude: {status: "available", buckets: [{id: "week", window: "weekly", remaining: 0.9}]}}}' > "$tmp/q.json"
-check "an old file keyed claude routes on the instance claude" 'claude claude-opus-5-5' "$(R --job triage | jq -r '"\(.instance_id) \(.model)"')"
+check "an old file keyed claude routes on the instance claude" 'claude claude-opus-5-6' "$(R --job triage | jq -r '"\(.instance_id) \(.model)"')"
 quotas "$(inst a claude 0.02 ok)"
 res=$(R --job triage --owner-go)
 check "the owner's go lets a reserve skip through when nothing passes" 'a true' "$(jq -r '"\(.instance_id) \(.owner_go)"' <<<"$res")"
