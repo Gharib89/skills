@@ -196,6 +196,23 @@ check "with no files named, an untracked change is in the file set" \
 check "the untracked file reaches affected tests" "typecheck-web
 related src/new.ts" "$(cat "$ARGS_LOG")"
 
+# `full --skip` leaves out the named checks and no other, and refuses a name
+# nothing carries, which would leave a renamed check to nobody.
+r=$(repo skip "FULL_RUN='ok'
+TURN_ROWS='|api|*.py|ok|bad|'
+FULL_ROWS='e2e|bad
+docs|ok'")
+run "$r" full --skip tests:api --skip e2e
+check "full --skip leaves out a member's tests and a full row" \
+  '{"rung":"full","verdict":"pass","checks":{"runner":"pass","typecheck:api":"pass","tests:api":"skipped","e2e":"skipped","docs":"pass"}}' "$out"
+check_rc "full --skip of the failing checks exits 0" 0 "$rc"
+run "$r" full --skip tests
+check_rc "full --skip of a name no check carries exits 2" 2 "$rc"
+check "and prints no verdict" "" "$out"
+check "and names it" "check.sh: --skip tests: full has no such check" "$(tail -n 1 <<<"$err")"
+run "$r" full --skip
+check_rc "full --skip with no name exits 2" 2 "$rc"
+
 # Under an exported CDPATH holding a same-named directory, a member's commands
 # still run in the member's own directory (#554).
 stub where 'pwd -P >> "$ARGS_LOG"'

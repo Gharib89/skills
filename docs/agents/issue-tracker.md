@@ -18,6 +18,8 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 An acceptance criterion asks for a comment on the issue, which `comment-issue` posts, rather than an edit to its body: the one body edit a run makes, `update-issue-body` on a tracker issue named on the ship profile's docs-sync `Targets:` line, waits for the merge, after every criterion is checked.
 
+A criterion states an outcome someone can observe, not a command to run. No issue asks for `scripts/check.sh full` to pass unless it changes that script: the local gate and CI together already cover what it runs.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_

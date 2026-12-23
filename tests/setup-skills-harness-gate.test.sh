@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # skills/setup-skills/local-gate-harness.sh: the thin local gate setup-skills
 # writes over a harness. The subject is how it reads `check.sh full`: each check
-# becomes a gate of the same name, `skipped` as `pass`, on any exit 0 to 3, and
+# becomes a gate of the same name and status on any exit 0 to 3, and
 # an answer outside the contract (output that is not the one JSON line, or an
 # exit above 3) as one `check: unavailable` gate with check.sh's stderr
 # forwarded. check.sh is a stub that prints what the case sets and logs how it
@@ -41,7 +41,7 @@ gates() { jq -cS '.gates | del(.secrets)' <<<"$out"; }
 
 gate '{"rung":"full","verdict":"pass","checks":{"lint":"pass","e2e":"skipped"}}' 0 ''
 check_rc "check.sh passing: exit 0" 0 "$rc"
-check "check.sh passing: each check is a gate, skipped as pass" '{"deps":"pass","e2e":"pass","lint":"pass"}' "$(gates)"
+check "check.sh passing: each check is a gate, skipped as skipped" '{"deps":"pass","e2e":"skipped","lint":"pass"}' "$(gates)"
 check "check.sh runs once, as full, with no CHECK_DEADLINE" "full deadline=unset" "$calls"
 
 gate '{"rung":"full","verdict":"fail","checks":{"lint":"pass","tests":"fail"}}' 1 'tests: 1 failed'
@@ -83,6 +83,22 @@ check_rc "a leg named check over check.sh outside its contract: exit 2" 2 "$rc"
 check "a leg named check over check.sh outside its contract: check stays unavailable" '{"check":"unavailable","deps":"pass"}' "$(gates)"
 gate '{"checks":{"lint":"pass"}}' 0 ''
 check "a leg named check over a clean check.sh: the leg reads deferred-to-ci" '{"check":"deferred-to-ci","deps":"pass","lint":"pass"}' "$(gates)"
+cp "$fixture/gate.orig" "$d/scripts/local-gate.sh"
+
+# Two checks left to CI: check.sh is told to skip each, and each reads
+# deferred-to-ci, never the skip; a failure check.sh still reports stands.
+sed "s/^DEFERRED=''/DEFERRED='tests:api|test\\
+build|build'/" "$fixture/gate.orig" > "$d/scripts/local-gate.sh"
+gate '{"checks":{"lint":"pass","tests:api":"skipped","build":"skipped"}}' 0 ''
+check_rc "checks left to CI: exit 0" 0 "$rc"
+check "checks left to CI: check.sh is told to skip each" "full --skip tests:api --skip build deadline=unset" "$calls"
+check "checks left to CI: each reads deferred-to-ci" \
+  '{"build":"deferred-to-ci","deps":"pass","lint":"pass","tests:api":"deferred-to-ci"}' "$(gates)"
+gate '{"checks":{"lint":"pass","tests:api":"fail","build":"skipped"}}' 1 ''
+check "checks left to CI: one that ran and failed is a fail" fail "$(jq -r '.gates["tests:api"]' <<<"$out")"
+gate '' 2 'check.sh: --skip build: full has no such check'
+check_rc "checks left to CI: a name check.sh refuses: exit 2" 2 "$rc"
+check "checks left to CI: a name check.sh refuses: check unavailable" unavailable "$(jq -r .gates.check <<<"$out")"
 cp "$fixture/gate.orig" "$d/scripts/local-gate.sh"
 
 gate '{"rung":"full","verdict":"fail","checks":{"secrets":"fail","deps":"fail"}}' 1 ''

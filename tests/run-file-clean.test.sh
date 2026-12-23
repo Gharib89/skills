@@ -79,6 +79,9 @@ for status in fail unavailable; do
   base; change_run "s/10:00 abcdef0123456789 pass /10:00 abcdef0123456789 $status /"; held "$status verdict" "local gate: $status"
   base; change_run "s/\"tests\":\"pass\"/\"tests\":\"$status\"/"; held "$status gate" "local gate tests: $status"
 done
+# A check that could not run here blocks nothing, but a skipped credential scan does.
+base; change_run 's/"tests":"pass"/"tests":"skipped"/'; clean 'skipped gate'
+base; change_run 's/"secrets":"pass"/"secrets":"skipped"/'; held 'skipped secrets' 'local gate secrets: skipped'
 # deferred-to-ci is a pass under the local-gate contract: CI green, already required, covers it.
 base; change_run 's/"tests":"pass"/"tests":"deferred-to-ci"/'; clean 'deferred-to-ci gate'
 base; change_run 's/"tests":"pass"/"tests":"deferred-to-ci"/'; change_ci '.status="checks-failed" | .checks[0].status="failure"'; held 'deferred-to-ci gate with red CI' 'CI test: failure'

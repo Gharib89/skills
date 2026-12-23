@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.20.0 (2026-12-23)
+
+### Features
+
+- **setup-skills**: The local gate reports a skipped check as skipped and can leave checks to CI
+  ([#1724](https://github.com/Gharib89/skills/pull/1724),
+  [`18d5767`](https://github.com/Gharib89/skills/commit/18d57675f56116917ba2d2985f8a6cfe3cf30863))
+
+
 ## v0.19.1 (2026-12-22)
 
 ### Bug Fixes

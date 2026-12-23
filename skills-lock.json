@@ -118,7 +118,7 @@
     "setup-harness": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "5d6aaa6113b31ae5a5f339c5c84b67a592d66932c97c647f333f7314f279fec4"
+      "computedHash": "76e2fe82a6324995b56d5d0b008e69315a70c35873b82346188fc15e3709ce66"
     },
     "setup-matt-pocock-skills": {
       "source": "mattpocock/skills",
@@ -135,12 +135,12 @@
     "setup-skills": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "2a4acb35ff83e8365d6cbe80dc3eefc11f8a5a01c568fcde4e02560e640b9a96"
+      "computedHash": "9793e985e38efffeecab483246213d73ddc487f7256cc7d7078051dad414c727"
     },
     "ship-run": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "e89815e71211ae2d0a5c98b0cc9e8f6971169e839657d1deec9494c41647c0ae"
+      "computedHash": "5eb588a62c009c29472ead424c6b1d01da1b84d012b4b33641a5ea65bdbdcfc7"
     },
     "show-me": {
       "source": "humanlayer/skills",
