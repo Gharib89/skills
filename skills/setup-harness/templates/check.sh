@@ -4,7 +4,8 @@
 #   scripts/check.sh edit <file>...   lint and format the files, fix mode
 #   scripts/check.sh turn [<file>...] typecheck and affected tests; default
 #                                     file set: every uncommitted change
-#   scripts/check.sh full             the whole repo
+#   scripts/check.sh full             the whole repo; each `--skip <check>`
+#                                     after it leaves that one out, `skipped`
 #   scripts/check.sh deps             only the installs below
 #
 # Each rung here first installs, frozen and one after another, each DEPS_ROWS
@@ -76,7 +77,7 @@ DEPS_ROWS=''
 rung=${1:-}
 case $rung in
   edit | turn | full | deps) shift ;;
-  *) printf 'usage: check.sh edit <file>... | turn [<file>...] | full | deps\n' >&2; exit 2 ;;
+  *) printf 'usage: check.sh edit <file>... | turn [<file>...] | full [--skip <check>]... | deps\n' >&2; exit 2 ;;
 esac
 root=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "check.sh: not in a git repo" >&2; exit 2; }
 cd "$root" || exit 2
@@ -91,7 +92,7 @@ deadline=${CHECK_DEADLINE:-}
 tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
 log=$tmp/log
-names='' statuses='' expired=''
+names='' statuses='' expired='' skips=''
 record() { names="$names$1$nl" statuses="$statuses$2$nl"; }
 
 # <name> <dir> <command> [<tries>]: run one check, recording its status; a
@@ -101,6 +102,7 @@ record() { names="$names$1$nl" statuses="$statuses$2$nl"; }
 # with its whole process group, and is over-budget.
 check() {
   local name=$1 dir=$2 cmd=$3 tries=${4:-1} rc pid dog now started=''
+  case "$nl$skips" in *"$nl$name$nl"*) record "$name" skipped; return ;; esac
   if [ -n "$expired" ]; then record "$name" skipped; return; fi
   while :; do
     if [ -n "$deadline" ]; then
@@ -393,8 +395,14 @@ collect() {
   done
 }
 
+# [--skip <check>]... A name no check carries is refused: a renamed check would
+# otherwise run here while its caller counts it as left to CI.
 rung_full() {
   local row name
+  while [ "$#" -gt 0 ]; do
+    case $1:${2:-} in --skip:?*) ;; *) echo 'check.sh: full takes --skip <check>, once per check' >&2; exit 2 ;; esac
+    skips="$skips$2$nl"; shift 2
+  done
   [ -n "$DEPS_ROWS" ] && { spawn deps install_deps; wait; }
   # The runner first and alone: a hook in fix mode rewrites files the rows read.
   [ -n "$FULL_RUN" ] && { spawn runner check runner . "$FULL_RUN"; wait; }
@@ -416,6 +424,9 @@ EOF
 $FULL_ROWS
 EOF
   collect
+  while IFS= read -r name; do
+    case "$nl$names" in *"$nl$name$nl"*) ;; *) echo "check.sh: --skip $name: full has no such check" >&2; exit 2 ;; esac
+  done < <(printf '%s' "$skips")
   [ -n "$names" ] || record full skipped
 }
 

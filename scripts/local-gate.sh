@@ -17,7 +17,8 @@
 #           scripts/context-report.sh's size lines on every run, uncapped,
 #           which set no gate status
 #   exit:   0 every gate passed · 1 a gate failed · 2 tooling
-#   gate status: pass | fail | deferred-to-ci | unavailable
+#   gate status: pass | fail | skipped | deferred-to-ci | unavailable
+#     skipped: the check did not run here; it blocks nothing and proves nothing
 #   verdict: pass | fail | unavailable; fail wins over unavailable
 #   `secrets` is required in every lane. Base defaults to origin/HEAD.
 #
@@ -64,7 +65,7 @@ gates='{}' checks='{}'
 log=$(mktemp) err=$(mktemp); trap 'rm -f "$log" "$err"' EXIT
 # A gate written twice keeps the worse status, so no later write can mask a failure.
 # shellcheck disable=SC2016 # jq's own $a and $b
-worse='def worse($a; $b): [$a // "pass", $b] | max_by({"pass": 0, "deferred-to-ci": 1, "unavailable": 2, "fail": 3}[.]);'
+worse='def worse($a; $b): [$a // "pass", $b] | max_by({"pass": 0, "skipped": 1, "deferred-to-ci": 2, "unavailable": 3, "fail": 4}[.]);'
 put()  { gates=$(jq -c --arg k "$1" --arg v "$2" "$worse"' .[$k] = worse(.[$k]; $v)' <<<"$gates"); }
 run()  { local name=$1; shift; if "$@" >"$log" 2>&1; then put "$name" pass; else put "$name" fail; tail -n 40 "$log" >&2; fi; }
 mark() { put "$1" "$2"; }   # mark <name> deferred-to-ci|unavailable
