@@ -254,24 +254,29 @@ EOF
 }
 
 rung_turn() {
-  local f o rows='' pairs='' row files pair tab='	' new='' rec changed='' p
+  local f o rows='' pairs='' row files pair tab='	' new='' rec p
+  local -a list; list=()
   if [ "$#" -eq 0 ]; then
     # Every uncommitted change, untracked files included. NUL-separated, so
     # no path comes back quoted; a rename's second record is its old path,
     # which counts as deleted, and a copy's is a file that has not changed.
+    # Onto the argument list: a string grown by each path took 20 s at 5,000.
     while IFS= read -r -d '' rec; do
       case $rec in
-        R*) IFS= read -r -d '' p; changed="$changed$p$nl" ;;
+        R*) IFS= read -r -d '' p; list+=("$p") ;;
         C*) IFS= read -r -d '' _ ;;
       esac
-      changed="$changed${rec#???}$nl"
+      list+=("${rec#???}")
     done < <(git status --porcelain -z --untracked-files=all)
-    local IFS=$nl
-    # shellcheck disable=SC2086 # the list splits on newlines only
-    set -- $changed
-    unset IFS
+    # Bash 3.2 calls an empty array unbound under `set -u`.
+    set -- ${list[@]+"${list[@]}"}
   fi
   for f; do
+    # Each file costs a few forks, so a large change set (an untracked package
+    # store) can pass the deadline here, before any check starts.
+    if [ -n "$deadline" ] && [ "$(date +%s)" -ge "$deadline" ]; then
+      expired=1; record "changed-files:$#" over-budget; return
+    fi
     # A file deleted with its directory has no real path: bounded by its name,
     # where a `..` is the only way out.
     if p=$(inside "$f"); then f=$p

@@ -176,6 +176,48 @@ git -C "$r" worktree add -q "$fixture/wt"
 hook edit '{"hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"'"$fixture"'/wt/c.py"}}'
 check "an edit in a worktree of the session's repo is checked" "edit $fixture/wt/c.py" "$(sed 's/ deadline=.*//' "$STUB_LOG")"
 
+# The stop checks every worktree the session edited, not only the one the shell
+# stands in (#1718): `s1` edits in the worktree, then stops from the main
+# checkout.
+s1='"session_id":"s1"'
+hook edit '{'"$s1"',"hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"'"$fixture"'/wt/c.py"}}'
+STUB_RC=0 hook turn "{$s1}"
+echo 'c = 1' > "$fixture/wt/c.py"
+: > "$STUB_LOG"
+STUB_RC=1 STUB_ERR="c.py is wrong" STUB_OUT='{"checks":{"tests":"fail"}}' hook turn "{$s1}"
+check_rc "a failure in an edited worktree the shell is not in blocks the stop" 2 "$rc"
+check "and the line names the worktree" "harness: turn rung failed in $fixture/wt: tests" "$out"
+check "and its output reaches Claude" "c.py is wrong" "$err"
+echo 'x = 40' > "$r/new.py"
+STUB_RC=3 STUB_OUT='{"checks":{"tests":"over-budget"}}' hook turn "{$s1}"
+check "two worktrees' messages are one JSON object" \
+  '{"systemMessage":"harness: turn rung over its 60 s budget: tests; harness: turn rung still failing in '"$fixture/wt"', unchanged since the last check"}' "$out"
+echo 'c = 2' > "$fixture/wt/c.py"
+: > "$STUB_LOG"
+STUB_RC=0 hook turn '{"session_id":"s2"}'
+check "another session's stop leaves that worktree alone" 0 "$(calls)"
+STUB_RC=0 cwd=$fixture hook turn "{$s1}"
+check "a stop from outside any repo still checks the edited worktrees" 1 "$(calls)"
+git -C "$r" worktree remove --force "$fixture/wt"
+STUB_RC=0 hook turn "{$s1}"
+check_rc "a removed worktree is passed over" 0 "$rc"
+check "with nothing said about it" \
+  '{"systemMessage":"harness: turn rung still over-budget, unchanged since the last check"}' "$out"
+
+# A fingerprint that outlasts the budget is stopped at it, so the hook answers
+# before Claude Code's timeout discards it (#1718).
+printf '#!/bin/sh\n[ "$1" != add ] || exec sleep 20\nexec "%s" "$@"\n' "$(command -v git)" > "$fixture/bin/git"
+chmod +x "$fixture/bin/git"
+sed 's/^TURN_BUDGET=60/TURN_BUDGET=1/' "$hook" > "$fixture/short.sh"
+echo 'x = 41' > "$r/new.py"
+start=$(date +%s) # clock-exception: elapsed bound proving the fingerprint is stopped
+STUB_RC=3 STUB_OUT='{"checks":{"changed-files:1":"over-budget"}}' hook=$fixture/short.sh hook turn "$stop_in"
+took=$(( $(date +%s) - start )) # clock-exception: elapsed bound proving the fingerprint is stopped
+rm "$fixture/bin/git"
+check "a fingerprint past the budget is stopped" yes "$([ "$took" -lt 10 ] && echo yes)"
+check "and the human is told" \
+  '{"systemMessage":"harness: turn rung over its 1 s budget: changed-files:1"}' "$out"
+
 # Claude Code treats a Stop hook that exits 2 with empty stdout and a stderr
 # naming a missing file as non-blocking (measured on 2.1.323, #1189), and a
 # failing test's tail often says exactly that: stdout carries a line first.

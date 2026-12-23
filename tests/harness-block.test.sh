@@ -78,4 +78,7 @@ check "the fill comment says when the LSP paragraph is written" 1 "$(fill_rule "
 check "a fill comment without the rule is caught" 0 \
   "$(fill_rule "$(variant norule 'language server is wired' 'language server is absent')")"
 
+check "the block says the hooks run edit and turn, and silence is no pass" 1 \
+  "$(grep -cF 'The hooks run `edit` and `turn` for you: run neither by hand unless a hook did not report. Silence is not a pass.' "$tpl")"
+
 finish
