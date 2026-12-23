@@ -323,7 +323,7 @@ out=$(cd "$r" && CHECK_DEADLINE=1 PATH="$bin:$PATH" bash scripts/check.sh turn 2
 took=$(( $(date +%s) - start )) # clock-exception: elapsed bound proving the list is built fast
 check_rc "a change set too large for the deadline is over budget" 3 "$rc"
 check "and the answer counts the changed files" yes \
-  "$(printf '%s' "$out" | grep -qE '"changed-files:50[0-9]+":"over-budget"' && echo yes)"
+  "$(grep -qE '"changed-files:50[0-9]+":"over-budget"' <<<"$out" && echo yes)"
 check "and 5,000 paths are listed in seconds" yes "$([ "$took" -lt 10 ] && echo yes)"
 
 finish

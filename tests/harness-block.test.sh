@@ -78,7 +78,12 @@ check "the fill comment says when the LSP paragraph is written" 1 "$(fill_rule "
 check "a fill comment without the rule is caught" 0 \
   "$(fill_rule "$(variant norule 'language server is wired' 'language server is absent')")"
 
-check "the block says the hooks run edit and turn, and silence is no pass" 1 \
-  "$(grep -cF 'The hooks run `edit` and `turn` for you: run neither by hand unless a hook did not report. Silence is not a pass.' "$tpl")"
+# Held from the end of the sentence before it, so a prefix that denies it fails.
+hooks_run() { grep -cF 'is the commit rung. The hooks run `edit` and `turn` for you: run neither by hand unless a hook did not report. Silence is not a pass. ' "$1"; }
+check "the block says the hooks run edit and turn, and silence is no pass" 1 "$(hooks_run "$tpl")"
+for negated in 'The hooks run|It is false that the hooks run' 'The hooks run|It is false that: The hooks run' \
+  'run neither by hand|run both by hand' 'Silence is not a pass|Silence is a pass'; do
+  check "\"${negated#*|}\" is caught" 0 "$(hooks_run "$(variant hooks "${negated%%|*}" "${negated#*|}")")"
+done
 
 finish
