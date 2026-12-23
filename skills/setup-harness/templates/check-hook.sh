@@ -52,6 +52,21 @@ say() { # <message>: a systemMessage for the human; never blocks
 session=$(printf '%s' "$input" | sed -nE 's/.*"session_id"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_-]+)".*/\1/p')
 notes() { printf '%s/setup-harness-edited/%s' "$1" "$session"; }
 
+# <epoch s> <command>...: run it in its own process group, stopped at that time.
+until_time() {
+  local left=$(( $1 - $(date +%s) )) pid dog rc
+  shift
+  set -m
+  "$@" &
+  pid=$!
+  (sleep $((left > 0 ? left : 0)); kill -- "-$pid") > /dev/null 2>&1 &
+  dog=$!
+  set +m
+  wait "$pid" 2>/dev/null; rc=$?
+  kill -- "-$dog" 2>/dev/null; wait "$dog" 2>/dev/null
+  return "$rc"
+}
+
 where='' deadline=$(( $(date +%s) + budget ))
 if [ "$rung" = edit ]; then
   # The one string field Claude Code sends that ends in `file_path`; JSON
@@ -113,15 +128,7 @@ if [ "$rung" = turn ]; then
   # Stopped at the deadline too: hashing a large untracked folder can outlast
   # the hook's timeout. check.sh then answers over budget, and the next stop
   # resumes from the blobs already written.
-  set -m
-  GIT_INDEX_FILE=$tmp git add -A > /dev/null 2>&1 &
-  pid=$!
-  (left=$((deadline - $(date +%s))); sleep $((left > 0 ? left : 0)); kill -- "-$pid") > /dev/null 2>&1 &
-  dog=$!
-  set +m
-  fp=''
-  wait "$pid" 2>/dev/null && fp=$(GIT_INDEX_FILE=$tmp git write-tree 2>/dev/null)
-  kill -- "-$dog" 2>/dev/null; wait "$dog" 2>/dev/null
+  fp=$(export GIT_INDEX_FILE=$tmp; until_time "$deadline" git add -A > /dev/null 2>&1 && git write-tree 2>/dev/null)
   head=$(git rev-parse -q --verify HEAD)
   last=$(cat "$state" 2>/dev/null)
   # Unchanged since the last check, continuation or not: re-running would
@@ -139,18 +146,23 @@ if [ "$rung" = turn ]; then
 fi
 
 errf=$(mktemp) || exit 0
-out=$(CHECK_DEADLINE=$deadline "./$CHECK" "$rung" "$@" 2>"$errf")
+left=$(( deadline - $(date +%s) ))
+# check.sh stops itself at the deadline; 5 s past it, this stops check.sh, so
+# whatever holds it up, the answer still comes before Claude Code's timeout.
+out=$(export CHECK_DEADLINE=$deadline; until_time $((deadline + 5)) "./$CHECK" "$rung" "$@" 2>"$errf")
 code=$?
+[ "$code" -ne 143 ] || code=3
 # An over-budget rung could finish on a quieter machine, but it never blocks and
 # the next rung still catches the defect, so a retry is not worth the whole
-# budget again. Its record carries HEAD: a commit empties the change set the rung
+# budget again. One that started with under half of it, the rest spent on another
+# worktree or the fingerprint, is not recorded. The record carries HEAD: a commit empties the change set the rung
 # checks and leaves the fingerprint as it was. An unavailable rung is not
 # recorded: installing the tool fixes it without changing the tree.
 if [ "$rung" = turn ] && [ -n "$fp" ]; then
   case $code in
     0) printf '%s pass\n' "$fp" > "$state" ;;
     1) printf '%s failing\n' "$fp" > "$state" ;;
-    3) printf '%s over-budget %s\n' "$fp" "$head" > "$state" ;;
+    3) [ $((left * 2)) -lt "$budget" ] || printf '%s over-budget %s\n' "$fp" "$head" > "$state" ;;
   esac
 fi
 case $code in
@@ -158,7 +170,8 @@ case $code in
   1) n=$(named fail "$out"); echo "harness: $rung rung failed$where${n:+: $n}"
      head -c 9000 "$errf" >&2; exit 2 ;;
   3) n=$(named over-budget "$out")
-     if [ -n "$n" ]; then say "harness: $rung rung over its $budget s budget$where: $n"
+     if [ -z "$out" ]; then say "harness: $rung rung over its $budget s budget$where: $CHECK stopped with no answer"
+     elif [ -n "$n" ]; then say "harness: $rung rung over its $budget s budget$where: $n"
      else say "harness: $rung rung over its $budget s budget$where before $(named skipped "$out") started"; fi ;;
   *) n=$(named unavailable "$out"); say "harness: $rung rung unavailable$where: ${n:-check.sh exited $code}" ;;
 esac

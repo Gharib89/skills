@@ -212,11 +212,36 @@ sed 's/^TURN_BUDGET=60/TURN_BUDGET=1/' "$hook" > "$fixture/short.sh"
 echo 'x = 41' > "$r/new.py"
 start=$(date +%s) # clock-exception: elapsed bound proving the fingerprint is stopped
 STUB_RC=3 STUB_OUT='{"checks":{"changed-files:1":"over-budget"}}' hook=$fixture/short.sh hook turn "$stop_in"
+slow=$out
 took=$(( $(date +%s) - start )) # clock-exception: elapsed bound proving the fingerprint is stopped
 rm "$fixture/bin/git"
+
+# A check.sh that never reads its deadline is stopped too.
+mv "$r/scripts/check.sh" "$fixture/check.stub"
+printf '#!/bin/sh\nexec sleep 30\n' > "$r/scripts/check.sh"; chmod +x "$r/scripts/check.sh"
+start=$(date +%s) # clock-exception: elapsed bound proving check.sh is stopped
+hook=$fixture/short.sh hook turn "$stop_in"
+stopped=$(( $(date +%s) - start )) # clock-exception: elapsed bound proving check.sh is stopped
+check "a check.sh that outlasts its deadline is stopped" yes "$([ "$stopped" -lt 15 ] && echo yes)"
+check "and the human is told it gave no answer" \
+  '{"systemMessage":"harness: turn rung over its 1 s budget: scripts/check.sh stopped with no answer"}' "$out"
+mv "$fixture/check.stub" "$r/scripts/check.sh"
+
+# A rung that started on what another spent is not recorded over budget: a
+# clock 40 s on after the first read leaves it 20 s of its 60.
+echo 'x = 42' > "$r/new.py"
+printf '#!/bin/sh\n[ -e "%s" ] && { echo 1000000040; exit; }\n: > "%s"; echo 1000000000\n' "$fixture/read" "$fixture/read" > "$fixture/bin/date"
+: > "$STUB_LOG"
+STUB_RC=3 STUB_OUT=$over hook turn "$stop_in"
+printf '#!/bin/sh\necho 1000000000\n' > "$fixture/bin/date"
+STUB_RC=3 STUB_OUT=$over hook turn "$stop_in"
+check "a rung given a leftover of the budget runs again at the next stop" 2 "$(calls)"
+hook turn "$stop_in"
+check "one given the whole budget does not" 2 "$(calls)"
+
 check "a fingerprint past the budget is stopped" yes "$([ "$took" -lt 10 ] && echo yes)"
 check "and the human is told" \
-  '{"systemMessage":"harness: turn rung over its 1 s budget: changed-files:1"}' "$out"
+  '{"systemMessage":"harness: turn rung over its 1 s budget: changed-files:1"}' "$slow"
 
 # Claude Code treats a Stop hook that exits 2 with empty stdout and a stderr
 # naming a missing file as non-blocking (measured on 2.1.323, #1189), and a
