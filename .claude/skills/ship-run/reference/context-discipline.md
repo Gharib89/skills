@@ -21,7 +21,7 @@ target (one or two known files, a single test node, one mechanic's projected
 JSON) work inline, as without subagent tools. The
 levers, in rough order of impact:
 
-- **Delegate reading, not just review.** Send a multi-file map to a cheap-tier
+- **Delegate reading, not just review.** Send multi-file mapping to a cheap-tier
   subagent, as neutral, current-state questions that want file and line
   pointers back. Keep the intended change in the main thread, and read there
   only the exact lines you will edit.

@@ -141,10 +141,10 @@ touches schema or architecture. Otherwise a settled plan whose edit spans files
 you have not opened can go to ONE mechanical-tier subagent.
 
 Hand it the worktree path, the plan, the test command and the conventions the
-edit needs, and have it run only targeted test nodes. A guard refusal of a
-write is a wrong path to correct. Require back a diff summary, the tests added
-or updated, and a **structured deviations list**, which lands verbatim in the
-merge summary.
+edit needs. Tell it to run only targeted test nodes, and that a refused write
+means the path is wrong: fix the path, never work around the guard. Require back
+a diff summary, the tests added or updated, and a **structured deviations
+list**, which lands verbatim in the merge summary.
 
 ## Phase 2: adjacent finds
 
