@@ -26,6 +26,8 @@ check "and its cleanup is no longer owed" false "$(jq '.entries["acme/widgets#3"
 check "the ready row is launched through t3 thread start, in the repo's project" 1 \
   "$(grep -c '^t3 thread start p-widgets - ' "$SA_FAKE/calls")"
 check "and recorded on the thread it started" th-new-1 "$(jq -r '.entries["acme/widgets#9"].thread' "$led")"
+check "on the model and effort its size's row names, none passed by hand" "claude-sonnet-5-6 medium" \
+  "$(jq -r '.entries["acme/widgets#9"] | "\(.model) \(.effort)"' "$led")"
 check "the watcher is running when the command returns" yes "$(watcher_runs)"
 check "the answer is one JSON line, then the text" 1 "$(sed -n 1p <<<"$out" | jq -s length)"
 check "the text after it is one changed block naming the launch, no second answer" "1 0" \
