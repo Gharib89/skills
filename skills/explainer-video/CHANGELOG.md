@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.56.0 (2026-12-23)
+
+### Features
+
+- **creative-video**: One second look after serious fixes, and both video skills say what nobody
+  watched ([#1725](https://github.com/Gharib89/skills/pull/1725),
+  [`a46b4df`](https://github.com/Gharib89/skills/commit/a46b4df4cb4d718d3a24dba9a4b1d1fc533a12a9))
+
+
 ## v0.55.1 (2026-11-23)
 
 ### Bug Fixes
