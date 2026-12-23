@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.55.0 (2026-12-23)
+
+### Features
+
+- **setup-skills**: The Claude reviewer templates run Opus 5.6
+  ([#1728](https://github.com/Gharib89/skills/pull/1728),
+  [`1639b8c`](https://github.com/Gharib89/skills/commit/1639b8c8f9710d09bf1c07e87c1982152760016e))
+
+
 ## v0.54.0 (2026-12-23)
 
 ### Features
