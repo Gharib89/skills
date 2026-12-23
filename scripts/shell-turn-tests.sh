@@ -9,16 +9,25 @@
 # nothing and is no failure. The selection runs through tests/run.sh, not the
 # files directly, because the runner is what puts the host stub in front of PATH.
 #
-#   scripts/shell-turn-tests.sh [--list] <file>...
+#   scripts/shell-turn-tests.sh [--list] <file.sh>...
 #
 # stdout: tests/run.sh's report; with --list, the selected files, one per line
 # exit: tests/run.sh's, 0 when nothing is selected, 2 when the repo root or the
-#       test files cannot be read (a grep error is never read as "nothing named")
+#       test files cannot be read (a grep error is never read as "nothing named"),
+#       or an argument is not a `.sh` path: a branch name such as `main` is a word
+#       in many tests, so its answer would be a wrong selection, not an empty one
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 
 list=''
 [ "${1:-}" = --list ] && { list=1; shift; }
+
+for f; do
+  case $f in
+    *.sh) ;;
+    *) printf 'not a .sh path: %s\n' "$f" >&2; exit 2 ;;
+  esac
+done
 
 selected=''
 for f; do
