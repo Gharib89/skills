@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.121.1 (2026-12-23)
+
+### Bug Fixes
+
+- **ship-run**: Start slow live runs after review round 1, keep image checks off the cheap tier
+  ([#1723](https://github.com/Gharib89/skills/pull/1723),
+  [`8165ce4`](https://github.com/Gharib89/skills/commit/8165ce4c89ae7e6687337a82d780d75f2cbc548c))
+
+
 ## v0.121.0 (2026-12-22)
 
 ### Features
