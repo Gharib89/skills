@@ -54,6 +54,14 @@ jobs:
     # its own step env: block shadows anything set further out.
     env:
       OTEL_RESOURCE_ATTRIBUTES: user.email=ahmed.gharib@itworx.com
+      # The reviewer runs Opus 5.6 here before the templates do (#1721). The
+      # action pinned below installs Claude Code 2.1.292, whose `opus` alias is
+      # 5.5; the alias is 5.6 from 2.1.354 on. 2.1.292 does not know 5.6, so
+      # left alone it sends effort `high` and assumes a 200k window. The `[1m]`
+      # suffix and the effort line keep the 1M window and `medium` that 5.5 ran
+      # with. Remove both lines when the pin installs 2.1.354 or later.
+      ANTHROPIC_DEFAULT_OPUS_MODEL: "claude-opus-5-6[1m]"
+      CLAUDE_CODE_EFFORT_LEVEL: medium
     # A hung round must not hold a runner: without this the job inherits the
     # host's six-hour default.
     timeout-minutes: 15
