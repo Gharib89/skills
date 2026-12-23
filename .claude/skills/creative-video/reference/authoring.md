@@ -33,6 +33,8 @@ What you write, all committed as the video's recipe:
 - `SPEC.md`: the stance's numbers, and one reason line per `hyperframes`
   banned default the concept uses.
 - `brand.json` and `brand/` (with a brand): [brand.md](brand.md).
+- `reference/` (when the person gave a sketch, screenshot or clip to follow):
+  its pictures ([look.md](look.md#a-reference-picture)).
 - `script.json`: the narration, scene by scene, each sentence's `cites`
   beside it ([voice.md](voice.md) holds its shape and the spoken-form rules).
   A scene is a stretch of narration that one
@@ -57,8 +59,9 @@ What you write, all committed as the video's recipe:
   chapters it holds sound only: a chapter renders without it, and its sound
   plays in the one mix of the whole video.
 - `project/assets/`: your media (recorded sounds, images, fonts).
-- `CREDITS.md` and `DELIVERY.md`, after the render (`render/credits.mjs`
-  writes `CREDITS.md`'s `## Voices` and `## Sound`).
+- `CREDITS.md`, after the render (`render/credits.mjs` writes its `## Voices`
+  and `## Sound`), and `DELIVERY.md`, which earlier steps add to and step 14
+  finishes ([look.md](look.md#the-delivery-note)).
 
 `support.json` is the support checker's own to write and fix.
 `claims.json` (the claims check) keeps the fix attempts and each sentence's
@@ -272,6 +275,9 @@ The gates stage, what each gate judges and how a failure is fixed are in
 [gates.md](gates.md).
 
 ## Render
+
+This is an offline render: frames are drawn one at a time, so nothing has to
+run in real time.
 
 ```
 node <skill>/scripts/render/render.mjs <run>

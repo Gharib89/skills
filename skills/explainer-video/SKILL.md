@@ -4,7 +4,7 @@ description: >-
   Make a narrated explainer video from a repo, document, page or topic. Use when
   asked for an explainer video, narration audio or a style profile.
 metadata:
-  version: 0.55.1
+  version: 0.56.0
 ---
 
 # explainer-video

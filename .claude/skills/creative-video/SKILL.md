@@ -5,7 +5,7 @@ description: >-
   Use when asked for a creative, animated, chaptered or branded video; an
   "explainer video" goes to `explainer-video`.
 metadata:
-  version: 0.27.0
+  version: 0.28.0
 ---
 
 # creative-video
@@ -123,8 +123,9 @@ contact sheet of every scene's key frames and describe each frame as a
 stranger would: what is the eye drawn to, what does it say without the
 narration. Hand the sheet to a fresh-eyes subagent that has not read your
 plan. Name every default that crept in, from the BANNED list or not, and fix
-it. Measure the sound you cannot hear: loudness, peaks, and that each effect
-lands on its picture. Say in your delivery note what was measured, not heard.
+it unless `SPEC.md` already says why it stays. Measure the sound you cannot
+hear: loudness, peaks, and that each effect lands on its picture. Say in your
+delivery note what was measured, not heard.
 
 ## Make a video
 
@@ -145,7 +146,9 @@ folder's files, timing, the word anchors, the pinned CLI and the render;
    run setup's steps first. The `hyperframes` and `media-use`
    skills must be installed (Composed skills, below). A brand named or
    material given (a logo, a site, a deck): run
-   [reference/brand.md](reference/brand.md)'s steps.
+   [reference/brand.md](reference/brand.md)'s steps. A sketch, screenshot or
+   clip of how the video should look or run:
+   [a reference picture](reference/look.md#a-reference-picture).
 3. **Sources.** Read [reference/sources.md](reference/sources.md) and run its
    steps, to the outline and the still-standing check.
 4. **Directions.** Write `<run>/DIRECTIONS.md`: three directions that differ
@@ -200,16 +203,11 @@ folder's files, timing, the word anchors, the pinned CLI and the render;
    marks.
    In chapters, author chapter 1's scenes only, its first frame drawing the
    chapter's title; the other chapters wait for step 11's approval.
-10. **Look: the stills review.** `node <skill>/scripts/hf.mjs <run> check
-    --json` until it reports no errors, then `node <skill>/scripts/hf.mjs
-    <run> snapshot --review --json`, and describe each frame as a stranger
-    would; with a brand, hold each logo against `brand.json`'s file, its
-    colours unchanged. Dispatch one subagent with
-    `<skill>/agents/stills-reviewer.md` as its prompt, `{sheets}` every path
-    in the output's `review.sheets`, `{notes}`
-    `<run>/.cache/review/stills-notes.md`, and nothing else from the run. Fix
-    every P0 and every default it or you named, fix each P1 or write in
-    `DELIVERY.md` why it stays, then snapshot what changed.
+10. **Look: the stills review.** Read [reference/look.md](reference/look.md)
+    and run [its review](reference/look.md#the-stills-review): the check, the
+    contact sheets, a fresh reviewer that sees only them, each note held
+    against its frame, every confirmed P0 fixed, and after a P0 fix one second
+    look by a new reviewer.
 11. **Storyboard.** Attended: read
     [reference/storyboard.md](reference/storyboard.md) and run its steps until
     `board apply` prints `board: approved`. That one look approval covers the
@@ -218,19 +216,16 @@ folder's files, timing, the word anchors, the pinned CLI and the render;
     **In chapters**, attended or not, once chapter 1 is approved (unattended:
     once step 10 is done), dispatch one subagent per remaining chapter, all in
     one turn, with `<skill>/agents/chapter-author.md` as its prompt, `{run}`,
-    `{skill}`, `{chapter}` its number and `{scenes}` its scene ids, then end
-    the turn. As each replies, run step 10 on its scenes: `hf.mjs <run> check
-    --json`, then `hf.mjs <run> snapshot --review --composition <id> --json`
-    once per scene, each `review.sheets` path going to the reviewer as
-    `{sheets}` (`--review` refuses `--range`, and without `--composition` it
-    reviews the whole film again). Attended, also write its scenes' `title` and
-    `notes` into `storyboard.json` (storyboard.md step 1), then build and post
-    the board again (storyboard.md steps 3 and 4) without waiting for an
-    answer: a comment that comes back is acted on as step 11 says. A change one
-    asks for outside its files is yours to make: nothing has rendered yet, so
-    one to the kit or an asset costs no extra render (step 13 estimates such a
-    change once chapters have rendered), and one to `over.html` changes only
-    the mix.
+    `{skill}`, `{chapter}` its number, `{scenes}` its scene ids and `{stills}`
+    [chapter 1's stills](reference/look.md#chapter-1s-stills), then end the
+    turn. As each replies, run step 10 on its scenes. Attended, also write its
+    scenes' `title` and `notes` into `storyboard.json` (storyboard.md step 1),
+    then build and post the board again (storyboard.md steps 3 and 4) without
+    waiting for an answer: a comment that comes back is acted on as step 11
+    says. A change one asks for outside its files is yours to make: nothing has
+    rendered yet, so one to the kit or an asset costs no extra render (step 13
+    estimates such a change once chapters have rendered), and one to `over.html`
+    changes only the mix.
 12. **Gates.** `node <skill>/scripts/gates/gates.mjs <run>`
     ([the gates](reference/gates.md)); on exit 1 fix what each `gate
     <name>: fail` line and its indented findings name, then run it again, at
@@ -262,16 +257,11 @@ folder's files, timing, the word anchors, the pinned CLI and the render;
 14. **Deliver.** Run `node <skill>/scripts/render/credits.mjs <run>` first:
     it writes `<run>/CREDITS.md`'s voices, sound and brand. Then add to it
     each source cited with its locators, and the faces outside the brand and
-    their licences. Write `<run>/DELIVERY.md` (the concept and why it was
-    picked; any brand, with what was fetched and from where, as `CREDITS.md`'s
-    `## Brand` lists it; what was measured, quoting the render's
-    `changed after`, `delivery` and `measured loudness` lines
-    and the gates' `warn` lines, and what was only
-    looked at; that the sound was measured, not heard, and each effect placed
-    on its event's word; any source updated or withdrawn; the weakest shot and
-    what you would change).
-    Reply with the `out/` path, the concept, the delivery lines and the
-    weakest shot.
+    their licences. Write `<run>/DELIVERY.md` as
+    [the delivery note](reference/look.md#the-delivery-note) says.
+    Reply with the `out/` path, the concept, the delivery lines, the weakest
+    shot, what is still weak by scene, and that nobody has watched the video
+    move or heard it, asking the person to.
 
 ## Setup
 

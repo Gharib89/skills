@@ -2,8 +2,11 @@
 
 A **brand** is a saved, named look the person can give a video: its colours,
 faces and logo. It is optional: run these steps only when the person names a
-brand or gives their own material (screenshots, a site, a PDF or PPTX deck, a
-video, a logo file). With no brand, the concept owns the whole look.
+brand or gives material that shows it (screenshots, a site, a PDF or PPTX deck,
+a video, a logo file). A sketch, screenshot or clip given for how the video
+should look or run is no brand: it is
+[a reference picture](look.md#a-reference-picture). With no brand, the concept
+owns the whole look.
 `<skill>` and `<run>` are as in [SKILL.md](../SKILL.md), and `brand` below is
 `node <skill>/scripts/brand/brand.mjs <run>`.
 

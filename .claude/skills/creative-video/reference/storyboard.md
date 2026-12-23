@@ -110,8 +110,9 @@ documents. Each version of the storyboard is a **board**, numbered from 1.
      from its note. The next build refuses a change to any other scene (its
      file or its narration), the kit, `over.html` or an asset it may use.
 
-   Then snapshot what changed as the stills review does (SKILL.md step 10),
-   and build again from step 3: the board comes back.
+   A new direction is a new set of scenes: run SKILL.md step 10 on it. After
+   any other change, snapshot what changed and look at each frame yourself,
+   with no new reviewer. Then build again from step 3: the board comes back.
 
 ## The render holds to the approval
 
