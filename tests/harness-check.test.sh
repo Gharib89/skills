@@ -311,4 +311,19 @@ run "$r" turn .claude/skills/x/a.mjs
 check "an installed skill's file is no new root without an Excluded: line" \
   '{"rung":"turn","verdict":"skipped","checks":{"turn":"skipped"}}' "$out"
 
+# An untracked package store of thousands of files: the rung reads its deadline
+# while it sorts them, before any check starts, and lists them in far less than
+# the 20 s a string grown path by path took (#1718).
+r=$(repo many "TURN_ROWS='$rows'")
+long=$(printf 'd%.0s' $(seq 1 120))
+mkdir -p "$r/store/$long"
+(cd "$r/store/$long" && seq 1 5000 | xargs touch)
+start=$(date +%s) # clock-exception: elapsed bound proving the list is built fast
+out=$(cd "$r" && CHECK_DEADLINE=1 PATH="$bin:$PATH" bash scripts/check.sh turn 2>/dev/null); rc=$?
+took=$(( $(date +%s) - start )) # clock-exception: elapsed bound proving the list is built fast
+check_rc "a change set too large for the deadline is over budget" 3 "$rc"
+check "and the answer counts the changed files" yes \
+  "$(grep -qE '"changed-files:50[0-9]+":"over-budget"' <<<"$out" && echo yes)"
+check "and 5,000 paths are listed in seconds" yes "$([ "$took" -lt 10 ] && echo yes)"
+
 finish
