@@ -23,7 +23,7 @@
     "creative-video": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "44cea5bca10de0ad9cb84815c929a23dd968c294fb81f50d7626dfa68005de23"
+      "computedHash": "c71d3cfccf9ca1dfbebeeada905f89fbdeb858c85e7d0091c9bfd6eb76cd8343"
     },
     "domain-modeling": {
       "source": "mattpocock/skills",
@@ -40,7 +40,7 @@
     "explainer-video": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "d78d8551386dc234c65625a47e6b92b419e9879e5aa7ad51fb0a7b3cf24c34ba"
+      "computedHash": "3347582d235069bfdb6847eb2dc4461525713f46ed7ebfad5e182192ead28642"
     },
     "find-docs": {
       "source": "upstash/context7",
