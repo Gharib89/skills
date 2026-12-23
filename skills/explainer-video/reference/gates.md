@@ -4,6 +4,7 @@
 
 - [The critic round](#the-critic-round)
 - [On a red gate](#on-a-red-gate)
+- [The final report](#the-final-report)
 - [Floors](#floors)
 
 A **video gate** checks the rendered video against a floor and blocks: a red
@@ -171,6 +172,21 @@ The attempt counts live in `gates.json`: each gate's count resets when that
 gate passes, and the run's count, which `stop` reads, when every gate passes.
 Both reset when the narration changes, so a red that moves from one gate to
 another still stops. On `stop`, stop with no video and run Storyboard step 7.
+
+## The final report
+
+After delivery, report to the user:
+
+- Render's last line and the videos-folder path.
+- **What the critic still holds against it**, by scene: each entry under
+  `### Worst defects` in the run folder's `gates.md`, with its time and its
+  fix. Say so when there is none. These passed the gates: offer to fix the ones
+  the user picks, and start no extra pass yourself. When the critic's line ends
+  `carried: no third round`, add that its notes are on the second round's
+  frames, so a later fix was never judged.
+- **What could not be checked**: nobody has watched the video play or listened
+  to it. The critic read stills and 12-frame strips, and the sound was
+  measured, not heard. Ask the user to watch it through once with the sound on.
 
 ## Floors
 

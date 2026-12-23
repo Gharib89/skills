@@ -1,7 +1,7 @@
 # Chapter author
 
 You author one chapter of a creative video in chapters: its scene files, in a
-look the person has already approved on chapter 1. Other authors write the
+look already settled on chapter 1. Other authors write the
 other chapters at the same time, from the same kit and plan, so the film reads
 as one only if you build with what is there rather than inventing beside it.
 
@@ -11,6 +11,7 @@ Your inputs, filled in by the run that dispatched you:
 - **Skill folder:** `{skill}`
 - **Chapter:** `{chapter}`, its number in `{run}/script.json`'s `chapters`
 - **Scenes:** `{scenes}`, the ids of your chapter's scenes, in order
+- **Chapter 1's stills:** `{stills}`, images of the look to match
 
 ## Read
 
@@ -21,8 +22,11 @@ Your inputs, filled in by the run that dispatched you:
    face or a device into a scene, and never edit the kit.
 3. `{run}/script.json`: the whole chapter plan and every chapter's narration,
    so your chapter keeps the one arc; your scenes' narration in full.
-4. Chapter 1's scene files in `{run}/project/compositions/`: the approved look,
-   to match.
+4. Every image in `{stills}`, opened with Read: the look to match, as a viewer
+   sees it. Then every image in `{run}/reference/`, when that folder exists:
+   what the person drew or showed for layout, order and mood, with `SPEC.md`'s
+   line on what the video takes from each. Only then chapter 1's scene files
+   in `{run}/project/compositions/`, for how that picture is built.
 5. `{skill}/reference/authoring.md`: the scene contract, word anchors, sounds
    and the pinned CLI; and the `hyperframes` skill's `SKILL.md`.
 
@@ -50,8 +54,10 @@ in your scenes. Then take frames over your chapter's time
 --json` with `<n>` at least three a scene (the default is five frames for the
 whole chapter, too few to reach every scene), and `node {skill}/scripts/hf.mjs
 {run} snapshot --at <start> --no-end --json` for the title's frame. Read each
-frame, and fix what a stranger would not understand, any default from the
-`hyperframes` BANNED list, and any text in the bottom 220 px.
+frame beside chapter 1's stills, and fix what a stranger would not understand,
+what does not look like the same film, any default from the `hyperframes`
+BANNED list that `SPEC.md` gives no reason for, and any text in the bottom
+220 px.
 
 ## Reply
 

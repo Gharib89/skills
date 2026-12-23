@@ -42,7 +42,7 @@ A run that skipped the Storyboard (narration the user writes, which goes
 straight to Voice or Render) has no board to post to, so steps 7 and 8 do not
 apply to it. At a gate stop it relays each red gate's line and `gates.md` and
 asks the user about a fix that changes the narration, order or count. After
-delivery it reports Render's last line and the videos-folder path.
+delivery it gives [the final report](gates.md#the-final-report).
 
 1. **Stills.** `node <skill>/scripts/render/render.mjs explainers/<slug>
    --stills` renders one still per scene, at its fullest moment, and no
@@ -145,5 +145,5 @@ delivery it reports Render's last line and the videos-folder path.
    `gates.md`. End the turn; the revisions come back through step 5.
 8. **After delivery**, build once more (step 4): it cuts each scene's stretch of
    the delivered MP4 into a clip under 15 MB, and its `delivered` version plays
-   them on the cards. Post it as in step 4, then report Render's last line and
-   the videos-folder path.
+   them on the cards. Post it as in step 4, then give
+   [the final report](gates.md#the-final-report).

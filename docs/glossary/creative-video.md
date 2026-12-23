@@ -55,7 +55,7 @@ Anything drawn on screen that makes no claim of its own: a metaphor's props, a s
 _Avoid_: decoration, decorative number, prop
 
 **Stills review**:
-A fresh subagent's read of a creative video's contact sheets before the full render, given the sheets and nothing of the plan: what a stranger sees in each frame, the defaults it spots, and notes ranked P0 and P1. It gives no score.
+A fresh subagent's read of a creative video's contact sheets before the full render, given the sheets and nothing of the plan: what a stranger sees in each frame, the defaults it spots, and notes ranked P0 and P1. It gives no score. After any P0 fix, one **second look** follows: a new subagent reads the changed scenes' sheets the same way, once.
 _Avoid_: critic (the gate that blocks on hard failures), QA pass
 
 **Storyboard**:
