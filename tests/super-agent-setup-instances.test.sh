@@ -52,7 +52,7 @@ check "no provider gets a models map or a route allowance: the routes table name
   "$(jq -c '[.providers[] | select(has("models") or has("route"))]' <<<"$f")"
 check "a table model no instance of its driver lists is warned about, once, naming its rows" \
   'routes: claude-fable-5-2 (research): no claude instance lists it' "$(jq -r '.warnings[] | select(contains("claude-fable"))' <<<"$out")"
-check "a model the instances list is not" 0 "$(jq '[.warnings[] | select(contains("claude-opus-5-5"))] | length' <<<"$out")"
+check "a model the instances list is not" 0 "$(jq '[.warnings[] | select(contains("claude-opus-5-6"))] | length' <<<"$out")"
 check "its quota was read through agy" available "$(jq -r .providers.pi.status <<<"$f")"
 check "the proposal lists each instance with driver, quota source and auth result" \
   'claudeAgent|claude|the default account|failed claudeAgent_b|claude|CLAUDE_CONFIG_DIR=/acct/b|ok pi|pi|the caller'"'"'s own account|unknown' \

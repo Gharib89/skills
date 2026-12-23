@@ -10,18 +10,9 @@ inst() {
 }
 quotas() { jq -cn --argjson p "$(jq -cs 'add' <<<"$*")" '{providers: $p}' > "$tmp/q.json"; }
 
-# The routes table setup writes (setup.sh), for a fleet fixture.
-sa_routes_default='{"schema": 1,
- "code": {"XS": [{"driver": "claude", "model": "claude-sonnet-5-5", "effort": "medium"}],
-          "S": [{"driver": "claude", "model": "claude-sonnet-5-5", "effort": "medium"}],
-          "M": [{"driver": "claude", "model": "claude-opus-5-5", "effort": "medium"}],
-          "L": [{"driver": "claude", "model": "claude-opus-5-5", "effort": "high"}],
-          "XL": [{"driver": "claude", "model": "claude-opus-5-5", "effort": "high"}]},
- "triage": [{"driver": "claude", "model": "claude-opus-5-5", "effort": "medium"}],
- "research": [{"driver": "claude", "model": "claude-fable-5-2", "effort": "medium"}, {"driver": "codex", "model": "gpt-6.2-astra", "effort": null}],
- "review": [{"driver": "codex", "model": "gpt-6.2-sol", "effort": null}, {"driver": "claude", "model": "claude-opus-5-5", "effort": "medium"}],
- "text": [{"driver": "agy", "model": "gemini-3.8-flash-medium", "effort": null}, {"driver": "codex", "model": "gpt-6-luna", "effort": "low"}, {"driver": "claude", "model": "claude-haiku-5-5", "effort": null}],
- "design": [{"driver": "claude", "model": "claude-opus-5-5", "effort": "high"}, {"driver": "codex", "model": "gpt-6.2-astra", "effort": null}]}'
+# The routes table setup writes, read from the piece that writes it so the two cannot drift.
+sa_routes_default=$(existing='{}' merged='{}' rows='[]' driver_jq='def driver: .driver;'
+  source skills/super-agent/scripts/setup.d/routes.sh && merge_routes && jq -ce .routes <<<"$merged") || exit 2
 
 # routes_fleet [<routes json>]: $tmp/fleet.json holding only a routes table, the default one when none is given
 routes_fleet() { jq -n --argjson r "${1:-$sa_routes_default}" '{routes: $r}' > "$tmp/fleet.json"; }

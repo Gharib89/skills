@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.71.0 (2026-12-23)
+
+### Features
+
+- **super-agent**: Route work to Opus 5.6 and Sonnet 5.6 by default
+  ([#1722](https://github.com/Gharib89/skills/pull/1722),
+  [`924ea8d`](https://github.com/Gharib89/skills/commit/924ea8df19a57301dcabe3e55f9cc0b135e1240a))
+
+
 ## v0.70.2 (2026-12-22)
 
 ### Bug Fixes

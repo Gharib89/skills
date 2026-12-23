@@ -36,7 +36,7 @@ check "the title names the task" "task research-x" "$(jq -r .args.title <<<"$out
 check "a repo task gets a worktree on task/<slug> from the default branch" \
   '{"type":"worktree","baseRef":"main","branch":"task/research-x","startFromOrigin":true}' "$(jq -c .args.workspaceStrategy <<<"$out")"
 check "and needs its project id" '["projectId"]' "$(jq -c .needs <<<"$out")"
-check "a code task is routed as an M" '{"instanceId":"claudeAgent","model":"claude-opus-5-5","options":[{"id":"effort","value":"medium"}]}' "$(jq -c .args.modelSelection <<<"$out")"
+check "a code task is routed as an M" '{"instanceId":"claudeAgent","model":"claude-opus-5-6","options":[{"id":"effort","value":"medium"}]}' "$(jq -c .args.modelSelection <<<"$out")"
 check "its record carries the job and who routed it" 'code route false' "$(jq -r '.record | "\(.job) \(.routed) \(has("route_reason"))"' <<<"$out")"
 check "the record is a task entry of the repo" \
   '{"key":"task:research-x","kind":"task","machine":"home","environment_id":null,"repo":"acme/widgets","branch":"task/research-x","interactive":false}' \
@@ -123,7 +123,7 @@ T deploy-y --ask "Deploy the dashboard" --out "$out_f" >/dev/null
 sa_thread th-y running 0 0 '' ''
 bash "$s/launch.sh" record --launch "$out_f" --thread th-y --ledger "$led" >/dev/null
 out=$(T deploy-y --ask "Deploy the dashboard" --raise 1 --out "$out_f")
-check "a code task's --raise climbs a rung" 'claude-opus-5-5 high' "$(jq -r '"\(.record.model) \(.record.effort)"' <<<"$out")"
+check "a code task's --raise climbs a rung" 'claude-opus-5-6 high' "$(jq -r '"\(.record.model) \(.record.effort)"' <<<"$out")"
 sa_thread th-y2 running 0 0 '' ''
 out=$(bash "$s/launch.sh" record --launch "$out_f" --thread th-y2 --ledger "$led" --rethread); rc=$?
 check_rc "a scratch task rethreads too" 0 "$rc"
@@ -158,7 +158,7 @@ check "and records nothing" absent "$([ -e "$led" ] && echo present || echo abse
 check "a --job that is no job kind is a usage error" 2 "$(T j1 --ask x --job poem >/dev/null 2>&1; echo $?)"
 out=$(T r1 --ask "Review the plan" --job review --out "$out_f"); rc=$?
 check_rc "a review task with no codex instance launches on the row's next entry" 0 "$rc"
-check "on Opus medium" '{"instanceId":"claudeAgent","model":"claude-opus-5-5","options":[{"id":"effort","value":"medium"}]}' "$(jq -c .args.modelSelection <<<"$out")"
+check "on Opus medium" '{"instanceId":"claudeAgent","model":"claude-opus-5-6","options":[{"id":"effort","value":"medium"}]}' "$(jq -c .args.modelSelection <<<"$out")"
 check "its record carries the fallback's reason" 'review route codex: no instance in the quota read' "$(jq -r '.record | "\(.job) \(.routed) \(.route_reason)"' <<<"$out")"
 check "and so does the ledger entry it wrote" 'review route codex: no instance in the quota read' \
   "$(bash "$s/ledger.sh" --ledger "$led" get task:r1 | jq -r '"\(.job) \(.routed) \(.route_reason)"')"

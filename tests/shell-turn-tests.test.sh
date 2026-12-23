@@ -48,6 +48,12 @@ unnamed=zz-unnamed-$$.sh
 check "a file no test names selects nothing" "" "$(sel scripts/$unnamed)"
 check_rc "a file no test names is no failure" 0 "$(bash scripts/shell-turn-tests.sh scripts/$unnamed >/dev/null 2>&1; echo $?)"
 
+# `main` is a word in many tests, so a branch name must be refused, not matched.
+check "a branch name is refused by name, selecting nothing" "not a .sh path: main" "$(sel main)"
+check_rc "a branch name is a usage error" 2 "$(sel main >/dev/null; echo $?)"
+check "a bad argument after a good one is refused too" "not a .sh path: docs/x.md" \
+  "$(sel scripts/token-limit-check.sh docs/x.md)"
+
 # Only the runner's own lines: a selected test may print a `skipped` line of its
 # own (token-limit does without prek), which is no part of the claim.
 out=$(bash scripts/shell-turn-tests.sh tests/token-limit.test.sh 2>&1 | grep -E '^(ok|FAIL) |^[0-9]+ passed')

@@ -67,7 +67,7 @@ check "an item is its id and its text, a group joined" "- **A1** alpha one (a.md
 check "an empty section reads None." "None." "$(sed -n '/^### Only Codex/,/^###/p' <<<"$body" | grep -c '^None\.' | sed 's/1/None./')"
 check "the raw reads sit in a details block" "1 1" "$(echo "$(grep -c '<details><summary>Raw reads</summary>' <<<"$body") $(grep -c '</details>' <<<"$body")")"
 check "the answer names the view, its place and the counts" '{"view":1,"key":"acme/widgets:docs/adr/0009-x.md","where":"https://github.com/acme/widgets/issues/4#issuecomment-1001","one_view":null,"points":{"shared":1,"only_A":1,"only_B":0,"disagree":1},"trial":true}' "$(jq -c . <<<"$out")"
-check "the view line holds the readers, the ids and the section of each" "Claude claude claude-opus-5-5 Codex codex gpt-6.2-astra shared only_A disagree" \
+check "the view line holds the readers, the ids and the section of each" "Claude claude claude-opus-5-6 Codex codex gpt-6.2-astra shared only_A disagree" \
   "$(tail -1 "$table" | jq -r '[.readers.A.vendor, .readers.A.instance, .readers.A.model, .readers.B.vendor, .readers.B.instance, .readers.B.model, .ids.B1, .ids.A2, .ids.B2] | join(" ")')"
 check "the files are beside the ledger" "1 1 1 1" "$(cd "$state/second-views/1" && echo "$(ls A.json | wc -l) $(ls B.json | wc -l) $(ls comparison.md | wc -l) $(ls input.txt | wc -l)" | tr -s ' ')"
 check "status prints the ledger entry once under Finished" 1 "$(bash "$s/status.sh" --ledger "$led" | jq -r .block | grep -c '^Finished (1): task:second-view-1: Second view on ADR 0009: 3 points https://github.com/acme/widgets/issues/4#issuecomment-1001')"

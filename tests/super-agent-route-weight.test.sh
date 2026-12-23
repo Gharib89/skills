@@ -56,12 +56,12 @@ quotas "$(inst a claude 0.04 ok "$(b5 0.05 0.04)")" "$(inst b claude 0.9 ok "$(b
 res=$(R --job code --size S --quota "$tmp/q.json"); rc=$?
 check_rc "every candidate skipped still answers, exit 0" 0 "$rc"
 check "with no instance and both reasons" "null no instance can launch: a weekly under the weekly reserve 0.05, b 5 hour bucket under the 5 hour floor 0.1" "$(w <<<"$res")"
-check "and the row's first entry, no ask" "claude-sonnet-5-5 medium ask=false" "$(tier <<<"$res")"
+check "and the row's first entry, no ask" "claude-sonnet-5-6 medium ask=false" "$(tier <<<"$res")"
 quotas "$(inst a claude null ok '{"buckets":[]}')" "$(inst b claude 0.5 ok "$(b5 0.5 0.5)")"
 check "an instance with no measured bucket is never skipped on a floor" b "$(R --job code --size S --quota "$tmp/q.json" | jq -r .instance_id)"
 unknown
 res=$(R --job code --size S --raise 1 --quota "$tmp/q.json")
-check "an unknown quota is on pace: it routes, and a raise goes out unasked" "claude claude-opus-5-5 medium ask=false" "$(jq -r '"\(.instance_id) \(.tier.model) \(.tier.effort) ask=\(.ask)"' <<<"$res")"
+check "an unknown quota is on pace: it routes, and a raise goes out unasked" "claude claude-opus-5-6 medium ask=false" "$(jq -r '"\(.instance_id) \(.tier.model) \(.tier.effort) ask=\(.ask)"' <<<"$res")"
 
 quotas "$(inst a claude 0.05 ok "$(b5 0.9 0.05)")"
 check "a weekly bucket exactly at the reserve is not under it" a "$(R --job code --size S --quota "$tmp/q.json" | jq -r .instance_id)"
