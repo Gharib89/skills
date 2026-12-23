@@ -73,8 +73,10 @@ image paths:
 - **Attended:** the stills the person approved. In the approved
   `<run>/board/<n>.json`, take `stills.in`, `stills.key` and `stills.out` of
   each entry of `scenes`, each path relative to `<run>/board/`.
-- **Unattended:** chapter 1's copied review sheets, with the second look's in
-  place of the first's for each scene it covered.
+- **Unattended:** chapter 1's review sheets, as it stands once its review is
+  over. When anything was fixed after a sheet was taken, take the sheets again
+  (step 2 of the review, no reviewer) and list only the new ones: an older
+  sheet still shows the fault.
 
 ## The delivery note
 

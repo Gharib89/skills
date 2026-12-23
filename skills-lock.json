@@ -23,7 +23,7 @@
     "creative-video": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "c71d3cfccf9ca1dfbebeeada905f89fbdeb858c85e7d0091c9bfd6eb76cd8343"
+      "computedHash": "e0785031a3454c0779750738218e2b508527f39ba5072b1dfdfd8b29e9c4a905"
     },
     "domain-modeling": {
       "source": "mattpocock/skills",
