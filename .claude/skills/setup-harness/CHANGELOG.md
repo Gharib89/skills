@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.20.1 (2026-12-23)
+
+### Bug Fixes
+
+- **setup-harness**: The Stop hook answers inside its budget and checks every worktree the session
+  edited ([#1727](https://github.com/Gharib89/skills/pull/1727),
+  [`5540ccd`](https://github.com/Gharib89/skills/commit/5540ccd683254588b61916b0f35f798cee059c5e))
+
+
 ## v0.20.0 (2026-12-23)
 
 ### Features
