@@ -8,6 +8,7 @@
 # fake (tests/host-fake.sh) in a throwaway repo whose origin names GitHub and
 # whose pushes land in a local bare repo, so "no create" is read off the fake's
 # calls log: the fake has no create function at all.
+# Turn check: names open-pr.sh, whose fixture lives in tests/open-pr-lib.sh.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh

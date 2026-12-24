@@ -18,8 +18,9 @@ ship_unfenced_lines() { # ship_unfenced_lines [<file>]
 # ship_unfenced <text>: <text> through ship_unfenced_lines, an open fence
 # admitted. What is left is the text a closing test reads: a "Closes #n" inside
 # a fence is example text, not a claim.
-# Any other failure is awk's own, and returned: no text was read.
-ship_unfenced() { ship_unfenced_lines <<<"$1" || [ $? -eq 1 ]; } # ship_unfenced <text>
+# Any other failure is awk's own, and returned: no text was read. A pipe, not a
+# here-string: one Bash cannot write to its temp file also answers 1.
+ship_unfenced() { printf '%s\n' "$1" | ship_unfenced_lines || [ $? -eq 1 ]; } # ship_unfenced <text>
 
 # Closing-keyword test, the same on both hosts: does <body> claim to close
 # <issue>? Fenced blocks and inline code come out first (a PR quoting
@@ -164,7 +165,8 @@ ship_body_replace_section() { # ship_body_replace_section <body> <section> <body
 #
 # Unlike a section, a preamble is always present: a body that opens on its first
 # heading has an empty one, and the content is placed above that heading. So
-# there is no created case and no exit-1 answer.
+# there is no created case and no exit-1 answer; exit 2 is a closing line that
+# could not be read, and nothing is printed.
 #
 # A closing line the OLD preamble carried and the new content does not is
 # carried over, last, where `open-pr` puts it. `open-pr` places it above the
@@ -182,14 +184,14 @@ ship_body_replace_section() { # ship_body_replace_section <body> <section> <body
 # the carried line is appended to it first, and rather than `-v`, which decodes
 # backslash escapes in its value the way it did to a `--section` name.
 ship_body_replace_preamble() { # ship_body_replace_preamble <body> <body-file>
-  local content carried pre
+  local content carried pre own
   content=$(cat "$2")
   pre=$(awk "$SHIP_AWK_FENCE"'
     { inert = ship_inert($0) }
     !inert && /^## / { exit }
     { print }' <<<"$1")
-  carried=$(ship_body_closing_line "$pre")
-  if [ -n "$carried" ] && [ -z "$(ship_body_closing_line "$content")" ]; then
+  carried=$(ship_body_closing_line "$pre") && own=$(ship_body_closing_line "$content") || return 2
+  if [ -n "$carried" ] && [ -z "$own" ]; then
     if [ -n "$content" ]; then content=$(printf '%s\n\n%s' "$content" "$carried")
     else content=$carried
     fi

@@ -152,4 +152,11 @@ check "a heading inside a record does not end the preamble" \
   "$(printf 'a shape\nand its caption\n\nCloses #76\n\n## Summary\n\ns')" \
   "$(ship_body_replace_preamble "$(printf 'Closes #76\n\n<details>\n\n## Old\n\n</details>\n\n## Summary\n\ns')" "$new")"
 
+# A closing line that could not be read is not one the preamble lacks: the
+# rewrite stops, where going on would drop the PR's link.
+body=$(printf 'Closes #76\n\n## Summary\n\ns')
+out=$(ship_unfenced() { return 2; }; ship_body_replace_preamble "$body" "$new"); rc=$?
+check_rc "an unread closing line fails the rewrite" 2 "$rc"
+check "and prints no body" '' "$out"
+
 finish

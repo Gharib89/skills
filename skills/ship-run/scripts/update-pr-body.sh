@@ -141,7 +141,8 @@ body=$(host_pr_get "$pr" | jq -r .body) || ship_tooling "cannot read PR $pr"
 new=$(mktemp); trap 'rm -f "$new"' EXIT
 edits='[]'
 if [ "$preamble" = true ]; then
-  ship_body_replace_preamble "$body" "${files[0]}" > "$new"
+  ship_body_replace_preamble "$body" "${files[0]}" > "$new" \
+    || ship_tooling "cannot read the closing lines of PR $pr's preamble"
   edits='[{"section": null, "preamble": true, "replaced": true, "created": false}]'
 else
   current=$body

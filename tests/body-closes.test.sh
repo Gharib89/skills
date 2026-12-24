@@ -50,5 +50,8 @@ check "claims: a body that does not" 1 "$(claims 'Part of #74' 74)"
 check "claims: an open fence is read, not a failure" 1 "$(claims $'```\nCloses #74' 74)"
 check "claims: awk failing" 2 "$(awk() { return 2; }; claims 'Closes #74' 74)"
 check "closing line: awk failing is no empty answer" 2 "$(awk() { return 2; }; ship_body_closing_line 'Closes #74' >/dev/null; echo $?)"
+# No temp file stands between the body and awk: a full disk would read as "no".
+big="Closes #74"$'\n'$(printf '%090000d' 0)
+check "claims: no temp file can be written" 0 "$(trap '' XFSZ; ulimit -f 0; claims "$big" 74)"
 
 finish

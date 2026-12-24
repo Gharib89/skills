@@ -115,16 +115,17 @@ for b in '' $'Part of #74\n\n`Closes #866`' $'Closes #74\n\nAlso fixes #12'; do
 done
 
 # --- usage errors, before any host call --------------------------------------
-usage_case() { # <label> <args...>
-  local label=$1 rc out; shift
+takes="--closes takes the number of the sub-issue"
+usage_case() { # <label> <error prefix> <args...>
+  local label=$1 want=$2 rc out; shift 2
   reset; out=$(m "$@"); rc=$?
   check_rc "$label is a usage error" 2 "$rc"
-  check "$label is refused over the flag" yes "$(e=$(jq -r .error <<<"$out"); [[ $e == *--closes* ]] && echo yes || echo "$e")"
+  check "$label names what is wrong" yes "$(e=$(jq -r .error <<<"$out"); [[ $e == "$want"* ]] && echo yes || echo "$e")"
   check "$label makes no host call" none "$([ -s "$SHIP_FAKE/calls" ] && echo called || echo none)"
 }
-usage_case "--closes on a none run" 7 none "$A" --run t --closes 866
-usage_case "--closes with the run's own issue" 7 74 "$A" --closes 74
-usage_case "--closes with a word" 7 74 "$A" --closes sub
-usage_case "--closes with no value" 7 74 "$A" --closes
+usage_case "--closes on a none run" "$takes" 7 none "$A" --run t --closes 866
+usage_case "--closes with the run's own issue" "$takes" 7 74 "$A" --closes 74
+usage_case "--closes with a word" "$takes" 7 74 "$A" --closes sub
+usage_case "--closes with no value" "usage: " 7 74 "$A" --closes
 
 finish

@@ -103,23 +103,24 @@ check "and names both failures" "PR #12 body does not close #866 and closes #74,
   "$(jq -r .error <<<"$out")"
 
 # --- usage errors, before any host call --------------------------------------
-usage_case() { # <label> <args...>
-  local label=$1 rc out; shift
+takes="--closes takes the number of the sub-issue"
+usage_case() { # <label> <error prefix> <args...>
+  local label=$1 want=$2 rc out; shift 2
   reset; out=$(run "$@"); rc=$?
   check_rc "$label is a usage error" 2 "$rc"
-  check "$label is refused over the flag" yes "$(e=$(jq -r .error <<<"$out"); [[ $e == *--closes* ]] && echo yes || echo "$e")"
+  check "$label names what is wrong" yes "$(e=$(jq -r .error <<<"$out"); [[ $e == "$want"* ]] && echo yes || echo "$e")"
   check "$label makes no host call" none "$(hosted)"
   check "$label pushes nothing" none "$(pushed)"
 }
 body $'Closes #866\n\n## Summary'
 c=(--title "fix: a thing" --body-file "$work/body.md")
-usage_case "--closes on a none run" none "${c[@]}" --closes 866
-usage_case "--closes with the run's own issue" 74 "${c[@]}" --closes 74
-usage_case "--closes with the run's own issue zero-padded" 74 "${c[@]}" --closes 074
-usage_case "--closes with a word" 74 "${c[@]}" --closes sub
-usage_case "--closes with no value" 74 "${c[@]}" --closes
-usage_case "--closes under --verify with the run's own issue" 74 --verify --closes 74
-usage_case "--closes under --rework" 74 --rework --closes 866
-usage_case "--closes before --rework" 74 --closes 866 --rework
+usage_case "--closes on a none run" "$takes" none "${c[@]}" --closes 866
+usage_case "--closes with the run's own issue" "$takes" 74 "${c[@]}" --closes 74
+usage_case "--closes with the run's own issue zero-padded" "$takes" 74 "${c[@]}" --closes 074
+usage_case "--closes with a word" "$takes" 74 "${c[@]}" --closes sub
+usage_case "--closes with no value" "usage: " 74 "${c[@]}" --closes
+usage_case "--closes under --verify with the run's own issue" "$takes" 74 --verify --closes 74
+usage_case "--closes under --rework" "usage: " 74 --rework --closes 866
+usage_case "--closes before --rework" "usage: " 74 --closes 866 --rework
 
 finish
