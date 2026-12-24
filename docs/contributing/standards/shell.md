@@ -37,9 +37,9 @@ exceptions bound these rules.
   A second: `update-skills`' `heads` reads GitHub's public REST API with `curl`,
   whatever the checkout's host, because the upstreams it reads are GitHub repos
   and an Azure DevOps checkout has no GitHub adapter or credentials to route
-  through. A third: `scripts/check-pr-body.sh` reads closed issues' titles with
-  `gh` as printed evidence, which decides nothing, and it runs in the
-  `bump-guard` leg, which loads no adapter. A fourth:
+  through. A third: `scripts/check-pr-body.sh` reads the title of each issue the
+  body closes with `gh`, as printed evidence, which decides nothing, and it runs
+  in the `bump-guard` leg, which loads no adapter. A fourth:
   `.github/workflows/upstream-drift.yml` finds, files and comments on the drift
   issue with `gh`, because `file-issue` takes one label where the drift issue
   carries four, and `comment-issue`'s create-then-verify reads `GET /user`,

@@ -119,7 +119,7 @@ if [ "$mode" = create ]; then
     ship_fail "body closes #$n, the run's own issue, which stays open under --closes $closes: reword it, prose such as \"closed #$n\" included"
   fi
   if [ -n "$closes" ] && ship_title_claims "$title" "$n"; then
-    ship_fail "title closes #$n, the run's own issue, which stays open under --closes $closes: reword it, since backticks do not shield a title"
+    ship_fail "title closes #$n, the run's own issue, which stays open under --closes $closes: reword it (backticks do not shield a keyword there)"
   fi
   ship_require_no_trigger "$file"
   ship_require_body_check "$file"
@@ -162,7 +162,7 @@ if [ "$mode" = verify ]; then
     fi
     [ -z "$fails" ] || ship_fail "PR #$num body $fails"
     if [ -n "$closes" ] && ship_title_claims "$(jq -r '.title // ""' <<<"$pr")" "$n"; then
-      ship_fail "PR #$num title closes #$n, the run's own issue, which stays open: reword it with update-pr-title, since backticks do not shield a title"
+      ship_fail "PR #$num title closes #$n, the run's own issue, which stays open: reword it with update-pr-title (backticks do not shield a keyword there)"
     fi
   fi
   ship_pr_readback "$pr" | jq -ce --argjson a "$answer" '. + $a' || ship_tooling "cannot read back PR #$num"
