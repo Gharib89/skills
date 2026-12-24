@@ -239,14 +239,17 @@ done
 run "$r" full --skip deps:app
 check "a root's skip is accepted while it is not installed" \
   '{"rung":"full","verdict":"pass","checks":{"deps:app":"skipped","runner":"pass","typecheck:api":"pass","tests:api":"pass","tests:web":"pass","typecheck:docs":"pass","build":"pass","e2e":"pass"}}' "$out"
+# The skipped install left its "never passed" mark, which would reinstall.
 touch "$r/installed"; rm -rf "$r/.git/check-deps"
-: > "$ARGS_LOG"
 run "$r" full --skip deps:app
 check "a root's skip is accepted once it is installed" \
   '{"rung":"full","verdict":"pass","checks":{"runner":"pass","typecheck:api":"pass","tests:api":"pass","tests:web":"pass","typecheck:docs":"pass","build":"pass","e2e":"pass"}}' "$out"
-run "$r" full --skip runner --skip typecheck:api --skip tests:web --skip e2e
+run "$r" full --skip runner --skip typecheck:api --skip tests:api --skip tests:web \
+  --skip typecheck:docs --skip build --skip e2e
 check "every other declared name is accepted" \
-  '{"rung":"full","verdict":"pass","checks":{"runner":"skipped","typecheck:api":"skipped","tests:api":"pass","tests:web":"skipped","typecheck:docs":"pass","build":"pass","e2e":"skipped"}}' "$out"
+  '{"rung":"full","verdict":"skipped","checks":{"runner":"skipped","typecheck:api":"skipped","tests:api":"skipped","tests:web":"skipped","typecheck:docs":"skipped","build":"skipped","e2e":"skipped"}}' "$out"
+out=$(cd "$r" && CLAUDE_CODE_REMOTE=true PATH="$bin:$PATH" bash scripts/check.sh full --skip e2e 2>/dev/null); rc=$?
+check_rc "a LOCAL_ONLY row's skip is accepted in the cloud" 0 "$rc"
 
 # Under an exported CDPATH holding a same-named directory, a member's commands
 # still run in the member's own directory (#554).
