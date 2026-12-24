@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.123.0 (2026-12-24)
+
+### Features
+
+- **ship-run**: Run-file note refuses a section its readers do not know
+  ([#1735](https://github.com/Gharib89/skills/pull/1735),
+  [`e5a46d1`](https://github.com/Gharib89/skills/commit/e5a46d193998c0d113a66121659a34b8b92222e7))
+
+
 ## v0.122.0 (2026-12-23)
 
 ### Features

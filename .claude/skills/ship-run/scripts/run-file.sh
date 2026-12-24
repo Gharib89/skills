@@ -181,8 +181,11 @@
 #   tasks: {run_file, self_review_cap, subagent_limit, tasks: [{phase, item, mirror[, read]}]}
 #   summary: {run_file, ...}, the fields its lib header lists
 #   note: {run_file, section, line}, or {run_file, notes[]} of {section, line}
-#     for several pairs, written all or none; its lib header says which lines
-#     it refuses
+#     for several pairs, written all or none. <section> is one of `Deviations
+#     log`, `Evidence`, `Criteria`, `Verification results`, `Verification`,
+#     `Direct calls`, `Subagents`, `Audit`, `Local gate`, `Merge admission`,
+#     `Grade`, `Design and plan`, `Audit gate` or `Ship notes`, and note refuses
+#     any other (exit 1); its lib header says which lines it refuses
 #   gate record: {run_file, head, verdict}
 #   gate read: {run_file, verdict, head, gates, current, behind}; gates is null
 #     for a record made without one; behind is null where git cannot count the

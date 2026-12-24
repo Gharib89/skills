@@ -31,9 +31,9 @@ check "a second line follows the first" $'Round: self-review 1: clean\nStop: sel
 check "the next section is untouched" "## Zeta" "$(tail -n 1 "$rf")"
 
 # A section the record lacks is created at the end.
-note 'Review notes' 'Round: self-review: report at scratch/standards/standards-report.md' --file "$rf"
+note 'Ship notes' 'Round: self-review: report at scratch/standards/standards-report.md' --file "$rf"
 check_rc "a missing section is created" 0 "$status"
-check "the heading and the line close the file" $'## Review notes\n\nRound: self-review: report at scratch/standards/standards-report.md' "$(tail -n 3 "$rf")"
+check "the heading and the line close the file" $'## Ship notes\n\nRound: self-review: report at scratch/standards/standards-report.md' "$(tail -n 3 "$rf")"
 
 # Malformed calls are the usage error, and the record stays as it was.
 before=$(cat "$rf")
@@ -127,5 +127,44 @@ check_rc "a record changed meanwhile refuses the note" 1 "$status"
 check "and keeps the other call's line, not this one" 'Ship-note: concurrent' "$(tail -n 1 "$rf")"
 check "no working copy is left beside the record" run.md "$(ls "$(dirname "$rf")")"
 
+# A section ship-run does not know is refused (#1733): a near miss would exit 0
+# and drop the line from the merge summary.
+known=('Deviations log' Evidence Criteria 'Verification results' Verification 'Direct calls' Subagents Audit 'Local gate' 'Merge admission' Grade 'Design and plan' 'Audit gate' 'Ship notes')
+accepted=$(IFS=,; printf '%s' "${known[*]}")
+accepted=${accepted//,/, }
+printf '\n## Deviations\n\nalready here\n' >> "$rf"
+before=$(cat "$rf"; echo x)
+for sect in Deviations 'deviations log' Criteria-dummy evidence ' Evidence' 'Review notes'; do
+  note "$sect" 'a line' --file "$rf"
+  check_rc "note '$sect' is refused" 1 "$status"
+  check "the refusal of '$sect' names it and the accepted sections" "unknown section \`$sect\`, nothing written: a section is one of $accepted" "$(jq -r .error <<<"$out")"
+done
+note Deviations 'Stop: self-review: tree unchanged' --file "$rf"
+check_rc "a tagged line under an unknown section is refused" 1 "$status"
+note Evidence 'fine' Deviations 'x' --file "$rf"
+check_rc "a known section then an unknown one is refused" 1 "$status"
+note Deviations 'x' Evidence 'fine' --file "$rf"
+check_rc "an unknown section then a known one is refused" 1 "$status"
+check "no unknown section touched the record" "$before" "$(cat "$rf"; echo x)"
+
+# Every known name is accepted, in a record that lacks the section and in one
+# that has it; trailing whitespace names the same section.
+for sect in "${known[@]}"; do
+  one=$T/one.md
+  printf '# ship run\n' > "$one"
+  note "$sect" 'first' --file "$one"
+  check_rc "note '$sect' creates the section" 0 "$status"
+  note "$sect " 'second' --file "$one"
+  check_rc "note '$sect' with a trailing space appends to it" 0 "$status"
+  check "'$sect' has one heading" 1 "$(grep -c '^## ' "$one")"
+  check "'$sect' holds both lines" 2 "$(grep -cE 'first$|second$' "$one")"
+  check "'$sect' answers without the trailing space" "$sect" "$(jq -r .section <<<"$out")"
+done
+
+help=$(bash "$m" --help | sed 's/^# *//' | tr '\n' ' ' | tr -s ' ')
+for sect in "${known[@]}"; do
+  check "--help lists $sect" yes "$(grep -qF "\`$sect\`" <<<"$help" && echo yes || echo no)"
+done
+check "--help says any other name is refused" yes "$(grep -qF 'note refuses any other' <<<"$help" && echo yes || echo no)"
 check "--help documents the verb and both its answers" "2" "$(bash "$m" --help | grep -c -e 'note <section> <line> \[<section> <line>\]' -e 'note: {run_file, section, line}, or {run_file, notes\[\]}')"
 finish

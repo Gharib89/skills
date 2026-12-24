@@ -73,7 +73,7 @@ run note 'Deviations log' 'took B over A' 'Deviations log' 'dropped C' \
   Evidence 'Stop: codex: cap at abcdef0' Evidence "Past-cap: codex: tree unchanged at abcdef0: local review $T/local.md: clean" \
   Evidence 'Stop: claude: not invoked: codex reviewed' Evidence 'Override: codex: a finding, its evidence' \
   Evidence 'Criterion 1: met: a test' Evidence 'Ran: unit at abcdef0' \
-  Finds 'Filed: https://x/1: a find' Finds 'Noted: a typo' 'Ship notes' 'Ship-note: odd prose' 'Ship notes' 'Ship-defect: gap' --file "$rf" >/dev/null
+  'Design and plan' 'Filed: https://x/1: a find' 'Design and plan' 'Noted: a typo' 'Ship notes' 'Ship-note: odd prose' 'Ship notes' 'Ship-defect: gap' --file "$rf" >/dev/null
 run call 'no mechanic' --file "$rf" -- gh api repos/o/r >/dev/null
 printf '{"verdict":"pass","gates":{"secrets":"pass"}}' | run gate record - --head abcdef0 --file "$rf" >/dev/null
 # A fenced line is an example, never evidence.

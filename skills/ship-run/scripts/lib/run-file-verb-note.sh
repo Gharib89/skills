@@ -13,7 +13,12 @@
 # record as it was. A record another call changed meanwhile is refused rather
 # than overwritten: that call answered success for the line this rename would drop.
 #
-# <section> is the heading's name without its `## `, and <line> is one line that
+# <section> is the heading's name without its `## `, one of `known` below,
+# compared exactly, case included, once trailing whitespace is dropped. `note`
+# refuses any other (exit 1, naming them), whether or not the record holds it: a
+# near miss such as `Deviations` would drop an untagged line from what `summary`
+# reads (#1733). A mechanic or reference step that starts using a new section
+# adds its name to `known` and to the `note:` block of run-file.sh's header. <line> is one line that
 # opens on neither `-` nor `#`, so it is never a flag and never a heading. A
 # <line> opening on `Criterion` that is not `Criterion <n>: met: <proof>` or
 # `Criterion <n>: not met: <reason>` is refused (exit 1) naming both forms, since
@@ -23,6 +28,11 @@
 # `Criteria`, a <line> not opening on `Criterion <n>: ` is written `- <n>:
 # <line>`, <n> the number after the highest entry, the new criterion a phase-1
 # rewrite owes (#863), with `Added: <n>`, the mark `retract criterion` needs.
+
+# Every section a mechanic reads or writes, then `Audit gate` and `Ship notes`,
+# which only the reference prose names.
+known=('Deviations log' Evidence Criteria 'Verification results' Verification 'Direct calls'
+  Subagents Audit 'Local gate' 'Merge admission' Grade 'Design and plan' 'Audit gate' 'Ship notes')
 
 pairs=()
 while [ $# -gt 0 ]; do case $1 in -*) break ;; esac; pairs+=("$1"); shift; done
@@ -45,6 +55,13 @@ crit='^Criterion [1-9][0-9]*: (met|not met): .*[^[:space:]]'
 attest='^Criterion [1-9][0-9]*: '
 for ((i = 0; i < ${#pairs[@]}; i += 2)); do
   sect=${pairs[i]} text=${pairs[i + 1]} added=""
+  sect=${sect%"${sect##*[![:space:]]}"}
+  found=""
+  for name in "${known[@]}"; do [ "$sect" != "$name" ] || found=1; done
+  if [ -z "$found" ]; then
+    accepted=$(printf '%s, ' "${known[@]}")
+    ship_fail "unknown section \`$sect\`, nothing written: a section is one of ${accepted%, }"
+  fi
   if [ "$sect" = Criteria ] && ! [[ $text =~ $attest ]]; then
     added=$(ship_section Criteria "$file" | awk '/^- [1-9][0-9]*: / { v = substr($0, 3) + 0; if (v > m) m = v } END { print m + 1 }')
     text="- $added: $text"
