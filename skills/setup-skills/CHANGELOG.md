@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.56.0 (2026-12-24)
+
+### Features
+
+- **ship-run**: Let a profile line land a PR behind its base when a trial merge is clean
+  ([#1743](https://github.com/Gharib89/skills/pull/1743),
+  [`6892988`](https://github.com/Gharib89/skills/commit/689298872f6d885b7dfacef57255405acad2b865))
+
+
 ## v0.55.1 (2026-12-24)
 
 ### Bug Fixes
