@@ -209,7 +209,8 @@ else
     unsettled=$(paste -sd, - <<<"$unsettled" | sed 's/,/, /g')
     [ -z "$unsettled" ] || ship_refuse "checks-unsettled: $unsettled" "re-run ci-wait $pr --sha $gated --save $run_id and merge again once it settles green; a red check goes back to the fix loop, never to a waiver"
   fi
-  host_pr_merge "$pr" "$title (#$pr)" "$gated" >/dev/null 2>&1 || echo "merge call failed; verifying state anyway" >&2
+  # The adapter's stderr is the host's reason for a refusal, so it shows.
+  host_pr_merge "$pr" "$title (#$pr)" "$gated" >/dev/null || echo "merge call failed; verifying state anyway" >&2
   # Azure DevOps completes asynchronously: the completion PATCH returns the
   # still-active PR and the merge lands a few seconds later, so poll for it.
   for _ in $(seq 1 10); do
@@ -217,11 +218,7 @@ else
     sleep 3
   done
 fi
-if [ "$merged" != true ]; then
-  echo "PR $pr did not reach merged; stopping before any cleanup" >&2
-  [ "$behind_base" = null ] || echo "its head is behind $base and the host may require up-to-date branches: if one re-run does not merge it, merge the base in, as after stale-base" >&2
-  finish 1
-fi
+[ "$merged" = true ] || { echo "PR $pr did not reach merged; stopping before any cleanup" >&2; finish 1; }
 # Remote deletion removes its tracking ref too. Keep the host-confirmed head so
 # cleanup can still distinguish merged commits from later local-only work.
 # A fork's head is kept under the report-only audit's own branch, `audit-pr-<pr>`

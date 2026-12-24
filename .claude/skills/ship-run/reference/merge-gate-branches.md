@@ -20,9 +20,9 @@ on a hold. The gate itself is [merge-gate.md](merge-gate.md).
 `merge.sh`'s header says what each refusal protects against.
 `stale-base` holds a head behind its base; under the profile's `Behind base:
 merge` line, only one whose trial merge conflicts. A ruling for one PR does not
-lift it: `merge` reads the line alone. A `merged: false` on such a head, still
-so after one re-run, is most likely a host rule requiring up-to-date branches:
-take the base merge.
+lift it: `merge` reads the line alone. The line does not bind the host:
+where `merge` answers `merged: false` and the host's reason on its stderr is a
+conflict or a rule requiring up-to-date branches, take the base merge.
 After `stale-base`, a base merge with no conflict to resolve leaves the
 reviewer stops and Verification passes covering the new head; one that resolved
 a conflict breaks that coverage.

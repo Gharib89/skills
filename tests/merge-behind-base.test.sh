@@ -64,12 +64,14 @@ for s in t wv; do
   check "run $s: behind_base names the count and the base" '{"behind":2,"base":"origin/main"}' "$(jq -c .behind_base <<<"$out")"
 done
 
-# A merge call that did not land waived nothing.
+# A merge the host refused waived nothing.
 reset; push_at "$A"; pr 1 open "$A"; green
 mkdir -p "$work/nosleep"; printf '#!/bin/sh\n' > "$work/nosleep/sleep"; chmod +x "$work/nosleep/sleep"
-out=$(PATH=$work/nosleep:$PATH run 7 none "$A" 2>"$work/err"); rc=$?
-check "a merge the host did not take reports no behind_base" "1 false false" "$rc $(jq -r '"\(.merged) \(has("behind_base"))"' <<<"$out")"
-check "and names the host's up-to-date rule as the likely reason" 1 "$(grep -c 'may require up-to-date branches: .*merge the base in' "$work/err")"
+# An adapter whose merge call is refused, the host's reason on stderr as the real ones print it.
+printf 'source %q\nhost_pr_merge() { echo "Head branch is out of date (HTTP 409)" >&2; return 1; }\n' "$SHIP_HOST_ADAPTER" > "$work/refusing.sh"
+out=$(SHIP_HOST_ADAPTER=$work/refusing.sh PATH=$work/nosleep:$PATH run 7 none "$A" 2>"$work/err"); rc=$?
+check "a merge the host refused reports no behind_base" "1 false false" "$rc $(jq -r '"\(.merged) \(has("behind_base"))"' <<<"$out")"
+check "and shows the host's reason" 1 "$(grep -c 'Head branch is out of date' "$work/err")"
 
 drive none-recorded "$A"
 check "no admission record is still no-gate-record" "1 no-gate-record 0" "$rc $(jq -r '.error | split(":")[0]' <<<"$out") $(merge_calls)"
