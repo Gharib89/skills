@@ -108,6 +108,14 @@ ship_sandbox_merge() { # <profile-body>
   ship_profile_line "Cloud lane" "Sandbox merge" <<<"$1"
 }
 
+# ship_behind_base <profile-body>: the `Behind base:` value under `## PR`, empty
+# where the line is absent; a fenced example is not the line. `merge` reads
+# `merge` as the profile taking a conflict-free trial merge in place of the
+# catch-up; absent or any other word is `catch-up`.
+ship_behind_base() { # <profile-body>
+  ship_profile_line PR "Behind base" <<<"$1"
+}
+
 # ship_skip_label <profile-body>: the `Skip label:` value under `## Cloud lane`,
 # the label `select` passes over in a cloud sandbox, kept whole since a label
 # name can hold spaces, less the backticks an author may wrap it in; empty where

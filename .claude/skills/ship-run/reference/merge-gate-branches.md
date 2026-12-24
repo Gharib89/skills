@@ -1,13 +1,14 @@
 # Phase 9: the merge gate's branches
 
 Read this file only on the branch you hit at the merge gate: a `merge`
-refusal, a human asking for changes, a human saying "file defects", an unmet
-criterion, a `ship profile:` hold, or a ruling on a hold. The gate itself is
-[merge-gate.md](merge-gate.md).
+refusal, a `behind_base` in its answer, a human asking for changes, a human
+saying "file defects", an unmet criterion, a `ship profile:` hold, or a ruling
+on a hold. The gate itself is [merge-gate.md](merge-gate.md).
 
 ## Contents
 
 - [Merge refusals](#merge-refusals)
+- [A waived catch-up](#a-waived-catch-up)
 - [Changes asked at the gate](#changes-asked-at-the-gate)
 - [Filing a Ship defect](#filing-a-ship-defect)
 - [Unmet criteria](#unmet-criteria)
@@ -17,6 +18,13 @@ criterion, a `ship profile:` hold, or a ruling on a hold. The gate itself is
 ## Merge refusals
 
 `merge.sh`'s header says what each refusal protects against.
+`stale-base` holds a head behind its base; under the profile's `Behind base:
+merge` line, only one whose trial merge conflicts. A ruling for one PR does not
+lift it: `merge` reads the line alone. The line does not bind the host:
+where `merge` answers `merged: false` and the host's reason on its stderr is a
+merge conflict with the base or a rule requiring up-to-date branches, take the
+base merge; with no reason there, re-run `merge`, since the host may land it
+late.
 After `stale-base`, a base merge with no conflict to resolve leaves the
 reviewer stops and Verification passes covering the new head; one that resolved
 a conflict breaks that coverage.
@@ -44,6 +52,23 @@ runtime's automatic approvals refusing it) means the call was not in the bare
 form [merge-gate.md](merge-gate.md#attended-post-then-wait) gives, so it missed
 the owner's allow rule, which already exists unless preflight's `warnings` named
 it. Re-check the form, run each call bare, and never propose a new allow rule.
+
+## A waived catch-up
+
+`merge` answers `behind_base: {behind, base}` when it landed a head behind its
+base under the profile's `Behind base: merge` line. Before `cleanup`, add one
+bullet to the PR body's `## Special things to note`, with that answer's values:
+`read-pr <pr>` for the section as it stands, then `update-pr-body <pr> --section
+"Special things to note" --drop-records --body-file <file>`, the file holding
+all of it, any `<details>` block included, plus:
+
+```text
+- Merged <behind> commits behind <base> under the profile's `Behind base: merge` line: the trial merge had no conflict, and no CI ran on the combined tree before the merge.
+```
+
+It waits for the merge because a body edit re-fires the `edited` workflows, and
+the base can move again while `ci-wait` settles them. Take the values from the
+answer that merged: a re-run of `merge` on the merged PR does not repeat them.
 
 ## Changes asked at the gate
 

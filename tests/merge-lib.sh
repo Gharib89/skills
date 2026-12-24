@@ -19,6 +19,8 @@ git -C "$work/seed" push -q "$origin" main
 git -C "$work/seed" push -q "$origin" main:release
 git clone -q "$origin" "$repo"
 g() { git -C "$repo" -c user.name=t -c user.email=t@t "$@"; }
+# sd: git in the clone other PRs land from, which moves a base on origin.
+sd() { git -C "$work/seed" -c user.name=t -c user.email=t@t "$@"; }
 g switch -q -c fix/x
 g commit -q --allow-empty -m "the gated head"; A=$(g rev-parse HEAD)
 g commit -q --allow-empty -m "a later commit"; C=$(g rev-parse HEAD)
@@ -35,9 +37,31 @@ run()    { ( cd "$repo" && bash "$mech" "$@" --run t ); }
 runas()  { local s=$1; shift; ( cd "$repo" && bash "$mech" "$@" --run "$s" ); }
 profile() { mkdir -p "$repo/docs/agents"; printf '%s\n' "$1" > "$repo/docs/agents/ship.md"; }
 no_profile() { rm -rf "$repo/docs"; }
-no_merge() { check "$1: no merge call reaches the host" 0 "$(cat "$SHIP_FAKE/calls" 2>/dev/null | grep -c '^host_pr_merge')"; check "$1: the branch stays on origin" "$A" "$(at)"; }
+merge_calls() { cat "$SHIP_FAKE/calls" 2>/dev/null | grep -c '^host_pr_merge'; }
+no_merge() { check "$1: no merge call reaches the host" 0 "$(merge_calls)"; check "$1: the branch stays on origin" "$A" "$(at)"; }
 reset()  { rm -rf "$SHIP_FAKE"; mkdir -p "$SHIP_FAKE"; }
 pr()     { jq -n --arg s "$2" --arg h "$3" --arg b "${4:-main}" '{number: 7, title: "fix: x", head_sha: $h,
              head_ref: "fix/x", base_ref: $b, state: $s}' > "$SHIP_FAKE/host_pr_get.$1.json"; }
 at()     { git -C "$origin" rev-parse -q --verify refs/heads/fix/x; }
 push_at() { g push -q -f origin "$1:refs/heads/fix/x"; }
+
+# The clean gate grades the profile committed at the head against the base, so
+# both carry it: main gets the profile, and the head H merges main in.
+setup_profile() { # setup_profile <Merge: value> [<another ## PR line>]
+  profile "$(printf '## CI\n\nLegs:\n  build: the build\nNo-checks legal: no\n\n## Reviewers\n\nNone.\n\n## PR\n\nMerge: %s\n%s' "$1" "${2:-}")"
+  g switch -q main && g add docs/agents/ship.md && g commit -q -m "profile $1" && g push -q origin main \
+    && g remote set-head origin main && g switch -q fix/x && g merge -q --no-edit main && H=$(g rev-parse HEAD)
+}
+# A Run file the clean gate reads as clean at H, admitted clean when the gate
+# says so.
+clean_run() { # clean_run <slug>
+  mkdir -p "$rr/ship-$1"
+  printf '%s\n' '# ship run' "- [x] 4 · Docs-sync + self-review (10:00→10:05)" '## Local gate' \
+    "- 10:06 $H pass {\"secrets\":\"pass\"}" '## Evidence' 'Round: self-review 1: no findings' \
+    'Stop: self-review: tree unchanged' > "$rr/ship-$1/run.md"
+}
+green() { printf '[{"name":"build","status":"success"}]\n' > "$SHIP_FAKE/host_pr_checks.1.json"; }
+admit_clean() { # admit_clean <slug>: rc of `gate admit clean` over a green answer at H
+  printf '{"status":"green","head_sha":"%s","checks":[{"name":"build","status":"success"}]}\n' "$H" > "$work/ci.json"
+  ( cd "$repo" && bash "$runfm" gate admit clean "$work/ci.json" --head "$H" --issue "$1" >/dev/null 2>&1 )
+}

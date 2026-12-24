@@ -11,7 +11,7 @@
 # stdout: {host, missing[], installed, ok}
 #   missing lists the adapter's tooling reasons still true after any install,
 #   then a git without `merge-tree --write-tree` (git 2.38 and later), which the
-#   clean gate's merge replay needs and no host install supplies;
+#   clean gate's merge replay and `merge`'s trial merge need and no host install supplies;
 #   installed is true when this run installed the host CLI.
 # exit: 0 all present · 2 missing (host-unreachable) or usage
 set -uo pipefail

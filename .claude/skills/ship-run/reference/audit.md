@@ -114,8 +114,8 @@ lists it again under `cannot_undo`.
 ## Phase 6: the same PR
 
 `open-pr none --rework` pushes the audit's commits to the PR's branch and
-answers with the PR, creating none. Leave the contributor's title and body, and
-skip `reflect`.
+answers with the PR, creating none. Leave the contributor's title and body,
+a waived catch-up's bullet after the merge aside, and skip `reflect`.
 
 ## Phase 7: reviewers
 
@@ -162,7 +162,9 @@ owner is asked again. On the owner's "merge":
 
 1. `run-file gate admit human --head <head> --issue audit-pr-<pr>` at the
    reviewed head.
-2. `merge <pr> none <head> --run audit-pr-<pr> --worktree <worktree>`.
+2. `merge <pr> none <head> --run audit-pr-<pr> --worktree <worktree>`. On
+   `behind_base`, [name it in the
+   body](merge-gate-branches.md#a-waived-catch-up).
 3. `read-pr <pr>` answers `state: merged`, the REST read that the merge landed.
 4. `audit-ledger clean --issue audit-pr-<pr>`, with `--closes <issue>` where
    the PR closes one, run in the worktree: it removes every entry not kept,
@@ -190,11 +192,13 @@ the push and the `ci-wait` re-run, and the summary names no pushed commit.
 - Behind its base, the catch-up merge is made on a detached HEAD (`git switch
   --detach`, then the merge), so the proof runs on the head as it would land
   while `audit-pr-<pr>` stays at the PR's head; `git switch audit-pr-<pr>` after
-  the proof. `merge` refuses a head behind its base `stale-base`, and only the
-  contributor can merge the base in, so record `Blocker: behind <base> by <n>:
-  the contributor merges the base in, then the audit reads the new head`. CI
-  never runs on that local merge: the CI legs on the contributor's new head
-  prove its `deferred-to-ci` checks. To read that new head, re-run the same
+  the proof. Unless the profile's `## PR` says `Behind base: merge` and that
+  local merge had no conflict, `merge` refuses the head `stale-base` and only
+  the contributor can merge the base in, so record `Blocker: behind <base> by
+  <n>: the contributor merges the base in, then the audit reads the new head`.
+  CI never runs on that local merge: the CI legs on the contributor's new head
+  prove its `deferred-to-ci` checks; where the catch-up is waived, the legs on
+  the present head stand in for them. To read that new head, re-run the same
   `isolate`: it fast-forwards the clean worktree to it.
 - Each finding that holds, the audit's own and a reviewer's, is not fixed: post
   it with `post-thread <pr> <path> <line> --body-file <file>`, one call per

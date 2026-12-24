@@ -195,7 +195,7 @@ findings, fixing, re-running, is autonomous. Two guardrails hold around that:
 | Local gate verdict `unavailable` | `local gate unavailable: <gates>` | attended: ask; unattended: hand back |
 | Carried file changed | `carried file modified: <file>` | attended: ask; unattended: hand back |
 | Red after retries | `red-after-retry: <what>` | attended: ask; unattended: hand back |
-| The branch fell behind its base before the merge | `stale-base: behind <n> on <base>` | attended: holds while you merge the base in; unattended: hand back |
+| Behind its base at the merge, unwaived by `Behind base: merge` | `stale-base: behind <n> on <base>...` | attended: holds while you merge the base in; unattended: hand back |
 | The PR is closed at the merge gate | `pr-closed: <state>` | attended: ask; unattended: hand back |
 | The PR's head moved after the merge gate read it | `head-moved: <current> != <gated>` | attended: holds while the gate re-reads the new head; unattended: not reached, the lane runs no merge |
 | `merge` refused before its call, or an attended `handoff` non-null | `no-gate-record: ...`, `checks-unsettled: ...`, `clean-gate-held: ...`, `cloud-sandbox: ...`, `codex-runtime: ...`, `base-retargeted: ...`, `closes-parent: ...`, `closes-other: ...` | attended: holds while its `remedy` is applied; unattended: not reached, the lane runs no merge |

@@ -12,28 +12,6 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/merge-lib.sh
 
-# The clean gate grades the profile committed at the head against the base, so
-# both carry it: main gets the profile, and the head H merges main in.
-setup_profile() { # setup_profile <Merge: value>
-  profile "$(printf '## CI\n\nLegs:\n  build: the build\nNo-checks legal: no\n\n## Reviewers\n\nNone.\n\n## PR\n\nMerge: %s' "$1")"
-  g switch -q main && g add docs/agents/ship.md && g commit -q -m "profile $1" && g push -q origin main \
-    && g remote set-head origin main && g switch -q fix/x && g merge -q --no-edit main && H=$(g rev-parse HEAD)
-}
-# A Run file the clean gate reads as clean at H, admitted clean when the gate
-# says so.
-clean_run() { # clean_run <slug>
-  mkdir -p "$rr/ship-$1"
-  printf '%s\n' '# ship run' "- [x] 4 · Docs-sync + self-review (10:00→10:05)" '## Local gate' \
-    "- 10:06 $H pass {\"secrets\":\"pass\"}" '## Evidence' 'Round: self-review 1: no findings' \
-    'Stop: self-review: tree unchanged' > "$rr/ship-$1/run.md"
-}
-green() { printf '[{"name":"build","status":"success"}]\n' > "$SHIP_FAKE/host_pr_checks.1.json"; }
-admit_clean() { # admit_clean <slug>: rc of `gate admit clean` over a green answer at H
-  printf '{"status":"green","head_sha":"%s","checks":[{"name":"build","status":"success"}]}\n' "$H" > "$work/ci.json"
-  ( cd "$repo" && bash "$runfm" gate admit clean "$work/ci.json" --head "$H" --issue "$1" >/dev/null 2>&1 )
-}
-merges() { [ "$(grep -c '^host_pr_merge' "$SHIP_FAKE/calls" 2>/dev/null)" = 1 ] && echo 1 || echo 0; }
-
 # A Default profile: the admission refuses, and a hand-written clean record
 # does not merge either.
 setup_profile Default.
@@ -49,7 +27,7 @@ err=$(jq -r .error <<<"$out")
 check "the refusal names the merge policy" true "$(grep -q '^clean-gate-held: merge policy: ' <<<"$err" && echo true)"
 check "and names its remedy: settle each hold, or admit the human's word" true "$(grep -q 'gate admit human' <<<"$(jq -r .remedy <<<"$out")" && echo true)"
 check "and its ci-wait names the PR, head and run" true "$(grep -qF "ci-wait 7 --sha $H --save d" <<<"$(jq -r .remedy <<<"$out")" && echo true)"
-check "no merge call reaches the host" 0 "$(merges)"
+check "no merge call reaches the host" 0 "$(merge_calls)"
 
 # An opted-in profile admits and merges.
 setup_profile on-clean-gate
@@ -59,7 +37,7 @@ check_rc "an on-clean-gate profile admits a clean gate" 0 "$rc"
 reset; push_at "$H"; pr 1 open "$H"; pr 2 merged "$H"; green
 runas o 7 none "$H" >/dev/null 2>&1; rc=$?
 check_rc "and merges it" 0 "$rc"
-check "with one merge call" 1 "$(merges)"
+check "with one merge call" 1 "$(merge_calls)"
 
 # The leg turns red on the unchanged head after the admission: held, no merge call.
 reset; push_at "$H"; pr 1 open "$H"
@@ -68,7 +46,7 @@ out=$(runas o 7 none "$H" 2>/dev/null); rc=$?
 check_rc "a covering check red after admission holds the merge" 1 "$rc"
 err=$(jq -r .error <<<"$out")
 check "the refusal names the check" true "$(grep -qF 'CI build: failure' <<<"$err" && echo true)"
-check "no merge call reaches the host" 0 "$(merges)"
+check "no merge call reaches the host" 0 "$(merge_calls)"
 
 # ci-wait answers at the first failed leg check (#1689): the answer it saves
 # holds the clean gate, and neither admission merges past the pending check.
@@ -87,7 +65,7 @@ out=$(runas h 7 none "$H" 2>/dev/null); rc=$?
 check_rc "merge on a human admission refuses too" 1 "$rc"
 err=$(jq -r .error <<<"$out")
 check "as unsettled checks" true "$(grep -q '^checks-unsettled: .*build (b): pending' <<<"$err" && echo true)"
-check "no merge call reaches the host" 0 "$(merges)"
+check "no merge call reaches the host" 0 "$(merge_calls)"
 
 # A red check no leg names, with no local gate deferred to CI, does not hold it.
 reset; push_at "$H"; pr 1 open "$H"; pr 2 merged "$H"
@@ -157,7 +135,7 @@ for marker in CODEX_THREAD_ID=t CLAUDE_CODE_REMOTE=true; do
   reset; push_at "$H"; pr 1 open "$H"; green
   ref=$(cd "$repo" && as "$marker" bash "$mech" 7 none "$H" --run o 2>/dev/null)
   check "$marker: the summary names the refusal merge would give" "$(refusal "$ref")" "$(handoff "$out")"
-  check "$marker: merge still makes no merge call" 0 "$(merges)"
+  check "$marker: merge still makes no merge call" 0 "$(merge_calls)"
   reset; pr 1 open "$H"; ci_saved o "[{\"name\":\"build\",\"status\":\"failure\"}]"; out=$(summary o "$marker")
   check "$marker: a held gate hands off too, never as ready" "true false" \
     "$(jq -r '"\(.handoff != null and (.closing_line | startswith("Not ready: "))) \(.handoff.reason | test("ready"))"' <<<"$out")"
