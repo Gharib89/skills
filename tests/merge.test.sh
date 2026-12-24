@@ -17,7 +17,7 @@ source tests/merge-lib.sh
 out=$(cd "$repo" && bash "$mech" 7 none 2>&1); rc=$?
 check_rc "merge without a head is a usage error" 2 "$rc"
 check "and names the head in its usage line" true \
-  "$(grep -qF 'usage: merge <pr> <issue|none> <head> [--worktree <path>, the feature checkout to run the main-checkout lookup and the base freshness check from, and whose claim nonce a release removes, default the current directory; teardown is cleanup, run after this] [--run <issue|slug>, the run whose Run file holds the admission record, default the issue, required for none]' <<<"$out" && echo true)"
+  "$(grep -qF 'usage: merge <pr> <issue|none> <head> [--worktree <path>, the feature checkout to run the main-checkout lookup and the base freshness check from, and whose claim nonce a release removes, default the current directory; teardown is cleanup, run after this] [--run <issue|slug>, the run whose Run file holds the admission record, default the issue, required for none] [--closes <sub-issue>, the issue the PR of a split run closes, <issue> staying open]' <<<"$out" && echo true)"
 
 reset; push_at "$A"; pr 1 open "$A"
 out=$(run 7 none "$C" 2>/dev/null); rc=$?

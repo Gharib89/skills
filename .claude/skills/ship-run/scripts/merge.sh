@@ -12,7 +12,12 @@
 #     claim nonce a release removes, default the current directory; teardown
 #     is cleanup, run after this] [--run
 #     <issue|slug>, the run whose Run file holds the admission record; default
-#     the issue, required for `none`]
+#     the issue, required for `none`] [--closes <sub-issue>, a split run's]
+#
+# `--closes <sub-issue>` is a split run's: `<issue>` stays the parent, whose Run
+# file admits the merge, and the sub-issue is the one confirmed closed. The
+# parent is never closed here, only read back last, since a squash message can
+# close it too. The claim and ready-for-agent come off both.
 #
 # `none` as the issue argument is the task-spec run: there is no issue to close
 # or release, so those steps are skipped and their fields are absent from the
@@ -62,6 +67,9 @@
 # closed or deleted. An already-merged PR
 # skips all of them.
 #
+# Ahead of those, a PR whose body closes the wrong issue is `closes-parent` or
+# `closes-other` (merge.d/issues.sh).
+#
 # The remote branch is deleted under a lease on the PR's head, so a branch
 # recreated under the same name after the merge keeps its commits: it is noted
 # on stderr and left, and `remote_branch_deleted` reads true, since no ref on
@@ -75,13 +83,16 @@
 #
 # stdout: {merged, issue_closed, remote_branch_deleted, base_updated,
 #          claim_released, ready_for_agent_removed, screenshots_pruned}
+#         and with --closes parent_open: `<issue>` read back open. issue_closed
+#         is then the sub-issue's; the claim and label fields hold for both.
 #         `merge none` omits issue_closed, claim_released and ready_for_agent_removed.
 # exit: 0 every step true · 1 a step is false (re-run merge: an already-merged
-#       PR skips straight to the remaining steps), the PR is
+#       PR skips straight to the remaining steps; parent_open first needs a human), the PR is
 #       neither open nor already merged (`{"error": "pr-closed: <state>"}`), its
 #       head moved (`{"error": "head-moved: <current> != <gated>"}`), the base
 #       moved
-#       (`{"error": "stale-base: behind <n> on <base>"}`), or a #1204 refusal
+#       (`{"error": "stale-base: behind <n> on <base>"}`), its body closes the
+#       wrong issue (`{"error": "closes-parent: ..."}`, `closes-other: ...`), or a #1204 refusal
 #       (`cloud-sandbox: ...`, `codex-runtime: ...`, `no-gate-record: ...`,
 #       `base-retargeted: ...`,
 #       `checks-unsettled: ...`, `clean-gate-held: ...`);
@@ -92,14 +103,17 @@ set -uo pipefail
 # No `set -e`: the steps below use explicit `|| flag=false`, and
 # `git ls-remote --exit-code` returning non-zero is a SUCCESS signal.
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
-usage='usage: merge <pr> <issue|none> <head> [--worktree <path>, the feature checkout to run the main-checkout lookup and the base freshness check from, and whose claim nonce a release removes, default the current directory; teardown is cleanup, run after this] [--run <issue|slug>, the run whose Run file holds the admission record, default the issue, required for none]'
+usage='usage: merge <pr> <issue|none> <head> [--worktree <path>, the feature checkout to run the main-checkout lookup and the base freshness check from, and whose claim nonce a release removes, default the current directory; teardown is cleanup, run after this] [--run <issue|slug>, the run whose Run file holds the admission record, default the issue, required for none] [--closes <sub-issue>, the issue the PR of a split run closes, <issue> staying open]'
 ship_help "$usage" "$@"
+# shellcheck source=merge.d/issues.sh
+source "$(dirname "${BASH_SOURCE[0]}")/merge.d/issues.sh" || ship_tooling "cannot source merge.d/issues.sh"
 ship_args "$usage" "pr issue|none head" "$@"
 pr=$1; issue=$2; gated=$3; shift 3
-wt=""; run_id=""
+wt=""; run_id=""; closes=""
 while [ $# -gt 0 ]; do
   case $1 in
     --worktree) ship_flag_value "$usage" "${2:-}"; wt=$2; shift 2 ;;
+    --closes) ship_flag_value "$usage" "${2:-}"; ship_closes_value "$issue" "$2"; closes=$2; shift 2 ;;
     --run) ship_flag_value "$usage" "${2:-}"; run_id=$2; shift 2 ;;
     *) ship_tooling "unknown flag: $1" ;;
   esac
@@ -113,16 +127,17 @@ ship_load_host
 main=$(cd "${wt:-.}" && ship_main_checkout) || ship_tooling "not inside a git checkout"
 
 merged=false; issue_closed=false; remote_deleted=false; base_updated=false; released=false; rfa_removed=false
-shots_pruned=false
+shots_pruned=false; parent_open=false
 # A task-spec run has no issue: its steps are skipped, their flags stand true so
 # the exit test below reads only the steps that ran, and `finish` drops them.
 [ "$issue" != none ] || { issue_closed=true; released=true; rfa_removed=true; }
 finish() {
   jq -cn --argjson m "$merged" --argjson i "$issue_closed" --argjson r "$remote_deleted" \
     --argjson b "$base_updated" --argjson c "$released" --argjson l "$rfa_removed" --arg n "$issue" \
-    --argjson s "$shots_pruned" \
+    --argjson s "$shots_pruned" --arg cl "$closes" --argjson p "$parent_open" \
     '{merged: $m, issue_closed: $i, remote_branch_deleted: $r, base_updated: $b, claim_released: $c, ready_for_agent_removed: $l,
       screenshots_pruned: $s}
+     | if $cl == "" then . else .parent_open = $p end
      | if $n == "none" then del(.issue_closed, .claim_released, .ready_for_agent_removed) else . end'
   exit "$1"
 }
@@ -145,6 +160,7 @@ head=$(jq -er '.head_sha // empty' <<<"$prj") || ship_tooling "PR $pr has no hea
 # be the base's own, and there is nothing on origin to delete.
 fork=$(jq -c '.fork // null' <<<"$prj")
 [ "$fork" != null ] || [ "$branch" != "$base" ] || ship_tooling "PR head is the base branch; refusing"
+refuse_wrong_close
 
 # 1. Merge, then verify: the read-back is what says the call took.
 if [ "$state" = merged ]; then merged=true
@@ -219,17 +235,8 @@ merged_ref=$branch
 git -C "$main" update-ref "refs/ship/merged/$merged_ref" "$head" \
   || { echo "cannot retain merged head for cleanup; stopping before any branch delete" >&2; finish 1; }
 
-# 2. The linked issue: give the host's automation a beat, then close explicitly.
-if [ "$issue" != none ]; then
-  for _ in 1 2 3; do
-    [ "$(host_issue_get "$issue" | jq -r .state)" = closed ] && issue_closed=true && break
-    sleep 2
-  done
-  if [ "$issue_closed" = false ]; then
-    host_issue_close "$issue" >/dev/null 2>&1
-    [ "$(host_issue_get "$issue" | jq -r .state)" = closed ] && issue_closed=true
-  fi
-fi
+# 2. The linked issue, a split run's sub-issue.
+[ "$issue" = none ] || close_linked "${closes:-$issue}"
 
 # 3. Remote branch: delete under a lease on the PR's head, then prove. ls-remote
 # --exit-code returns 2 only when no ref matches; 0 at another commit is a branch
@@ -278,24 +285,11 @@ else
   base_updated=true
 fi
 
-# 5. Release the claim and strip ready-for-agent.
-if [ "$issue" != none ]; then
-  me=$(host_identity) || me=""
-  if [ -n "$me" ]; then
-    # Through `norm`: `az` and the tracker can spell one Entra login in different case.
-    if host_issue_get "$issue" | jq -e --arg m "$me" "$SHIP_HOLDS"'holds($m)' >/dev/null; then
-      host_issue_unassign "$issue" "$me" >/dev/null 2>&1
-    fi
-    host_issue_get "$issue" | jq -e --arg m "$me" "$SHIP_HOLDS"'holds($m) | not' >/dev/null && released=true
-    # The claim's nonce (manage-issue) goes with it, so a stale one cannot
-    # release a later claim of this identity from this checkout.
-    if [ "$released" = true ] && nf=$(ship_claim_nonce_file "$issue" "${wt:-.}"); then rm -f "$nf"; fi
-  fi
-  rfa=$(ship_triage_label ready-for-agent)
-  host_issue_remove_label "$issue" "$rfa" >/dev/null 2>&1
-  ship_issue_lacks_label "$issue" "$rfa" && rfa_removed=true
-fi
+# 5. Release the claim and strip ready-for-agent, on a split run's sub-issue too.
+[ "$issue" = none ] || free_issues "$issue" ${closes:+"$closes"}
+if [ -n "$closes" ]; then read_parent; else parent_open=true; fi
 
 [ "$issue_closed" = true ] && [ "$remote_deleted" = true ] && [ "$base_updated" = true ] \
-  && [ "$released" = true ] && [ "$rfa_removed" = true ] && [ "$shots_pruned" = true ] && finish 0
+  && [ "$released" = true ] && [ "$rfa_removed" = true ] && [ "$shots_pruned" = true ] \
+  && [ "$parent_open" = true ] && finish 0
 finish 1

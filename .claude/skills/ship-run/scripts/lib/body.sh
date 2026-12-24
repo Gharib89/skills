@@ -18,7 +18,9 @@ ship_unfenced_lines() { # ship_unfenced_lines [<file>]
 # ship_unfenced <text>: <text> through ship_unfenced_lines, an open fence
 # admitted. What is left is the text a closing test reads: a "Closes #n" inside
 # a fence is example text, not a claim.
-ship_unfenced() { ship_unfenced_lines <<<"$1" || :; } # ship_unfenced <text>
+# Any other failure is awk's own, and returned: no text was read. A pipe, not a
+# here-string: one Bash cannot write to its temp file also answers 1.
+ship_unfenced() { printf '%s\n' "$1" | ship_unfenced_lines || [ $? -eq 1 ]; } # ship_unfenced <text>
 
 # Closing-keyword test, the same on both hosts: does <body> claim to close
 # <issue>? Fenced blocks and inline code come out first (a PR quoting
@@ -36,13 +38,21 @@ ship_unfenced() { ship_unfenced_lines <<<"$1" || :; } # ship_unfenced <text>
 # closes on a backtick run as long as the one that opened it, which the
 # backreference says directly, and a multi-line ```md span is that rule at
 # length three rather than a fence form of its own.
-ship_body_closes() { # ship_body_closes <body> <issue> -> exit 0 when it does
+ship_body_closes() { # ship_body_closes <body> <issue> -> exit 0 when it does, 1 when not, above 1 unread
   local unfenced
-  unfenced=$(ship_unfenced "$1")
+  unfenced=$(ship_unfenced "$1") || return 2
   jq -e -n --arg body "$unfenced" --arg n "$2" --arg re "$SHIP_CLOSES_RE" '
     $body
     | gsub("(?s)(`+).*?\\1"; "")
     | test($re + $n + "\\b"; "i")' >/dev/null
+}
+
+# ship_body_claims <body> <issue>: ship_body_closes for a caller that refuses on
+# the answer, where a test that failed to run is no "no": it exits 2 instead.
+# Call it outside a command substitution, which would swallow that exit.
+ship_body_claims() { # ship_body_claims <body> <issue> -> exit 0 when it closes it, 1 when not
+  ship_body_closes "$1" "$2"
+  case $? in 0) return 0 ;; 1) return 1 ;; *) ship_tooling "cannot read whether the body closes #$2" ;; esac
 }
 
 # ship_body_closing_line <text>: the first line of <text> that claims to close
@@ -60,7 +70,7 @@ ship_body_closes() { # ship_body_closes <body> <issue> -> exit 0 when it does
 # `Closes #n` out of its span and makes it a real one.
 ship_body_closing_line() { # ship_body_closing_line <text>
   local unfenced
-  unfenced=$(ship_unfenced "$1")
+  unfenced=$(ship_unfenced "$1") || return 2
   jq -rn --arg body "$unfenced" --arg re "$SHIP_CLOSES_RE" '
     ($body | split("\n")) as $lines
     | ($body | gsub("(?s)(?<b>`+)(?<c>.*?)\\1"; (.c | gsub("[^\n]"; "")))
@@ -155,7 +165,8 @@ ship_body_replace_section() { # ship_body_replace_section <body> <section> <body
 #
 # Unlike a section, a preamble is always present: a body that opens on its first
 # heading has an empty one, and the content is placed above that heading. So
-# there is no created case and no exit-1 answer.
+# there is no created case: any nonzero exit is a failed rewrite, never one to
+# publish.
 #
 # A closing line the OLD preamble carried and the new content does not is
 # carried over, last, where `open-pr` puts it. `open-pr` places it above the
@@ -173,14 +184,14 @@ ship_body_replace_section() { # ship_body_replace_section <body> <section> <body
 # the carried line is appended to it first, and rather than `-v`, which decodes
 # backslash escapes in its value the way it did to a `--section` name.
 ship_body_replace_preamble() { # ship_body_replace_preamble <body> <body-file>
-  local content carried pre
+  local content carried pre own
   content=$(cat "$2")
   pre=$(awk "$SHIP_AWK_FENCE"'
     { inert = ship_inert($0) }
     !inert && /^## / { exit }
-    { print }' <<<"$1")
-  carried=$(ship_body_closing_line "$pre")
-  if [ -n "$carried" ] && [ -z "$(ship_body_closing_line "$content")" ]; then
+    { print }' <<<"$1") || return 2
+  carried=$(ship_body_closing_line "$pre") && own=$(ship_body_closing_line "$content") || return 2
+  if [ -n "$carried" ] && [ -z "$own" ]; then
     if [ -n "$content" ]; then content=$(printf '%s\n\n%s' "$content" "$carried")
     else content=$carried
     fi

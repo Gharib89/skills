@@ -60,6 +60,10 @@ _Avoid_: cloud run, headless, autopilot
 An attended Ship run a human starts on an issue whose earlier run left its PR open at the merge gate, attended or unattended. It takes the PR's unresolved review threads, opened by a writer or a profile reviewer (on Azure DevOps, which grades no writer, a profile reviewer only), whose latest comment is not Ship's own, the authoritative comments left on its PR since the head push (less Ship's own), and any feedback the human gives at the start as the change to make, and works it on the same claim, branch and PR, ending at a fresh merge gate. It needs the claim to be the human's own and one open PR on the issue's branch; with no feedback it stops before any change.
 _Avoid_: iteration, follow-up run
 
+**Split run**:
+An attended Ship run on a parent issue that stopped `needs-split`, where the human had it ship the first sub-issue itself. The parent stays the run's issue, naming the branch and the Run file; the PR closes the sub-issue alone (`--closes`), and the parent stays open for the other parts.
+_Avoid_: partial run, first-slice run
+
 **Audit run**:
 An attended Ship run the owner starts on a **contributor PR**, one opened by someone else, by hand or by a Ship run on another machine, to take it to the merge gate. It reads the PR's gate, merges the current base in and repairs what the merge breaks, proves the head locally and with the live checks the profile's Verification entries select, runs a review round, fixes each finding on the PR's own branch (a **report-only audit** posts each as a thread instead), records the owner's merge in a Run file of its own, and ends with the machine as it found it, apart from what the owner chose to keep.
 _Avoid_: PR audit skill, owner review, rework (a rework run reworks a PR an earlier run of the same issue left open)

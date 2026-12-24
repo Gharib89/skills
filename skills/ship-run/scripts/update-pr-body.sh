@@ -82,8 +82,8 @@
 #   sections[]: the `## ` headings of the body AFTER the write, so a swallowed
 #   section is visible in the verdict rather than in a review eight minutes later.
 # exit: 0 · 1 update failed, with the host's status where there was one, or the
-#   body checker refused · 2 usage, a body checker that could not run, or a
-#   profile that exists and cannot be read
+#   body checker refused · 2 usage, a body checker that could not run, a profile
+#   that exists and cannot be read, or a preamble that could not be rewritten
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 usage='usage: update-pr-body <pr> (--section <name> [--drop-records] | --preamble) --body-file <path> [--section <name> [--drop-records] --body-file <path>]...'
@@ -141,7 +141,8 @@ body=$(host_pr_get "$pr" | jq -r .body) || ship_tooling "cannot read PR $pr"
 new=$(mktemp); trap 'rm -f "$new"' EXIT
 edits='[]'
 if [ "$preamble" = true ]; then
-  ship_body_replace_preamble "$body" "${files[0]}" > "$new"
+  ship_body_replace_preamble "$body" "${files[0]}" > "$new" \
+    || ship_tooling "cannot rewrite PR $pr's preamble"
   edits='[{"section": null, "preamble": true, "replaced": true, "created": false}]'
 else
   current=$body

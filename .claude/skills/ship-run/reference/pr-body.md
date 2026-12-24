@@ -10,9 +10,8 @@
 - [Writing and reading it back](#writing-and-reading-it-back)
 
 The body is written once at `open-pr` and rewritten by section after that, so it
-is the one artifact of the run a human reads without the transcript. It is
-written **for the reviewer**, not as the run's record: the merge summary is the
-record, so nothing the body leaves out is lost.
+is the one run artifact a human reads without the transcript. It is written
+**for the reviewer**, not as the run's record: the merge summary is the record.
 
 ## Opening it
 
@@ -20,10 +19,11 @@ record, so nothing the body leaves out is lost.
 PR is open; run it as printed, as its own shell call, since a runtime can count
 a PR only when the create is the whole call ([runtime-map.md](runtime-map.md));
 then `open-pr <issue> --verify`, whose answer you check as the
-[read-back](#writing-and-reading-it-back) in place of a `read-pr`. Then
-`reflect <issue> <url>`, the `url` it answered. The title is a
-Conventional-Commit subject stating the outcome the change delivers, honouring
-`Subject constraints:`, fixed later with `update-pr-title`.
+[read-back](#writing-and-reading-it-back) in place of a `read-pr`. Then `reflect
+<issue> <url>`, the `url` it answered. On a split run, make all three from its
+[table](spec-gaps.md#a-split-run). The title is a Conventional-Commit subject
+stating the change's outcome, honouring `Subject constraints:`, fixed later with
+`update-pr-title`.
 
 ## What the body carries
 
@@ -33,8 +33,7 @@ itself**, since a section added later lands after the footer. Every variant
 carries:
 
 - **`Closes #<issue>` on its own line above the first `## ` heading**, where no
-  section rewrite reaches it. The create links the issue even when the body
-  lacks the line.
+  section rewrite reaches it; a split run names its sub-issue there.
 - **`## Why the change`**: the problem and what becomes possible now.
 - **`## Change outline`**: the behavioural fence [below](#the-change-outline).
 - **`## Special things to note`**: the Door line first, so it is never
