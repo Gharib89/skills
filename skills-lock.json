@@ -135,12 +135,12 @@
     "setup-skills": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "5a2d7589c05310b93dfdf9ada4847b773f2b30e3e4b3bf494585effade8c30f9"
+      "computedHash": "b0a2b15bf19f6807f65bd5ef10e5ef379bf423c99e53602a4de38ba4f4bf47da"
     },
     "ship-run": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "38a4ea4bb23172f4727aa1115c5394e4a63bb8c3ec03e2ec5f152f5c748c430f"
+      "computedHash": "820d912ec0280d716478ebdf799a53d96ca2720f34c23cee2433e1ea45bc017c"
     },
     "show-me": {
       "source": "humanlayer/skills",

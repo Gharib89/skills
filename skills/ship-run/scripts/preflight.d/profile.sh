@@ -53,6 +53,14 @@ else
     *) reasons+=("profile invalid: Sandbox merge: $line is not yes or no") ;;
   esac
 
+  # The optional line `merge` reads for a head behind its base (#1731), refused
+  # for the same reason: a typo there would silently keep the catch-up.
+  line=$(ship_behind_base "$(cat "$profile")")
+  case $line in
+    '' | catch-up | merge) ;;
+    *) reasons+=("profile invalid: Behind base: $line is not catch-up or merge") ;;
+  esac
+
   # The `Disposable:` patterns `cleanup` refuses (#1624): refused here, before
   # the merge, rather than as a kept worktree after it.
   while IFS= read -r line; do

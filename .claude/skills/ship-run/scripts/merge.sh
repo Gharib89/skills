@@ -39,7 +39,9 @@
 # to those commits, which leaves the summary they approved written against a
 # different tree than the one that would land. The gated SHA is compared with
 # the PR's own base ref after a fetch of that ref; a failed fetch is a tooling
-# error (exit 2), since a cached ref is no answer. Refused as exit 1 `stale-base`.
+# error (exit 2), since a cached ref is no answer. Refused as exit 1 `stale-base`,
+# unless the profile's `## PR` says `Behind base: merge` and a trial merge of the
+# two has no conflict (merge.d/freshness.sh).
 #
 # Then three more, each from the merge call's own reading, since a host's merge
 # endpoint admits a token that bypasses the repo's required checks and a body edit
@@ -86,19 +88,22 @@
 #         and with --closes parent_open: `<issue>` read back open. issue_closed
 #         is then the sub-issue's; the claim and label fields hold for both.
 #         `merge none` omits issue_closed, claim_released and ready_for_agent_removed.
+#         behind_base, {behind, base}, only when this call merged a head behind
+#         its base under `Behind base: merge`; a re-run does not repeat it.
 # exit: 0 every step true · 1 a step is false (re-run merge: an already-merged
 #       PR skips straight to the remaining steps; parent_open first needs a human), the PR is
 #       neither open nor already merged (`{"error": "pr-closed: <state>"}`), its
 #       head moved (`{"error": "head-moved: <current> != <gated>"}`), the base
 #       moved
-#       (`{"error": "stale-base: behind <n> on <base>"}`), it closes the
+#       (`{"error": "stale-base: behind <n> on <base>"}`, `, and it conflicts
+#       with the base` added when a trial merge says so), it closes the
 #       wrong issue (`{"error": "closes-parent: ..."}`, `closes-other: ...`), or a #1204 refusal
 #       (`cloud-sandbox: ...`, `codex-runtime: ...`, `no-gate-record: ...`,
 #       `base-retargeted: ...`,
 #       `checks-unsettled: ...`, `clean-gate-held: ...`);
 #       none merges anything, and each carries `remedy`, how the run comes back
 #       to the merge gate
-#       · 2 usage or tooling, a failed fetch of the PR's base included
+#       · 2 usage or tooling, a failed fetch of the PR's base or trial merge included
 set -uo pipefail
 # No `set -e`: the steps below use explicit `|| flag=false`, and
 # `git ls-remote --exit-code` returning non-zero is a SUCCESS signal.
@@ -107,6 +112,8 @@ usage='usage: merge <pr> <issue|none> <head> [--worktree <path>, the feature che
 ship_help "$usage" "$@"
 # shellcheck source=merge.d/issues.sh
 source "$(dirname "${BASH_SOURCE[0]}")/merge.d/issues.sh" || ship_tooling "cannot source merge.d/issues.sh"
+# shellcheck source=merge.d/freshness.sh
+source "$(dirname "${BASH_SOURCE[0]}")/merge.d/freshness.sh" || ship_tooling "cannot source merge.d/freshness.sh"
 ship_args "$usage" "pr issue|none head" "$@"
 pr=$1; issue=$2; gated=$3; shift 3
 wt=""; run_id=""; closes=""
@@ -127,17 +134,18 @@ ship_load_host
 main=$(cd "${wt:-.}" && ship_main_checkout) || ship_tooling "not inside a git checkout"
 
 merged=false; issue_closed=false; remote_deleted=false; base_updated=false; released=false; rfa_removed=false
-shots_pruned=false; parent_open=false
+shots_pruned=false; parent_open=false; behind_base=null
 # A task-spec run has no issue: its steps are skipped, their flags stand true so
 # the exit test below reads only the steps that ran, and `finish` drops them.
 [ "$issue" != none ] || { issue_closed=true; released=true; rfa_removed=true; }
 finish() {
   jq -cn --argjson m "$merged" --argjson i "$issue_closed" --argjson r "$remote_deleted" \
     --argjson b "$base_updated" --argjson c "$released" --argjson l "$rfa_removed" --arg n "$issue" \
-    --argjson s "$shots_pruned" --arg cl "$closes" --argjson p "$parent_open" \
+    --argjson s "$shots_pruned" --arg cl "$closes" --argjson p "$parent_open" --argjson bb "$behind_base" \
     '{merged: $m, issue_closed: $i, remote_branch_deleted: $r, base_updated: $b, claim_released: $c, ready_for_agent_removed: $l,
       screenshots_pruned: $s}
      | if $cl == "" then . else .parent_open = $p end
+     | if $m and $bb != null then .behind_base = $bb else . end
      | if $n == "none" then del(.issue_closed, .claim_released, .ready_for_agent_removed) else . end'
   exit "$1"
 }
@@ -166,26 +174,11 @@ refuse_wrong_close
 if [ "$state" = merged ]; then merged=true
 else
   [ "$head" = "$gated" ] || ship_refuse "head-moved: $head != $gated" "the approval covered the old head only: read-pr, read the new commits, cite or re-run the local gate for the new head, ci-wait $pr --sha $head --save $run_id, then gate summary and ask again (opted in: decide on it)"
-  # The freshness check, in the checkout that holds the run's branch, before
-  # anything is squashed: attended, merge the base in, re-run the local gate and
-  # come back to the merge gate; unattended, hand back. A PR that is already
-  # merged stops short of it: its branch is behind a base its own squash
-  # advanced, and the run still owes the cleanup steps below.
-  # The gated SHA is what lands, so it is the one compared, against the PR's own
-  # target freshly fetched here: the checkout's HEAD may carry unpushed commits
-  # the published head lacks, and a failed fetch leaves only a cached ref, which
-  # is no answer (#1342).
-  git -C "${wt:-.}" fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base" >/dev/null 2>&1 \
-    || ship_tooling "cannot fetch origin/$base, so freshness is unknown: restore access to origin and re-run"
-  behind=$(git -C "${wt:-.}" rev-list --count "$gated..refs/remotes/origin/$base" 2>/dev/null) \
-    || ship_tooling "cannot compare $gated with origin/$base"
-  fresh=$(jq -n --argjson n "$behind" --arg b "origin/$base" '{fresh: ($n == 0), behind: $n, base: $b}')
-  stale=$(ship_stale_base_reason "$fresh")
-  [ -z "$stale" ] || ship_refuse "$stale" "merge the base in, re-run the local gate and ci-wait $pr --save $run_id on the new head, then come back to the merge gate for gate summary"
-  # The #1204 refusals, after every cheaper one and just before the host call.
   # The profile is the main checkout's, never the feature branch's: the PR under the
-  # gate must not grant its own sandbox merge or drop a leg from `Legs:`.
+  # gate must not waive its own catch-up, grant its own sandbox merge or drop a leg from `Legs:`.
   profile=""; [ -f "$main/docs/agents/ship.md" ] && profile=$(cat "$main/docs/agents/ship.md")
+  prove_fresh
+  # The #1204 refusals, after every cheaper one and just before the host call.
   handoff=$(ship_merge_handoff "$profile") && ship_refuse "${handoff%%$'\n'*}" "${handoff#*$'\n'}"
   root=$(cd "${wt:-.}" && ship_record_root) || ship_tooling "cannot locate the Run file root"
   record=$(ship_admission_kind "$root/ship-$run_id/run.md" "$gated")

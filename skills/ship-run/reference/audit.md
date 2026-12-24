@@ -162,7 +162,9 @@ owner is asked again. On the owner's "merge":
 
 1. `run-file gate admit human --head <head> --issue audit-pr-<pr>` at the
    reviewed head.
-2. `merge <pr> none <head> --run audit-pr-<pr> --worktree <worktree>`.
+2. `merge <pr> none <head> --run audit-pr-<pr> --worktree <worktree>`. On
+   `behind_base`, [name it in the
+   body](merge-gate-branches.md#a-waived-catch-up).
 3. `read-pr <pr>` answers `state: merged`, the REST read that the merge landed.
 4. `audit-ledger clean --issue audit-pr-<pr>`, with `--closes <issue>` where
    the PR closes one, run in the worktree: it removes every entry not kept,
