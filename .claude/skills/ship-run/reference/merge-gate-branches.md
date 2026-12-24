@@ -31,6 +31,10 @@ admission.
 ([runtime-map.md](runtime-map.md)), for a human or a Claude Code session the
 owner hands the PR to, either of which merges.
 
+`closes-parent` and `closes-other` say the PR body closes the wrong issue: the
+parent a [split run](spec-gaps.md#a-split-run) leaves open, or an issue other
+than the one `merge` was given, which a split run answers with `--closes`.
+
 A **classifier denial** of a `merge.sh` or `run-file.sh gate admit` call (the
 runtime's automatic approvals refusing it) means the call was not in the bare
 form [merge-gate.md](merge-gate.md#attended-post-then-wait) gives, so it missed

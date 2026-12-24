@@ -6,12 +6,19 @@
 # as opened only when the create command is the shell call's whole text (the
 # runtime map); a create run inside this script counted 0 (#1239).
 #
-#   open-pr <issue|none> --title "<conventional-commit subject>" --body-file <path>
-#   open-pr <issue|none> --verify
+#   open-pr <issue|none> --title "<conventional-commit subject>" --body-file <path> [--closes <sub-issue>]
+#   open-pr <issue|none> --verify [--closes <sub-issue>]
 #   open-pr <issue|none> --rework
 #
 # Run from the run's branch. `none` for the issue is a task-spec run: no
 # closing link, no branch-suffix check.
+#
+# `--closes <sub-issue>` is a split run's: a run started on a parent issue that
+# ships one of its sub-issues. The closing link aims at the sub-issue; `<issue>`
+# stays the parent, which names the branch, the Run file and the grade. The
+# parent must stay open, so a body that closes it is refused, before the push
+# and again under `--verify`. GitHub reads a keyword anywhere outside a code
+# span, so prose such as "would have closed #<parent>" counts (#1734).
 #
 # The pre-create form (the first) runs the checks below, looks up the branch,
 # pushes, and writes the body the PR opens with, the host's closing link added
@@ -69,24 +76,25 @@
 # fails, so anything on stderr from this mechanic is a failure.
 #
 # stdout: pre-create {create, body_file, branch, base}, or {number, url, created_at, branch, base} for the PR already open on the branch; --rework the same; --verify {number, url, created_at, branch, base} with every other field read-pr answers
-# exit: 0 · 1 title grades below the recorded Grade, body lacks a template heading, the body checker refused the body, push failed, or for --rework or --verify no open PR on the branch, or for --verify a draft, another base or no closing link · 2 usage, wrong branch, the recorded grade, the profile or its PR template, the branch's PR, its read-back or the host's create body or command could not be read, or the body checker could not answer
+# exit: 0 · 1 title grades below the recorded Grade, body lacks a template heading, body closes the run's own issue under --closes, the body checker refused the body, push failed, or for --rework or --verify no open PR on the branch, or for --verify a draft, another base, no closing link or, under --closes, one to the run's own issue · 2 usage, wrong branch, the recorded grade, the profile or its PR template, the branch's PR, its read-back or the host's create body or command could not be read, or the body checker could not answer
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
-usage='usage: open-pr <issue|none> --title "<subject>" --body-file <path> | open-pr <issue|none> --verify | open-pr <issue|none> --rework'
+usage='usage: open-pr <issue|none> --title "<subject>" --body-file <path> [--closes <sub-issue>, the one issue a split run closes, <issue> staying open] | open-pr <issue|none> --verify [--closes <sub-issue>] | open-pr <issue|none> --rework'
 ship_help "$usage" "$@"
 ship_args "$usage" "issue|none" "$@"
 n=$1; shift
-title=""; file=""; mode=create
+title=""; file=""; mode=create; closes=""
 while [ $# -gt 0 ]; do
   case $1 in
     --title) ship_flag_value "$usage" "${2:-}"; title=$2; shift 2 ;;
     --body-file) ship_flag_value "$usage" "${2:-}"; file=$2; shift 2 ;;
+    --closes) ship_flag_value "$usage" "${2:-}"; ship_closes_value "$n" "$2"; closes=$2; shift 2 ;;
     --rework|--verify) [ "$mode" = create ] || ship_tooling "$usage"; mode=${1#--}; shift ;;
     *) ship_tooling "unknown flag: $1" ;;
   esac
 done
 case $mode in
-  rework) [ -z "$title$file" ] || ship_tooling "$usage" ;;
+  rework) [ -z "$title$file$closes" ] || ship_tooling "$usage" ;;
   verify) [ -z "$title$file" ] || ship_tooling "$usage" ;;
   create) [ -n "$title" ] && [ -n "$file" ] || ship_tooling "$usage" ;;
 esac
@@ -100,11 +108,15 @@ fi
 base=$(ship_base_ref) || ship_tooling "cannot resolve origin/HEAD"
 base=${base#origin/}
 [ "$branch" != "$base" ] || ship_tooling "refusing to open a PR from the base branch $base"
-issue_arg=$n; [ "$n" = none ] && issue_arg=""
+# The issue the PR closes: a split run's sub-issue, else the run's own.
+issue_arg=${closes:-$n}; [ "$n" = none ] && issue_arg=""
 if [ "$mode" = create ]; then
   [ "$n" = none ] || ship_require_grade "$n" "$title"
   lacks=$(ship_template_missing "$(cat "$file")") || ship_tooling "cannot read $lacks"
   [ "$lacks" = '[]' ] || ship_fail "body lacks the template headings: $(jq -r 'join(", ")' <<<"$lacks")"
+  if [ -n "$closes" ] && ship_body_claims "$(cat "$file")" "$n"; then
+    ship_fail "body closes #$n, the run's own issue, which stays open under --closes $closes: reword it, prose such as \"closed #$n\" included"
+  fi
   ship_require_no_trigger "$file"
   ship_require_body_check "$file"
 fi
@@ -139,7 +151,12 @@ if [ "$mode" = verify ]; then
       || ship_tooling "cannot read the host's create body"
     # `jq` on Windows reads the body back with CRLF line ends; the host's own
     # create body has LF, so the comparison ignores the carriage returns.
-    [ "${want//$'\r'/}" = "${body//$'\r'/}" ] || ship_fail "PR #$num body does not close #$n"
+    fails=""
+    [ "${want//$'\r'/}" = "${body//$'\r'/}" ] || fails="does not close #$issue_arg"
+    if [ -n "$closes" ] && ship_body_claims "$body" "$n"; then
+      fails="${fails:+$fails and }closes #$n, the run's own issue, which stays open"
+    fi
+    [ -z "$fails" ] || ship_fail "PR #$num body $fails"
   fi
   ship_pr_readback "$pr" | jq -ce --argjson a "$answer" '. + $a' || ship_tooling "cannot read back PR #$num"
   exit 0

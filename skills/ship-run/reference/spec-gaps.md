@@ -1,8 +1,8 @@
 # Phases 1 and 2: when the issue and the tree disagree, or outgrow one PR
 
 Read this file only on its branch: an anchor the tree contradicts that changes
-a criterion, a criterion asking for a host action no mechanic performs, or a
-change you judge too big for one PR. The common path is
+a criterion, a criterion asking for a host action no mechanic performs, a
+change you judge too big for one PR, or a split run. The common path is
 [implement.md](implement.md).
 
 ## An anchor that changes a criterion
@@ -54,3 +54,33 @@ caller switched; **migrate** moves the callers over in batches sized by the
 blast radius, one ticket per batch; **contract** removes the old shape once
 nothing reaches it. Give each ticket its title, its criteria and the ticket it
 is blocked by.
+
+## A split run
+
+Attended, the human may answer `needs-split` with "ship the first part in this
+run". The run goes on as a **split run**: its PR closes that one **sub-issue**,
+and the run's own issue, the **parent**, stays open for the other parts. It
+needs the sub-issue's number, so ask for one not filed yet.
+
+The parent's number stays on everything already made: the worktree, the branch
+with its `-<parent>` suffix, the claim and the Run file. Every call keeps taking
+the parent, bar what these add:
+
+| Call | How a split run makes it |
+|---|---|
+| `open-pr`, to create | `open-pr <parent> --title ... --body-file ... --closes <sub-issue>` |
+| `open-pr --verify` | `open-pr <parent> --verify --closes <sub-issue>` |
+| `reflect` | twice: `reflect <sub-issue> <url>` and `reflect <parent> <url>` |
+| `merge` | `merge <pr> <parent> <head> --closes <sub-issue>` |
+
+The body carries `Closes #<sub-issue>` and `Part of #<parent>`. Nowhere in the
+body or a commit message does a closing keyword stand before the parent's
+number, prose such as "would have closed #<parent>" included, since GitHub
+closes the parent on it. `open-pr` and `merge` refuse such a body, but a commit
+message shows only after the merge, as `parent_open: false`: `merge` does not
+reopen the parent, so report it and ask the human.
+
+A parent criterion this PR does not ship is `not met` and holds the clean gate
+for a [waiver](merge-gate-branches.md#unmet-criteria). Changes to the open PR
+are made in this session, because a later `--rework` run looks for a PR that
+closes the parent and stops `not reworkable`.

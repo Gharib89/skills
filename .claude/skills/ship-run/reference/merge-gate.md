@@ -167,14 +167,14 @@ on a clean gate (`<ci-file>`: that `ci-wait.json`'s full path); on a held gate,
 `human`. A profile with no `Merge: on-clean-gate`, outside the inline lane,
 holds the clean gate on its merge policy alone, so the human's "merge" on
 otherwise clean evidence is admitted `human`, never `clean`. Then `merge <pr>
-<issue|none> <head> [--worktree <path>] [--run <slug>]`, landing only `<head>`,
-this gate's `read-pr` `head_sha`. Run each of `run-file.sh gate admit` and
-`merge.sh` bare, as its own shell call from the worktree root: the project skill
-folder's `ship-run/scripts/...` (the absolute base-directory path for an install
-with no project copy) and literal arguments; ship's hook refuses any other form,
-printing the bare one. A `none` run names its Run file's slug with `--run`. A
-refusal merges nothing, even after a clean-gate decision, and its `remedy` says
-how the run comes back here ([merge
+<issue|none> <head> [--worktree <path>] [--run <slug>] [--closes <sub-issue>]`,
+landing only `<head>`, this gate's `read-pr` `head_sha`. Run each of
+`run-file.sh gate admit` and `merge.sh` bare, as its own shell call from the
+worktree root: the project skill folder's `ship-run/scripts/...` (the absolute
+base-directory path for an install with no project copy) and literal arguments;
+ship's hook refuses any other form, printing the bare one. A `none` run names
+its Run file's slug with `--run`. A refusal merges nothing, even after a
+clean-gate decision, and its `remedy` says how the run comes back here ([merge
 refusals](merge-gate-branches.md#merge-refusals)).
 
 Then each drafted tracker section ([tracker-targets.md](tracker-targets.md)). An

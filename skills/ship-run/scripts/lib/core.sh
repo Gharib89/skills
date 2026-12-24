@@ -184,6 +184,15 @@ ship_flag_value() { # ship_flag_value <usage> <value> [<on-empty>]
   [ -n "$2" ] || ship_tooling "${3:-$1}"
 }
 
+# ship_closes_value <issue> <value>: the `--closes` value of a split run, the
+# sub-issue its PR closes in place of the run's own issue. Refused, exit 2,
+# unless it is a number, the run has an issue and it names another one.
+ship_closes_value() { # ship_closes_value <issue> <value>
+  if [ "$1" = none ] || [ "$2" = "$1" ] || ! [[ $2 =~ ^[1-9][0-9]*$ ]]; then
+    ship_tooling "--closes takes the number of the sub-issue a split run closes, never the run's own issue, and no \`none\` run takes it"
+  fi
+}
+
 # ship_issue_has_label <n> <label>: exit 0 present, 1 absent, 2 unreadable,
 # read from `host_issue_get`'s labels[] so no adapter keeps a second read of it.
 # A failed read is never a verdict, so a caller confirming a removal tests for

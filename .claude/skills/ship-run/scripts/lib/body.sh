@@ -45,6 +45,14 @@ ship_body_closes() { # ship_body_closes <body> <issue> -> exit 0 when it does
     | test($re + $n + "\\b"; "i")' >/dev/null
 }
 
+# ship_body_claims <body> <issue>: ship_body_closes for a caller that refuses on
+# the answer, where a test that failed to run is no "no": it exits 2 instead.
+# Call it outside a command substitution, which would swallow that exit.
+ship_body_claims() { # ship_body_claims <body> <issue> -> exit 0 when it closes it, 1 when not
+  ship_body_closes "$1" "$2"
+  case $? in 0) return 0 ;; 1) return 1 ;; *) ship_tooling "cannot read whether the body closes #$2" ;; esac
+}
+
 # ship_body_closing_line <text>: the first line of <text> that claims to close
 # an issue, any issue, or nothing where no line does. The same vocabulary and
 # the same fence and code-span rules as ship_body_closes, answering with the
