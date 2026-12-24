@@ -34,6 +34,7 @@ start() {
   issue 866 "${2:-closed}"; issue 74 "${3:-open}"
 }
 m()      { ( cd "$repo" && bash "$mech" "$@" 2>/dev/null ); }
+title_of() { jq --arg t "$1" '.title = $t' "$SHIP_FAKE/host_pr_get.1.json" > "$work/pr"; mv "$work/pr" "$SHIP_FAKE/host_pr_get.1.json"; }
 called() { grep -c "^$1${T}$2" "$SHIP_FAKE/calls"; }
 split=$'Closes #866\nPart of #74\n\n## Summary'
 
@@ -81,6 +82,38 @@ check_rc "--closes refuses a body that closes the parent" 1 "$rc"
 check "naming it" "closes-parent: the body of PR 7 closes #74, which stays open under --closes 866" "$(jq -r .error <<<"$out")"
 check "its remedy rewords the body" yes "$(r=$(jq -r .remedy <<<"$out"); [[ $r == *update-pr-body*'merge gate'* ]] && echo yes || echo "$r")"
 no_merge "a body closing the parent"
+
+for bad in 'Closes: #74' 'Closes owner/repo#74' 'Closes: https://github.com/owner/repo/issues/74' 'Closes GH-74'; do
+  start $'Closes #866\n\n## Summary\n\n'"$bad"
+  out=$(m 7 74 "$A" --closes 866); rc=$?
+  check_rc "a body holding '$bad' is refused" 1 "$rc"
+  check "'$bad': as closes-parent" "closes-parent: the body of PR 7 closes #74, which stays open under --closes 866" "$(jq -r .error <<<"$out")"
+  no_merge "a body holding '$bad'"
+  start "$split"; title_of "fix: $bad"
+  out=$(m 7 74 "$A" --closes 866); rc=$?
+  check_rc "a title holding '$bad' is refused" 1 "$rc"
+  check "'$bad' in the title: as closes-parent, naming the title" "closes-parent: the title of PR 7 closes #74, which stays open under --closes 866" "$(jq -r .error <<<"$out")"
+  check "'$bad' in the title: the remedy names update-pr-title" yes "$(r=$(jq -r .remedy <<<"$out"); [[ $r == *update-pr-title*'merge gate'* ]] && echo yes || echo "$r")"
+  no_merge "a title holding '$bad'"
+done
+start "$split"
+pr 1 merged "$A"; body_of "$split"; title_of 'fix: closes #74'
+m 7 74 "$A" --closes 866 >/dev/null; rc=$?
+check_rc "a merged PR's title is not refused" 0 "$rc"
+start 'Closes #74' closed closed; title_of 'fix: closes #12'
+m 7 74 "$A" >/dev/null; rc=$?
+check_rc "without --closes no title is refused" 0 "$rc"
+
+for st in open merged; do
+  start 'Closes: #12' closed closed; pr 1 "$st" "$A"; body_of 'Closes: #12'
+  out=$(m 7 74 "$A"); rc=$?
+  check_rc "a body closing only another issue, in the colon form, is refused on the $st PR" 1 "$rc"
+  check "$st: as closes-other" "closes-other: the body of PR 7 closes another issue, not #74: Closes: #12" "$(jq -r .error <<<"$out")"
+  no_merge "Closes: #12 on the $st PR"
+done
+start $'Closes: #74\n\nFixes #12' closed closed
+m 7 74 "$A" >/dev/null; rc=$?
+check_rc "the colon form beside another issue's line merges" 0 "$rc"
 
 start "$split"
 out=$(m 7 74 "$A"); rc=$?

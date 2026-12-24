@@ -46,7 +46,8 @@ for ok in 'Part of #74' 'the old body said `Closes #74`' 'Closes #740'; do
   check_rc "a body holding '$ok' is not refused" 0 "$rc"
 done
 
-for bad in 'Closes #74' 'the merge would have closed #74' 'Closes #866, #74'; do
+forms=('Closes: #74' 'Closes owner/repo#74' 'Closes: https://github.com/owner/repo/issues/74' 'Closes GH-74')
+for bad in 'Closes #74' 'the merge would have closed #74' 'Closes #866, #74' "${forms[@]}"; do
   reset; fx host_pr_for_branch null
   body "$(printf 'Closes #866\n\n## Summary\n\n%s' "$bad")"
   out=$(pre 74 --closes 866); rc=$?
@@ -55,6 +56,24 @@ for bad in 'Closes #74' 'the merge would have closed #74' 'Closes #866, #74'; do
     "$(e=$(jq -r .error <<<"$out"); [[ $e == *'closes #74,'*'reword'* ]] && echo yes || echo "$e")"
   check "'$bad': nothing is pushed" none "$(pushed)"
 done
+
+body $'Closes #866\n\n## Summary'
+for bad in 'Closes #74' 'quote `Closes #74`' "${forms[@]}"; do
+  reset; fx host_pr_for_branch null
+  out=$(run 74 --title "fix: $bad" --body-file "$work/body.md" --closes 866); rc=$?
+  check_rc "a title holding '$bad' is refused" 1 "$rc"
+  check "'$bad': the refusal names the title and the parent" "title closes #74, the run's own issue, which stays open under --closes 866: reword it (backticks do not shield a keyword there)" \
+    "$(jq -r .error <<<"$out")"
+  check "'$bad' in the title: nothing is pushed" none "$(pushed)"
+done
+reset; fx host_pr_for_branch null
+run 74 --title "fix: part of #74, closes other/repo#74" --body-file "$work/body.md" --closes 866 >/dev/null; rc=$?
+check_rc "a title that only mentions the parent is not refused" 0 "$rc"
+reset; fx host_pr_for_branch null
+body $'Closes: #74\n\n## Summary'
+out=$(run 74 --title "fix: closes #74" --body-file "$work/body.md"); rc=$?
+check_rc "without --closes a title that closes the issue is not refused" 0 "$rc"
+check "a body closing it with a colon gets no second closing line" $'Closes: #74\n\n## Summary' "$(cat "$(jq -r .body_file <<<"$out")")"
 
 body $'Closes #866\n\n## Summary'
 reset; fx host_pr_for_branch null
@@ -74,10 +93,10 @@ check "the create links the sub-issue's work item alone" "--work-items 866" \
 git -C "$repo" remote set-url origin https://github.com/owner/repo.git
 
 # --- the verify ------------------------------------------------------------
-open_pr() { # <body>
+open_pr() { # <body> [<title>]
   reset
   fx host_pr_for_branch '{"number": 12, "state": "open", "head_sha": "x"}'
-  jq -n --arg body "$1" '{number: 12, url: "https://example.invalid/pull/12", title: "t", body: $body,
+  jq -n --arg body "$1" --arg t "${2:-t}" '{number: 12, url: "https://example.invalid/pull/12", title: $t, body: $body,
     head_sha: "x", head_ref: "fix/thing-74", base_ref: "main", draft: false, state: "open",
     mergeable: "clean", created_at: "2026-11-15T10:00:00Z"}' > "$SHIP_FAKE/host_pr_get.1.json"
 }
@@ -101,6 +120,20 @@ out=$(run 74 --verify --closes 866); rc=$?
 check_rc "verify on a body closing the parent instead exits 1" 1 "$rc"
 check "and names both failures" "PR #12 body does not close #866 and closes #74, the run's own issue, which stays open" \
   "$(jq -r .error <<<"$out")"
+
+for bad in "${forms[@]}"; do
+  open_pr $'Closes #866\n\n## Summary\n\n'"$bad"
+  out=$(run 74 --verify --closes 866); rc=$?
+  check_rc "verify on a body holding '$bad' exits 1" 1 "$rc"
+  check "'$bad': it names the parent" "PR #12 body closes #74, the run's own issue, which stays open" "$(jq -r .error <<<"$out")"
+  open_pr $'Closes #866\n\n## Summary' "fix: $bad"
+  out=$(run 74 --verify --closes 866); rc=$?
+  check_rc "verify on a title holding '$bad' exits 1" 1 "$rc"
+  check "'$bad': it names the title and its fix" "PR #12 title closes #74, the run's own issue, which stays open: reword it with update-pr-title (backticks do not shield a keyword there)" "$(jq -r .error <<<"$out")"
+done
+open_pr $'Closes: #74\n\n## Summary' 'fix: closes #74'
+run 74 --verify >/dev/null; rc=$?
+check_rc "verify without --closes passes a colon form, whatever the title" 0 "$rc"
 
 # --- usage errors, before any host call --------------------------------------
 takes="--closes takes the number of the sub-issue"

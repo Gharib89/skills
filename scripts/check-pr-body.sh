@@ -32,11 +32,12 @@
 # the merge commit in CI, where checkout takes no `ref`. A file that exists and
 # cannot be read is tooling (exit 2), not a violation.
 #
-# Each distinct `Closes #N` (or close/fix/resolve in their forms) outside a
-# fence is also echoed on stderr with its issue title, so a reviewer confirms
-# the PR closes the issue it means to. That is evidence, not a rule: it reads
-# `gh`, says `title unavailable` when `gh` is missing or fails, and never
-# changes the exit code or stdout.
+# Each distinct issue the body closes, in any form Ship's closing test reads
+# (`not fixed: #N` included), is also echoed on stderr with its issue title, so
+# a reviewer confirms the PR closes the issue it means to. That is evidence, not
+# a rule: it reads `gh`, says `title unavailable` when `gh` is missing or fails
+# and `closing lines unavailable` when the body could not be read for them, and
+# never changes the exit code or stdout.
 #
 #   scripts/check-pr-body.sh [<body-file>]      the body on stdin when no file is given
 #
@@ -180,31 +181,22 @@ outline_violations() {
   ' <<<"$1"
 }
 
-# Reads a body on stdin, prints each distinct issue number a closing keyword
-# names outside a fence, in order.
-closed_issues() {
-  awk '
-    { sub(/\r$/, "") }
-    /^[[:space:]]*```/ && fence != "~" { fence = (fence == "`") ? "" : "`"; next }
-    /^[[:space:]]*~~~/ && fence != "`" { fence = (fence == "~") ? "" : "~"; next }
-    fence != "" { next }
-    {
-      line = tolower($0)
-      while (match(line, /(^|[^a-z0-9])(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+/)) {
-        hit = substr(line, RSTART, RLENGTH); line = substr(line, RSTART + RLENGTH)
-        sub(/.*#/, "", hit)
-        if (!(hit in seen)) { seen[hit] = 1; print hit }
-      }
-    }
-  '
-}
+# Prints each distinct issue number its one argument, a body, closes, by Ship's
+# own closing test. A subshell, so the library's names and exits stay out of this
+# script; a checkout with no GitHub origin loses the forms naming the repo.
+closed_issues() (
+  # shellcheck source=../skills/ship-run/scripts/_lib.sh
+  source "$(dirname "${BASH_SOURCE[0]}")/../skills/ship-run/scripts/_lib.sh" || exit
+  ship_detect_host
+  ship_body_closed_issues "$1"
+)
 
 # Evidence only: a failing or missing gh must not reach the verdict.
 while read -r n; do
   [ -n "$n" ] || continue
   title=$(gh issue view "$n" --json title --jq .title </dev/null 2>/dev/null) && [ -n "$title" ] || title="title unavailable"
   echo "pr-body: closes #$n: $title" >&2
-done < <(closed_issues <<<"$body")
+done < <(closed_issues "$body" || echo "pr-body: closing lines unavailable" >&2)
 
 # grep -v exits 1 when it selects nothing, which is every heading present; 2 is grep
 # itself failing, which must not read as a pass.

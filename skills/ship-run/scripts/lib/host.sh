@@ -44,10 +44,11 @@
 #   host_issue_subissues_open <n>        -> [n, ...] open sub-issues; non-zero exit = unavailable
 #   host_issue_linked_prs <n>            -> {closing:[{number,state}],
 #                                           mentions:[{number,kind,state}]}
-#                                           closing: live PRs whose body closes <n>; on Azure
-#                                           DevOps, every live linked PR, since a linked PR
-#                                           closes the work item on completion.
-#                                           mentions: everything else that names it,
+#                                           closing: live PRs of this repo whose body closes
+#                                           <n>; on Azure DevOps, every live linked PR, since
+#                                           a linked PR closes the work item on completion.
+#                                           mentions: everything else that names it, another
+#                                           repo's rows included, by number alone,
 #                                           kind "pr" or "issue"; [] on Azure DevOps,
 #                                           which records work-item links rather than
 #                                           mentions.

@@ -70,11 +70,12 @@
 #   that closes the issue (only an open one is `existing PR`): never a
 #   reason, and the exit code is unchanged. `already claimed` with no `*-<n>`
 #   branch on origin and no open closing PR says so after the assignee.
-#   mentions[] lists live PRs that name the issue without closing it: context
-#   for phase 1, and no kind of stop. mentioned_by[] is the same rows widened to
-#   {number, kind: issue|pr, state}, so a run learns whether a mention is an
-#   open issue or a merged PR without reaching for the host CLI; both lists
-#   carry live cross-references only, open issues and open or merged PRs.
+#   mentions[] lists the other live PRs that name the issue, another repo's
+#   included, by number alone: context for phase 1, and no kind of stop.
+#   mentioned_by[] is the same rows widened to {number, kind: issue|pr, state}, so
+#   a run learns whether a mention is an open issue or a merged PR without reaching
+#   for the host CLI; both lists carry live cross-references only, open issues and
+#   open or merged PRs.
 #   Preflight removes nothing: a run's own `cleanup` is the only teardown.
 #   reviewers[] is one {name, review_on_push} row per reviewer block:
 #   the copilot_code_review ruleset's true or false for the block posting under

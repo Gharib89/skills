@@ -201,10 +201,30 @@ readonly SHIP_AWK_FENCE='function ship_deindent(s) {
   }
 '
 
-# The closing-keyword vocabulary, read by both closing tests below so a keyword
-# one recognizes is a keyword the other does. It ends on the `#` of the issue
-# number: `ship_body_closes` anchors the one number it was asked about to it,
-# `ship_body_closing_line` takes any number, since it asks whether a line closes
-# anything at all. The "(#n, and #m)" run lets a multi-issue "Closes #75, #81"
-# count for #81.
-readonly SHIP_CLOSES_RE='\b(clos(e[sd]?|ing)|fix(e[sd]|ing)?|resolv(e[sd]?|ing))\s+(#[0-9]+[\s,]+(and[\s,]+)?)*#'
+# The one closing pattern, read by every closing test in lib/body.sh so a form one
+# recognizes is a form the others do. (A keyword and number on two lines still
+# count for all but `ship_body_closing_line`, though GitHub closes nothing there.)
+# It ends where the issue number starts: a caller anchors the one number it asks
+# about to it, or any number. The reference forms are the ones GitHub closes an
+# issue on, probed on a fixture repo (#1738): `#n`, `GH-n`, `<owner>/<repo>#n` and
+# the https issue or pull URL, bare, in angle brackets or as a markdown link's
+# target. They follow the keyword and whitespace; a colon may stand before that
+# whitespace, on the keyword's own line (neither `Closes:#n` nor a number on the
+# line after the colon closes anything).
+# The "(#n, and #m)" run lets a multi-issue "Closes #75, #81" count for #81.
+#
+# Only this repo's own prefix and URL count, since `Closes other/repo#74` closes
+# another repo's issue, so they are built per call from SHIP_REPO_SLUG, its `.`
+# made literal (a GitHub slug holds no other metacharacter). That is the remote's
+# name: in a checkout whose remote spells a renamed repo's old one, the new name
+# is not recognized. With no GitHub repo known they are left out: no host loaded,
+# or Azure DevOps.
+ship_closes_re() {
+  local ref='#|GH-' slug
+  if [ "${SHIP_HOST:-}" = github ] && [ -n "${SHIP_REPO_SLUG:-}" ]; then
+    slug=${SHIP_REPO_SLUG//./[.]}
+    ref="$ref|$slug#|(<|\\[[^\\]\\n]*\\]\\()?https://github[.]com/$slug/(issues|pull)/"
+  fi
+  printf '%s' '\b(clos(e[sd]?|ing)|fix(e[sd]|ing)?|resolv(e[sd]?|ing))([ \t]*:[ \t]+|\s+)' \
+    "(($ref)"'[0-9]+[\s,]+(and[\s,]+)?)*'"($ref)"
+}

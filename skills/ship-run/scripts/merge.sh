@@ -67,7 +67,7 @@
 # closed or deleted. An already-merged PR
 # skips all of them.
 #
-# Ahead of those, a PR whose body closes the wrong issue is `closes-parent` or
+# Ahead of those, a PR that closes the wrong issue is `closes-parent` or
 # `closes-other` (merge.d/issues.sh).
 #
 # The remote branch is deleted under a lease on the PR's head, so a branch
@@ -91,7 +91,7 @@
 #       neither open nor already merged (`{"error": "pr-closed: <state>"}`), its
 #       head moved (`{"error": "head-moved: <current> != <gated>"}`), the base
 #       moved
-#       (`{"error": "stale-base: behind <n> on <base>"}`), its body closes the
+#       (`{"error": "stale-base: behind <n> on <base>"}`), it closes the
 #       wrong issue (`{"error": "closes-parent: ..."}`, `closes-other: ...`), or a #1204 refusal
 #       (`cloud-sandbox: ...`, `codex-runtime: ...`, `no-gate-record: ...`,
 #       `base-retargeted: ...`,

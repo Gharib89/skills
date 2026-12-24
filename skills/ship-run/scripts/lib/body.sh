@@ -22,10 +22,9 @@ ship_unfenced_lines() { # ship_unfenced_lines [<file>]
 # here-string: one Bash cannot write to its temp file also answers 1.
 ship_unfenced() { printf '%s\n' "$1" | ship_unfenced_lines || [ $? -eq 1 ]; } # ship_unfenced <text>
 
-# Closing-keyword test, the same on both hosts: does <body> claim to close
-# <issue>? Fenced blocks and inline code come out first (a PR quoting
-# "Closes #n" while discussing another PR mentions the issue, it does not claim
-# it).
+# Closing-keyword test: does <body> claim to close <issue>? Fenced blocks and
+# inline code come out first (a PR quoting "Closes #n" while discussing another PR
+# mentions the issue, it does not claim it).
 #
 # The fenced blocks come out by SHIP_AWK_FENCE, so this agrees with the two
 # heading transformations on what a fence is: a tilde-fenced example carrying
@@ -41,7 +40,7 @@ ship_unfenced() { printf '%s\n' "$1" | ship_unfenced_lines || [ $? -eq 1 ]; } # 
 ship_body_closes() { # ship_body_closes <body> <issue> -> exit 0 when it does, 1 when not, above 1 unread
   local unfenced
   unfenced=$(ship_unfenced "$1") || return 2
-  jq -e -n --arg body "$unfenced" --arg n "$2" --arg re "$SHIP_CLOSES_RE" '
+  jq -e -n --arg body "$unfenced" --arg n "$2" --arg re "$(ship_closes_re)" '
     $body
     | gsub("(?s)(`+).*?\\1"; "")
     | test($re + $n + "\\b"; "i")' >/dev/null
@@ -55,8 +54,28 @@ ship_body_claims() { # ship_body_claims <body> <issue> -> exit 0 when it closes 
   case $? in 0) return 0 ;; 1) return 1 ;; *) ship_tooling "cannot read whether the body closes #$2" ;; esac
 }
 
+# ship_title_claims <title> <issue>: ship_body_claims for a PR title, which the
+# merge commits as the squash subject. GitHub reads a commit message as plain
+# text and closes on a keyword inside backticks (probed, #1738), so no code span
+# comes out first.
+ship_title_claims() { # ship_title_claims <title> <issue> -> exit 0 when it closes it, 1 when not
+  jq -e -n --arg t "$1" --arg n "$2" --arg re "$(ship_closes_re)" '$t | test($re + $n + "\\b"; "i")' >/dev/null
+  case $? in 0) return 0 ;; 1) return 1 ;; *) ship_tooling "cannot read whether the title closes #$2" ;; esac
+}
+
+# ship_body_closed_issues <body>: each issue number <body> closes, once, in the
+# order the numbers appear, by the test ship_body_closes makes.
+ship_body_closed_issues() { # ship_body_closed_issues <body>
+  local unfenced
+  unfenced=$(ship_unfenced "$1") || return 2
+  jq -rn --arg body "$unfenced" --arg re "$(ship_closes_re)" '
+    ($body | gsub("(?s)(`+).*?\\1"; "")) as $bare
+    | reduce ($bare | match("[0-9]+"; "g").string) as $n ([]; if index($n) then . else . + [$n] end)
+    | .[] | select(. as $n | $bare | test($re + $n + "\\b"; "i"))'
+}
+
 # ship_body_closing_line <text>: the first line of <text> that claims to close
-# an issue, any issue, or nothing where no line does. The same vocabulary and
+# an issue, any issue, or nothing where no line does. The same pattern and
 # the same fence and code-span rules as ship_body_closes, answering with the
 # line itself: `ship_body_replace_preamble` carries the line over rather than
 # rebuilding it, so it needs the line and not a yes or no.
@@ -71,7 +90,7 @@ ship_body_claims() { # ship_body_claims <body> <issue> -> exit 0 when it closes 
 ship_body_closing_line() { # ship_body_closing_line <text>
   local unfenced
   unfenced=$(ship_unfenced "$1") || return 2
-  jq -rn --arg body "$unfenced" --arg re "$SHIP_CLOSES_RE" '
+  jq -rn --arg body "$unfenced" --arg re "$(ship_closes_re)" '
     ($body | split("\n")) as $lines
     | ($body | gsub("(?s)(?<b>`+)(?<c>.*?)\\1"; (.c | gsub("[^\n]"; "")))
        | split("\n")) as $bare

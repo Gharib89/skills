@@ -91,6 +91,7 @@ rc=1' "$(drive budget budget ambiguous)"
 check "the wall-clock cap is a fail" '{"result":"fail","failed":["happy: cap: wall clock 1 s"],"retried":["happy: cap: wall clock 1 s"]}
 rc=1' "$(LIVE_RUN_WALL_S=1 drive slow slow ambiguous)"
 
+check "a PR closing the issue through the fixture's own prefix passes" "[]" "$(drive happy-prefix ambiguous | failed_of)"
 check "an unreachable fixture repo is unavailable" '{"result":"unavailable","reason":"cannot clone Gharib89/ship-fixture"}
 rc=2' "$(CLONE_FAILS=1 drive happy ambiguous)"
 
