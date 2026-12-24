@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.9.2 (2026-12-24)
+
+### Chores
+
+- **grill-with-artifact**: Move domain-modeling to 688f28b
+  ([#1737](https://github.com/Gharib89/skills/pull/1737),
+  [`9f3aaec`](https://github.com/Gharib89/skills/commit/9f3aaecaacaa298521135e0f5b2962debc2d61b4))
+
+
 ## v0.9.1 (2026-12-09)
 
 ### Chores

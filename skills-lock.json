@@ -52,7 +52,7 @@
     "grill-with-artifact": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "43d673fe8932b1c2215b527aae442ad04137ed629962e62d4b40900aaa4cc208"
+      "computedHash": "065e79fc322220d49b0ef696de28e0ed207290eb75e9194985f600c79a49d675"
     },
     "grill-with-docs": {
       "source": "mattpocock/skills",
