@@ -217,7 +217,11 @@ else
     sleep 3
   done
 fi
-[ "$merged" = true ] || { echo "PR $pr did not reach merged; stopping before any cleanup" >&2; finish 1; }
+if [ "$merged" != true ]; then
+  echo "PR $pr did not reach merged; stopping before any cleanup" >&2
+  [ "$behind_base" = null ] || echo "its head is behind $base and the host may require up-to-date branches: if one re-run does not merge it, merge the base in, as after stale-base" >&2
+  finish 1
+fi
 # Remote deletion removes its tracking ref too. Keep the host-confirmed head so
 # cleanup can still distinguish merged commits from later local-only work.
 # A fork's head is kept under the report-only audit's own branch, `audit-pr-<pr>`

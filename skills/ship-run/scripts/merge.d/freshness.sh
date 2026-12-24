@@ -2,7 +2,7 @@
 # merge: the base freshness step, and the trial merge a profile may take in place of the catch-up. Sourced by ../merge.sh, never run.
 # shellcheck disable=SC2034,SC2154 # variables the sourcing script sets and reads
 
-# prove_fresh: in the checkout that holds the run's branch, before anything is
+# prove_fresh: reads wt, base, gated, profile, pr and run_id. In the checkout that holds the run's branch, before anything is
 # squashed: attended, merge the base in, re-run the local gate and come back to
 # the merge gate; unattended, hand back. A PR that is already merged stops short
 # of it: its branch is behind a base its own squash advanced, and the run still

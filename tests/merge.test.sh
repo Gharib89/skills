@@ -264,7 +264,6 @@ no_profile
 # behind, a PR is judged against its own target, and a failed fetch refuses.
 r2=$work/repo2; git clone -q "$origin" "$r2"
 g2() { git -C "$r2" -c user.name=t -c user.email=t@t "$@"; }
-sd() { git -C "$work/seed" -c user.name=t -c user.email=t@t "$@"; }
 prb() { jq -n --arg s "$2" --arg h "$3" --arg r "$4" --arg b "$5" '{number: 7, title: "fix: x", head_sha: $h,
           head_ref: $r, base_ref: $b, state: $s}' > "$SHIP_FAKE/host_pr_get.$1.json"; }
 run2() { ( cd "$r2" && bash "$mech" "$@" --run s2 ); }

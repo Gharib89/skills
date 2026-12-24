@@ -9,12 +9,9 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/merge-lib.sh
 
-sd() { git -C "$work/seed" -c user.name=t -c user.email=t@t "$@"; }
 # moves <branch> <file> <text>: origin's <branch> gains a commit writing <file>.
 moves() { sd switch -q "$1" && printf '%s\n' "$3" > "$work/seed/$2" && sd add "$2" && sd commit -q -m "$2 on $1" && sd push -q "$origin" "$1" && sd switch -q main; }
 line() { profile "$(printf '## PR\n\nTemplate: None.\nBehind base: %s' "$1")"; }
-green() { printf '[{"name":"build","status":"success"}]\n' > "$SHIP_FAKE/host_pr_checks.1.json"; }
-merge_calls() { cat "$SHIP_FAKE/calls" 2>/dev/null | grep -c '^host_pr_merge'; }
 # drive <run> <head> [<base>]: the PR open at <head>, then read back merged.
 drive() {
   reset; push_at "$2"; pr 1 open "$2" "${3:-main}"; pr 2 merged "$2" "${3:-main}"; green
@@ -70,8 +67,9 @@ done
 # A merge call that did not land waived nothing.
 reset; push_at "$A"; pr 1 open "$A"; green
 mkdir -p "$work/nosleep"; printf '#!/bin/sh\n' > "$work/nosleep/sleep"; chmod +x "$work/nosleep/sleep"
-out=$(PATH=$work/nosleep:$PATH run 7 none "$A" 2>/dev/null); rc=$?
+out=$(PATH=$work/nosleep:$PATH run 7 none "$A" 2>"$work/err"); rc=$?
 check "a merge the host did not take reports no behind_base" "1 false false" "$rc $(jq -r '"\(.merged) \(has("behind_base"))"' <<<"$out")"
+check "and names the host's up-to-date rule as the likely reason" 1 "$(grep -c 'may require up-to-date branches: .*merge the base in' "$work/err")"
 
 drive none-recorded "$A"
 check "no admission record is still no-gate-record" "1 no-gate-record 0" "$rc $(jq -r '.error | split(":")[0]' <<<"$out") $(merge_calls)"
@@ -82,10 +80,10 @@ for st in failure pending; do
 done
 
 # A trial merge that cannot run: exit 1 with no tree, as git answers for a
-# commit it cannot read, and exit 128.
+# commit it cannot read, and a fatal exit whatever it printed first.
 realgit=$(command -v git); mkdir -p "$work/bin"
 for code in 1 128; do
-  printf '#!/bin/sh\nfor a; do [ "$a" = merge-tree ] && { echo "merge-tree: not something we can merge" >&2; exit %s; }; done\nexec %s "$@"\n' "$code" "$realgit" > "$work/bin/git"
+  printf '#!/bin/sh\nfor a; do [ "$a" = merge-tree ] && { %s echo "not something we can merge" >&2; exit %s; }; done\nexec %s "$@"\n' "$([ "$code" = 1 ] || echo "echo $A;")" "$code" "$realgit" > "$work/bin/git"
   chmod +x "$work/bin/git"
   reset; push_at "$A"; pr 1 open "$A"; green
   out=$(PATH=$work/bin:$PATH run 7 none "$A" 2>/dev/null); rc=$?
@@ -113,18 +111,13 @@ refused "a line only the feature checkout carries is not read" "stale-base: behi
 g worktree remove --force "$work/feature"
 
 # A clean admission: the head and the base carry the profile, then the base moves.
-profile "$(printf '## CI\n\nLegs:\n  build: the build\nNo-checks legal: no\n\n## Reviewers\n\nNone.\n\n## PR\n\nMerge: on-clean-gate\nBehind base: merge')"
-g switch -q main; g pull -q origin main; g add docs/agents/ship.md; g commit -q -m profile; g push -q origin main
-g remote set-head origin main; g switch -q fix/x; g merge -q --no-edit main; H=$(g rev-parse HEAD)
-mkdir -p "$rr/ship-o"
-printf '%s\n' '# ship run' "- [x] 4 · Docs-sync + self-review (10:00→10:05)" '## Local gate' \
-  "- 10:06 $H pass {\"secrets\":\"pass\"}" '## Evidence' 'Round: self-review 1: no findings' \
-  'Stop: self-review: tree unchanged' > "$rr/ship-o/run.md"
-printf '{"status":"green","head_sha":"%s","checks":[{"name":"build","status":"success"}]}\n' "$H" > "$work/ci.json"
-( cd "$repo" && bash "$runfm" gate admit clean "$work/ci.json" --head "$H" --issue o >/dev/null 2>&1 ); rc=$?
+setup_profile on-clean-gate "Behind base: merge"
+clean_run o
+admit_clean o; rc=$?
 check_rc "the clean gate admits the head" 0 "$rc"
 sd pull -q "$origin" main; moves main later more
 drive o "$H"
 check "a clean admission merges behind its base" '0 {"behind":1,"base":"origin/main"}' "$rc $(jq -c .behind_base <<<"$out")"
+check "at the gated head" "host_pr_merge${T}7${T}fix: x (#7)${T}$H" "$(grep '^host_pr_merge' "$SHIP_FAKE/calls")"
 
 finish

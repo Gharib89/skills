@@ -175,8 +175,8 @@ project copy) and literal arguments; ship's hook refuses any other form,
 printing the bare one. A `none` run adds its slug, `--run <slug>`; a [split
 run](spec-gaps.md#a-split-run) adds `--closes <sub-issue>`. A refusal merges
 nothing; its `remedy` says how to return
-([merge refusals](merge-gate-branches.md#merge-refusals)). On `behind_base`,
-first [name it in the body](merge-gate-branches.md#a-waived-catch-up).
+([merge refusals](merge-gate-branches.md#merge-refusals)). Merged with
+`behind_base`: [name it in the body](merge-gate-branches.md#a-waived-catch-up).
 
 Then each drafted tracker section ([tracker-targets.md](tracker-targets.md)). An
 unfiled Ship defect draft goes into the closing message, as the [unattended

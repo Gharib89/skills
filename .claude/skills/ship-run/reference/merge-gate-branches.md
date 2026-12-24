@@ -20,7 +20,9 @@ on a hold. The gate itself is [merge-gate.md](merge-gate.md).
 `merge.sh`'s header says what each refusal protects against.
 `stale-base` holds a head behind its base; under the profile's `Behind base:
 merge` line, only one whose trial merge conflicts. A ruling for one PR does not
-lift it: `merge` reads the line alone.
+lift it: `merge` reads the line alone. A `merged: false` on such a head, still
+so after one re-run, is most likely a host rule requiring up-to-date branches:
+take the base merge.
 After `stale-base`, a base merge with no conflict to resolve leaves the
 reviewer stops and Verification passes covering the new head; one that resolved
 a conflict breaks that coverage.
@@ -55,10 +57,11 @@ it. Re-check the form, run each call bare, and never propose a new allow rule.
 base under the profile's `Behind base: merge` line. Before `cleanup`, add one
 bullet to the PR body's `## Special things to note`, with that answer's values:
 `read-pr <pr>` for the section as it stands, then `update-pr-body <pr> --section
-"Special things to note" --body-file <file>` holding it plus:
+"Special things to note" --drop-records --body-file <file>`, the file holding
+all of it, any `<details>` block included, plus:
 
 ```text
-- Merged <behind> commits behind <base> under the profile's `Behind base: merge` line: the trial merge had no conflict, and no CI ran on the combined tree.
+- Merged <behind> commits behind <base> under the profile's `Behind base: merge` line: the trial merge had no conflict, and no CI ran on the combined tree before the merge.
 ```
 
 It waits for the merge because a body edit re-fires the `edited` workflows, and
