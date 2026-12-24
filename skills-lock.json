@@ -27,10 +27,10 @@
     },
     "domain-modeling": {
       "source": "mattpocock/skills",
-      "ref": "f72828b1963140a33111a18bb3c4c64ebac305bc",
+      "ref": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
       "sourceType": "github",
       "skillPath": "skills/engineering/domain-modeling/SKILL.md",
-      "computedHash": "0309daaa3e5520b6a1d9c8496bb20284c478748148910730294311ee5690e364"
+      "computedHash": "e528181cc3ef908ba6267c47ec9877d4ac904fa5e74e7fdd106d4b067a687116"
     },
     "drive-session": {
       "source": ".",
@@ -52,7 +52,7 @@
     "grill-with-artifact": {
       "source": ".",
       "sourceType": "local",
-      "computedHash": "25a49d1349667bb7969d8c6977136412da1a821389238a485b89c162942aaf28"
+      "computedHash": "43d673fe8932b1c2215b527aae442ad04137ed629962e62d4b40900aaa4cc208"
     },
     "grill-with-docs": {
       "source": "mattpocock/skills",
