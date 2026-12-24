@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.124.1 (2026-12-24)
+
+### Bug Fixes
+
+- **ship-run**: Read every form GitHub closes an issue on, in the PR title too
+  ([#1741](https://github.com/Gharib89/skills/pull/1741),
+  [`8354442`](https://github.com/Gharib89/skills/commit/83544424a41967840d77020403eca93f2796558b))
+
+
 ## v0.124.0 (2026-12-24)
 
 ### Features
