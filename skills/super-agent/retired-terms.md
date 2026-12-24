@@ -30,3 +30,4 @@ here in the same diff. A cell holds no `|`.
 | 0.65.0 | daily handover | handover |
 | 0.66.0 | pulse.sh | wake.sh |
 | 0.66.0 | pulse | wake command |
+| 0.72.0 | floor.over_150k | floor.over_300k |

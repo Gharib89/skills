@@ -123,9 +123,11 @@ after windows are read this way.
   compaction summary. `null` with none that day. Baselines before the cut:
   65.0k fresh, 76.4k after a compaction; `floor.fresh` targets 32k and
   `floor.compacted` 42k.
-  `floor.over_150k` is the share of the day's calls (one per API message)
-  whose context is above 150k, `null` with no call; baseline 0.56, target 0.1
-  or less, the point where the compact guard compacts the pinned thread.
+  `floor.over_300k` is the share of the day's calls (one per API message)
+  whose context is above 300k, the compact guard's point, `null` with no call;
+  baseline 0.04, already under the target of 0.1. Rows recorded before 0.72.0
+  keep the field's old name ([retired terms](../retired-terms.md)) and its lower
+  point, and the review does not judge that value.
 - **Cut calls**: `denied.calls` counts the day's calls that name what the super
   agent folder's `.claude/settings.json` cut: a denied tool or a tool of a
   denied server, a `Skill` call for a switched-off skill, or a `ToolSearch`
@@ -211,7 +213,8 @@ flagged prompt `{at, event: "flag", prompt_id}`, per changing call in its turn
 `standing` or null), and per input they could not judge `{at, event: "unjudged",
 why}`; a line that is not JSON is refused by name. Each guard writes
 `<name>-guard.jsonl` beside the ledger, one JSON line per event, `{at, event:
-"block" | "pass"}`, except the call guard. Its `call-guard.jsonl` holds one line
+"block" | "pass"}` (the compact guard's also `queued`) or `unjudged` with a
+`why`, except the call guard. Its `call-guard.jsonl` holds one line
 per event, each with `at`: `refused` (a send: `{reason, thread, tool}`; a direct
 `ssh`, `scp` or `rsync` call: `{reason: "direct-ssh", command, tool}`; a merge:
 `{reason: "merge", tool, command}`, no `command` for the T3 merge tool), `told`

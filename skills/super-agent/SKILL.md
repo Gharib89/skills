@@ -273,7 +273,7 @@ never the transcript, and act on what it leaves. Then check the morning report
 ([schedules](reference/lessons.md#schedules) step 6).
 
 The compact guard, a Stop hook ([setup](reference/setup.md#the-guard-hook)),
-blocks the turn end once the context passes 150k: do what it says.
+blocks the turn end once the context passes 300k: do what it says.
 
 ## Handover
 
