@@ -5,11 +5,11 @@
 # The PR's body names what the host closes, so it is read against the issues this
 # call names, before the merge call (#1734). An open PR whose body, or whose
 # title, the squash subject, closes the parent under `--closes` is
-# `closes-parent`; no other refusal reads the title. A body that closes some issue but
-# not the one this call would close is `closes-other`: a split run's forgotten or
-# mistyped flag. That one holds for an already-merged PR as well, whose re-run
-# would close the wrong issue itself. A body with no closing line passes: on
-# Azure DevOps the work item links the PR and the body need carry none.
+# `closes-parent`; no other refusal reads the title. A body that closes some
+# issue but not the one this call would close is `closes-other`: a split run's
+# forgotten or mistyped flag. That one holds for an already-merged PR as well,
+# whose re-run would close the wrong issue itself. A body with no closing line
+# passes: on Azure DevOps the work item links the PR and the body need carry none.
 refuse_wrong_close() {
   local body line reword again target=${closes:-$issue}
   [ "$issue" != none ] || return 0
@@ -21,7 +21,7 @@ refuse_wrong_close() {
     ship_refuse "closes-parent: the body of PR $pr closes #$issue, which stays open under --closes $closes" "$reword, prose such as \"closed #$issue\" included, $again"
   fi
   if [ -n "$closes" ] && [ "$state" != merged ] && ship_title_claims "$title" "$issue"; then
-    ship_refuse "closes-parent: the title of PR $pr closes #$issue, which stays open under --closes $closes" "reword the title with update-pr-title, backticks being no shield in a commit subject, $again"
+    ship_refuse "closes-parent: the title of PR $pr closes #$issue, which stays open under --closes $closes" "reword the title with update-pr-title (backticks do not shield a keyword there), $again"
   fi
   line=$(ship_body_closing_line "$body") || ship_tooling "cannot read the closing lines of PR $pr"
   [ -n "$line" ] || return 0

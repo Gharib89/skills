@@ -22,8 +22,7 @@ ship_unfenced_lines() { # ship_unfenced_lines [<file>]
 # here-string: one Bash cannot write to its temp file also answers 1.
 ship_unfenced() { printf '%s\n' "$1" | ship_unfenced_lines || [ $? -eq 1 ]; } # ship_unfenced <text>
 
-# Closing-keyword test, the same on both hosts: does <body> claim to close
-# <issue>? Fenced blocks and inline code come out first (a PR quoting
+# Closing-keyword test: does <body> claim to close <issue>? Fenced blocks and inline code come out first (a PR quoting
 # "Closes #n" while discussing another PR mentions the issue, it does not claim
 # it).
 #

@@ -44,7 +44,7 @@ host_issue_subissues_open() {
   api "$R/issues/$1/sub_issues" --paginate --jq '.[] | select(.state == "open") | .number' | jq -s .
 }
 # Cross-referenced timeline events hydrate each source PR in full, so the split
-# between "claims to close this issue" and "merely mentions it" costs no extra call.
+# between "claims to close this issue" and "merely mentions it" costs no call per PR.
 # The timeline lists rows of other repos too, and a row in the answer carries a
 # number alone, so only a PR of this repo is `closing`: a foreign one would name
 # a PR number that is not this repo's. This repo's name is read from the host,

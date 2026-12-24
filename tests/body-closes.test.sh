@@ -58,32 +58,34 @@ check "claims: no temp file can be written" 0 "$(trap '' XFSZ; ulimit -f 0; clai
 # Probed on Gharib89/ship-fixture, PR body and commit subject alike: whitespace
 # is needed after the colon and allowed before it, GH-n and owner/repo#n match in
 # any case, and the https issue URL counts.
-gh() { ( SHIP_HOST=github SHIP_REPO_SLUG=Own-er/re.po; "$@" ); }
+on_github() { ( SHIP_HOST=github SHIP_REPO_SLUG=Own-er/re.po; "$@" ); }
 line() { ship_body_closing_line "$1"; }
 u=https://github.com/own-er/re.po/issues
 for t in 'Closes #74' 'Closes: #74' 'closes : #74' 'not fixed: #74' 'Closes own-er/re.po#74' 'Closes: OWN-ER/RE.PO#74' \
   "Closes $u/74" "Closes: $u/74" "Closes $u/74#issuecomment-1" 'Closes https://github.com/own-er/re.po/pull/74' \
+  "Closes [#74]($u/74)" "Closes: [the parent]($u/74)" "Closes <$u/74>" \
   'Closes GH-74' 'Closes: gh-74' 'Closes: #75, #74' 'Closes GH-75 and #74'; do
-  check "'$t' closes 74" yes "$(gh says "$t" 74)"
-  check "'$t' is the closing line" "$t" "$(gh line "x"$'\n'"$t"$'\n'"y")"
+  check "'$t' closes 74" yes "$(on_github says "$t" 74)"
+  check "'$t' is the closing line" "$t" "$(on_github line "x"$'\n'"$t"$'\n'"y")"
 done
 for t in 'Closes other/repo#74' 'Closes: x/own-er/re.po#74' 'Closes own-er/rexpo#74' 'Closes https://github.com/other/repo/issues/74' \
-  'Closes https://github.com/own-er/rexpo/issues/74' 'Closes:#74' 'Closes:GH-74' "Closes:$u/74"; do
-  check "'$t' does not close 74" no "$(gh says "$t" 74)"
-  check "'$t' is no closing line" "" "$(gh line "$t")"
+  'Closes https://github.com/own-er/rexpo/issues/74' 'Closes:#74' 'Closes:GH-74' "Closes:$u/74" \
+  'Closes [#74](https://github.com/other/repo/issues/74)' 'Closes [x] #74' 'Closes (#74)' $'Closes:\n#74' $'## What this does not fix:\n\n#74 stays open'; do
+  check "'$t' does not close 74" no "$(on_github says "$t" 74)"
+  check "'$t' is no closing line" "" "$(on_github line "$t")"
 done
 for t in 'Closes: #740' 'Closes own-er/re.po#740' "Closes $u/740" 'Closes GH-740'; do
-  check "'$t' does not close 74" no "$(gh says "$t" 74)"
+  check "'$t' does not close 74" no "$(on_github says "$t" 74)"
 done
-for t in 'Closes: #74' 'Closes own-er/re.po#74' "Closes $u/74" 'Closes GH-74'; do
-  check "'$t' in a code span is a mention" "no " "$(gh says "the \`$t\` line" 74) $(gh line "the \`$t\` line")"
-  check "'$t' in a fence is a mention" "no " "$(gh says $'```\n'"$t"$'\n```' 74) $(gh line $'```\n'"$t"$'\n```')"
+for t in 'Closes: #74' 'Closes own-er/re.po#74' "Closes $u/74" 'Closes GH-74' "Closes <$u/74>"; do
+  check "'$t' in a code span is a mention" "no " "$(on_github says "the \`$t\` line" 74) $(on_github line "the \`$t\` line")"
+  check "'$t' in a fence is a mention" "no " "$(on_github says $'```\n'"$t"$'\n```' 74) $(on_github line $'```\n'"$t"$'\n```')"
 done
 
 # With no GitHub repo known the prefix and URL forms do not match, silently.
-nohost() { ( unset SHIP_HOST SHIP_REPO_SLUG; "$@" 2>&1 ); }
-ado()    { ( SHIP_HOST=ado SHIP_REPO_SLUG=own-er/re.po; "$@" 2>&1 ); }
-for on in nohost ado; do
+no_host() { ( unset SHIP_HOST SHIP_REPO_SLUG; "$@" 2>&1 ); }
+on_ado() { ( SHIP_HOST=ado SHIP_REPO_SLUG=own-er/re.po; "$@" 2>&1 ); }
+for on in no_host on_ado; do
   check "$on: the forms naming a repo do not match" "no no" "$($on says 'Closes own-er/re.po#74' 74) $($on says "Closes $u/74" 74)"
   check "$on: nor are they a closing line" "" "$($on line $'Closes own-er/re.po#74\n'"Closes $u/74")"
   check "$on: the colon and GH-n forms do" "yes yes" "$($on says 'Closes: #74' 74) $($on says 'Closes GH-74' 74)"
@@ -97,7 +99,7 @@ check "title: a mention" 1 "$(titled 'fix: part of #74' 74)"
 check "title: jq failing is no answer" 2 "$(jq() { return 5; }; titled 'fix: x' 74)"
 
 check "every issue a body closes, once each, in order" "12 187 75 74 9" \
-  "$(gh ship_body_closed_issues $'Closes #12, see #3\nfiled, not fixed: #187 and `Closes #4`\nresolves GH-75, #74\nfixes own-er/re.po#9, #12' | paste -sd' ' -)"
-check "a body closing nothing lists nothing" "" "$(gh ship_body_closed_issues 'Part of #74')"
+  "$(on_github ship_body_closed_issues $'Closes #12, see #3\nfiled, not fixed: #187 and `Closes #4`\nresolves GH-75, #74\nfixes own-er/re.po#9, #12' | paste -sd' ' -)"
+check "a body closing nothing lists nothing" "" "$(on_github ship_body_closed_issues 'Part of #74')"
 
 finish

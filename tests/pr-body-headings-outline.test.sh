@@ -248,6 +248,8 @@ check "a keyword before a colon closes the issue, as GitHub reads it" \
   "pr-body: closes #187: title unavailable" "$(cl_err 'filed, not fixed: #187')"
 check_rc "and its evidence does not change the exit code" \
   0 "$(rc_of "$(outline_body 'filed, not fixed: #187\n\nShape: none, mechanical (x).')" "$tplc")"
+check "a closing read that fails says so" "pr-body: closing lines unavailable" \
+  "$(mkdir "$T/badjq"; printf '#!/bin/sh\nexit 5\n' > "$T/badjq/jq"; chmod +x "$T/badjq/jq"; PATH=$T/badjq:$PATH cl_err 'Closes #12' | tail -n 1)"
 check "a Closes line in a code span is a mention" "" "$(cl_err 'the `Closes #12` line')"
 check "a Closes line inside a fence is prose" "" "$(cl_err '```text\nCloses #12\n```')"
 check "a word that only ends in a keyword is not one" "" "$(cl_err 'disclose #12')"

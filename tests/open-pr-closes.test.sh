@@ -62,7 +62,7 @@ for bad in 'Closes #74' 'quote `Closes #74`' "${forms[@]}"; do
   reset; fx host_pr_for_branch null
   out=$(run 74 --title "fix: $bad" --body-file "$work/body.md" --closes 866); rc=$?
   check_rc "a title holding '$bad' is refused" 1 "$rc"
-  check "'$bad': the refusal names the title and the parent" "title closes #74, the run's own issue, which stays open under --closes 866: reword it" \
+  check "'$bad': the refusal names the title and the parent" "title closes #74, the run's own issue, which stays open under --closes 866: reword it, since backticks do not shield a title" \
     "$(jq -r .error <<<"$out")"
   check "'$bad' in the title: nothing is pushed" none "$(pushed)"
 done
@@ -129,7 +129,7 @@ for bad in "${forms[@]}"; do
   open_pr $'Closes #866\n\n## Summary' "fix: $bad"
   out=$(run 74 --verify --closes 866); rc=$?
   check_rc "verify on a title holding '$bad' exits 1" 1 "$rc"
-  check "'$bad': it names the title and its fix" "PR #12 title closes #74, the run's own issue, which stays open: reword it with update-pr-title" "$(jq -r .error <<<"$out")"
+  check "'$bad': it names the title and its fix" "PR #12 title closes #74, the run's own issue, which stays open: reword it with update-pr-title, since backticks do not shield a title" "$(jq -r .error <<<"$out")"
 done
 open_pr $'Closes: #74\n\n## Summary' 'fix: closes #74'
 run 74 --verify >/dev/null; rc=$?

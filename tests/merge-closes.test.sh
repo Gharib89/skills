@@ -96,7 +96,7 @@ for bad in 'Closes: #74' 'Closes owner/repo#74' 'Closes: https://github.com/owne
   check "'$bad' in the title: the remedy names update-pr-title" yes "$(r=$(jq -r .remedy <<<"$out"); [[ $r == *update-pr-title*'merge gate'* ]] && echo yes || echo "$r")"
   no_merge "a title holding '$bad'"
 done
-start "$split"; title_of 'fix: closes #74'
+start "$split"
 pr 1 merged "$A"; body_of "$split"; title_of 'fix: closes #74'
 m 7 74 "$A" --closes 866 >/dev/null; rc=$?
 check_rc "a merged PR's title is not refused" 0 "$rc"

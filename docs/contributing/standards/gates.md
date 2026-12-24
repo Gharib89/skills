@@ -154,7 +154,7 @@ do to pass.
   `Shape: none, mechanical (` line, per the `bump-guard` workflow's body check.
 - That Shape fence at most 15 lines, per the same check.
 - Each root of that Shape fence carrying its file path, per the same check.
-- Each `Closes #N` issue's title, printed by that check on stderr as
+- The title of each issue the body closes, printed by that check on stderr as
   `pr-body: closes #N: <title>`: read it to confirm the PR closes the issue it
   means to. It never fails the check.
 - Before the push, the tests the diff selects pass: `scripts/shell-turn-tests.sh

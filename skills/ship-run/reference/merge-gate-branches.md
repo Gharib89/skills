@@ -32,7 +32,7 @@ admission.
 owner hands the PR to, either of which merges.
 
 `closes-parent`: the PR body or title closes the parent a [split
-run](spec-gaps.md#a-split-run) leaves open, so reword the one it names.
+run](spec-gaps.md#a-split-run) leaves open, so reword the one the refusal names.
 `closes-other`: the body closes some issue, but not the one `merge` was given.
 On a split run the call lacked `--closes <sub-issue>` or named another number:
 merge again with the right one. On any other run, reword the body. A body with

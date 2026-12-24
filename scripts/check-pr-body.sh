@@ -34,9 +34,10 @@
 #
 # Each distinct issue the body closes, in any form Ship's closing test reads
 # (`not fixed: #N` included), is also echoed on stderr with its issue title, so
-# a reviewer confirms the PR closes the issue it means to. That is evidence, not a rule: it reads
-# `gh`, says `title unavailable` when `gh` is missing or fails, and never
-# changes the exit code or stdout.
+# a reviewer confirms the PR closes the issue it means to. That is evidence, not
+# a rule: it reads `gh`, says `title unavailable` when `gh` is missing or fails
+# and `closing lines unavailable` when the body could not be read for them, and
+# never changes the exit code or stdout.
 #
 #   scripts/check-pr-body.sh [<body-file>]      the body on stdin when no file is given
 #
@@ -195,7 +196,7 @@ while read -r n; do
   [ -n "$n" ] || continue
   title=$(gh issue view "$n" --json title --jq .title </dev/null 2>/dev/null) && [ -n "$title" ] || title="title unavailable"
   echo "pr-body: closes #$n: $title" >&2
-done < <(closed_issues "$body")
+done < <(closed_issues "$body" || echo "pr-body: closing lines unavailable" >&2)
 
 # grep -v exits 1 when it selects nothing, which is every heading present; 2 is grep
 # itself failing, which must not read as a pass.
