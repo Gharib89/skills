@@ -174,19 +174,19 @@ as its own shell call from the worktree root: the project skill folder's
 project copy) and literal arguments; ship's hook refuses any other form,
 printing the bare one. A `none` run adds its slug, `--run <slug>`; a [split
 run](spec-gaps.md#a-split-run) adds `--closes <sub-issue>`. A refusal merges
-nothing, even after a clean-gate decision, and its `remedy` says how the run
-comes back here ([merge refusals](merge-gate-branches.md#merge-refusals)).
+nothing, even after a clean-gate decision, and its `remedy` says how to come
+back here ([merge refusals](merge-gate-branches.md#merge-refusals)).
 
 Then each drafted tracker section ([tracker-targets.md](tracker-targets.md)). An
 unfiled Ship defect draft goes into the closing message, as the [unattended
 lane](unattended.md#the-merge-gate-post-to-the-pr-then-return) does, since
 `cleanup` deletes it. Then `run-file close 9` and set the task to the returned
 `mirror`, then leave the worktree, keeping it on disk (skip it if
-[adopted](isolate.md#adopting-the-launched-worktree)), and last `cleanup
-<issue>`, or `cleanup none <head_ref>` (`read-pr`'s) for a free-text run. A
-nonzero exit, or a `false` in `merge`'s or `cleanup`'s JSON, re-runs that
-mechanic, bar `cleanup`'s `kept: "unsaved"` and `merge`'s `parent_open: false`:
-report it; a step nothing re-does is a Ship defect for the summary.
+[adopted](isolate.md#adopting-the-launched-worktree); `cleanup` owns the
+removal), and last `cleanup <issue>`, or `cleanup none <head_ref>` (`read-pr`'s)
+for a free-text run. A nonzero exit, or a `false` in `merge`'s or `cleanup`'s
+JSON, re-runs that mechanic, bar `cleanup`'s `kept: "unsaved"` and `merge`'s
+`parent_open: false`: report it; a step nothing re-does is a Ship defect.
 
 **If the human says no or wants changes**, or says "file defects", read
 [merge-gate-branches.md](merge-gate-branches.md) before acting on it.
