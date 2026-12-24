@@ -156,7 +156,8 @@ for sect in "${known[@]}"; do
   check_rc "note '$sect' creates the section" 0 "$status"
   note "$sect " 'second' --file "$one"
   check_rc "note '$sect' with a trailing space appends to it" 0 "$status"
-  check "'$sect' holds both lines under one heading" 1 "$(grep -c '^## ' "$one")"
+  check "'$sect' has one heading" 1 "$(grep -c '^## ' "$one")"
+  check "'$sect' holds both lines" 2 "$(grep -cE 'first$|second$' "$one")"
   check "'$sect' answers without the trailing space" "$sect" "$(jq -r .section <<<"$out")"
 done
 

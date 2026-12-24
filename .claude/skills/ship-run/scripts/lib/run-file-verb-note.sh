@@ -14,10 +14,11 @@
 # than overwritten: that call answered success for the line this rename would drop.
 #
 # <section> is the heading's name without its `## `, one of `known` below,
-# matched by case, trailing whitespace dropped. `note` refuses any other (exit 1,
-# naming them), whether or not the record holds it: a near miss such as
-# `Deviations` would drop the line from what `summary` reads (#1733). A section
-# a reader or writer is added for is added to `known`. <line> is one line that
+# compared exactly, case included, once trailing whitespace is dropped. `note`
+# refuses any other (exit 1, naming them), whether or not the record holds it: a
+# near miss such as `Deviations` would drop an untagged line from what `summary`
+# reads (#1733). A mechanic that starts using a new section adds its name to
+# `known` and to the `note:` block of run-file.sh's header. <line> is one line that
 # opens on neither `-` nor `#`, so it is never a flag and never a heading. A
 # <line> opening on `Criterion` that is not `Criterion <n>: met: <proof>` or
 # `Criterion <n>: not met: <reason>` is refused (exit 1) naming both forms, since
