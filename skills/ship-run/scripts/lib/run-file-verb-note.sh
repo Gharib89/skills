@@ -17,8 +17,8 @@
 # compared exactly, case included, once trailing whitespace is dropped. `note`
 # refuses any other (exit 1, naming them), whether or not the record holds it: a
 # near miss such as `Deviations` would drop an untagged line from what `summary`
-# reads (#1733). A mechanic that starts using a new section adds its name to
-# `known` and to the `note:` block of run-file.sh's header. <line> is one line that
+# reads (#1733). A mechanic or reference step that starts using a new section
+# adds its name to `known` and to the `note:` block of run-file.sh's header. <line> is one line that
 # opens on neither `-` nor `#`, so it is never a flag and never a heading. A
 # <line> opening on `Criterion` that is not `Criterion <n>: met: <proof>` or
 # `Criterion <n>: not met: <reason>` is refused (exit 1) naming both forms, since
