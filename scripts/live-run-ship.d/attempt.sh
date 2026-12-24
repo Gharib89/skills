@@ -74,6 +74,7 @@ attempt() { # <happy|ambiguous|defect|red|merge-policy|compaction|stranger-threa
     fi
     [ "$1" != no-issue ] || no_issue_state "$co" "${closing[@]}"
     TRANSCRIPT=$transcript PR_ROOT=${closing[0]:+$co.head} PR_TEMPLATE=$co/.github/pull_request_template.md \
+      SHIP_HOST=github SHIP_REPO_SLUG=$repo \
       "$here/live-run-checks.sh" ${flag:+"$flag"} "${run_file:-$tmp/no-run-file}" "$co.host.json" "$issue" >> "$failed"
     [ $? -le 1 ] || unavailable "live-run-checks.sh failed as tooling"
   fi

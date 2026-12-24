@@ -106,6 +106,10 @@ check "carries a multi-issue closing line whole" \
   "$(printf 'a shape\n\nresolves #75, #81\n\n## Summary\n\ns')" \
   "$(ship_body_replace_preamble "$(printf 'resolves #75, #81\n\n## Summary\n\ns')" "$new")"
 
+check "carries a closing line with a colon" \
+  "$(printf 'a shape\n\nCloses: #74\n\n## Summary\n\ns')" \
+  "$(ship_body_replace_preamble "$(printf 'Closes: #74\n\n## Summary\n\ns')" "$new")"
+
 # A new preamble that already closes the issue is not doubled.
 printf 'a shape\n\nCloses #76\n' > "$new"
 check "does not double a closing line the new content carries" \

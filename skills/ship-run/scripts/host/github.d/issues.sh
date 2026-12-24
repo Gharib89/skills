@@ -45,24 +45,29 @@ host_issue_subissues_open() {
 }
 # Cross-referenced timeline events hydrate each source PR in full, so the split
 # between "claims to close this issue" and "merely mentions it" costs no extra call.
+# The timeline lists rows of other repos too, and a row in the answer carries a
+# number alone, so only a PR of this repo is `closing`: a foreign one would name
+# a PR number that is not this repo's. This repo's name is read from the host,
+# since the remote may still spell a renamed repo's old one.
 host_issue_linked_prs() {
-  local n=$1 raw
+  local n=$1 raw me
+  me=$(api "$R" --jq .full_name) && [ -n "$me" ] || return 1
   raw=$(api "$R/issues/$n/timeline" --paginate --jq '
       .[] | select(.event == "cross-referenced") | .source.issue
       | select(if .pull_request != null then (.state == "open" or .pull_request.merged_at != null)
                else .state == "open" end)
-      | {number,
+      | {number, repo: .repository.full_name,
          kind: (if .pull_request != null then "pr" else "issue" end),
          state: (if .pull_request != null and .pull_request.merged_at != null then "merged" else .state end),
          body: (.body // "")}' \
-    | jq -s 'unique_by(.number)') || return 1
+    | jq -s --arg me "$me" 'map(.own = (.repo == $me)) | unique_by([.own, .number])') || return 1
   local out='{"closing":[],"mentions":[]}' row
   while IFS= read -r row; do
     [ -z "$row" ] && continue
     # Only a PR can close an issue: an issue whose body says "closes #n" is a
     # mention, and reading it as a closing link would stop every run on this
     # issue with `existing PR`.
-    if [ "$(jq -r .kind <<<"$row")" = pr ] && ship_body_closes "$(jq -r .body <<<"$row")" "$n"; then
+    if [ "$(jq -r '"\(.kind) \(.own)"' <<<"$row")" = "pr true" ] && ship_body_closes "$(jq -r .body <<<"$row")" "$n"; then
       out=$(jq --argjson r "$row" '.closing += [$r | {number, state}]' <<<"$out")
     else
       out=$(jq --argjson r "$row" '.mentions += [$r | {number, kind, state}]' <<<"$out")

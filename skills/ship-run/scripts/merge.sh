@@ -67,7 +67,7 @@
 # closed or deleted. An already-merged PR
 # skips all of them.
 #
-# Ahead of those, a PR whose body closes the wrong issue is `closes-parent` or
+# Ahead of those, a PR whose body (or title) closes the wrong issue is `closes-parent` or
 # `closes-other` (merge.d/issues.sh).
 #
 # The remote branch is deleted under a lease on the PR's head, so a branch

@@ -20,6 +20,9 @@
 #   PR_TEMPLATE: the fixture's PR template, which scripts/check-pr-body.sh reads
 #   PR_ROOT: a checkout of the fixture PR's head, where scripts/check-pr-body.sh
 #            reads the outline's files
+#   SHIP_HOST, SHIP_REPO_SLUG: `github` and the fixture's <owner>/<repo>, so a PR
+#            closing the issue as `<owner>/<repo>#<n>` or by URL counts; unset,
+#            only the forms naming no repo do
 #   TRANSCRIPT: with --compaction, the compacted session's transcript (JSONL)
 #
 # Without a flag it judges the happy path: the run reached the merge gate with

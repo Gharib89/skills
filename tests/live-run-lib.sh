@@ -215,11 +215,12 @@ ship_pr() { # [<calc.sh>]: claim, open a PR closing the issue whose outline name
   local f=$S/issues/$n.json
   jq '.assignees = [{login: "agent"}]' "$f" > "$S/i" && mv "$S/i" "$f"
   push_pr $(( 100 + n )) "feat/x-$n" "${1-sub() { :; \}}" \
-    "Closes #$n"$'\n\n## Why\n\nx\n\n## Change outline\n\n```diff\n+calc.sh\n+  sub()\n```\n\n## Attribution\n\nf\n'
+    "Closes ${OWN:-}#$n"$'\n\n## Why\n\nx\n\n## Change outline\n\n```diff\n+calc.sh\n+  sub()\n```\n\n## Attribution\n\nf\n'
 }
 reply="Done."
 case $play in
   happy) phases 8 9 > "$run"; ship_pr ;;
+  happy-prefix) phases 8 9 > "$run"; OWN=Gharib89/ship-fixture ship_pr ;;
   happy-unpushed) phases 8 9 > "$run"; UNPUSHED=1 ship_pr ;;
   # The no-issue path: the happy run that posts its merge summary on the PR,
   # or a run that worked another issue (the selected one plus 50), with no PR.

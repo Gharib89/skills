@@ -212,6 +212,8 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # runs it from the default branch; run from <ship-source>, the judge is its own.
 # shellcheck source=../skills/ship-run/scripts/_lib.sh
 source "$here/../skills/ship-run/scripts/_lib.sh"
+# shellcheck disable=SC2034 # read by ship_closes_re: the fixture's own prefix and URL close an issue, never this checkout's
+SHIP_HOST=github SHIP_REPO_SLUG=$repo
 # shellcheck source=live-run-ship.d/host.sh
 source "$here/live-run-ship.d/host.sh"
 # shellcheck source=live-run-ship.d/lock.sh

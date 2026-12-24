@@ -244,6 +244,11 @@ check "an issue named twice is printed once" \
 check "each distinct issue is printed" \
   "pr-body: closes #12: title unavailable
 pr-body: closes #13: title unavailable" "$(cl_err 'Closes #12\nFixes #13')"
+check "a keyword before a colon closes the issue, as GitHub reads it" \
+  "pr-body: closes #187: title unavailable" "$(cl_err 'filed, not fixed: #187')"
+check_rc "and its evidence does not change the exit code" \
+  0 "$(rc_of "$(outline_body 'filed, not fixed: #187\n\nShape: none, mechanical (x).')" "$tplc")"
+check "a Closes line in a code span is a mention" "" "$(cl_err 'the `Closes #12` line')"
 check "a Closes line inside a fence is prose" "" "$(cl_err '```text\nCloses #12\n```')"
 check "a word that only ends in a keyword is not one" "" "$(cl_err 'disclose #12')"
 check "a body with no Closes line prints no evidence" "" "$(cl_err 'plain')"

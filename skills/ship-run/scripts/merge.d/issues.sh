@@ -3,8 +3,9 @@
 # shellcheck disable=SC2034,SC2154 # variables the sourcing script sets and reads
 
 # The PR's body names what the host closes, so it is read against the issues this
-# call names, before the merge call (#1734). An open PR whose body closes the
-# parent under `--closes` is `closes-parent`. A body that closes some issue but
+# call names, before the merge call (#1734). An open PR whose body, or whose
+# title, the squash subject, closes the parent under `--closes` is
+# `closes-parent`; no other refusal reads the title. A body that closes some issue but
 # not the one this call would close is `closes-other`: a split run's forgotten or
 # mistyped flag. That one holds for an already-merged PR as well, whose re-run
 # would close the wrong issue itself. A body with no closing line passes: on
@@ -18,6 +19,9 @@ refuse_wrong_close() {
   [ "$state" != merged ] || again="then merge again"
   if [ -n "$closes" ] && [ "$state" != merged ] && ship_body_claims "$body" "$issue"; then
     ship_refuse "closes-parent: the body of PR $pr closes #$issue, which stays open under --closes $closes" "$reword, prose such as \"closed #$issue\" included, $again"
+  fi
+  if [ -n "$closes" ] && [ "$state" != merged ] && ship_title_claims "$title" "$issue"; then
+    ship_refuse "closes-parent: the title of PR $pr closes #$issue, which stays open under --closes $closes" "reword the title with update-pr-title, backticks being no shield in a commit subject, $again"
   fi
   line=$(ship_body_closing_line "$body") || ship_tooling "cannot read the closing lines of PR $pr"
   [ -n "$line" ] || return 0

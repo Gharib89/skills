@@ -16,9 +16,10 @@
 # `--closes <sub-issue>` is a split run's: a run started on a parent issue that
 # ships one of its sub-issues. The closing link aims at the sub-issue; `<issue>`
 # stays the parent, which names the branch, the Run file and the grade. The
-# parent must stay open, so a body that closes it is refused, before the push
-# and again under `--verify`. GitHub reads a keyword anywhere outside a code
-# span, so prose such as "would have closed #<parent>" counts (#1734).
+# parent must stay open, so a body or a title that closes it is refused, before
+# the push and again under `--verify`. GitHub reads a keyword anywhere outside a
+# code span, so prose such as "would have closed #<parent>" counts (#1734), and
+# in a title, the squash subject, inside a code span too (#1738).
 #
 # The pre-create form (the first) runs the checks below, looks up the branch,
 # pushes, and writes the body the PR opens with, the host's closing link added
@@ -76,7 +77,7 @@
 # fails, so anything on stderr from this mechanic is a failure.
 #
 # stdout: pre-create {create, body_file, branch, base}, or {number, url, created_at, branch, base} for the PR already open on the branch; --rework the same; --verify {number, url, created_at, branch, base} with every other field read-pr answers
-# exit: 0 · 1 title grades below the recorded Grade, body lacks a template heading, body closes the run's own issue under --closes, the body checker refused the body, push failed, or for --rework or --verify no open PR on the branch, or for --verify a draft, another base, no closing link or, under --closes, one to the run's own issue · 2 usage, wrong branch, the recorded grade, the profile or its PR template, the branch's PR, its read-back or the host's create body or command could not be read, or the body checker could not answer
+# exit: 0 · 1 title grades below the recorded Grade, body lacks a template heading, body or title closes the run's own issue under --closes, the body checker refused the body, push failed, or for --rework or --verify no open PR on the branch, or for --verify a draft, another base, no closing link or, under --closes, a body or title closing the run's own issue · 2 usage, wrong branch, the recorded grade, the profile or its PR template, the branch's PR, its read-back or the host's create body or command could not be read, or the body checker could not answer
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 usage='usage: open-pr <issue|none> --title "<subject>" --body-file <path> [--closes <sub-issue>, the one issue a split run closes, <issue> staying open] | open-pr <issue|none> --verify [--closes <sub-issue>] | open-pr <issue|none> --rework'
@@ -116,6 +117,9 @@ if [ "$mode" = create ]; then
   [ "$lacks" = '[]' ] || ship_fail "body lacks the template headings: $(jq -r 'join(", ")' <<<"$lacks")"
   if [ -n "$closes" ] && ship_body_claims "$(cat "$file")" "$n"; then
     ship_fail "body closes #$n, the run's own issue, which stays open under --closes $closes: reword it, prose such as \"closed #$n\" included"
+  fi
+  if [ -n "$closes" ] && ship_title_claims "$title" "$n"; then
+    ship_fail "title closes #$n, the run's own issue, which stays open under --closes $closes: reword it"
   fi
   ship_require_no_trigger "$file"
   ship_require_body_check "$file"
@@ -157,6 +161,9 @@ if [ "$mode" = verify ]; then
       fails="${fails:+$fails and }closes #$n, the run's own issue, which stays open"
     fi
     [ -z "$fails" ] || ship_fail "PR #$num body $fails"
+    if [ -n "$closes" ] && ship_title_claims "$(jq -r '.title // ""' <<<"$pr")" "$n"; then
+      ship_fail "PR #$num title closes #$n, the run's own issue, which stays open: reword it with update-pr-title"
+    fi
   fi
   ship_pr_readback "$pr" | jq -ce --argjson a "$answer" '. + $a' || ship_tooling "cannot read back PR #$num"
   exit 0

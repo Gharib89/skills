@@ -39,6 +39,10 @@ check "a longer number does not close it" "pr: 0 open PRs close #7, want 1" "$(c
 check "a bare mention does not close it" "pr: 0 open PRs close #7, want 1" "$(closes 'See #7')"
 check "a code span does not close it" "pr: 0 open PRs close #7, want 1" "$(closes '`Closes #7`')"
 
+check "the colon and GH-n forms close the issue" "rc=0 rc=0" "$(closes 'Closes: #7') $(closes 'Closes GH-7')"
+check "the fixture's own prefix closes the issue" "rc=0" "$(SHIP_HOST=github SHIP_REPO_SLUG=o/fixture closes 'Closes o/fixture#7')"
+check "this checkout's prefix does not" "pr: 0 open PRs close #7, want 1" "$(closes 'Closes Gharib89/skills#7')"
+
 # The clock wraps at midnight: a later phase may start at a smaller HH:MM.
 check "a run across midnight passes" "rc=0" "$(verdict "$(good_run \
   | sed -e 's/(10:00→10:01)/(23:50→23:51)/' -e 's/(10:01→10:02)/(23:51→23:52)/' \
