@@ -4,7 +4,7 @@
 
 # The context, in tokens, past which the pinned thread is told to compact.
 # shellcheck disable=SC2034  # read by compact-guard.sh and scorecard.sh
-sa_context_limit=150000
+sa_context_limit=300000
 
 # jq def `real_call`: a raw transcript entry that is a real call, not a sidechain
 # entry nor a synthetic one. Prepend it to a jq program that reads raw entries.

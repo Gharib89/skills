@@ -107,7 +107,8 @@ beside the ledger). Its command ends `|| true`, since a Stop hook's exit 2
 blocks the stop and the guard's usage error must never do that. A second
 Stop entry is the
 compact guard, `scripts/compact-guard.sh`, which blocks a turn end once while
-the transcript's last call read more than 150k tokens of context and names the
+the transcript's last call read more than 300k tokens of context, unless that
+turn already queued a compaction, and names the
 `compact_now` call to make, its instruction holding the summary to what the
 ledger does not (the owner's unanswered asks and rulings not yet recorded); it
 logs to `compact-guard.jsonl`, allows the stop when it cannot read the context,

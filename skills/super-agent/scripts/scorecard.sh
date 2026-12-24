@@ -259,7 +259,7 @@ row=$(jq -c --arg day "$day" --argjson v "$(json_list "${versions[@]}")" \
        | {count: length, median_api: (map(select(.judge | not) | .api) | median),
           changed_nothing_share: (length | if . > 0 then (($nc | length) / . * 100 | round) / 100 else null end),
           changed_nothing_spend_share: (if $rw > 0 then (($nc | map(.tok) | wsum | weighted) / $rw * 100 | round) / 100 else null end)})},
-   floor: {fresh: $fresh, compacted: $compacted, over_150k: $over},
+   floor: {fresh: $fresh, compacted: $compacted, over_300k: $over},
    denied: $denied,
    tokens: {total: ($tok | total), weighted: ($tok | weighted | round), per_open: ($tok | weighted | per($open)),
      nothing_changed_share: (if ($tok | weighted) > 0 then (($nctok | weighted) / ($tok | weighted) * 100 | round) / 100 else null end)}}

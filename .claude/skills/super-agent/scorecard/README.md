@@ -123,8 +123,8 @@ after windows are read this way.
   compaction summary. `null` with none that day. Baselines before the cut:
   65.0k fresh, 76.4k after a compaction; `floor.fresh` targets 32k and
   `floor.compacted` 42k.
-  `floor.over_150k` is the share of the day's calls (one per API message)
-  whose context is above 150k, `null` with no call; baseline 0.56, target 0.1
+  `floor.over_300k` is the share of the day's calls (one per API message)
+  whose context is above 300k, `null` with no call; baseline 0.04, target 0.1
   or less, the point where the compact guard compacts the pinned thread.
 - **Cut calls**: `denied.calls` counts the day's calls that name what the super
   agent folder's `.claude/settings.json` cut: a denied tool or a tool of a

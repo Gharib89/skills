@@ -7,7 +7,7 @@ A **handover** moves the super agent to a fresh thread so it runs the current
 skill copy. It runs at the morning report on a day `scripts/handover.sh --due`
 answers `due` true (the loaded copy is older than the source's), and never
 otherwise: compaction, not the handover, holds the context down (the compact
-guard compacts the thread at 150k), so a day on a current copy hands nothing
+guard compacts the thread at 300k), so a day on a current copy hands nothing
 over, and the owner's pin request comes once per release. It is the one
 exception to SKILL.md's The loop watcher rule and to the Hard rules: the
 successor is launched without a claim and is never recorded or watched, and
