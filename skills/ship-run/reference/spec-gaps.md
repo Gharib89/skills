@@ -99,9 +99,9 @@ The body carries `Closes #<sub-issue>` and `Part of #<parent>`. In the body, the
 PR title and every commit message, name the parent only as `Part of #<parent>`
 or a bare `#<parent>`: GitHub closes it on any closing keyword before its
 number, prose such as "would have closed #<parent>" included. `open-pr` and
-`merge` refuse a body or a title that closes it, in every form GitHub honours.
-The commit messages are yours to check: in one, as in a title, backticks do not
-shield the keyword.
+`merge` refuse a body or a title that closes it, the repo named as the `origin`
+remote names it. Yours to check: a renamed repo's other name, and the commit
+messages, where, as in a title, backticks do not shield the keyword.
 
 A parent closed that way shows after the merge as `parent_open: false`. `merge`
 does not reopen it: report it, ask the human to reopen it, then run the same
