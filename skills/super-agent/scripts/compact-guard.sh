@@ -18,9 +18,10 @@
 #
 # 300k is the owner's choice: a lower point compacted the thread too often. The
 # smart-compact plugin asks for a compaction at 80% of the auto-compact point,
-# which follows the owner's `autoCompactWindow`: above about 375k it asks later than
-# 300k, and only this guard holds the thread there. The hook lives in the super
-# agent folder's settings, so it reaches no other session.
+# which follows the owner's `autoCompactWindow` but sits below it: once that point
+# passes 375k, the plugin asks later than 300k, and only this guard holds the
+# thread there. The hook lives in the super agent folder's settings, so it reaches
+# no other session.
 #
 #   compact-guard [--ledger <file>]      (the Stop JSON on stdin)
 #
