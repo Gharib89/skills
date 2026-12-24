@@ -19,11 +19,11 @@ is the one run artifact a human reads without the transcript. It is written
 PR is open; run it as printed, as its own shell call, since a runtime can count
 a PR only when the create is the whole call ([runtime-map.md](runtime-map.md));
 then `open-pr <issue> --verify`, whose answer you check as the
-[read-back](#writing-and-reading-it-back) in place of a `read-pr`. Then
-`reflect <issue> <url>`, the `url` it answered. A
-[split run](spec-gaps.md#a-split-run) adds `--closes <sub-issue>` to both
-`open-pr` calls. The title is a Conventional-Commit subject stating the change's
-outcome, honouring `Subject constraints:`, fixed later with `update-pr-title`.
+[read-back](#writing-and-reading-it-back) in place of a `read-pr`. Then `reflect
+<issue> <url>`, the `url` it answered. On a split run, make all three from its
+[table](spec-gaps.md#a-split-run). The title is a Conventional-Commit subject
+stating the change's outcome, honouring `Subject constraints:`, fixed later with
+`update-pr-title`.
 
 ## What the body carries
 

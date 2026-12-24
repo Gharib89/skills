@@ -161,32 +161,32 @@ to `Legs:` or remove.
 the edit re-fired the `edited` workflows. Either way, record what admits the
 merge: `run-file gate admit clean <ci-file> --head <head> --issue <issue|slug>`
 on a clean gate (`<ci-file>`: that `ci-wait.json`'s full path); on a held gate,
-`human` in place of `clean <ci-file>` on the human's "merge", or
-`waiver --ruling '<quote>'` quoting the
+`human` in place of `clean <ci-file>` on the human's "merge", or `waiver
+--ruling '<quote>'` quoting the
 [ruler's](merge-gate-branches.md#who-rules-on-a-hold) waiver or ruling, never
 `human`. A profile with no `Merge: on-clean-gate`, outside the inline lane,
 holds the clean gate on its merge policy alone, so the human's "merge" on
 otherwise clean evidence is admitted `human`, never `clean`. Then `merge <pr>
-<issue|none> <head> [--worktree <path>] [--run <slug>] [--closes <sub-issue>]`,
-landing only `<head>`, this gate's `read-pr` `head_sha`. Run each of
-`run-file.sh gate admit` and `merge.sh` bare, as its own shell call from the
-worktree root: the project skill folder's `ship-run/scripts/...` (the absolute
-base-directory path for an install with no project copy) and literal arguments;
-ship's hook refuses any other form, printing the bare one. A `none` run names
-its Run file's slug with `--run`. A refusal merges nothing, even after a
-clean-gate decision, and its `remedy` says how the run comes back here ([merge
-refusals](merge-gate-branches.md#merge-refusals)).
+<issue|none> <head> [--worktree <path>]`, landing only `<head>`, this gate's
+`read-pr` `head_sha`. Run each of `run-file.sh gate admit` and `merge.sh` bare,
+as its own shell call from the worktree root: the project skill folder's
+`ship-run/scripts/...` (the absolute base-directory path for an install with no
+project copy) and literal arguments; ship's hook refuses any other form,
+printing the bare one. A `none` run adds its slug, `--run <slug>`; a [split
+run](spec-gaps.md#a-split-run) adds `--closes <sub-issue>`. A refusal merges
+nothing, even after a clean-gate decision, and its `remedy` says how the run
+comes back here ([merge refusals](merge-gate-branches.md#merge-refusals)).
 
 Then each drafted tracker section ([tracker-targets.md](tracker-targets.md)). An
 unfiled Ship defect draft goes into the closing message, as the [unattended
 lane](unattended.md#the-merge-gate-post-to-the-pr-then-return) does, since
 `cleanup` deletes it. Then `run-file close 9` and set the task to the returned
 `mirror`, then leave the worktree, keeping it on disk (skip it if
-[adopted](isolate.md#adopting-the-launched-worktree); `cleanup` owns the
-removal), and last `cleanup <issue>`, or `cleanup none <head_ref>` (`read-pr`'s)
-for a free-text run. A nonzero exit, or a `false` in `merge`'s or `cleanup`'s
-JSON, re-runs that mechanic, bar `cleanup` answering `kept: "unsaved"`: report
-it; a step nothing re-does is a Ship defect for the summary.
+[adopted](isolate.md#adopting-the-launched-worktree)), and last `cleanup
+<issue>`, or `cleanup none <head_ref>` (`read-pr`'s) for a free-text run. A
+nonzero exit, or a `false` in `merge`'s or `cleanup`'s JSON, re-runs that
+mechanic, bar `cleanup`'s `kept: "unsaved"` and `merge`'s `parent_open: false`:
+report it; a step nothing re-does is a Ship defect for the summary.
 
 **If the human says no or wants changes**, or says "file defects", read
 [merge-gate-branches.md](merge-gate-branches.md) before acting on it.

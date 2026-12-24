@@ -5,28 +5,13 @@
 # adapter's own create-body and create-command functions put back over it, so
 # the closing link is the one that host would get, in a throwaway repo whose
 # pushes land in a local bare repo.
-# Turn check: names open-pr.sh, body.sh and core.sh.
+# Turn check: names open-pr.sh, body.sh and core.sh, whose fixture lives in tests/open-pr-lib.sh.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
 
-root=$PWD
-open=$root/skills/ship-run/scripts/open-pr.sh
-work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-repo=$work/repo; bare=$work/origin.git; export SHIP_FAKE=$work/fake
-g() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@"; }
-{
-  g init -q --bare "$bare"
-  g init -q "$repo"
-  git -C "$repo" remote add origin https://github.com/owner/repo.git
-  git -C "$repo" config "url.$bare.pushInsteadOf" https://github.com/owner/repo.git
-  git -C "$repo" config --add "url.$bare.pushInsteadOf" https://dev.azure.com/org/proj/_git/repo
-  g -C "$repo" commit -q --allow-empty -m init
-  git -C "$repo" update-ref refs/remotes/origin/main HEAD
-  git -C "$repo" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
-  g -C "$repo" checkout -q -b fix/thing-74
-  g -C "$repo" commit -q --allow-empty -m work
-} >/dev/null 2>&1 || { echo "fixture setup failed" >&2; exit 2; }
+root=$PWD; branch=fix/thing-74
+source tests/open-pr-lib.sh
 # The fake answers every read; the two create functions are the adapter's own.
 cat > "$work/adapter.sh" <<FAKE
 R=repos/owner/repo
@@ -35,11 +20,8 @@ _real=\$(declare -f host_pr_create_body host_pr_create_cmd)
 source "$root/tests/host-fake.sh" || return 1
 eval "\$_real"
 FAKE
-export SHIP_HOST_ADAPTER=$work/adapter.sh XDG_STATE_HOME=$work/state
-reset()  { rm -rf "$SHIP_FAKE"; mkdir -p "$SHIP_FAKE"; git -C "$bare" update-ref -d refs/heads/fix/thing-74 2>/dev/null; }
-pushed() { git -C "$bare" rev-parse -q --verify refs/heads/fix/thing-74 >/dev/null && echo pushed || echo none; }
+export SHIP_HOST_ADAPTER=$work/adapter.sh
 hosted() { [ -s "$SHIP_FAKE/calls" ] && echo called || echo none; }
-fx()     { printf '%s\n' "$2" > "$SHIP_FAKE/$1.1.json"; }
 run()    { ( cd "$repo" && bash "$open" "$@" 2>/dev/null ); }
 pre()    { run "$1" --title "fix: a thing" --body-file "$work/body.md" "${@:2}"; }
 body()   { printf '%s\n' "$1" > "$work/body.md"; }
@@ -76,8 +58,9 @@ done
 
 body $'Closes #866\n\n## Summary'
 reset; fx host_pr_for_branch null
-pre 866 >/dev/null; rc=$?
+out=$(pre 866); rc=$?
 check_rc "the sub-issue as the run's issue is still refused on the parent's branch" 2 "$rc"
+check "for the branch suffix" "branch fix/thing-74 does not end in -866; is this the run's worktree?" "$(jq -r .error <<<"$out")"
 check "and nothing is pushed" none "$(pushed)"
 
 # --- Azure DevOps: the work item is the link -------------------------------
@@ -121,9 +104,10 @@ check "and names both failures" "PR #12 body does not close #866 and closes #74,
 
 # --- usage errors, before any host call --------------------------------------
 usage_case() { # <label> <args...>
-  local label=$1 rc; shift
-  reset; run "$@" >/dev/null; rc=$?
+  local label=$1 rc out; shift
+  reset; out=$(run "$@"); rc=$?
   check_rc "$label is a usage error" 2 "$rc"
+  check "$label is refused over the flag" yes "$(e=$(jq -r .error <<<"$out"); [[ $e == *--closes* ]] && echo yes || echo "$e")"
   check "$label makes no host call" none "$(hosted)"
   check "$label pushes nothing" none "$(pushed)"
 }

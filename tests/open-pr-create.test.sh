@@ -12,26 +12,9 @@ set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 2
 source tests/lib.sh
 
-open=$PWD/skills/ship-run/scripts/open-pr.sh
-work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-repo=$work/repo; bare=$work/origin.git; export SHIP_FAKE=$work/fake
-g() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@"; }
-{
-  g init -q --bare "$bare"
-  g init -q "$repo"
-  git -C "$repo" remote add origin https://github.com/owner/repo.git
-  git -C "$repo" config "url.$bare.pushInsteadOf" https://github.com/owner/repo.git
-  g -C "$repo" commit -q --allow-empty -m init
-  git -C "$repo" update-ref refs/remotes/origin/main HEAD
-  git -C "$repo" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
-  g -C "$repo" checkout -q -b fix/thing-7
-  g -C "$repo" commit -q --allow-empty -m work
-} >/dev/null 2>&1 || { echo "fixture setup failed" >&2; exit 2; }
-export SHIP_HOST_ADAPTER=$PWD/tests/host-fake.sh XDG_STATE_HOME=$work/state
-reset()  { rm -rf "$SHIP_FAKE"; mkdir -p "$SHIP_FAKE"; git -C "$bare" update-ref -d refs/heads/fix/thing-7 2>/dev/null; }
-pushed() { git -C "$bare" rev-parse -q --verify refs/heads/fix/thing-7 >/dev/null && echo pushed || echo none; }
+branch=fix/thing-7
+source tests/open-pr-lib.sh
 calls()  { cut -f1 "$SHIP_FAKE/calls" 2>/dev/null | paste -sd' '; }
-fx()     { printf '%s\n' "$2" > "$SHIP_FAKE/$1.1.json"; }
 printf '## Summary\n\nx\n' > "$work/body.md"
 pre()    { ( cd "$repo" && bash "$open" 7 --title "fix: a thing" --body-file "$work/body.md" 2>"$work/err" ); }
 verify() { ( cd "$repo" && bash "$open" 7 --verify 2>"$work/err" ); }

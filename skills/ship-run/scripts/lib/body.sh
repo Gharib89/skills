@@ -18,7 +18,8 @@ ship_unfenced_lines() { # ship_unfenced_lines [<file>]
 # ship_unfenced <text>: <text> through ship_unfenced_lines, an open fence
 # admitted. What is left is the text a closing test reads: a "Closes #n" inside
 # a fence is example text, not a claim.
-ship_unfenced() { ship_unfenced_lines <<<"$1" || :; } # ship_unfenced <text>
+# Any other failure is awk's own, and returned: no text was read.
+ship_unfenced() { ship_unfenced_lines <<<"$1" || [ $? -eq 1 ]; } # ship_unfenced <text>
 
 # Closing-keyword test, the same on both hosts: does <body> claim to close
 # <issue>? Fenced blocks and inline code come out first (a PR quoting
@@ -36,9 +37,9 @@ ship_unfenced() { ship_unfenced_lines <<<"$1" || :; } # ship_unfenced <text>
 # closes on a backtick run as long as the one that opened it, which the
 # backreference says directly, and a multi-line ```md span is that rule at
 # length three rather than a fence form of its own.
-ship_body_closes() { # ship_body_closes <body> <issue> -> exit 0 when it does
+ship_body_closes() { # ship_body_closes <body> <issue> -> exit 0 when it does, 1 when not, above 1 unread
   local unfenced
-  unfenced=$(ship_unfenced "$1")
+  unfenced=$(ship_unfenced "$1") || return 2
   jq -e -n --arg body "$unfenced" --arg n "$2" --arg re "$SHIP_CLOSES_RE" '
     $body
     | gsub("(?s)(`+).*?\\1"; "")
@@ -68,7 +69,7 @@ ship_body_claims() { # ship_body_claims <body> <issue> -> exit 0 when it closes 
 # `Closes #n` out of its span and makes it a real one.
 ship_body_closing_line() { # ship_body_closing_line <text>
   local unfenced
-  unfenced=$(ship_unfenced "$1")
+  unfenced=$(ship_unfenced "$1") || return 2
   jq -rn --arg body "$unfenced" --arg re "$SHIP_CLOSES_RE" '
     ($body | split("\n")) as $lines
     | ($body | gsub("(?s)(?<b>`+)(?<c>.*?)\\1"; (.c | gsub("[^\n]"; "")))

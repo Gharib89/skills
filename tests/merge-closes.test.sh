@@ -23,12 +23,13 @@ host_issue_unassign() { _log host_issue_unassign "\$@"; _put "\$1" --arg m "\$2"
 host_issue_remove_label() { _log host_issue_remove_label "\$@"; _put "\$1" --arg l "\$2" '.labels -= [\$l]'; }
 FAKE
 export SHIP_HOST_ADAPTER=$work/adapter.sh
-admit 74 "$A"; admit 866 "$A"
+admit 74 "$A"
 issue() { jq -n --argjson n "$1" --arg s "$2" '{number: $n, state: $s, assignees: ["me"], labels: ["ready-for-agent"]}' > "$SHIP_FAKE/issue-$1.json"; }
+body_of() { jq --arg b "$1" '.body = $b' "$SHIP_FAKE/host_pr_get.1.json" > "$work/pr"; mv "$work/pr" "$SHIP_FAKE/host_pr_get.1.json"; }
 # start <body> [<sub state after the merge>] [<parent state>]: an open PR that merges.
 start() {
   reset; push_at "$A"; pr 1 open "$A"; pr 2 merged "$A"
-  jq --arg b "$1" '.body = $b' "$SHIP_FAKE/host_pr_get.1.json" > "$work/pr"; mv "$work/pr" "$SHIP_FAKE/host_pr_get.1.json"
+  body_of "$1"
   printf 'me\n' > "$SHIP_FAKE/host_identity.1.json"
   issue 866 "${2:-closed}"; issue 74 "${3:-open}"
 }
@@ -88,10 +89,22 @@ check "naming the issue the body closes" "closes-other: the body of PR 7 closes 
 check "its remedy names --closes" yes "$(r=$(jq -r .remedy <<<"$out"); [[ $r == *'--closes <sub-issue>'* ]] && echo yes || echo "$r")"
 no_merge "a forgotten --closes"
 
+start "$split"
+out=$(m 7 74 "$A" --closes 867); rc=$?
+check_rc "a mistyped --closes is refused" 1 "$rc"
+check "naming the number typed and the line the body has" "closes-other: the body of PR 7 closes another issue, not #867: Closes #866" "$(jq -r .error <<<"$out")"
+no_merge "a mistyped --closes"
+
+start $'Part of #74\n\n## Summary'
+m 7 74 "$A" --closes 866 >/dev/null; rc=$?
+check_rc "--closes with a body closing no issue merges, as on Azure DevOps" 0 "$rc"
+
 start "$split"; pr 1 merged "$A"
-jq --arg b "$split" '.body = $b' "$SHIP_FAKE/host_pr_get.1.json" > "$work/pr"; mv "$work/pr" "$SHIP_FAKE/host_pr_get.1.json"
-m 7 74 "$A" >/dev/null; rc=$?
+body_of "$split"
+out=$(m 7 74 "$A"); rc=$?
 check_rc "a re-run that forgets --closes on the merged PR is refused too" 1 "$rc"
+check "as closes-other, sent back to merge and not to the gate" "true true" \
+  "$(jq -r '"\(.error | startswith("closes-other: ")) \(.remedy | endswith("then merge again"))"' <<<"$out")"
 check "and closes nothing" 0 "$(grep -c '^host_issue_close' "$SHIP_FAKE/calls")"
 
 for b in '' $'Part of #74\n\n`Closes #866`' $'Closes #74\n\nAlso fixes #12'; do
@@ -103,9 +116,10 @@ done
 
 # --- usage errors, before any host call --------------------------------------
 usage_case() { # <label> <args...>
-  local label=$1 rc; shift
-  reset; m "$@" >/dev/null; rc=$?
+  local label=$1 rc out; shift
+  reset; out=$(m "$@"); rc=$?
   check_rc "$label is a usage error" 2 "$rc"
+  check "$label is refused over the flag" yes "$(e=$(jq -r .error <<<"$out"); [[ $e == *--closes* ]] && echo yes || echo "$e")"
   check "$label makes no host call" none "$([ -s "$SHIP_FAKE/calls" ] && echo called || echo none)"
 }
 usage_case "--closes on a none run" 7 none "$A" --run t --closes 866

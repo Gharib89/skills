@@ -42,4 +42,13 @@ check "ignores a tilde-fenced example" no "$(says "$body" 76)"
 body=$(printf '~~~md\nCloses #75\n~~~\n\nCloses #76\n')
 check "reads a real line under a fenced example" yes "$(says "$body" 76)"
 
+# ship_body_claims refuses on the answer, so a test that could not run (awk or jq
+# failing) exits 2 and is never read as "does not close".
+claims() { ( ship_body_claims "$1" "$2" >/dev/null 2>&1 ); echo $?; }
+check "claims: a body that closes it" 0 "$(claims 'Closes #74' 74)"
+check "claims: a body that does not" 1 "$(claims 'Part of #74' 74)"
+check "claims: an open fence is read, not a failure" 1 "$(claims $'```\nCloses #74' 74)"
+check "claims: awk failing" 2 "$(awk() { return 2; }; claims 'Closes #74' 74)"
+check "closing line: awk failing is no empty answer" 2 "$(awk() { return 2; }; ship_body_closing_line 'Closes #74' >/dev/null; echo $?)"
+
 finish

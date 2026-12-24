@@ -61,7 +61,7 @@ An attended Ship run a human starts on an issue whose earlier run left its PR op
 _Avoid_: iteration, follow-up run
 
 **Split run**:
-An attended Ship run on a parent issue that stopped `needs-split`, where the human had it ship the first sub-issue itself. The parent stays the run's issue, naming the branch, the claim and the Run file; the PR closes the sub-issue alone (`--closes`), and the parent stays open for the other parts.
+An attended Ship run on a parent issue that stopped `needs-split`, where the human had it ship the first sub-issue itself. The parent stays the run's issue, naming the branch and the Run file; the PR closes the sub-issue alone (`--closes`), and the parent stays open for the other parts.
 _Avoid_: partial run, first-slice run
 
 **Audit run**:

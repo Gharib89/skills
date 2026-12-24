@@ -68,7 +68,7 @@
 # skips all of them.
 #
 # Ahead of those, a PR whose body closes the wrong issue is `closes-parent` or
-# `closes-other` (merge.d/closes.sh).
+# `closes-other` (merge.d/issues.sh).
 #
 # The remote branch is deleted under a lease on the PR's head, so a branch
 # recreated under the same name after the merge keeps its commits: it is noted
@@ -87,7 +87,7 @@
 #         is then the sub-issue's; the claim and label fields hold for both.
 #         `merge none` omits issue_closed, claim_released and ready_for_agent_removed.
 # exit: 0 every step true · 1 a step is false (re-run merge: an already-merged
-#       PR skips straight to the remaining steps), the PR is
+#       PR skips straight to the remaining steps; parent_open first needs a human), the PR is
 #       neither open nor already merged (`{"error": "pr-closed: <state>"}`), its
 #       head moved (`{"error": "head-moved: <current> != <gated>"}`), the base
 #       moved
@@ -105,8 +105,8 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh" || { printf '{"error":"cannot source _lib.sh"}\n'; exit 2; }
 usage='usage: merge <pr> <issue|none> <head> [--worktree <path>, the feature checkout to run the main-checkout lookup and the base freshness check from, and whose claim nonce a release removes, default the current directory; teardown is cleanup, run after this] [--run <issue|slug>, the run whose Run file holds the admission record, default the issue, required for none] [--closes <sub-issue>, the issue the PR of a split run closes, <issue> staying open]'
 ship_help "$usage" "$@"
-# shellcheck source=merge.d/closes.sh
-source "$(dirname "${BASH_SOURCE[0]}")/merge.d/closes.sh" || ship_tooling "cannot source merge.d/closes.sh"
+# shellcheck source=merge.d/issues.sh
+source "$(dirname "${BASH_SOURCE[0]}")/merge.d/issues.sh" || ship_tooling "cannot source merge.d/issues.sh"
 ship_args "$usage" "pr issue|none head" "$@"
 pr=$1; issue=$2; gated=$3; shift 3
 wt=""; run_id=""; closes=""
