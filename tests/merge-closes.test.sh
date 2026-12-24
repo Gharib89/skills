@@ -120,7 +120,7 @@ usage_case() { # <label> <error prefix> <args...>
   local label=$1 want=$2 rc out; shift 2
   reset; out=$(m "$@"); rc=$?
   check_rc "$label is a usage error" 2 "$rc"
-  check "$label names what is wrong" yes "$(e=$(jq -r .error <<<"$out"); [[ $e == "$want"* ]] && echo yes || echo "$e")"
+  check "$label answers the expected error" yes "$(e=$(jq -r .error <<<"$out"); [[ $e == "$want"* ]] && echo yes || echo "$e")"
   check "$label makes no host call" none "$([ -s "$SHIP_FAKE/calls" ] && echo called || echo none)"
 }
 usage_case "--closes on a none run" "$takes" 7 none "$A" --run t --closes 866

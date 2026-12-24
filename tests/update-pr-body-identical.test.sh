@@ -3,6 +3,7 @@
 # body the host already holds (#1345): the write would change nothing, and the
 # answer says `changed: false`, which tells the caller no `edited` workflow
 # re-fired (#1653). A changed body still writes and answers `changed: true`.
+# A preamble that cannot be rewritten makes no write either.
 # Driven over the Host fake (tests/host-fake.sh) in a throwaway checkout whose
 # origin names GitHub.
 set -uo pipefail
@@ -44,4 +45,20 @@ out=$(mech 7 --section Review --body-file "$work/review" 2>/dev/null); rc=$?
 check_rc "a changed section exits 0" 0 "$rc"
 check "and still writes" yes "$(wrote)"
 check "and answers changed true" true "$(jq -r .changed <<<"$out")"
+
+# A preamble that could not be read is not published: the rewrite would drop the
+# closing line. The awk on PATH fails only the one program that prints up to the
+# first heading, then only the closing-line read's.
+mkdir "$work/bin"; real=$(command -v awk)
+printf '#!/usr/bin/env bash\ncase "$*" in *"$BREAK"*) exit 2 ;; esac\nexec %q "$@"\n' "$real" > "$work/bin/awk"
+chmod +x "$work/bin/awk"
+printf 'new\n' > "$work/pre"
+for part in '&& /^## / { exit }' 'if (_fenced) exit 1'; do
+  rm -f "$SHIP_FAKE"/*
+  printf '{"number":7,"body":"Closes #76\\n\\n## Review\\n\\nx\\n","head_sha":"x"}\n' > "$SHIP_FAKE/host_pr_get.1.json"
+  out=$(BREAK=$part PATH=$work/bin:$PATH mech 7 --preamble --body-file "$work/pre" 2>/dev/null); rc=$?
+  check_rc "awk failing on '$part' is tooling" 2 "$rc"
+  check "and it says so" "cannot rewrite PR 7's preamble" "$(jq -r .error <<<"$out")"
+  check "and makes no host write" no "$(wrote)"
+done
 finish

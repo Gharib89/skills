@@ -165,8 +165,8 @@ ship_body_replace_section() { # ship_body_replace_section <body> <section> <body
 #
 # Unlike a section, a preamble is always present: a body that opens on its first
 # heading has an empty one, and the content is placed above that heading. So
-# there is no created case and no exit-1 answer; exit 2 is a closing line that
-# could not be read, and nothing is printed.
+# there is no created case: any nonzero exit is a failed rewrite, never one to
+# publish.
 #
 # A closing line the OLD preamble carried and the new content does not is
 # carried over, last, where `open-pr` puts it. `open-pr` places it above the
@@ -189,7 +189,7 @@ ship_body_replace_preamble() { # ship_body_replace_preamble <body> <body-file>
   pre=$(awk "$SHIP_AWK_FENCE"'
     { inert = ship_inert($0) }
     !inert && /^## / { exit }
-    { print }' <<<"$1")
+    { print }' <<<"$1") || return 2
   carried=$(ship_body_closing_line "$pre") && own=$(ship_body_closing_line "$content") || return 2
   if [ -n "$carried" ] && [ -z "$own" ]; then
     if [ -n "$content" ]; then content=$(printf '%s\n\n%s' "$content" "$carried")

@@ -86,7 +86,7 @@ Before going on:
    note Criteria <text> --issue <parent>`.
 
 The worktree, the branch with its `-<parent>` suffix and the Run file keep the
-parent's number, and every call takes the parent, bar step 2's and these:
+parent's number, and every call takes the parent, bar the steps above and these:
 
 | Call | How a split run makes it |
 |---|---|
