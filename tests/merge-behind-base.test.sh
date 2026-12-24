@@ -67,11 +67,11 @@ done
 # A merge the host refused waived nothing.
 reset; push_at "$A"; pr 1 open "$A"; green
 mkdir -p "$work/nosleep"; printf '#!/bin/sh\n' > "$work/nosleep/sleep"; chmod +x "$work/nosleep/sleep"
-# An adapter whose merge call is refused, the host's reason on stderr as the real ones print it.
-printf 'source %q\nhost_pr_merge() { echo "Head branch is out of date (HTTP 409)" >&2; return 1; }\n' "$SHIP_HOST_ADAPTER" > "$work/refusing.sh"
+# An adapter whose merge call is refused, with a made-up reason on stderr, where the real ones print the host's.
+printf 'source %q\nhost_pr_merge() { echo "the host said no" >&2; return 1; }\n' "$SHIP_HOST_ADAPTER" > "$work/refusing.sh"
 out=$(SHIP_HOST_ADAPTER=$work/refusing.sh PATH=$work/nosleep:$PATH run 7 none "$A" 2>"$work/err"); rc=$?
 check "a merge the host refused reports no behind_base" "1 false false" "$rc $(jq -r '"\(.merged) \(has("behind_base"))"' <<<"$out")"
-check "and shows the host's reason" 1 "$(grep -c 'Head branch is out of date' "$work/err")"
+check "and shows the host's reason" 1 "$(grep -c 'the host said no' "$work/err")"
 
 drive none-recorded "$A"
 check "no admission record is still no-gate-record" "1 no-gate-record 0" "$rc $(jq -r '.error | split(":")[0]' <<<"$out") $(merge_calls)"

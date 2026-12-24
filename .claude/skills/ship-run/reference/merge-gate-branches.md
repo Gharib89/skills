@@ -22,7 +22,9 @@ on a hold. The gate itself is [merge-gate.md](merge-gate.md).
 merge` line, only one whose trial merge conflicts. A ruling for one PR does not
 lift it: `merge` reads the line alone. The line does not bind the host:
 where `merge` answers `merged: false` and the host's reason on its stderr is a
-conflict or a rule requiring up-to-date branches, take the base merge.
+merge conflict with the base or a rule requiring up-to-date branches, take the
+base merge; with no reason there, re-run `merge`, since the host may land it
+late.
 After `stale-base`, a base merge with no conflict to resolve leaves the
 reviewer stops and Verification passes covering the new head; one that resolved
 a conflict breaks that coverage.
