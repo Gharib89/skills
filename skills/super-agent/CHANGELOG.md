@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.72.0 (2026-12-24)
+
+### Features
+
+- **super-agent**: Compact at 300k, and stay silent once a compaction is queued
+  ([#1740](https://github.com/Gharib89/skills/pull/1740),
+  [`8d8c1f2`](https://github.com/Gharib89/skills/commit/8d8c1f2d027ea13aff7fb60145378786ebb3171b))
+
+
 ## v0.71.0 (2026-12-23)
 
 ### Features
