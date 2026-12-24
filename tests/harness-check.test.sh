@@ -235,11 +235,10 @@ for skip in 'biuld' 'build biuld' 'deps:ap' 'typecheck:web' 'tests:docs'; do
   check "full --skip $skip names the unknown one" "check.sh: --skip ${skip##* }: full has no such check" "$err"
   check "full --skip $skip runs nothing" "" "$(cat "$ARGS_LOG")"
 done
-: > "$ARGS_LOG"
 run "$r" full --skip deps:app
 check "a root's skip is accepted while it is not installed" \
   '{"rung":"full","verdict":"pass","checks":{"deps:app":"skipped","runner":"pass","typecheck:api":"pass","tests:api":"pass","tests:web":"pass","typecheck:docs":"pass","build":"pass","e2e":"pass"}}' "$out"
-# The skipped install left its "never passed" mark, which would reinstall.
+# The skipped install left its "never passed" mark, which would list the root again.
 touch "$r/installed"; rm -rf "$r/.git/check-deps"
 run "$r" full --skip deps:app
 check "a root's skip is accepted once it is installed" \

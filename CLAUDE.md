@@ -72,12 +72,12 @@ by its next run.
 <file>...`, `turn` and `full`: its header says what each runs and what it
 prints. Hooks in `.claude/settings.json` run `edit` after every Edit or Write
 and `turn` at every stop, and the pre-commit runner is the commit rung. A silent
-hook is normal: run `edit` or `turn` by hand only where these hooks never run
-(under an agent other than Claude Code, say). Silence is no proof of a pass, so
-never report it as one: the rung passed, had nothing to check, or hit what the
-agent is not told (unavailable, over budget or still failing). Harness profile:
-`docs/agents/harness.md`. Re-run `/setup-harness` after adding a stack, a member
-or a tool. Ship's gate,
+hook is normal: run `edit` or `turn` by hand only where no hook checks the
+change (under an agent other than Claude Code, say). Silence is no proof of a
+pass, so never report it as one: it means the rung passed, had nothing to check,
+or hit what the agent is not told (unavailable, over budget or still failing).
+Harness profile: `docs/agents/harness.md`. Re-run `/setup-harness` after adding
+a stack, a member or a tool. Ship's gate,
 `scripts/local-gate.sh`, runs `secrets` and `version-lines`, which need a base
 ref, and part of `runner` and `contract`, and leaves every `full` check
 `deferred-to-ci` unless its part failed: CI's `check-full` workflow runs `full`

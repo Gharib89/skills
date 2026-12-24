@@ -79,7 +79,7 @@ check "a fill comment without the rule is caught" 0 \
   "$(fill_rule "$(variant norule 'language server is wired' 'language server is absent')")"
 
 # Held from the end of the sentence before it, so a prefix that denies it fails.
-hooks_run() { grep -cF 'is the commit rung. A silent hook is normal: run `edit` or `turn` by hand only where these hooks never run (under an agent other than Claude Code, say). Silence is no proof of a pass, so never report it as one: the rung passed, had nothing to check, or hit what the agent is not told (unavailable, over budget or still failing). ' "$1"; }
+hooks_run() { grep -cF 'is the commit rung. A silent hook is normal: run `edit` or `turn` by hand only where no hook checks the change (under an agent other than Claude Code, say). Silence is no proof of a pass, so never report it as one: it means the rung passed, had nothing to check, or hit what the agent is not told (unavailable, over budget or still failing). ' "$1"; }
 check "the block says a silent hook calls for no hand run, and is no proof of a pass" 1 "$(hooks_run "$tpl")"
 for negated in 'A silent hook is normal|It is false that a silent hook is normal' \
   'A silent hook is normal|A silent hook is a fault' 'by hand only where|by hand even where' \
