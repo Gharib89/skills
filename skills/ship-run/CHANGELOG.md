@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.124.0 (2026-12-24)
+
+### Features
+
+- **ship-run**: Open-pr and merge take --closes, so a split run closes its sub-issue and leaves the
+  parent open ([#1739](https://github.com/Gharib89/skills/pull/1739),
+  [`d2924d6`](https://github.com/Gharib89/skills/commit/d2924d636e504611ee18be4528852500f99331ce))
+
+
 ## v0.123.0 (2026-12-24)
 
 ### Features
