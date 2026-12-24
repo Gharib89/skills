@@ -22,27 +22,27 @@ capped; printf 'Past-cap: primary: tree unchanged at abcdef0123456789%s\nRound: 
 capped; printf 'Past-cap: primary: tree unchanged at abcdef0123456789%s\n' "$rv" >> "$f"; unheld 'a past-cap local review' 'reviewer primary: cap'
 base; printf 'Past-cap: primary: tree unchanged at abcdef0123456789%s\n' "$rv" >> "$f"; clean 'a past-cap line on a reviewer that settled'
 # `note` takes the one form the gate reads.
-base; check_rc 'note takes a past-cap line' 0 "$(bash "$m" note 'Review evidence' "Past-cap: primary: tree unchanged at abcdef0123456789$rv" --file "$f" >/dev/null 2>&1; echo $?)"
+base; check_rc 'note takes a past-cap line' 0 "$(bash "$m" note Evidence "Past-cap: primary: tree unchanged at abcdef0123456789$rv" --file "$f" >/dev/null 2>&1; echo $?)"
 check 'the past-cap line landed' 1 "$(grep -cxF "Past-cap: primary: tree unchanged at abcdef0123456789$rv" "$f")"
-capped; bash "$m" note 'Review evidence' "Past-cap: primary: tree unchanged at abcdef0123456789$rv" --file "$f" >/dev/null 2>&1; held 'the gate reads the sha of a noted past-cap line' "$pastcap"
+capped; bash "$m" note Evidence "Past-cap: primary: tree unchanged at abcdef0123456789$rv" --file "$f" >/dev/null 2>&1; held 'the gate reads the sha of a noted past-cap line' "$pastcap"
 # A Windows report path starts with a drive letter, whose colon is not the
 # line's field separator (#1582).
 mkdir -p "$tmp/C:/Users/x"; printf 'Findings: none\n' > "$tmp/C:/Users/x/report.md"
-base; check_rc 'note takes a past-cap line whose report path has a drive letter' 0 "$(cd "$tmp" && bash "$m" note 'Review evidence' 'Past-cap: primary: tree unchanged at abcdef0123456789: local review C:/Users/x/report.md: no findings' --file "$f" >/dev/null 2>&1; echo $?)"
+base; check_rc 'note takes a past-cap line whose report path has a drive letter' 0 "$(cd "$tmp" && bash "$m" note Evidence 'Past-cap: primary: tree unchanged at abcdef0123456789: local review C:/Users/x/report.md: no findings' --file "$f" >/dev/null 2>&1; echo $?)"
 check 'the drive-letter past-cap line landed' 1 "$(grep -cxF 'Past-cap: primary: tree unchanged at abcdef0123456789: local review C:/Users/x/report.md: no findings' "$f")"
-base; check_rc 'note takes a docs-only line whose report path has a drive letter' 0 "$(cd "$tmp" && bash "$m" note 'Review evidence' 'Docs-only: primary: tree unchanged at abcdef0123456789: local review C:/Users/x/report.md: no findings' --file "$f" >/dev/null 2>&1; echo $?)"
+base; check_rc 'note takes a docs-only line whose report path has a drive letter' 0 "$(cd "$tmp" && bash "$m" note Evidence 'Docs-only: primary: tree unchanged at abcdef0123456789: local review C:/Users/x/report.md: no findings' --file "$f" >/dev/null 2>&1; echo $?)"
 check 'the drive-letter docs-only line landed' 1 "$(grep -cxF 'Docs-only: primary: tree unchanged at abcdef0123456789: local review C:/Users/x/report.md: no findings' "$f")"
 for bad in ': local review C:/Users/x/no-such.md: no findings' ': local review C:/Users/x/report.md:' ': local review C:/Users/x/report.md: '; do
-  base; check_rc "note refuses a drive-letter past-cap line ending '$bad'" 1 "$(cd "$tmp" && bash "$m" note 'Review evidence' "Past-cap: primary: tree unchanged at abcdef0123456789$bad" --file "$f" >/dev/null 2>&1; echo $?)"
+  base; check_rc "note refuses a drive-letter past-cap line ending '$bad'" 1 "$(cd "$tmp" && bash "$m" note Evidence "Past-cap: primary: tree unchanged at abcdef0123456789$bad" --file "$f" >/dev/null 2>&1; echo $?)"
 done
 for bad in '' ': local review' ": local review $tmp/no-such.md: no findings" ": local review $tmp/standards-report-local.md:" ": local review $tmp/standards-report-local.md: "; do
-  base; check_rc "note refuses a past-cap line ending '$bad'" 1 "$(bash "$m" note 'Review evidence' "Past-cap: primary: tree unchanged at abcdef0123456789$bad" --file "$f" >/dev/null 2>&1; echo $?)"
+  base; check_rc "note refuses a past-cap line ending '$bad'" 1 "$(bash "$m" note Evidence "Past-cap: primary: tree unchanged at abcdef0123456789$bad" --file "$f" >/dev/null 2>&1; echo $?)"
 done
 capped; printf 'Past-cap: fallback: tree unchanged at abcdef0123456789%s\n' "$rv" >> "$f"; unheld "another reviewer's past-cap line" "$pastcap"
 for bad in 'abc123' 'ABCDEF0123456789'; do
-  base; check_rc "note refuses a past-cap line at $bad" 1 "$(bash "$m" note 'Review evidence' "Past-cap: primary: tree unchanged at $bad$rv" --file "$f" >/dev/null 2>&1; echo $?)"
+  base; check_rc "note refuses a past-cap line at $bad" 1 "$(bash "$m" note Evidence "Past-cap: primary: tree unchanged at $bad$rv" --file "$f" >/dev/null 2>&1; echo $?)"
 done
-base; answer=$(bash "$m" note 'Review evidence' 'Past-cap: primary: tree unchanged' --file "$f" 2>/dev/null); rc=$?
+base; answer=$(bash "$m" note Evidence 'Past-cap: primary: tree unchanged' --file "$f" 2>/dev/null); rc=$?
 check_rc 'note refuses a past-cap line with no head' 1 "$rc"
 check 'the refusal names the form' 'a Past-cap line is `Past-cap: <reviewer>: tree unchanged at <sha>: local review <report file>: <result>`, its Report file non-empty, the form close 7 and gate clean read: Past-cap: primary: tree unchanged' "$(jq -r .error <<<"$answer")"
 # A docs-only fix-only diff ends the loop before Cap: is spent: no fallback is owed, and none covers it.
@@ -58,11 +58,11 @@ docsonly; printf 'Docs-only: fallback: tree unchanged at abcdef0123456789%s\n' "
 capped; printf 'Docs-only: primary: tree unchanged at abcdef0123456789%s\n' "$rv" >> "$f"; held 'a docs-only line on a spent cap' 'reviewer primary: cap'
 docsonly; change_run 's/Round: primary 1:/Round: primary 2:/'; printf 'Docs-only: primary: tree unchanged at abcdef0123456789%s\n' "$rv" >> "$f"; held 'a docs-only line on gapped rounds' 'reviewer primary: cap'
 docsonly; change_run 's/Round: primary 1: all dispositioned/Round: primary 1: re-raised declined: a finding/'; printf 'Docs-only: primary: tree unchanged at abcdef0123456789%s\n' "$rv" >> "$f"; held 'a docs-only line on a re-raised declined finding' 'reviewer primary: cap'
-base; check_rc 'note takes a docs-only line' 0 "$(bash "$m" note 'Review evidence' "Docs-only: primary: tree unchanged at abcdef0123456789$rv" --file "$f" >/dev/null 2>&1; echo $?)"
+base; check_rc 'note takes a docs-only line' 0 "$(bash "$m" note Evidence "Docs-only: primary: tree unchanged at abcdef0123456789$rv" --file "$f" >/dev/null 2>&1; echo $?)"
 for bad in 'abc123' 'ABCDEF0123456789'; do
-  base; check_rc "note refuses a docs-only line at $bad" 1 "$(bash "$m" note 'Review evidence' "Docs-only: primary: tree unchanged at $bad$rv" --file "$f" >/dev/null 2>&1; echo $?)"
+  base; check_rc "note refuses a docs-only line at $bad" 1 "$(bash "$m" note Evidence "Docs-only: primary: tree unchanged at $bad$rv" --file "$f" >/dev/null 2>&1; echo $?)"
 done
-base; answer=$(bash "$m" note 'Review evidence' 'Docs-only: primary: tree unchanged' --file "$f" 2>/dev/null); rc=$?
+base; answer=$(bash "$m" note Evidence 'Docs-only: primary: tree unchanged' --file "$f" 2>/dev/null); rc=$?
 check_rc 'note refuses a docs-only line with no head' 1 "$rc"
 check 'the docs-only refusal names the form' 'a Docs-only line is `Docs-only: <reviewer>: tree unchanged at <sha>: local review <report file>: <result>`, its Report file non-empty, the form close 7 and gate clean read: Docs-only: primary: tree unchanged' "$(jq -r .error <<<"$answer")"
 finish
