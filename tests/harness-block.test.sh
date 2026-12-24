@@ -79,10 +79,11 @@ check "a fill comment without the rule is caught" 0 \
   "$(fill_rule "$(variant norule 'language server is wired' 'language server is absent')")"
 
 # Held from the end of the sentence before it, so a prefix that denies it fails.
-hooks_run() { grep -cF 'is the commit rung. The hooks run `edit` and `turn` for you: run neither by hand unless a hook did not report. Silence is not a pass. ' "$1"; }
-check "the block says the hooks run edit and turn, and silence is no pass" 1 "$(hooks_run "$tpl")"
+hooks_run() { grep -cF 'is the commit rung. The hooks run `edit` and `turn` for you: a silent hook is normal, so run neither by hand except where the hooks do not run at all. Silence means the rung passed, had nothing to check or could not finish (unavailable or over budget, which only the human is told), so it is no proof of a pass: never report it as one. ' "$1"; }
+check "the block says a silent hook calls for no hand run, and is no proof of a pass" 1 "$(hooks_run "$tpl")"
 for negated in 'The hooks run|It is false that the hooks run' 'The hooks run|It is false that: The hooks run' \
-  'run neither by hand|run both by hand' 'Silence is not a pass|Silence is a pass'; do
+  'a silent hook is normal|a silent hook is a fault' 'run neither by hand|run both by hand' \
+  'no proof of a pass|proof of a pass' 'never report it as one|report it as one'; do
   check "\"${negated#*|}\" is caught" 0 "$(hooks_run "$(variant hooks "${negated%%|*}" "${negated#*|}")")"
 done
 
