@@ -213,6 +213,43 @@ check "and names it" "check.sh: --skip tests: full has no such check" "$(tail -n
 run "$r" full --skip
 check_rc "full --skip with no name exits 2" 2 "$rc"
 
+# The refusal comes before anything runs, and the names it admits are those the
+# configuration declares, whatever this machine's state (#1729). Every command
+# logs that it ran.
+r=$(repo skip-early "DEPS_ROWS='app|test -e installed|args install'
+FULL_RUN='args runner'
+TURN_ROWS='api/|api|*.py|args typecheck-api|args tests-api|
+web/|web|*.ts||args tests-web|
+docs/|docs|*.md|args typecheck-docs||'
+FULL_ROWS='build|args build
+e2e|args e2e'
+LOCAL_ONLY='e2e'")
+mkdir -p "$r/api" "$r/web" "$r/docs"
+for skip in 'biuld' 'build biuld' 'deps:ap' 'typecheck:web' 'tests:docs'; do
+  args=()
+  for name in $skip; do args+=(--skip "$name"); done
+  : > "$ARGS_LOG"
+  run "$r" full "${args[@]}"
+  check_rc "full --skip $skip exits 2" 2 "$rc"
+  check "full --skip $skip prints no verdict" "" "$out"
+  check "full --skip $skip names the unknown one" "check.sh: --skip ${skip##* }: full has no such check" "$err"
+  check "full --skip $skip runs nothing" "" "$(cat "$ARGS_LOG")"
+done
+run "$r" full --skip deps:app
+check "a root's skip is accepted while it is not installed" \
+  '{"rung":"full","verdict":"pass","checks":{"deps:app":"skipped","runner":"pass","typecheck:api":"pass","tests:api":"pass","tests:web":"pass","typecheck:docs":"pass","build":"pass","e2e":"pass"}}' "$out"
+# The skipped install left its "never passed" mark, which would list the root again.
+touch "$r/installed"; rm -rf "$r/.git/check-deps"
+run "$r" full --skip deps:app
+check "a root's skip is accepted once it is installed" \
+  '{"rung":"full","verdict":"pass","checks":{"runner":"pass","typecheck:api":"pass","tests:api":"pass","tests:web":"pass","typecheck:docs":"pass","build":"pass","e2e":"pass"}}' "$out"
+run "$r" full --skip runner --skip typecheck:api --skip tests:api --skip tests:web \
+  --skip typecheck:docs --skip build --skip e2e
+check "every other declared name is accepted" \
+  '{"rung":"full","verdict":"skipped","checks":{"runner":"skipped","typecheck:api":"skipped","tests:api":"skipped","tests:web":"skipped","typecheck:docs":"skipped","build":"skipped","e2e":"skipped"}}' "$out"
+out=$(cd "$r" && CLAUDE_CODE_REMOTE=true PATH="$bin:$PATH" bash scripts/check.sh full --skip e2e 2>/dev/null); rc=$?
+check_rc "a LOCAL_ONLY row's skip is accepted in the cloud" 0 "$rc"
+
 # Under an exported CDPATH holding a same-named directory, a member's commands
 # still run in the member's own directory (#554).
 stub where 'pwd -P >> "$ARGS_LOG"'

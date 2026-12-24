@@ -5,7 +5,8 @@
 #   scripts/check.sh turn [<file>...] typecheck and affected tests; default
 #                                     file set: every uncommitted change
 #   scripts/check.sh full             the whole repo; each `--skip <check>`
-#                                     after it leaves that one out, `skipped`
+#                                     after it leaves that one out, `skipped`;
+#                                     an unknown name exits 2, nothing run
 #   scripts/check.sh deps             only the installs below
 #
 # Each rung here first installs, frozen and one after another, each DEPS_ROWS
@@ -403,14 +404,35 @@ collect() {
   done
 }
 
-# [--skip <check>]... A name no check carries is refused: a renamed check would
-# otherwise run here while its caller counts it as left to CI.
+# [--skip <check>]... A name the configuration does not declare is refused before
+# anything runs: a renamed check would otherwise run here while its caller counts
+# it as left to CI.
 rung_full() {
-  local row name
+  local row name typecheck tests known=$nl
   while [ "$#" -gt 0 ]; do
     case $1:${2:-} in --skip:?*) ;; *) echo 'check.sh: full takes --skip <check>, once per check' >&2; exit 2 ;; esac
     skips="$skips$2$nl"; shift 2
   done
+  [ -z "$FULL_RUN" ] || known+=runner$nl
+  while IFS='|' read -r name _; do
+    [ -z "$name" ] || known+=deps:$name$nl
+  done <<EOF
+$DEPS_ROWS
+EOF
+  while IFS='|' read -r _ name _ typecheck tests _; do
+    [ -z "$typecheck" ] || known+=typecheck:$name$nl
+    [ -z "$tests" ] || known+=tests:$name$nl
+  done <<EOF
+$TURN_ROWS
+EOF
+  while IFS='|' read -r name _; do
+    [ -z "$name" ] || known+=$name$nl
+  done <<EOF
+$FULL_ROWS
+EOF
+  while IFS= read -r name; do
+    case $known in *"$nl$name$nl"*) ;; *) echo "check.sh: --skip $name: full has no such check" >&2; exit 2 ;; esac
+  done < <(printf '%s' "$skips")
   [ -n "$DEPS_ROWS" ] && { spawn deps install_deps; wait; }
   # The runner first and alone: a hook in fix mode rewrites files the rows read.
   [ -n "$FULL_RUN" ] && { spawn runner check runner . "$FULL_RUN"; wait; }
@@ -432,9 +454,6 @@ EOF
 $FULL_ROWS
 EOF
   collect
-  while IFS= read -r name; do
-    case "$nl$names" in *"$nl$name$nl"*) ;; *) echo "check.sh: --skip $name: full has no such check" >&2; exit 2 ;; esac
-  done < <(printf '%s' "$skips")
   [ -n "$names" ] || record full skipped
 }
 
