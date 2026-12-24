@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.20.2 (2026-12-24)
+
+### Bug Fixes
+
+- **setup-harness**: Refuse an unknown full --skip name before any check, and run no rung by hand
+  after a silent hook ([#1736](https://github.com/Gharib89/skills/pull/1736),
+  [`98c5980`](https://github.com/Gharib89/skills/commit/98c5980de60c27da71f8a25e8f07f69b0005929d))
+
+
 ## v0.20.1 (2026-12-23)
 
 ### Bug Fixes
