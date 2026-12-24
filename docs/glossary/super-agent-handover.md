@@ -5,7 +5,7 @@ The move from the running super agent thread to a fresh one it launches with a b
 _Avoid_: rollover, rotation, daily handover
 
 **Compact guard**:
-The Stop hook (`scripts/compact-guard.sh`) in the super agent folder's generated settings that blocks the pinned thread's turn end once while its last call read more than 300k tokens of context, unless that turn already queued a compaction, naming the `compact_now` call to make and the instruction that holds the summary to what the ledger does not. It logs to `compact-guard.jsonl` and allows the stop when it cannot read the context. The owner's global smart-compact point is unchanged.
+The Stop hook (`scripts/compact-guard.sh`) in the super agent folder's generated settings that, unless the turn already queued a compaction, blocks the pinned thread's turn end once while its last call read more than 300k tokens of context, naming the `compact_now` call to make and the instruction that holds the summary to what the ledger does not. It logs to `compact-guard.jsonl` and allows the stop when it cannot read the context. The owner's global smart-compact point is unchanged.
 _Avoid_: auto-compact, context limit
 
 **Bearings file**:

@@ -65,8 +65,8 @@ says "a refused compact_now queued nothing, so the stop is blocked" "block block
 says "another tool's result with the same words is no queued compaction" "block block"
 { prompt t1; used t1 $cn "$accepted"; call 5 0 310000; } | jq -c 'del(.promptId)' > "$tr"
 says "with no turn id to tell the turns apart, the stop is blocked" "block block"
-{ prompt t1; used t1 $cn "Some other words"; call 5 0 310000; } > "$tr"
-says "with a result it does not know, the stop is blocked" "block block"
+{ prompt t1; used t1 $cn "No Compaction queued: the session is headless"; call 5 0 310000; } > "$tr"
+says "with a result that only holds the plugin's words, the stop is blocked" "block block"
 
 # --- the second stop passes ------------------------------------------------------
 rm -f "$log"; { call 5 1000 350000; } > "$tr"

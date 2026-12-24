@@ -47,6 +47,12 @@ out=$(R --day 2026-11-20 --transcript "$tmp/c.jsonl")
 check "a day with no calls has no share" null "$(jq -c .row.floor.over_300k <<<"$out")"
 check "the shipped targets hold the share above 300k to 10% or less" 0.1 "$(jq '."floor.over_300k".max' skills/super-agent/scorecard/targets.json)"
 
+# Rows an older version recorded hold the share above 150k, which the review neither judges nor trips over.
+old=$(dirname "$led")/old; mkdir -p "$old"
+week() { for d in 16 17 18 19 20 21 22; do jq -c --arg d "2026-11-$d" --arg k "$1" '.day = $d | .floor = {fresh: null, compacted: null, ($k): 0.5}' <<<"$(jq -c .row <<<"$out")"; done > "$old/scorecard.jsonl"
+  bash "$s/scorecard.sh" review --ledger "$old/ledger.json" --week 2026-11-16 | jq '[.needs[] | select(contains("floor.over"))] | length'; }
+check "a week of rows from before the rename raises no floor need, a week of new ones over the target does" "0 1" "$(week over_150k) $(week over_300k)"
+
 mkdir -p "$XDG_STATE_HOME/super-agent/home/.claude"
 jq -n '{permissions: {deny: ["Artifact", "Agent", "mcp__claude_ai_Exa"]}, skillOverrides: {tdd: "off"}}' \
   > "$XDG_STATE_HOME/super-agent/home/.claude/settings.json"

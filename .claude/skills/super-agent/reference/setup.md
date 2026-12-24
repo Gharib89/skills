@@ -106,12 +106,12 @@ wake command to run (it logs each block and pass to `watch-guard.jsonl`
 beside the ledger). Its command ends `|| true`, since a Stop hook's exit 2
 blocks the stop and the guard's usage error must never do that. A second
 Stop entry is the
-compact guard, `scripts/compact-guard.sh`, which blocks a turn end once while
-the transcript's last call read more than 300k tokens of context, unless that
-turn already queued a compaction, and names the
-`compact_now` call to make, its instruction holding the summary to what the
-ledger does not (the owner's unanswered asks and rulings not yet recorded); it
-logs to `compact-guard.jsonl`, allows the stop when it cannot read the context,
+compact guard, `scripts/compact-guard.sh`, which, unless the turn already
+queued a compaction, blocks its end once while the transcript's last call read
+more than 300k tokens of context and names the `compact_now` call to make, its
+instruction holding the summary to what the ledger does not (the owner's
+unanswered asks and rulings not yet recorded); it logs to
+`compact-guard.jsonl`, allows the stop when it cannot read the context,
 and its command ends `|| true` for the same reason. The point is the pinned
 thread's alone, since the hook lives in this folder. A third PreToolUse entry
 is the call guard, `scripts/call-guard.sh`, which refuses a send into a thread
