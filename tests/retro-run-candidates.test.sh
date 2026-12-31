@@ -109,6 +109,11 @@ check "the pulls list is read newest update first, one page at a time" \
   "$(gh_args | grep -F "$pulls?" | awk '{print $NF}')"
 check "never through --paginate, which reads every page" '' "$(gh_args | grep -F "$pulls?" | grep -F -- --paginate)"
 
+# gh 2.108 writes a hint to stderr on a successful pull-request read.
+out2=$(GH_STDERR='hint: use gh event listen instead of polling' bash "$s" candidates 2>/dev/null); rc=$?
+check_rc "a hint gh writes to stderr is no part of the answer" 0 "$rc"
+check "and leaves the answer as it was" "$(jq -c 'del(.since)' <<<"$out")" "$(jq -c 'del(.since)' <<<"$out2")"
+
 out=$(bash "$s" candidates --days 14)
 check "--days widens the window" '[11,12,13,14,15,17,18,20,23,25]' "$(jq -c '[.candidates[].number]' <<<"$out")"
 check "since is the window's start" true "$(jq --arg a "$(ago 14.01)" --arg b "$(ago 13.99)" '.since > $a and .since < $b' <<<"$out")"

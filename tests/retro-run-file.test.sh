@@ -49,6 +49,9 @@ check "one class line per kept finding, in order" 'stale-head missing-retry' \
 check "a dropped class is not in the body" '' "$(jq -r '.body | select(test("unpaged-list-read"))' <<<"$body")"
 check "an existing label is not created again" '' "$(gh_args | grep -F 'labels --input')"
 check "no GraphQL call" '' "$(gh_args | grep -F graphql)"
+out=$(GH_STDERR='hint: use gh event listen instead of polling' bash "$s" file "$findings" 2>/dev/null); rc=$?
+check_rc "a hint gh writes to stderr is no part of the answer" 0 "$rc"
+check "and the issue is still read back" '{"issue":950,"url":"https://github.com/o/r/issues/950"}' "$(jq -c '{issue, url}' <<<"$out")"
 
 # The body's class keys round-trip: a later `candidates` reads them as filed.
 gh_route "$issues" "$(jq -c '[{number: 950, state: "open", body: .body}]' <<<"$body")"

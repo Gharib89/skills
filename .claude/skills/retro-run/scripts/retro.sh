@@ -35,7 +35,7 @@
 #         null when nothing was left to file; `filed` and `dropped` class keys
 # exit: 0 answered · 1 GitHub refused a read or a write (gh's message in
 #       `error`) · 2 usage, a findings file it cannot read, gh or jq missing,
-#       or an answer from gh it cannot read
+#       a temp file it cannot make, or an answer from gh it cannot read
 set -uo pipefail
 
 usage='usage: retro candidates [--days <n>] | retro file <findings.json>'
@@ -82,11 +82,16 @@ case $cmd in
   *) tooling "$usage" ;;
 esac
 command -v gh >/dev/null || tooling "gh not installed"
+# gh's stderr, kept apart from the answer: gh writes hints there on success too
+# (2.108 adds a `gh event listen` line to pull-request reads), which would make
+# the JSON unreadable. A refusal is told by its last line.
+err=$(mktemp) || tooling "mktemp failed"
+trap 'rm -f "$err"' EXIT
 
 # get <what> <endpoint>: every page of a REST read, in $got. Run in this shell,
 # not a command substitution, so a refusal exits.
 get() {
-  got=$(gh api --paginate "$2" 2>&1 </dev/null) || fail "$1: $(tail -1 <<<"$got")"
+  got=$(gh api --paginate "$2" 2>"$err" </dev/null) || fail "$1: $(tail -1 "$err")"
 }
 
 # read_filed: every earlier issue labelled `retro`, with its class lines, in $filed.
@@ -108,17 +113,17 @@ if [ "$cmd" = file ]; then
     exit 0
   fi
   # A missing label answers 404; anything else is a refusal.
-  if ! got=$(gh api 'repos/{owner}/{repo}/labels/retro' 2>&1 </dev/null); then
-    [[ $got == *"(HTTP 404)"* ]] || fail "the retro label: $(tail -1 <<<"$got")"
+  if ! got=$(gh api 'repos/{owner}/{repo}/labels/retro' 2>"$err" </dev/null); then
+    grep -qF '(HTTP 404)' "$err" || fail "the retro label: $(tail -1 "$err")"
     got=$(jq -cn '{name: "retro", color: "c5def5", description: "Filed by a retro run: classes of mistake that recurred across merged PRs"}' \
-      | gh api -X POST 'repos/{owner}/{repo}/labels' --input - 2>&1) || fail "creating the retro label: $(tail -1 <<<"$got")"
+      | gh api -X POST 'repos/{owner}/{repo}/labels' --input - 2>"$err") || fail "creating the retro label: $(tail -1 "$err")"
   fi
   got=$(jq -c --arg date "$(date -u +%F)" '.kept | {
     title: "Retro run \($date): \(length) recurring \(if length == 1 then "class" else "classes" end) of mistake",
     labels: ["needs-triage", "retro"],
     body: ("A retro run found these classes of mistake recurring across two or more merged PRs, none listed by an earlier `retro` issue. Triage each: accept it as a ticket at its proposed fix site, or decline it. Later retro runs leave out every class listed here either way.\n\n## Findings\n"
       + (map("\n### \(.key)\n\nClass: \(.key)\nSeen in: \(.prs | map("#\(.)") | join(", "))\nProposed fix site: \(.site)\nSummary: \(.summary)\n") | join("")))}' <<<"$split" \
-    | gh api -X POST 'repos/{owner}/{repo}/issues' --input - 2>&1) || fail "creating the issue: $(tail -1 <<<"$got")"
+    | gh api -X POST 'repos/{owner}/{repo}/issues' --input - 2>"$err") || fail "creating the issue: $(tail -1 "$err")"
   jq -ec --argjson split "$split" '{issue: (.number | numbers), url: (.html_url | strings),
     filed: [$split.kept[].key], dropped: $split.dropped}' <<<"$got" 2>/dev/null \
     || tooling "creating the issue: unreadable answer from gh"
@@ -133,8 +138,8 @@ since=$(jq -nr --argjson d "$days" 'now - $d * 86400 | todate')
 # it. Not `get`'s --paginate, which would read every closed PR the repo has.
 pages='' page=1
 while :; do
-  got=$(gh api "repos/{owner}/{repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=$page" 2>&1 </dev/null) \
-    || fail "merged PRs: $(tail -1 <<<"$got")"
+  got=$(gh api "repos/{owner}/{repo}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=$page" 2>"$err" </dev/null) \
+    || fail "merged PRs: $(tail -1 "$err")"
   more=$(jq --arg since "$since" 'if type == "array" then length == 100 and all(.[]; .updated_at >= $since) else error end' \
     <<<"$got" 2>/dev/null)
   [ -n "$more" ] || tooling "merged PRs: unreadable answer from gh"
