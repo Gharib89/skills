@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.2.3 (2026-12-31)
+
+### Bug Fixes
+
+- **retro-run**: Keep gh's stderr out of the JSON it parses
+  ([#1745](https://github.com/Gharib89/skills/pull/1745),
+  [`7d0e9cc`](https://github.com/Gharib89/skills/commit/7d0e9cc5c88d1990d7cf18f097d4fc998174e104))
+
+
 ## v0.2.2 (2026-11-12)
 
 ### Chores

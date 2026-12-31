@@ -7,7 +7,7 @@ description: >-
   recent PRs.
 argument-hint: "[--days <n>]"
 metadata:
-  version: 0.2.2
+  version: 0.2.3
 ---
 
 # retro-run
