@@ -35,7 +35,7 @@
 #         null when nothing was left to file; `filed` and `dropped` class keys
 # exit: 0 answered · 1 GitHub refused a read or a write (gh's message in
 #       `error`) · 2 usage, a findings file it cannot read, gh or jq missing,
-#       or an answer from gh it cannot read
+#       a temp file it cannot make, or an answer from gh it cannot read
 set -uo pipefail
 
 usage='usage: retro candidates [--days <n>] | retro file <findings.json>'
