@@ -31,6 +31,8 @@
 # With `GH_JQ` set too, a route holds the raw answer the host sends and the fake
 # runs the call's own `--jq` over it, as gh does, so one fixture serves a reader
 # whatever filter it asks with.
+# `GH_STDERR` is text a successful call also writes to stderr, as gh 2.108 adds
+# a `gh event listen` hint to pull-request reads.
 # `gh_args` lists each call's arguments, one line per call.
 gh_fake_install() { # <dir>
   export GH_LOG=$1/calls
@@ -81,6 +83,7 @@ if [ "$status" -ge 400 ]; then
   echo "gh: unexpected end of JSON input" >&2
   exit 1
 fi
+[ -z "${GH_STDERR:-}" ] || printf '%s\n' "$GH_STDERR" >&2
 printf '%s\n' "$out"
 exit 0
 FAKE
