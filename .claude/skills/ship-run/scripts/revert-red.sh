@@ -26,8 +26,10 @@
 # The checkout's installed `node_modules`, the top's and each committed folder's,
 # are copied into the temp worktree, so a JavaScript test finds its packages with
 # no install (revert-red.d/node-modules.sh says why a copy), and so is any package
-# a link in them reaches outside the checkout. The copy lands under
-# $TMPDIR, so point that at a disk where /tmp is too small for it.
+# a link in them reaches outside the checkout. What an Android build wrote into an
+# installed package is left out. The copy lands under $TMPDIR, so point that at a
+# disk where /tmp is too small for it. A run killed outright leaves its copy, a
+# `revert-red.*` folder there, and the next run in the same repo removes it.
 #
 # <test> and each <path> are files relative to the repo root; a directory is refused.
 # With no <command>, <test> runs under bash, so it is a `.sh` file and another
@@ -185,10 +187,32 @@ for p in "$@"; do
     || ship_tooling "$p is a file at neither $from nor HEAD"
 done
 
-tmp=$(mktemp -d) && tmp=$(cd -P "$tmp" && pwd) || ship_tooling "cannot create a temp directory"
+# drop_copy <folder>: a run's temp folder, and its worktree, gone. Forced twice,
+# since a run killed while git made the worktree leaves it locked.
+drop_copy() { git -C "$root" worktree remove --force --force "$1/tree" 2>/dev/null; rm -rf "$1"; }
+
+# Where a process ID means the same process: another container, or a sandbox with
+# its own process IDs, may share this repo and its temp folder.
+here="$(uname -n) $(readlink /proc/self/ns/pid 2>/dev/null)"
+
+# drop_leftovers: the copy of each run in this repo that was killed outright,
+# which no trap removed. One whose run may still be alive is left alone.
+drop_leftovers() {
+  local d pid place
+  while IFS= read -r d; do
+    case $d in "worktree "*/revert-red.*/tree) d=${d#worktree } d=${d%/tree} ;; *) continue ;; esac
+    [ -O "$d/owner" ] && read -r pid place < "$d/owner" || continue
+    [ "$place" = "${here% }" ] && ! kill -0 "$pid" 2>/dev/null || continue
+    drop_copy "$d"
+  done < <(git worktree list --porcelain)
+}
+
+drop_leftovers
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/revert-red.XXXXXX") && tmp=$(cd -P "$tmp" && pwd) || ship_tooling "cannot create a temp directory"
 wt=$tmp/tree
 log=$tmp/test.log
-trap 'git -C "$root" worktree remove --force "$wt" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap 'drop_copy "$tmp"' EXIT
+printf '%s %s\n' "$$" "$here" > "$tmp/owner" || ship_tooling "cannot write under $tmp"
 git worktree add -q --detach "$wt" HEAD || ship_tooling "cannot create a worktree at HEAD"
 
 copy_node_modules
