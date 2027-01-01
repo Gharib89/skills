@@ -34,7 +34,8 @@
 # A section over 192 KiB would not fit a PR body (262,144 bytes on GitHub) beside
 # the other sections, so it gives up pictures until it fits: the run's set becomes
 # one link to its folder on `ship-screenshots`; if that is not enough, the
-# changed baselines are named without pictures instead; then both.
+# changed baselines are named without pictures instead; then both. Where the
+# names alone are too many, only their count line is left.
 #
 # stdout: push: {pr, head, commit, images: [{name, url}], not_taken, section_file,
 #           baselines}
@@ -116,12 +117,13 @@ answer() { # <commit> <images-json> <not-taken>
 section_fits() { [ "$(wc -c < "$section")" -le "$section_max" ]; }
 
 # The changed-screens part: a count line and each changed baseline, or one line
-# when none changed. <pictures> is `true` where the host renders the links.
-changed_part() { # <pictures>
-  jq -r --arg slug "${SHIP_REPO_SLUG:-}" --arg head "$head" --argjson pics "$1" '
+# when none changed. <detail> is `pictures` where the host renders the links,
+# `names`, or `count` for the count line alone.
+changed_part() { # <detail>
+  jq -r --arg slug "${SHIP_REPO_SLUG:-}" --arg head "$head" --arg detail "$1" '
     def url($sha; $p): "https://github.com/\($slug)/blob/\($sha)/" + ($p | split("/") | map(@uri) | join("/")) + "?raw=true";
     def dir: if test("/") then sub("/[^/]*$"; "") else "." end;
-    .base as $base
+    ($detail == "pictures") as $pics | .base as $base
     | def entry:
         if .k == "added" then "`\(.p)`, added" + (if $pics then "\n\n![\(.p | split("/") | last)](\(url($head; .p)))" else "" end)
         elif .k == "modified" then "`\(.p)`, modified" + (if $pics then
@@ -130,8 +132,10 @@ changed_part() { # <pictures>
       ([(.added[] | {k: "added", p: .}), (.modified[] | {k: "modified", p: .}), (.deleted[] | {k: "deleted", p: .})]
         | sort_by(.p)) as $all
     | if ($all | length) == 0 then "No screenshot baseline changed."
-      else "Changed screens: \(.added | length) added, \(.modified | length) modified, \(.deleted | length) deleted.\n\n"
-        + (if ($all | length) <= 3 then $all | map(entry) | join("\n\n")
+      else "Changed screens: \(.added | length) added, \(.modified | length) modified, \(.deleted | length) deleted."
+        + (if $detail == "count" then " Too many to name here: see the changed files of the PR." else "\n\n" end)
+        + (if $detail == "count" then ""
+           elif ($all | length) <= 3 then $all | map(entry) | join("\n\n")
            else $all | group_by(.p | dir)
              | map("<details>\n<summary>\(.[0].p | dir)/: \(length) changed</summary>\n\n" + (map(entry) | join("\n\n")) + "\n\n</details>")
              | join("\n\n") end)
@@ -139,13 +143,13 @@ changed_part() { # <pictures>
 }
 
 not_taken() { # <why>
-  local pics
+  local detail
   if [ "$baselines" = null ]; then
     printf 'Not taken: %s.\n' "$1" > "$section" || ship_tooling "cannot write $section"
   else
-    for pics in true false; do
-      [ "$SHIP_HOST" = github ] || pics=false
-      { printf '%s\n\n' "$lead"; changed_part "$pics"; printf '\nNot taken: %s.\n' "$1"; } > "$section" \
+    for detail in pictures names count; do
+      [ "$SHIP_HOST" = github ] || [ "$detail" != pictures ] || continue
+      { printf '%s\n\n' "$lead"; changed_part "$detail"; printf '\nNot taken: %s.\n' "$1"; } > "$section" \
         || ship_tooling "cannot write $section"
       ! section_fits || break
     done
@@ -175,7 +179,7 @@ images=$(for f in "${pngs[@]}"; do printf '%s\n' "${f##*/}"; done | jq -Rsc \
   'split("\n") | map(select(. != "") | {name: ., url: ($base + @uri "\(.)" + "?raw=true")})')
 fold=true
 [ "$baselines" != null ] || [ ${#pngs[@]} -gt 3 ] || fold=false
-render() { # <run-pictures> <baseline-pictures>, each true or false
+render() { # <run-pictures: true|false> <baseline-detail>
   printf '%s\n\n' "$lead"
   [ "$baselines" = null ] || { changed_part "$2"; printf '\n'; }
   if [ "$1" = false ]; then
@@ -191,8 +195,8 @@ render() { # <run-pictures> <baseline-pictures>, each true or false
   jq -r '.[] | "**\(.name)**\n\n![\(.name)](\(.url))\n"' <<<"$images" | sed '$d'
   ! $fold || printf '\n</details>\n'
 }
-for pics in "true true" "false true" "true false" "false false"; do
-  render "${pics% *}" "${pics#* }" > "$section" || ship_tooling "cannot write $section"
+for level in "true pictures" "false pictures" "true names" "false names" "true count" "false count"; do
+  render "${level% *}" "${level#* }" > "$section" || ship_tooling "cannot write $section"
   ! section_fits || break
 done
 answer "$SHIP_SCREENSHOTS_COMMIT" "$images" ""

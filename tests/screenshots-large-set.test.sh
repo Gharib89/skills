@@ -72,4 +72,19 @@ check "its section names every baseline, without pictures" "300 0" \
   "$(grep -c ', added$' "$t/empty.section.md") $(grep -c '!\[' "$t/empty.section.md")"
 check "and ends in Not taken" "Not taken: no PNG written." "$(tail -1 "$t/empty.section.md")"
 
+# 4. Baseline names that alone pass what fits a PR body: the count line is left.
+git -C "$t/w" checkout -q -b feat/many-2
+for x in x y; do many "$t/w/e2e/$(pad 240 "$x")" 200; done
+git -C "$t/w" add -A && git -C "$t/w" commit -q -m "more screens"
+head=$(git -C "$t/w" rev-parse HEAD)
+count='Changed screens: 900 added, 0 modified, 0 deleted. Too many to name here: see the changed files of the PR.'
+out=$(run 9 push "$t/s3" --head "$head" --lead "Shell." --baselines "e2e/**/*.png" 2>/dev/null); rc=$?
+check_rc "a baseline list too long to name succeeds" 0 "$rc"
+check "the answer lists every baseline" 900 "$(jq '.baselines.added | length' <<<"$out")"
+check "the section counts them and still shows the run's picture" "$count 1" \
+  "$(sed -n 3p "$t/s3.section.md") $(grep -c '!\[' "$t/s3.section.md")"
+run 9 push "$t/empty" --head "$head" --lead "Shell." --baselines "e2e/**/*.png" >/dev/null 2>&1
+check "with no PNG written, the count line and Not taken are left" \
+  "$(printf 'Shell.\n\n%s\n\nNot taken: no PNG written.' "$count")" "$(cat "$t/empty.section.md")"
+
 finish
