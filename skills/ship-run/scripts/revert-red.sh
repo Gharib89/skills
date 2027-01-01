@@ -196,13 +196,15 @@ drop_copy() { git -C "$root" worktree remove --force --force "$1/tree" 2>/dev/nu
 here="$(uname -n) $(readlink /proc/self/ns/pid 2>/dev/null)"
 
 # drop_leftovers: the copy of each run in this repo that was killed outright,
-# which no trap removed. One whose run may still be alive is left alone.
+# which no trap removed. One whose run may still be alive is left alone, and a
+# ps that does not find this run answers nothing, so every copy stays.
 drop_leftovers() {
   local d pid place
+  ship_alive "$$" || return 0
   while IFS= read -r d; do
     case $d in "worktree "*/revert-red.*/tree) d=${d#worktree } d=${d%/tree} ;; *) continue ;; esac
     [ -O "$d/owner" ] && read -r pid place < "$d/owner" || continue
-    [ "$place" = "${here% }" ] && ! kill -0 "$pid" 2>/dev/null || continue
+    [ "$place" = "${here% }" ] && ! ship_alive "$pid" || continue
     drop_copy "$d"
   done < <(git worktree list --porcelain)
 }

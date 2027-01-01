@@ -224,3 +224,7 @@ ship_triage_label() {
     | awk -F'|' '{print $3}' | tr -d '` ')
   printf '%s' "${label:-$role}"
 }
+
+# ship_alive <pid>: whether that process exists. ps, not kill -0: kill -0 also
+# fails (EPERM) on a live process this user, or a sandbox, may not signal.
+ship_alive() { ps -p "$1" >/dev/null 2>&1; }

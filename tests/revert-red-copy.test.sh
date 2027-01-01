@@ -37,6 +37,10 @@ cp "$TMPDIR/$held/owner" "$T/owner" && echo "$pid elsewhere" > "$TMPDIR/$held/ow
 rr pkg/test/a.test.js pkg/src.js --cwd pkg -- node test/a.test.js
 check "one another machine owns is left alone" "$held" "$(ls "$TMPDIR")"
 cp "$T/owner" "$TMPDIR/$held/owner"
+# Nor does a ps that cannot answer.
+mkdir "$T/nops" && printf '%s\n' '#!/bin/sh' 'exit 1' > "$T/nops/ps" && chmod +x "$T/nops/ps"
+out=$(cd "$repo" && PATH="$T/nops:$PATH" bash "$script" pkg/test/a.test.js pkg/src.js --cwd pkg -- node test/a.test.js 2>/dev/null); status=$?
+check "nor is one removed where ps fails" "0 $held" "$status $(ls "$TMPDIR")"
 # The next run may name another TMPDIR, and git may hold the worktree locked.
 git -C "$repo" worktree lock "$TMPDIR/$held/tree"
 mkdir "$T/tmp2"

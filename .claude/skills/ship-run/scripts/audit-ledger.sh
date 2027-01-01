@@ -210,8 +210,6 @@ clean)
   [ -z "$closes" ] || ship_load_host
   failed=false; cannot='[]'
   log_tail() { tail -n 5 "$log" | tr '\n' ' '; }
-  # ps, not kill -0: kill -0 also fails (EPERM) on a live process this user cannot signal.
-  alive() { ps -p "$1" >/dev/null 2>&1; }
   undone() { cannot=$(jq -c --arg i "$1" --arg w "$2" '. + [{id: $i, why: $w}]' <<<"$cannot"); [ "${3:-}" = bare ] || failed=true; }
   todo() { jq -r --arg k "$1" '.entries[] | select(.kind == $k and (.kept | not) and (.removed | not)) | [.id, .name, (.undo // ""), .detail] | join("\u001f")' <<<"$ledger"; }
   log=$(mktemp) || ship_tooling "cannot create a temp file"
@@ -227,16 +225,16 @@ clean)
   undo_items teardown
   while IFS=$'\x1f' read -r i name _ detail; do
     [ -n "$i" ] || continue
-    if ! alive "$name"; then mark_removed "$i"; continue; fi
+    if ! ship_alive "$name"; then mark_removed "$i"; continue; fi
     [ "$(ps -o args= -p "$name" 2>/dev/null)" = "$detail" ] \
       || { undone "$i" "pid $name now runs another command; left running"; continue; }
     # A process that exited between the check and the kill is gone, not unsignalable.
     if ! kill "$name" 2>"$log"; then
-      if alive "$name"; then undone "$i" "cannot signal pid $name: $(log_tail)"; else mark_removed "$i"; fi
+      if ship_alive "$name"; then undone "$i" "cannot signal pid $name: $(log_tail)"; else mark_removed "$i"; fi
       continue
     fi
-    for _ in 1 2 3 4 5 6 7 8 9 10; do alive "$name" || break; sleep 0.5; done
-    if alive "$name"; then undone "$i" "pid $name did not stop on SIGTERM"; else mark_removed "$i"; fi
+    for _ in 1 2 3 4 5 6 7 8 9 10; do ship_alive "$name" || break; sleep 0.5; done
+    if ship_alive "$name"; then undone "$i" "pid $name did not stop on SIGTERM"; else mark_removed "$i"; fi
   done < <(todo process)
   # A failed removal of what its listing reads without: an undo took it already.
   rm_one() { # <listing> <id> <name> <command...>
