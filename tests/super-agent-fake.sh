@@ -313,8 +313,17 @@ sa_thread() {
     > "$SA_FAKE/threads/$1.json"
 }
 
+# sa_route_file <endpoint>: the file the fake answers it from
+sa_route_file() { printf '%s/gh/%s' "$SA_FAKE" "$(printf '%s' "$1" | sed 's/[^A-Za-z0-9._-]/_/g')"; }
+
 sa_route() { # <endpoint> <json>: what `gh api <endpoint>` answers
-  printf '%s\n' "$2" > "$SA_FAKE/gh/$(printf '%s' "$1" | sed 's/[^A-Za-z0-9._-]/_/g')"
+  printf '%s\n' "$2" > "$(sa_route_file "$1")"
+}
+
+# sa_pulls_endpoint <owner/name> <branch>: the read `sa_pr_of` makes of a branch's latest PR
+sa_pulls_endpoint() {
+  printf 'repos/%s/pulls?head=%s:%s&state=all&sort=created&direction=desc&per_page=1' \
+    "$1" "${1%%/*}" "$(jq -rn --arg s "$2" '$s | @uri')"
 }
 
 # sa_pr <owner/name> <branch> <open|merged|closed|none>: the PR list for a branch
@@ -326,14 +335,14 @@ sa_pr() {
     closed) body='[{"number":7,"state":"closed","merged_at":null}]' ;;
     none) body='[]' ;;
   esac
-  sa_route "repos/$repo/pulls?head=${repo%%/*}:$(jq -rn --arg s "$branch" '$s | @uri')&state=all&sort=created&direction=desc&per_page=1" "$body"
+  sa_route "$(sa_pulls_endpoint "$repo" "$branch")" "$body"
 }
 
 # sa_pr_merged_at <owner/name> <branch> <iso time>: a merged PR that merged then
 sa_pr_merged_at() {
   sa_pr "$1" "$2" merged
   local f
-  f="$SA_FAKE/gh/$(printf '%s' "repos/$1/pulls?head=${1%%/*}:$(jq -rn --arg s "$2" '$s | @uri')&state=all&sort=created&direction=desc&per_page=1" | sed 's/[^A-Za-z0-9._-]/_/g')"
+  f=$(sa_route_file "$(sa_pulls_endpoint "$1" "$2")")
   jq -c --arg t "$3" 'map(.merged_at = $t)' "$f" > "$f.new" && mv "$f.new" "$f"
 }
 
@@ -352,7 +361,7 @@ sa_checks() {
 sa_pr_head() {
   sa_pr "$1" "$2" "$3"
   local f
-  f="$SA_FAKE/gh/$(printf '%s' "repos/$1/pulls?head=${1%%/*}:$(jq -rn --arg s "$2" '$s | @uri')&state=all&sort=created&direction=desc&per_page=1" | sed 's/[^A-Za-z0-9._-]/_/g')"
+  f=$(sa_route_file "$(sa_pulls_endpoint "$1" "$2")")
   jq -c --arg s "$4" 'map(.head = {sha: $s})' "$f" > "$f.new" && mv "$f.new" "$f"
 }
 
