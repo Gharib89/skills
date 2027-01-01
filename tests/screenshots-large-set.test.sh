@@ -65,6 +65,9 @@ out=$(run 8 push "$t/s2" --head "$head" --lead "Shell." --baselines "e2e/**/*.pn
 check_rc "a large baseline list beside a large set succeeds" 0 "$rc"
 check "and shows no picture, only the names and the folder link" "300 0 1" \
   "$(grep -c ', added$' "$t/s2.section.md") $(grep -c '!\[' "$t/s2.section.md") $(grep -c 'open the folder' "$t/s2.section.md")"
+run 8 push "$t/s2" --head "$head" --lead "Shell." --baselines "e2e/**/*100.png" >/dev/null 2>&1
+check "a large set beside one baseline is the folder link, and the baseline keeps its picture" "1 1 1" \
+  "$(grep -c ', added$' "$t/s2.section.md") $(grep -c '!\[' "$t/s2.section.md") $(grep -c 'open the folder' "$t/s2.section.md")"
 mkdir "$t/empty"
 out=$(run 8 push "$t/empty" --head "$head" --lead "Shell." --baselines "e2e/**/*.png" 2>/dev/null); rc=$?
 check_rc "a large baseline list with no PNG written succeeds" 0 "$rc"
