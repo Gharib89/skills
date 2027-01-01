@@ -22,6 +22,9 @@ ship_unfenced_lines() { # ship_unfenced_lines [<file>]
 # here-string: one Bash cannot write to its temp file also answers 1.
 ship_unfenced() { printf '%s\n' "$1" | ship_unfenced_lines || [ $? -eq 1 ]; } # ship_unfenced <text>
 
+# The closing tests below read the text on stdin: Linux refuses a single
+# argument over 128 KiB, and a PR body may hold twice that (#1747).
+
 # Closing-keyword test: does <body> claim to close <issue>? Fenced blocks and
 # inline code come out first (a PR quoting "Closes #n" while discussing another PR
 # mentions the issue, it does not claim it).
@@ -40,9 +43,8 @@ ship_unfenced() { printf '%s\n' "$1" | ship_unfenced_lines || [ $? -eq 1 ]; } # 
 ship_body_closes() { # ship_body_closes <body> <issue> -> exit 0 when it does, 1 when not, above 1 unread
   local unfenced
   unfenced=$(ship_unfenced "$1") || return 2
-  jq -e -n --arg body "$unfenced" --arg n "$2" --arg re "$(ship_closes_re)" '
-    $body
-    | gsub("(?s)(`+).*?\\1"; "")
+  printf '%s' "$unfenced" | jq -Rse --arg n "$2" --arg re "$(ship_closes_re)" '
+    gsub("(?s)(`+).*?\\1"; "")
     | test($re + $n + "\\b"; "i")' >/dev/null
 }
 
@@ -68,8 +70,8 @@ ship_title_claims() { # ship_title_claims <title> <issue> -> exit 0 when it clos
 ship_body_closed_issues() { # ship_body_closed_issues <body>
   local unfenced
   unfenced=$(ship_unfenced "$1") || return 2
-  jq -rn --arg body "$unfenced" --arg re "$(ship_closes_re)" '
-    ($body | gsub("(?s)(`+).*?\\1"; "")) as $bare
+  printf '%s' "$unfenced" | jq -Rrs --arg re "$(ship_closes_re)" '
+    gsub("(?s)(`+).*?\\1"; "") as $bare
     | reduce ($bare | match("[0-9]+"; "g").string) as $n ([]; if index($n) then . else . + [$n] end)
     | .[] | select(. as $n | $bare | test($re + $n + "\\b"; "i"))'
 }
@@ -90,9 +92,9 @@ ship_body_closed_issues() { # ship_body_closed_issues <body>
 ship_body_closing_line() { # ship_body_closing_line <text>
   local unfenced
   unfenced=$(ship_unfenced "$1") || return 2
-  jq -rn --arg body "$unfenced" --arg re "$(ship_closes_re)" '
-    ($body | split("\n")) as $lines
-    | ($body | gsub("(?s)(?<b>`+)(?<c>.*?)\\1"; (.c | gsub("[^\n]"; "")))
+  printf '%s' "$unfenced" | jq -Rrs --arg re "$(ship_closes_re)" '
+    split("\n") as $lines
+    | (gsub("(?s)(?<b>`+)(?<c>.*?)\\1"; (.c | gsub("[^\n]"; "")))
        | split("\n")) as $bare
     | first(range($lines | length)
             | select($bare[.] | test($re + "[0-9]+\\b"; "i")))

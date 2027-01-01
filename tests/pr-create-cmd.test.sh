@@ -43,6 +43,9 @@ argv() { PATH=$work:$PATH bash -c "$1" >/dev/null 2>&1; cat "$ARGV_LOG"; }
     "$(cat "$work/closed.md")" "$(host_pr_create_body "$work/closed.md" 7 | jq -r .body)"
   check "github body: no issue, no closing line" \
     "$(cat "$body")" "$(host_pr_create_body "$body" "" | jq -r .body)"
+  printf 'Closes #7\n\n%0200000d\n' 0 > "$work/big.md"
+  check "a body over one argument's 128 KiB limit is kept whole" \
+    200011 "$(host_pr_create_body "$work/big.md" 7 | jq '.body | length')"
 
   cmd=$(host_pr_create_cmd fix/a-7 main "$title" "$body" 7 | jq -r .command)
   check "github command: the create is the REST POST itself, first on the line" "gh api -X POST" "${cmd:0:14}"

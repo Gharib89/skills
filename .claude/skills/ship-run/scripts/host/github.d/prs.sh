@@ -30,7 +30,7 @@ host_pr_create_body() { # <body-file> <issue>
   if [ -n "$2" ] && ! ship_body_closes "$body" "$2"; then
     body=$(_gh_add_closes "$body" "$2")
   fi
-  jq -n --arg b "$body" '{body: $b}'
+  printf '%s' "$body" | jq -Rs '{body: .}'
 }
 
 # The create is REST, `gh api -X POST .../pulls --input <payload>`, not
