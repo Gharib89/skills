@@ -29,7 +29,9 @@
 # a link in them reaches outside the checkout. What an Android build wrote into an
 # installed package is left out. The copy lands under $TMPDIR, so point that at a
 # disk where /tmp is too small for it. A run killed outright leaves its copy, a
-# `revert-red.*` folder there, and the next run in the same repo removes it.
+# `revert-red.*` folder there, and the next run in the same repo removes it where
+# that run was on the same machine, and in the same container or sandbox; any other
+# one is removed by hand.
 #
 # <test> and each <path> are files relative to the repo root; a directory is refused.
 # With no <command>, <test> runs under bash, so it is a `.sh` file and another
