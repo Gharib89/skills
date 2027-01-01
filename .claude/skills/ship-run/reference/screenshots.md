@@ -48,6 +48,12 @@ prune. Every push re-reads them at the `<head>` it is given. `read-pr`'s
 `outline_missing` does not require the Change outline to mention a path a
 `Baselines:` glob matches, since this section shows it.
 
+**Too many to show.** A section over 192 KiB would not fit the PR body beside
+the others, so `push` shortens it itself: the run's set becomes one link to its
+folder, or the changed screens are named without pictures, or both. The whole
+set is pushed and listed in `images` either way. Publish the section as written,
+and say nothing in `## Needs attention`.
+
 **None taken.** A `not_taken` answer (no PNG written, or a host with no image
 hosting: Azure DevOps), or an entry that took its `Without it:` and never ran,
 makes the section end in `Not taken: <why>.`: `push` writes its own, after the

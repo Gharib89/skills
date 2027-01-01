@@ -205,7 +205,16 @@ host_pr_comment() { # <pr> <body-file>
 }
 # Nothing on success, {"status": <n|null>} on failure: the caller's `ship_fail`
 # turns that into the verdict.
-host_pr_set_body() { jq -n --rawfile b "$2" '{body: $b}' | _gh_write -X PATCH "$R/pulls/$1" --input -; }
+# GitHub answers 200 to a body over 262,144 bytes and keeps the old one (#1747),
+# so that write is refused here rather than reported as done.
+host_pr_set_body() {
+  local bytes; bytes=$(wc -c < "$2") || return 1
+  if [ "$bytes" -gt 262144 ]; then
+    printf 'PR body is %s bytes; GitHub keeps at most 262144\n' "$((bytes))" >&2
+    printf '{"status":null}\n'; return 1
+  fi
+  jq -n --rawfile b "$2" '{body: $b}' | _gh_write -X PATCH "$R/pulls/$1" --input -
+}
 host_pr_set_title() { jq -n --arg t "$2" '{title: $t}' | _gh_write -X PATCH "$R/pulls/$1" --input -; }
 
 # REST whichever path the threads came from: a reply is

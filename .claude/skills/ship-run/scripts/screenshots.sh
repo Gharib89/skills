@@ -31,6 +31,11 @@
 # commits, never re-hosted; a host other than GitHub names them without
 # pictures.
 #
+# A section over 192 KiB would not fit a PR body (262,144 bytes on GitHub) beside
+# the other sections, so it gives up pictures until it fits: the run's set becomes
+# one link to its folder on `ship-screenshots`; if that is not enough, the
+# changed baselines are named without pictures instead; then both.
+#
 # stdout: push: {pr, head, commit, images: [{name, url}], not_taken, section_file,
 #           baselines}
 #           commit null and images [] when nothing was pushed; not_taken null
@@ -75,6 +80,7 @@ done
 [ -n "$lead" ] || ship_tooling "$usage"
 dir=${dir%/}
 section=$dir.section.md
+section_max=196608
 ship_detect_host || ship_tooling "no origin remote a host can be read from"
 
 baselines=null
@@ -98,12 +104,16 @@ if [ -n "$globs" ]; then
          deleted: map(select(.k == "D") | .p)}') || ship_fail "cannot diff $base...$head"
 fi
 
+# The two lists go in on stdin: Linux refuses a single argument over 128 KiB,
+# which a few hundred pictures pass (#1747).
 answer() { # <commit> <images-json> <not-taken>
-  jq -cn --argjson p "$pr" --arg h "$head" --arg c "$1" --argjson i "$2" --arg n "$3" --arg s "$section" \
-    --argjson bl "$baselines" \
-    '{pr: $p, head: $h, commit: (if $c == "" then null else $c end), images: $i,
+  printf '%s\n' "$2" "$baselines" | jq -cn --argjson p "$pr" --arg h "$head" --arg c "$1" --arg n "$3" --arg s "$section" \
+    'input as $i | input as $bl
+    | {pr: $p, head: $h, commit: (if $c == "" then null else $c end), images: $i,
       not_taken: (if $n == "" then null else $n end), section_file: $s, baselines: $bl}'
 }
+
+section_fits() { [ "$(wc -c < "$section")" -le "$section_max" ]; }
 
 # The changed-screens part: a count line and each changed baseline, or one line
 # when none changed. <pictures> is `true` where the host renders the links.
@@ -129,11 +139,16 @@ changed_part() { # <pictures>
 }
 
 not_taken() { # <why>
+  local pics
   if [ "$baselines" = null ]; then
     printf 'Not taken: %s.\n' "$1" > "$section" || ship_tooling "cannot write $section"
   else
-    { printf '%s\n\n' "$lead"; changed_part "$([ "$SHIP_HOST" = github ] && echo true || echo false)"
-      printf '\nNot taken: %s.\n' "$1"; } > "$section" || ship_tooling "cannot write $section"
+    for pics in true false; do
+      [ "$SHIP_HOST" = github ] || pics=false
+      { printf '%s\n\n' "$lead"; changed_part "$pics"; printf '\nNot taken: %s.\n' "$1"; } > "$section" \
+        || ship_tooling "cannot write $section"
+      ! section_fits || break
+    done
   fi
   answer "" '[]' "$1"; exit 0
 }
@@ -160,15 +175,24 @@ images=$(for f in "${pngs[@]}"; do printf '%s\n' "${f##*/}"; done | jq -Rsc \
   'split("\n") | map(select(. != "") | {name: ., url: ($base + @uri "\(.)" + "?raw=true")})')
 fold=true
 [ "$baselines" != null ] || [ ${#pngs[@]} -gt 3 ] || fold=false
-{
+render() { # <run-pictures> <baseline-pictures>, each true or false
   printf '%s\n\n' "$lead"
+  [ "$baselines" = null ] || { changed_part "$2"; printf '\n'; }
+  if [ "$1" = false ]; then
+    printf '%s screenshots from the run, too many to show here: [open the folder](https://github.com/%s/tree/%s/%s/%s).\n' \
+      "${#pngs[@]}" "$SHIP_REPO_SLUG" "$SHIP_SCREENSHOTS_COMMIT" "$pr" "$head"
+    return
+  fi
   if [ "$baselines" = null ]; then
     ! $fold || printf '<details>\n<summary>%s screenshots</summary>\n\n' "${#pngs[@]}"
   else
-    changed_part true
-    printf '\n<details>\n<summary>Screenshots from the run: %s</summary>\n\n' "${#pngs[@]}"
+    printf '<details>\n<summary>Screenshots from the run: %s</summary>\n\n' "${#pngs[@]}"
   fi
   jq -r '.[] | "**\(.name)**\n\n![\(.name)](\(.url))\n"' <<<"$images" | sed '$d'
   ! $fold || printf '\n</details>\n'
-} > "$section" || ship_tooling "cannot write $section"
+}
+for pics in "true true" "false true" "true false" "false false"; do
+  render "${pics% *}" "${pics#* }" > "$section" || ship_tooling "cannot write $section"
+  ! section_fits || break
+done
 answer "$SHIP_SCREENSHOTS_COMMIT" "$images" ""
