@@ -25,13 +25,17 @@ sa_pr_of() {
     jq -e 'type == "array"' <<<"$list" >/dev/null 2>&1 && break
     sleep 1
   done
-  if ! jq -e 'type == "array"' <<<"$list" >/dev/null 2>&1; then
-    obs_kind='pr-unreadable' obs_detail=$(jq -cn --arg r "$repo" --arg b "$branch" '{repo: $r, branch: $b}'); return 1
-  fi
+  # Only the fields read below go on: the whole PR, its body included, can pass the 128 KiB
+  # Linux allows one argument (MAX_ARG_STRLEN).
   # shellcheck disable=SC2154  # sa_jq_iso is set in _lib.sh, which sources this file
   pr=$(jq -c --arg l "$(jq -r '.launched_at // ""' <<<"$1")" "$sa_jq_iso"'
-    .[0] // null | ($l | iso_s) as $at | (.closed_at // null | if . == null then null else iso_s end) as $ct
-    | if $at != null and $ct != null and $ct < $at then null else . end' <<<"$list")
+    if type == "array" then .[0] else error("not a list") end
+    | ($l | iso_s) as $at | (.closed_at // null | if . == null then null else iso_s end) as $ct
+    | if . == null or ($at != null and $ct != null and $ct < $at) then null
+      else {number, state, merged_at, head: {sha: .head.sha}} end' <<<"$list" 2>/dev/null) || pr=''
+  if [ -z "$pr" ]; then
+    obs_kind='pr-unreadable' obs_detail=$(jq -cn --arg r "$repo" --arg b "$branch" '{repo: $r, branch: $b}'); return 1
+  fi
   pr_obs=$(jq -cn --argjson pr "$pr" 'if $pr == null then {number: null, state: "none"}
     else {number: $pr.number, state: (if $pr.merged_at != null then "merged"
       elif $pr.state == "closed" then "closed" else "open" end)}

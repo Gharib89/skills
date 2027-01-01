@@ -23,7 +23,7 @@ reconcile_parents() {
       if ! jq -e '.state' <<<"$praw" >/dev/null 2>&1; then unreadable "$key" "$pkey"; continue; fi
       if jq -e '.state == "open" and (.sub_issues_summary.total // 0) > 0 and .sub_issues_summary.completed == .sub_issues_summary.total' <<<"$praw" >/dev/null \
         && ! jq -e --arg k "$pkey" "$sa_jq_norm"'(.parents_offered // []) | map(norm_repo) | index($k | norm_repo)' <<<"$doc" >/dev/null; then
-        parents_done=$(jq -c --arg k "$pkey" --argjson p "$praw" '. + [{key: $k, title: $p.title, sub_issues: $p.sub_issues_summary.total}]' <<<"$parents_done")
+        parents_done=$(jq -c --arg k "$pkey" --argjson p "$(jq -c '{title, sub_issues_summary}' <<<"$praw")" '. + [{key: $k, title: $p.title, sub_issues: $p.sub_issues_summary.total}]' <<<"$parents_done")
         doc=$(jq -c --arg k "$pkey" '.parents_offered = ((.parents_offered // []) + [$k])' <<<"$doc")
       fi
     fi

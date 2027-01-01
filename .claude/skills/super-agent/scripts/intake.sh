@@ -59,6 +59,7 @@ while IFS= read -r repo; do
     && list=$(jq -sc '(add // []) | map(select(.pull_request == null)) | sort_by(.number)' <<<"$raw" 2>/dev/null) \
     && jq -e 'type == "array"' <<<"$list" >/dev/null 2>&1 \
     || { errors=$(jq -c --arg r "$repo" '. + [{repo: $r, error: "cannot read its ready-for-agent issues"}]' <<<"$errors"); continue; }
+  # $issue holds no body: a whole issue can pass the 128 KiB Linux allows one argument
   while IFS= read -r issue; do
     [ -n "$issue" ] || continue
     n=$(jq -r .number <<<"$issue") key="$repo#$n"
@@ -79,7 +80,7 @@ while IFS= read -r repo; do
       stale) stale=$(jq -c --arg k "$key" --argjson o "$out" '. + [{key: $k, machine: $o.claim.machine, age_s: $o.claim.age_s}]' <<<"$stale") ;;
       *) errors=$(jq -c --arg k "$key" '. + [{key: $k, error: "cannot read its claim"}]' <<<"$errors") ;;
     esac
-  done < <(jq -c '.[]' <<<"$list")
+  done < <(jq -c '.[] | {number, title, labels}' <<<"$list")
 done < <(jq -r '.[]' <<<"$repos")
 
 jq -cn --argjson repos "$repos" --argjson o "$offer" --argjson b "$blocked" --argjson h "$held" --argjson c "$claimed" --argjson s "$stale" --argjson e "$errors" \
