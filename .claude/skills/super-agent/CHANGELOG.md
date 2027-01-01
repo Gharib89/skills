@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.72.1 (2027-01-01)
+
+### Bug Fixes
+
+- **super-agent**: Read a pull request or issue over 128 KiB without stopping the wake
+  ([#1749](https://github.com/Gharib89/skills/pull/1749),
+  [`697a761`](https://github.com/Gharib89/skills/commit/697a761269b22e13b339d0cdd0a44be6e7613a8d))
+
+
 ## v0.72.0 (2026-12-24)
 
 ### Features
