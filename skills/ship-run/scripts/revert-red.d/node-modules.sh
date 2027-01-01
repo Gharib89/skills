@@ -34,10 +34,38 @@ link_target() {
   cd "$root" || ship_tooling "cannot enter $root"
 }
 
-# copy_tree <from> <to>: <to>, a new path, as a writable copy of <from>. What is
-# copied read-only could be neither rewritten nor, a folder, removed.
+# native_output <dir>: one line per folder under <dir> that an Android build wrote
+# into an installed package, gigabytes no JavaScript test reads: `build` and
+# `.cxx` in an `android` folder that is a Gradle module. A package publishes its
+# JavaScript in a `build` too, so the name alone never decides.
+native_output() {
+  local list d
+  list=$(find "$1" -type d \( -path '*/android/build' -o -path '*/android/.cxx' \) -prune) || return
+  while IFS= read -r d; do
+    if [ -f "${d%/*}/build.gradle" ] || [ -f "${d%/*}/build.gradle.kts" ]; then printf '%s\n' "$d"; fi
+  done <<<"$list"
+}
+
+# copy_but <from> <to> <skip>: <from> copied to <to> without the folders <skip>
+# lists, one a line. Only a folder that holds one is walked; cp takes the rest.
+copy_but() {
+  local e
+  case $'\n'$3 in *$'\n'"$1"/*) ;; *) cp -RPp "$1" "$2"; return ;; esac
+  mkdir "$2" || return
+  for e in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    if [ ! -e "$e" ] && [ ! -L "$e" ]; then continue; fi
+    case $'\n'$3$'\n' in *$'\n'"$e"$'\n'*) continue ;; esac
+    copy_but "$e" "$2/${e##*/}" "$3" || return
+  done
+}
+
+# copy_tree <from> <to>: <to>, a new path, as a writable copy of <from>, native
+# build output left out. What is copied read-only could be neither rewritten nor,
+# a folder, removed.
 copy_tree() {
-  { mkdir -p "${2%/*}" && cp -RPp "$1" "$2"; } \
+  local skip
+  skip=$(native_output "$1") || ship_tooling "cannot search $1 for native build output"
+  { mkdir -p "${2%/*}" && copy_but "$1" "$2" "$skip"; } \
     || ship_tooling "cannot copy $1 into the temp worktree under $tmp: point TMPDIR at a disk with room for it"
   trees+=("$2")
   find "$2" ! -type l ! -perm -200 -exec chmod u+w {} + || ship_tooling "cannot make the copied $1 writable"
