@@ -43,6 +43,18 @@ out=$(host_pr_set_body 7 "$body" 2>/dev/null); rc=$?
 check_rc "a successful body write succeeds"            0 "$rc"
 check    "a successful body write prints nothing"      "" "$out"
 
+# GitHub answers 200 to a body over 262,144 bytes and keeps the old one.
+printf '%262144s' '' > "$bin/big"
+gh_reset; export GH_STATUS_SEQ="200"
+host_pr_set_body 7 "$bin/big" >/dev/null 2>&1; rc=$?
+check_rc "a body at GitHub's limit is written"         0 "$rc"
+printf x >> "$bin/big"
+gh_reset; export GH_STATUS_SEQ="200"
+out=$(host_pr_set_body 7 "$bin/big" 2>"$bin/err"); rc=$?
+check_rc "a body one byte over GitHub's limit fails"   1 "$rc"
+check    "with no status, since nothing was sent"      null "$(status_of "$out")"
+check    "and its size named"                          "PR body is 262145 bytes; GitHub keeps at most 262144" "$(cat "$bin/err")"
+
 gh_reset; export GH_STATUS_SEQ="503"
 out=$(host_pr_set_title 7 "a title" 2>/dev/null); rc=$?
 check_rc "a failed title write fails"                  1 "$rc"

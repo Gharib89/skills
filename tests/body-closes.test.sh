@@ -102,4 +102,11 @@ check "every issue a body closes, once each, in order" "12 187 75 74 9" \
   "$(on_github ship_body_closed_issues $'Closes #12, see #3\nfiled, not fixed: #187 and `Closes #4`\nresolves GH-75, #74\nfixes own-er/re.po#9, #12' | paste -sd' ' -)"
 check "a body closing nothing lists nothing" "" "$(on_github ship_body_closed_issues 'Part of #74')"
 
+# A body over the 128 KiB Linux allows one argument (MAX_ARG_STRLEN), as a large
+# `## Screenshots` section makes it: read, not failed (#1747).
+big=$(printf 'Closes #74\n\n## Screenshots\n\n'; printf '%0200000d\n' 0)
+check "a large body's closing line counts" "yes no" "$(says "$big" 74) $(says "$big" 75)"
+check "and is printed" "Closes #74" "$(on_github ship_body_closing_line "$big")"
+check "and its issue listed" 74 "$(on_github ship_body_closed_issues "$big")"
+
 finish
