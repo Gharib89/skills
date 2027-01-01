@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.125.1 (2027-01-01)
+
+### Bug Fixes
+
+- **ship-run**: Leave Android build output out of revert-red's copy, and clear a killed run's copy
+  ([#1751](https://github.com/Gharib89/skills/pull/1751),
+  [`8a83e1f`](https://github.com/Gharib89/skills/commit/8a83e1f043e4581b863ee48b5064f5603642a20e))
+
+
 ## v0.125.0 (2026-12-24)
 
 ### Features
