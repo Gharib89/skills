@@ -14,6 +14,7 @@ reconcile_unqueued() {
       if ! jq -e --arg since "$batch_since" 'type == "array" and (length < 100 or .[-1].created_at < $since)' <<<"$raw" >/dev/null 2>&1; then
         errors=$(jq -c --arg r "$repo" '. + [{key: $r, kind: "repo-unreadable", detail: {repo: $r}}]' <<<"$errors"); continue
       fi
+      # $issue holds no body: a whole issue can pass the 128 KiB Linux allows one argument
       while IFS= read -r issue; do
         [ -n "$issue" ] || continue
         key="$repo#$(jq -r .number <<<"$issue")"
@@ -25,7 +26,7 @@ reconcile_unqueued() {
         if jq -e 'any(.[]; (.body // "") | test("^<!-- super-agent-claim "))' <<<"$comments" >/dev/null; then continue; fi
         unqueued=$(jq -c --arg k "$key" --argjson i "$issue" '. + [{key: $k, title: $i.title, created_at: $i.created_at}]' <<<"$unqueued")
         doc=$(jq -c --arg k "$key" '.unqueued_offered = ((.unqueued_offered // []) + [$k])' <<<"$doc")
-      done < <(jq -c --arg since "$batch_since" '.[] | select(.pull_request == null and .created_at >= $since)' <<<"$raw")
+      done < <(jq -c --arg since "$batch_since" '.[] | select(.pull_request == null and .created_at >= $since) | {number, title, created_at}' <<<"$raw")
     done < <(jq -r '(.active_repos // [])[]' "$fleet")
   fi
 }
