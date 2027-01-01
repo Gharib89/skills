@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.125.2 (2027-01-01)
+
+### Bug Fixes
+
+- **ship-run**: Answer for a screenshot set of several hundred pictures
+  ([#1752](https://github.com/Gharib89/skills/pull/1752),
+  [`2c35b5a`](https://github.com/Gharib89/skills/commit/2c35b5a34565636566fd7aa9a42532bc1fb606c4))
+
+
 ## v0.125.1 (2027-01-01)
 
 ### Bug Fixes
