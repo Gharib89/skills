@@ -34,4 +34,15 @@ check "a contract that drops the T3 clause is refused" no "$(has "A turn that on
 contract=$(bash -c 'source skills/super-agent/scripts/_lib.sh && printf %s "$sa_triage_contract"')
 check "the triage contract line asks for t3_background_wait under T3" yes "$(has "$contract" "Under T3 Code it first calls \`t3_background_wait\` on each task it waits on.")"
 check "a triage line that waits without the call is refused" no "$(has "Under T3 Code it ends on the waiting line." "Under T3 Code it first calls \`t3_background_wait\` on each task it waits on.")"
+# The owner starts the super agent in either form, mostly with more words on the line (#1748).
+gate=$(flat < skills/ship-run/reference/merge-gate-branches.md)
+# shellcheck disable=SC2016 # literal prose, nothing to expand
+{
+  starts='the owner starts with `/super-agent` or `$super-agent`;'
+  admits='whose first line opens with the word `/super-agent` or `$super-agent`, alone or with more words after it:'
+  old='whose first line is `/super-agent`:'
+}
+check "the ruler check says the owner starts a super agent in either form" yes "$(has "$gate" "$starts")"
+check "the sender's first line is admitted in either form, with or without more words" yes "$(has "$gate" "$admits")"
+check "a check that admits the bare slash form alone is refused" no "$(has "$old" "$admits")"
 finish
