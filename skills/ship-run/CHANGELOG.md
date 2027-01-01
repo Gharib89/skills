@@ -7,6 +7,15 @@ released version. See
 
 <!-- version list -->
 
+## v0.125.3 (2027-01-01)
+
+### Bug Fixes
+
+- **ship-run**: Admit a super agent thread started with $super-agent as merge-gate ruler
+  ([#1753](https://github.com/Gharib89/skills/pull/1753),
+  [`b3c23c8`](https://github.com/Gharib89/skills/commit/b3c23c8b92d81eac26de8c9aec2ecacb9aea1831))
+
+
 ## v0.125.2 (2027-01-01)
 
 ### Bug Fixes
